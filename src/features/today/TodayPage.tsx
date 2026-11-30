@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { SetupCard } from './SetupCard';
 import { askConfirm } from '../../components/confirm';
@@ -32,6 +32,7 @@ export function TodayPage() {
   const { data, dispatch } = useStore();
   const now = useNow();
   const [day, setDay] = useState(() => diaryDay(new Date()));
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
 
@@ -46,15 +47,33 @@ export function TodayPage() {
   const today = diaryDay(now);
   const isToday = day === today;
   const shift = (n: number) => {
-    const k = dayKey(addDays(parseDayKey(day), n));
-    if (k <= today) setDay(k);
+    setDay((selected) => {
+      const next = dayKey(addDays(parseDayKey(selected), n));
+      return next <= today ? next : selected;
+    });
   };
   const checks = mainTracker?.quick ? dayCheckins(mainTracker, data.entries, today) : {};
   const prog = mainTracker ? dayProgress(mainTracker, data.entries, day, data.days, data.health?.[day]?.sleepHours) : null;
 
   return (
     <div className="page today">
-      <header className="page-head today-head">
+      <header
+        className="page-head today-head"
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          swipeStart.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchCancel={() => { swipeStart.current = null; }}
+        onTouchEnd={(e) => {
+          const start = swipeStart.current;
+          swipeStart.current = null;
+          if (!start) return;
+          const touch = e.changedTouches[0];
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          if (Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) shift(dx > 0 ? -1 : 1);
+        }}
+      >
         <div className="day-nav">
           <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
           <h1>
@@ -242,9 +261,8 @@ function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onP
             onClick={() => onPick(k)}
             aria-label={`${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${done} von 3 Check-ins${flare ? ', Schub' : ''}`}
           >
-            <small>{d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</small>
+            <small>{d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</small>
             <span className="ws-ring" style={{ '--p': `${(done / 3) * 100}%` } as React.CSSProperties}>
-              {data.days?.[k]?.mood ? <Doodle name={`face${data.days[k].mood}`} size={18} /> : null}
               {d.getDate()}
               {flare && <i className="ws-flare" />}
               {closed && <i className="ws-closed">✓</i>}

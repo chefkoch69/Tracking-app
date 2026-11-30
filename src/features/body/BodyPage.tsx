@@ -29,6 +29,10 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
   const [filter, setFilter] = useState<string | undefined>();
   const [range, setRange] = useState('30');
   const [region, setRegion] = useState<string | undefined>(initialRegion && !initialFeature ? initialRegion : undefined);
+  const pickRegion = (id: string) => {
+    setRegion(id);
+    setView((current) => viewsOf(id).includes(current) ? current : viewsOf(id)[0]);
+  };
   const [flow, setFlow] = useState<{ regions: string[]; feature?: string } | null>(initialRegion && initialFeature ? { regions: [initialRegion], feature: initialFeature } : null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const features = allFeatures(data.bodyFeatures);
@@ -104,8 +108,8 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
           <div className="seg small" role="tablist" aria-label="Ansicht">
             <button role="tab" aria-selected={view === 'front'} className={view === 'front' ? 'active' : ''} onClick={() => setView('front')}>Vorne</button>
             <button role="tab" aria-selected={view === 'back'} className={view === 'back' ? 'active' : ''} onClick={() => setView('back')}>Hinten</button>
-            <button role="tab" aria-selected={view === 'right'} className={view === 'right' ? 'active' : ''} onClick={() => setView('right')}>Re</button>
-            <button role="tab" aria-selected={view === 'left'} className={view === 'left' ? 'active' : ''} onClick={() => setView('left')}>Li</button>
+            <button role="tab" aria-selected={view === 'right'} className={view === 'right' ? 'active' : ''} onClick={() => setView('right')}>Rechts</button>
+            <button role="tab" aria-selected={view === 'left'} className={view === 'left' ? 'active' : ''} onClick={() => setView('left')}>Links</button>
           </div>
           <select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Zeitraum">
             {RANGES.map((x) => (
@@ -113,15 +117,22 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
             ))}
           </select>
         </div>
-        <div className="body-filters" role="group" aria-label="Was anzeigen?">
-          <button type="button" className={`chip small ${!filter ? 'active' : ''}`} onClick={() => setFilter(undefined)}>Alles</button>
-          {features.map((f) => (
-            <button key={f.id} type="button" className={`chip small ${filter === f.id ? 'active' : ''}`} onClick={() => setFilter(filter === f.id ? undefined : f.id)}>
-              {f.label}
+        <div className="body-stage">
+          <BodyFigure view={view} fills={fills} selected={region} onPick={pickRegion} />
+          <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Körperstelle auswählen'}</p>
+          {region && (
+            <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>
+              Beschwerde hier eintragen
             </button>
-          ))}
+          )}
         </div>
-        <BodyFigure view={view} fills={fills} selected={region} onPick={setRegion} />
+        <label className="body-filter">
+          <span>Beschwerdeart</span>
+          <select value={filter ?? ''} onChange={(e) => setFilter(e.target.value || undefined)}>
+            <option value="">Alle Beschwerden</option>
+            {features.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+          </select>
+        </label>
         <div className="body-play">
           {play !== null ? (
             <>
@@ -137,13 +148,13 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
             <button type="button" className="btn ghost small" onClick={() => setPlay(0)}>▶ Zeitraffer: 12 Wochen</button>
           )}
         </div>
-        <p className="muted small body-note">Farbig = im Zeitraum dokumentiert (je kräftiger, desto stärker). Weiß heißt nur „nichts eingetragen“, nicht „beschwerdefrei“.</p>
+        <p className="muted small body-note">Farbige Bereiche zeigen dokumentierte Beschwerden. Je kräftiger die Farbe, desto stärker die höchste erfasste Intensität.</p>
         {region === undefined && top.length > 0 && (
           <div className="body-top">
             <small className="muted">Am häufigsten:</small>
             <div className="chips">
               {top.map(([id, s]) => (
-                <button key={id} type="button" className="chip small" onClick={() => setRegion(id)}>
+                <button key={id} type="button" className="chip small" onClick={() => pickRegion(id)}>
                   {regionName(id)} · {s.count}×
                 </button>
               ))}
@@ -153,7 +164,7 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
       </section>
       )}
 
-      {region && !flow && <RegionPanel key={region} region={region} onChange={setRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
+      {region && !flow && <RegionPanel key={region} region={region} onChange={pickRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
     </div>
   );
 }
