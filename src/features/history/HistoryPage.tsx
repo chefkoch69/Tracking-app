@@ -37,6 +37,7 @@ export function HistoryPage({ day }: { day?: string } = {}) {
   const [view, setView] = useState<'list' | 'month' | 'patterns'>('list');
   const [days, setDays] = useState(DAYS);
   const [table, setTable] = useState(false);
+  const [entryFilter, setEntryFilter] = useState<'all' | 'stress'>('all');
   const insights = useMemo(() => {
     const all = withHealth(data);
     return computeInsights(all.trackers, all.entries, new Date());
@@ -92,9 +93,17 @@ export function HistoryPage({ day }: { day?: string } = {}) {
         </>
       )}
 
-      {view === 'list' && <WeekReviewCard />}
+      {view === 'list' && (
+        <div className="chips" role="group" aria-label="Verlauf filtern">
+          <button type="button" className={`chip ${entryFilter === 'all' ? 'active' : ''}`} aria-pressed={entryFilter === 'all'} onClick={() => setEntryFilter('all')}>Alle Tage</button>
+          <button type="button" className={`chip ${entryFilter === 'stress' ? 'active' : ''}`} aria-pressed={entryFilter === 'stress'} onClick={() => setEntryFilter('stress')}>Stress</button>
+        </div>
+      )}
 
-      {view === 'list' &&
+      {view === 'list' && entryFilter === 'stress' && <StressHistory trackers={trackers} entries={data.entries} />}
+      {view === 'list' && entryFilter === 'all' && <WeekReviewCard />}
+
+      {view === 'list' && entryFilter === 'all' &&
         (!summaries.length ? (
           <div className="card empty">
             <div className="empty-icon">📓</div>
@@ -114,6 +123,44 @@ export function HistoryPage({ day }: { day?: string } = {}) {
           </div>
         ))}
     </div>
+  );
+}
+
+/** Zeigt die vorhandenen Ereignisse mit ihrer tatsächlichen Uhrzeit und öffnet den Originaleintrag. */
+function StressHistory({ trackers, entries }: { trackers: Tracker[]; entries: Entry[] }) {
+  const [limit, setLimit] = useState(DAYS);
+  const sources = new Map(trackers.flatMap((tracker) => {
+    const field = tracker.fields.find((f) => f.type === 'multiselect' && f.label === 'Was ist passiert?');
+    return field ? [[tracker.id, { tracker, fieldId: field.id }] as const] : [];
+  }));
+  const matches = entries.flatMap((entry) => {
+    const source = sources.get(entry.trackerId);
+    if (!source) return [];
+    const events = entry.values[source.fieldId];
+    return Array.isArray(events) && events.includes('Stress') ? [{ tracker: source.tracker, entry }] : [];
+  }).sort((a, b) => b.entry.timestamp.localeCompare(a.entry.timestamp));
+  const byDay = new Map<string, typeof matches>();
+  for (const item of matches.slice(0, limit)) {
+    const date = entryDay(item.entry.timestamp);
+    const group = byDay.get(date);
+    if (group) group.push(item);
+    else byDay.set(date, [item]);
+  }
+
+  return (
+    <section className="card" aria-labelledby="stress-history-title">
+      <h2 id="stress-history-title">Stresseinträge</h2>
+      {matches.length === 0 && <p className="muted">Du hast noch keinen Stress als Ereignis eingetragen.</p>}
+      {[...byDay].map(([date, items]) => (
+        <div key={date}>
+          <h3>{dayTitle(date)}</h3>
+          <ul className="entry-list">
+            {items.map(({ tracker, entry }) => <EntryRow key={entry.id} tracker={tracker} entry={entry} showTracker={sources.size > 1} />)}
+          </ul>
+        </div>
+      ))}
+      {matches.length > limit && <button type="button" className="btn ghost show-more" onClick={() => setLimit((count) => count + DAYS)}>Ältere Stresseinträge anzeigen</button>}
+    </section>
   );
 }
 

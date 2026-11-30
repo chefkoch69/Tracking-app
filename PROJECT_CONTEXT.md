@@ -1,5 +1,7 @@
 # PROJECT_CONTEXT – „Mein Befinden“
 
+Die [Produktspezifikation und Roadmap](project-docs/produktspezifikation.md) enthält den aktuellen Funktionsstand und die Abnahmekriterien für die nächsten Entwicklungsabschnitte.
+
 > Einarbeitungs-Dokument für eine zweite KI (z. B. ChatGPT) und neue Mitwirkende.
 > Stand: 30.11.2026, Branch `claude/build-own-tracker-kev5yg` (58 Commits).
 > Enthält keine Passwörter, Tokens oder Schlüssel. Zugangsdaten liegen ausschließlich als
