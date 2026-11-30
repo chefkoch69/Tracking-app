@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { findClock, parseSpeech } from '../diary/speech';
 
 describe('Erzählen auswerten', () => {
+  it('erfasst ausdrücklich genannten Stress und respektiert Verneinungen', () => {
+    expect(parseSpeech('Ich hatte heute Stress.').events).toContain('Stress');
+    expect(parseSpeech('Heute Stress gehabt.').events).toContain('Stress');
+    expect(parseSpeech('Ich hatte heute keinen Stress.').events).not.toContain('Stress');
+  });
   it('Uhrzeiten', () => {
     expect(findClock('um halb acht aufgewacht')).toBe('07:30');
     expect(findClock('um 7 uhr 20')).toBe('07:20');
