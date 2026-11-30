@@ -8,13 +8,24 @@ import { BODY_MAPS } from '../core/fields/bodyMaps';
  */
 
 type View = 'vorne' | 'rechts' | 'hinten' | 'links' | 'oben';
+// Hinten zuerst (dort sitzen die Beschwerden am häufigsten), dann einmal rundherum und von oben.
 const VIEWS: { key: View; label: string }[] = [
-  { key: 'vorne', label: 'Vorne' },
-  { key: 'rechts', label: 'Rechts' },
   { key: 'hinten', label: 'Hinten' },
+  { key: 'rechts', label: 'Rechts' },
+  { key: 'vorne', label: 'Vorne' },
   { key: 'links', label: 'Links' },
   { key: 'oben', label: 'Oben' },
 ];
+const VIEW_KEY = 'byot:head-view';
+function startView(): View {
+  try {
+    const v = localStorage.getItem(VIEW_KEY) as View | null;
+    if (v && VIEWS.some((x) => x.key === v)) return v;
+  } catch {
+    /* kein Speicher – egal */
+  }
+  return 'hinten';
+}
 
 /** Fläche: Rechteck (wird an der Kopfform abgeschnitten) mit kurzer Beschriftung. */
 interface Area {
@@ -101,7 +112,15 @@ export function HeadMap({
   color?: string;
   onToggle?: (id: string) => void;
 }) {
-  const [view, setView] = useState<View>('vorne');
+  const [view, setViewState] = useState<View>(startView);
+  const setView = (v: View) => {
+    setViewState(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* egal */
+    }
+  };
   const touch = useRef<number | null>(null);
   const name = (id: string) => BODY_MAPS.head.regions.find((r) => r.id === id)?.label ?? id;
   const idx = VIEWS.findIndex((v) => v.key === view);
