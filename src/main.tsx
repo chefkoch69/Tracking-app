@@ -7,9 +7,10 @@ import '@fontsource/nunito/latin-400.css';
 import '@fontsource/nunito/latin-600.css';
 import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
-import '@fontsource/shantell-sans/latin-500.css';
-import '@fontsource/shantell-sans/latin-700.css';
-import '@fontsource/shantell-sans/latin-800.css';
+import '@fontsource/montserrat/latin-500.css';
+import '@fontsource/montserrat/latin-600.css';
+import '@fontsource/montserrat/latin-700.css';
+import '@fontsource/montserrat/latin-800.css';
 import './styles/index.css';
 import { startAutoUpdate } from './platform/autoUpdate';
 

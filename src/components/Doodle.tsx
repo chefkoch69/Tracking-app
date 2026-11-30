@@ -65,7 +65,7 @@ export function Doodle({ name, size = 28, blob, className = '', title }: { name:
   return (
     <svg className={`doodle ${className}`} width={size} height={size} viewBox="0 0 24 24" role={title ? 'img' : undefined} aria-hidden={title ? undefined : true} aria-label={title}>
       {blob && <path d={BLOB} fill={blob} opacity={0.32} transform="rotate(-12 12 12)" />}
-      <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" filter="url(#sketchy)">
+      <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
         {paths.map((d, i) => (
           <path key={i} d={d} strokeWidth={1.7} />
         ))}
