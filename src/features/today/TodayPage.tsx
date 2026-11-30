@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { SetupCard } from './SetupCard';
 import { askConfirm } from '../../components/confirm';
@@ -18,6 +18,7 @@ import { HelperCard } from './HelperCard';
 import { FieldsCard } from './FieldsCard';
 import { Onboarding } from './Onboarding';
 import { DayCard, DayCards, dayProgress } from './DayCards';
+import { DashboardCards } from './DashboardCards';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
 import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
@@ -32,6 +33,7 @@ export function TodayPage() {
   const { data, dispatch } = useStore();
   const now = useNow();
   const [day, setDay] = useState(() => diaryDay(new Date()));
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
 
@@ -46,15 +48,33 @@ export function TodayPage() {
   const today = diaryDay(now);
   const isToday = day === today;
   const shift = (n: number) => {
-    const k = dayKey(addDays(parseDayKey(day), n));
-    if (k <= today) setDay(k);
+    setDay((selected) => {
+      const next = dayKey(addDays(parseDayKey(selected), n));
+      return next <= today ? next : selected;
+    });
   };
   const checks = mainTracker?.quick ? dayCheckins(mainTracker, data.entries, today) : {};
   const prog = mainTracker ? dayProgress(mainTracker, data.entries, day, data.days, data.health?.[day]?.sleepHours) : null;
 
   return (
     <div className="page today">
-      <header className="page-head today-head">
+      <header
+        className="page-head today-head"
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          swipeStart.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchCancel={() => { swipeStart.current = null; }}
+        onTouchEnd={(e) => {
+          const start = swipeStart.current;
+          swipeStart.current = null;
+          if (!start) return;
+          const touch = e.changedTouches[0];
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          if (Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) shift(dx > 0 ? -1 : 1);
+        }}
+      >
         <div className="day-nav">
           <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
           <h1>
@@ -69,6 +89,20 @@ export function TodayPage() {
         )}
         <BandLine now={now} day={day} onPick={setDay} />
       </header>
+
+      {isToday && mainTracker?.quick && (
+        <section className="today-voice card" aria-labelledby="today-voice-title">
+          <div className="today-voice-copy">
+            <h2 id="today-voice-title">Wie geht’s dir heute?</h2>
+            <p>Erzähl frei, was dir auffällt. Prüfe die erkannten Werte vor dem Speichern.</p>
+          </div>
+          <button type="button" className="today-voice-action" onClick={() => navigate('/now/talk')}>
+            <span className="today-voice-icon" aria-hidden="true"><Doodle name="mic" size={24} /></span>
+            <span>Eintrag erzählen<small>Sprechen oder tippen</small></span>
+            <span aria-hidden="true" className="today-voice-arrow">›</span>
+          </button>
+        </section>
+      )}
 
       <SetupCard />
 
@@ -117,16 +151,14 @@ export function TodayPage() {
         </section>
       )}
 
-      {prog && mainTracker && (
-        <button type="button" className="card day-progress" onClick={() => document.querySelector('.day-card:not(.filled)')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-          <span className="dp-top">
-            <Doodle name="heart" size={22} /> <b>Tages-Check-in</b>
-            <span className="dp-count">{prog.done}/{prog.total}</span>
-          </span>
-          <span className="dp-bar" aria-hidden>
-            <i style={{ width: `${(prog.done / prog.total) * 100}%` }} />
-          </span>
-        </button>
+      {prog && mainTracker?.quick && (
+        <section className="card day-progress" aria-label="Tagesübersicht">
+          <div className="dp-top">
+            <h2>Tagesübersicht</h2>
+            <span className="dp-count">{prog.done} von {prog.total} erfasst</span>
+          </div>
+          <progress value={prog.done} max={prog.total} aria-label="Erfasste Bereiche" />
+        </section>
       )}
 
       {isToday && mainTracker?.quick && (
@@ -134,7 +166,7 @@ export function TodayPage() {
       )}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
-      {mainTracker?.quick && <DayCards key={day} tracker={mainTracker} day={day} />}
+      {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
 
       <DayClose day={day} />
 
@@ -225,12 +257,13 @@ function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onP
             key={k}
             type="button"
             className={`ws-day ${k === selected ? 'today' : ''} ${k > today ? 'future' : ''}`}
-            onClick={() => k <= today && onPick(k)}
+            disabled={k > today}
+            aria-pressed={k === selected}
+            onClick={() => onPick(k)}
             aria-label={`${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${done} von 3 Check-ins${flare ? ', Schub' : ''}`}
           >
-            <small>{d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</small>
+            <small>{d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</small>
             <span className="ws-ring" style={{ '--p': `${(done / 3) * 100}%` } as React.CSSProperties}>
-              {data.days?.[k]?.mood ? <Doodle name={`face${data.days[k].mood}`} size={18} /> : null}
               {d.getDate()}
               {flare && <i className="ws-flare" />}
               {closed && <i className="ws-closed">✓</i>}

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
@@ -13,6 +13,7 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { MOOD_BLOB } from './QuickCheck';
+import { DashboardCards } from './DashboardCards';
 
 /**
  * „Heute“ als Tageskarten: Stimmung, Beschwerden, Einflüsse, Schlaf, Energie, Messwerte, Notiz.
@@ -37,7 +38,7 @@ export function useDaily(tracker: Tracker, day: string) {
     if (!entry && !Object.keys(values).length) return;
     const ts = day === diaryDay(new Date()) ? new Date() : new Date(parseDayKey(day).getTime() + 12 * 3600e3);
     const next: Entry = entry ? { ...entry, values } : { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values, daily: true };
-    if (!Object.keys(values).length && entry) dispatch({ type: 'entry/delete', id: entry.id });
+    if (!Object.keys(values).length && entry && !entry.body?.length && !entry.flare) dispatch({ type: 'entry/delete', id: entry.id });
     else dispatch({ type: 'entry/save', entry: next });
   };
   /** Wert des Tages: Tageseintrag zuerst, sonst (bei Skalen) der höchste Wert aus den Einträgen des Tages. */
@@ -77,9 +78,10 @@ export function DayCard({
   children: ReactNode;
   badge?: ReactNode;
 }) {
+  const panelId = useId();
   return (
-    <section className={`card day-card ${open ? 'open' : ''} ${filled ? 'filled' : ''}`} id={`dc-${id}`} style={{ '--cat': color } as React.CSSProperties}>
-      <button type="button" className="dc-head" aria-expanded={open} onClick={onToggle}>
+    <section className={`card day-card dashboard-day-card ${open ? 'open' : ''} ${filled ? 'filled' : ''}`} id={`dc-${id}`} style={{ '--cat': color } as React.CSSProperties}>
+      <button type="button" className="dc-head" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
         <span className="dc-icon">
           <Doodle name={icon} size={26} />
           {!filled && <i className="dc-plus">+</i>}
@@ -95,7 +97,7 @@ export function DayCard({
           ›
         </span>
       </button>
-      {open && <div className="dc-body">{children}</div>}
+      <div className="dc-body" id={panelId} hidden={!open}>{open && children}</div>
     </section>
   );
 }
@@ -132,8 +134,8 @@ export function ScaleRow({ field, value, onChange }: { field: FieldDef; value: F
 export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const { data, dispatch } = useStore();
   const d = useDaily(tracker, day);
-  const [open, setOpen] = useState<string | null>(null);
-  const toggle = (k: string) => setOpen((o) => (o === k ? null : k));
+  const [open, setOpen] = useState<string[]>([]);
+  const toggle = (id: string) => setOpen((cards) => cards.includes(id) ? cards.filter((card) => card !== id) : [...cards, id]);
   const note = data.days?.[day];
   const health = data.health?.[day];
   const byLabel = (l: string) => tracker.fields.find((f) => norm(f.label) === norm(l) && !f.hidden);
@@ -193,9 +195,8 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
 
   const allNone = () => d.set(Object.fromEntries(symptoms.filter((f) => d.value(f) === undefined).map((f) => [f.id, 0])));
 
-  return (
-    <div className="day-cards">
-      <DayCard id="mood" icon={note?.mood ? `face${note.mood}` : 'face3'} title="Stimmung" filled={!!note?.mood} color={note?.mood ? MOOD_BLOB[note.mood] : undefined} open={open === 'mood'} onToggle={() => toggle('mood')} summary={note?.mood ? MOODS.find((m) => m.value === note.mood)?.label : 'Wie geht’s dir?'}>
+  const cards = [
+      <DayCard key="mood" id="mood" icon={note?.mood ? `face${note.mood}` : 'face3'} title="Stimmung" filled={!!note?.mood} color={note?.mood ? MOOD_BLOB[note.mood] : undefined} open={open.includes('mood')} onToggle={() => toggle('mood')} summary={note?.mood ? MOODS.find((m) => m.value === note.mood)?.label : 'Wie geht’s dir?'}>
         <div className="qc-moods" role="radiogroup" aria-label="Stimmung">
           {MOODS.map((m) => (
             <button
@@ -207,7 +208,6 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
               style={{ '--cat': MOOD_BLOB[m.value] } as React.CSSProperties}
               onClick={() => {
                 dispatch({ type: 'day/update', date: day, patch: { mood: note?.mood === m.value ? undefined : m.value } });
-                setOpen(null);
               }}
             >
               <Doodle name={`face${m.value}`} size={36} />
@@ -215,15 +215,15 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </button>
           ))}
         </div>
-      </DayCard>
+      </DayCard>,
 
       <DayCard
-        id="sym"
+        key="sym" id="sym"
         icon="belly"
         title="Beschwerden"
         color="#E06A78"
         filled={answered.length > 0}
-        open={open === 'sym'}
+        open={open.includes('sym')}
         onToggle={() => toggle('sym')}
         badge={withValue.length ? <span className="dc-count">{withValue.length}</span> : undefined}
         summary={withValue.length ? withValue.map((f) => `${f.label} ${short(d.value(f) as number)}`).join(' · ') : answered.length ? 'keine Beschwerden' : 'Nichts eingetragen – „Keine?“ mit einem Tipp'}
@@ -231,14 +231,15 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         {answered.length === 0 && (
           <button type="button" className="btn ghost small dc-none" onClick={allNone}>✓ Heute keine Beschwerden</button>
         )}
-        <p className="muted small">0 = keine · ½ sehr leicht · 1 leicht · 2 mittel · 3 stark. Nochmal tippen = leeren.</p>
+        <p className="muted small">Die Auswahl speichert einen Tageswert. Erneutes Antippen entfernt ihn.</p>
         {groups.map((g) => (
           <div key={g} className="sym-group">
             <h4>{g}</h4>
             {symptoms
               .filter((f) => (f.group ?? 'Weitere') === g)
               .map((f) => {
-                const v = d.value(f);
+                const v = d.entry?.values[f.id];
+                const recorded = v === undefined ? d.value(f) : undefined;
                 const details = typeof v === 'number' && v > 0 ? detailsOf(tracker, f).filter((x) => x.type !== 'timerange' && conditionMet(x, tracker.fields, { ...(d.entry?.values ?? {}), [f.id]: v })) : [];
                 return (
                   <div key={f.id} className="sym-row">
@@ -246,6 +247,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
                       <span className="sym-label">{f.label}</span>
                       <ScaleRow field={f} value={v} onChange={(n) => d.set({ [f.id]: n })} />
                     </div>
+                    {typeof recorded === 'number' && <small className="muted">Aus Einträgen mit Uhrzeit: {short(recorded)}</small>}
                     {details.length > 0 && (
                       <details className="sym-details">
                         <summary>
@@ -276,15 +278,15 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <button type="button" className="btn ghost small" onClick={() => setAddSym(true)}>＋ Andere Beschwerde</button>
         )}
         <button type="button" className="btn ghost small" onClick={() => navigate('/body')}>🚶 Auf der Körperkarte eintragen</button>
-      </DayCard>
+      </DayCard>,
 
       <DayCard
-        id="inf"
+        key="inf" id="inf"
         icon="sprout"
         title="Einflüsse"
         color="#7c6fd6"
         filled={infCount > 0 || dailyEvents.length > 0}
-        open={open === 'inf'}
+        open={open.includes('inf')}
         onToggle={() => toggle('inf')}
         badge={infCount + dailyEvents.length ? <span className="dc-count">{infCount + dailyEvents.length}</span> : undefined}
         summary={[...dailyEvents, ...influence.flatMap((g) => g.items)].slice(0, 5).join(' · ') || 'Essen, Medikamente, Stress, was geholfen hat'}
@@ -317,15 +319,15 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         ) : (
           <button type="button" className="btn ghost small" onClick={() => navigate(`/t/${tracker.id}/entry?d=${day}`)}>＋ Für diesen Tag nachtragen</button>
         )}
-      </DayCard>
+      </DayCard>,
 
       <DayCard
-        id="sleep"
+        key="sleep" id="sleep"
         icon="moon"
         title="Schlaf (letzte Nacht)"
         color="#8C9BE0"
         filled={sleepFilled}
-        open={open === 'sleep'}
+        open={open.includes('sleep')}
         onToggle={() => toggle('sleep')}
         summary={[
           health?.sleepHours !== undefined && `${fmtLevel(health.sleepHours)} h`,
@@ -342,15 +344,20 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <div key={f.id} className="field quick-field">
             <label htmlFor={`ds-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
             {f.type === 'scale' ? (
-              <ScaleRow field={f} value={d.value(f)} onChange={(n) => d.set({ [f.id]: n })} />
+              <>
+                <ScaleRow field={f} value={d.entry?.values[f.id]} onChange={(n) => d.set({ [f.id]: n })} />
+                {d.entry?.values[f.id] === undefined && d.value(f) !== undefined && (
+                  <small className="muted">Aus Einträgen mit Uhrzeit: {formatValue(f, d.value(f)!)}</small>
+                )}
+              </>
             ) : (
               <FieldInput id={`ds-${f.id}`} field={f} value={d.entry?.values[f.id] ?? null} onChange={(v) => d.set({ [f.id]: v })} />
             )}
           </div>
         ))}
-      </DayCard>
+      </DayCard>,
 
-      <DayCard id="energy" icon="battery" title="Energie" color="#E3A93B" filled={note?.energy !== undefined} open={open === 'energy'} onToggle={() => toggle('energy')} summary={note?.energy ? `${note.energy} von 5` : 'Wie viel Kraft hast du heute?'}>
+      <DayCard key="energy" id="energy" icon="battery" title="Energie" color="#E3A93B" filled={note?.energy !== undefined} open={open.includes('energy')} onToggle={() => toggle('energy')} summary={note?.energy ? `${note.energy} von 5` : 'Wie viel Kraft hast du heute?'}>
         <div className="energy-row" role="radiogroup" aria-label="Energie">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
@@ -362,7 +369,6 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
               style={{ '--c': severityColor(1 - (n - 1) / 4) } as React.CSSProperties}
               onClick={() => {
                 dispatch({ type: 'day/update', date: day, patch: { energy: note?.energy === n ? undefined : n } });
-                setOpen(null);
               }}
             >
               {n}
@@ -373,16 +379,16 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <span>leer</span>
           <span>voll</span>
         </div>
-      </DayCard>
+      </DayCard>,
 
-      {(measureFields.length > 0 || healthPills.length > 0) && (
+      (measureFields.length > 0 || healthPills.length > 0) && (
         <DayCard
-          id="measure"
+          key="measure" id="measure"
           icon="heart"
           title="Messwerte"
           color="#C95A66"
           filled={measured.length > 0 || healthPills.length > 0}
-          open={open === 'measure'}
+          open={open.includes('measure')}
           onToggle={() => toggle('measure')}
           summary={[...healthPills, ...measured.map((f) => `${f.label} ${formatValue(f, d.value(f)!)}`)].join(' · ') || 'Blutdruck, Puls, Gewicht …'}
         >
@@ -402,16 +408,16 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           ))}
         </DayCard>
-      )}
+      ),
 
-      {wcFields.length > 0 && (
+      wcFields.length > 0 && (
         <DayCard
-          id="wc"
+          key="wc" id="wc"
           icon="toilet"
           title="Toilette"
           color="#B98D6A"
           filled={wcFields.some((f) => d.value(f) !== undefined)}
-          open={open === 'wc'}
+          open={open.includes('wc')}
           onToggle={() => toggle('wc')}
           summary={wcFields.filter((f) => d.value(f) !== undefined).map((f) => formatValue(f, d.value(f)!)).join(' · ') || 'Stuhl nach Bristol-Skala'}
         >
@@ -422,13 +428,13 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           ))}
         </DayCard>
-      )}
+      ),
 
-      <DayCard id="note" icon="note" title="Notiz" color="#6f9bd8" filled={!!note?.note?.trim()} open={open === 'note'} onToggle={() => toggle('note')} summary={note?.note?.trim() || 'Was war heute besonders?'}>
+      <DayCard key="note" id="note" icon="note" title="Notiz" color="#6f9bd8" filled={!!note?.note?.trim()} open={open.includes('note')} onToggle={() => toggle('note')} summary={note?.note?.trim() || 'Was war heute besonders?'}>
         <NoteBox value={note?.note ?? ''} onSave={(v) => dispatch({ type: 'day/update', date: day, patch: { note: v } })} />
-      </DayCard>
-    </div>
-  );
+      </DayCard>,
+  ];
+  return <DashboardCards cards={cards} primaryTrackerId={tracker.id} day={day} />;
 }
 
 function NoteBox({ value, onSave }: { value: string; onSave: (v: string) => void }) {

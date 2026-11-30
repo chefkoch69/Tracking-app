@@ -48,14 +48,14 @@ export const TABS: Tab[] = [
     ),
   },
   {
-    key: 'try',
-    href: '#/try',
-    label: 'Ausprobieren',
-    match: ['try'],
+    key: 'trends',
+    href: '#/trends',
+    label: 'Trends',
+    match: ['trends', 'impacts', 'try'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
-        <path d="M9.5 3.5h5M10.5 3.5v6L5.2 18.3A1.5 1.5 0 0 0 6.5 20.5h11a1.5 1.5 0 0 0 1.3-2.2L13.5 9.5v-6" />
-        <path d="M7.6 14.5h8.8" />
+        <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" />
+        <path d="M8 12.5h2l1.2-2 1.6 3.5 1.2-1.5h2" />
       </svg>
     ),
   },

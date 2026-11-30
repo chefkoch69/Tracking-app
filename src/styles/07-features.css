@@ -122,3 +122,81 @@
 .mood-btn.on span { filter: none; opacity: 1; }
 .mood-row.compact .mood-btn span { font-size: 1.35rem; }
 .dc-mood-empty { display: inline-block; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 2px dashed var(--outline); vertical-align: middle; }
+
+/* Einklappbare Karten auf „Heute“ */
+.dashboard-day-card {
+  display: block;
+  cursor: default;
+  padding: 0;
+}
+.dashboard-day-card .dc-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.65rem 0.9rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dashboard-day-card .dc-icon {
+  position: relative;
+  display: grid;
+  flex: 0 0 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--cat) 18%, var(--surface));
+}
+.dashboard-day-card .dc-plus {
+  position: absolute;
+  right: -0.15rem;
+  bottom: -0.15rem;
+  padding: 0 0.2rem;
+  border-radius: 50%;
+  background: var(--surface);
+  font-style: normal;
+  line-height: 1;
+}
+.dashboard-day-card .dc-title {
+  flex: 1;
+  min-width: 0;
+}
+.dashboard-day-card .dc-summary {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dashboard-day-card .dc-chev.open { transform: rotate(90deg); }
+.dashboard-day-card .dc-body { padding: 0 0.9rem 0.9rem; }
+.dashboard-day-card .dc-body[hidden] { display: none; }
+.dashboard-day-card .dc-count { margin-inline-start: 0.45rem; }
+.sym-line, .scale-row, .energy-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.sym-line { justify-content: space-between; }
+.scale-row button, .energy-row button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.scale-row button.on, .energy-row button.on {
+  border-color: var(--c, var(--primary));
+  background: color-mix(in srgb, var(--c, var(--primary)) 22%, var(--surface));
+  font-weight: 700;
+}

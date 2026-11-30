@@ -384,6 +384,10 @@ export function parseSpeech(input: string): SpeechResult {
     let lastList: string[] | null = null;
     for (const orig of raw) {
       const c = orig.toLocaleLowerCase('de-DE');
+      if (/^(?:ich\s+)?hatte\s+(?:heute\s+)?(?:viel\s+)?stress\s*$|^(?:heute\s+)?stress\s+gehabt\s*$/.test(c)) {
+        events.add('Stress');
+        continue;
+      }
       // --- Listen: Essen, Trinken, Medikamente
       const isFood = /gegessen|gefrühstückt|\besse\b|\baß\b|zum frühstück|zu mittag|zum mittagessen|zu abend|zum abendessen/.test(c);
       const isDrink = /getrunken|\btrinke\b|\btrank\b/.test(c);

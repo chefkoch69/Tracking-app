@@ -1,0 +1,29 @@
+name: Tests und Build
+
+on:
+  pull_request:
+  push:
+    branches: [codex/integration-app]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mein-befinden-web-testbuild
+          path: dist/
+          retention-days: 7

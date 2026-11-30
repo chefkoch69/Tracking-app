@@ -5,3 +5,5 @@ dist
 dist-artifact
 dist-worker
 .wrangler
+test-results/
+playwright-report/

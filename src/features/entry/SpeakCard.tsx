@@ -5,7 +5,7 @@ import { formatValue, isEmptyValue, scaleLevels } from '../../core/fields/fieldT
 import { fieldByLabel } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
 import { parseSpeech } from '../../core/diary/speech';
-import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
+import type { BodyObservation, Entry, FieldDef, FieldValue, HealthDay, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { CompactScale } from './EntryPage';
 import { useDictation } from '../../platform/useDictation';
@@ -28,6 +28,8 @@ const POINTS: { key: string; icon: string; title: string; say: string; fields: s
   { key: 'measure', icon: '❤️', title: 'Messwerte', say: '„Blutdruck 130 zu 85, Puls 70.“', fields: ['Blutdruck oben', 'Blutdruck unten', 'Puls', 'Körpertemperatur', 'Gewicht', 'Sauerstoff'] },
 ];
 
+const bodyKey = ({ region, feature }: BodyObservation) => `body:${region}:${feature}`;
+
 /** Nur Werte übernehmen, die das Feld auch kennt (z. B. vorhandene Auswahl-Optionen). */
 function fits(f: FieldDef, v: FieldValue): boolean {
   if (f.type === 'scale') return typeof v === 'number' && scaleLevels(f.config).some((l) => l.value === v);
@@ -48,7 +50,9 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
   const { data, dispatch } = useStore();
   const [text, setText] = useState('');
   const [fix, setFix] = useState<Record<string, FieldValue>>({});
-  const [saved, setSaved] = useState<Entry | null>(null);
+  const [excluded, setExcluded] = useState<string[]>([]);
+  const [saved, setSaved] = useState<{ entry: Entry; health?: { previous?: HealthDay; next: HealthDay } } | null>(null);
+  const exclude = (key: string) => setExcluded((items) => [...items, key]);
   const area = useRef<HTMLTextAreaElement>(null);
   const dict = useDictation((piece) => setText((t) => (t ? `${t.trimEnd()} ${piece.trim()}` : piece.trim())));
   const live = `${text} ${dict.partial}`.trim();
@@ -69,33 +73,55 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
       const v = label in fix ? fix[label] : parsed.values[label];
       if (v !== undefined && v !== null && fits(f, v)) values[label] = v;
     }
-  const wake = parsed.wake;
-  const body = parsed.body;
-  const count = Object.keys(values).length + (wake ? 1 : 0) + body.length;
+  const wake = excluded.includes('wake') ? undefined : parsed.wake;
+  const body = parsed.body.filter((observation) => !excluded.includes(bodyKey(observation)));
+  const eventField = fieldByLabel(tracker, 'Was ist passiert?');
+  const events = parsed.events.filter((event) => eventField?.config.options?.includes(event) && !excluded.includes(`event:${event}`));
+  const note = tracker.fields.find((f) => f.type === 'text' && f.config.multiline && !f.hidden);
+  const count = Object.keys(values).length + (wake ? 1 : 0) + body.length + events.length;
+  const canSave = !dict.listening && !dict.partial && (count > 0 || Boolean(note && text.trim()));
   const pointDone = (p: (typeof POINTS)[number]) => p.fields.some((l) => l in values) || (p.wake && !!wake);
-  const visiblePoints = POINTS.filter((p) => p.fields.some((l) => fieldOf[l]));
-  const next = visiblePoints.find((p) => !pointDone(p));
+  const visiblePoints = POINTS.filter((p) => (p.wake && wake) || p.fields.some((l) => fieldOf[l]));
+  const next = !live ? visiblePoints[0] : undefined;
 
   const save = () => {
-    if (!count && !text.trim()) return;
-    dict.stop();
+    if (!canSave) return;
     const out: Record<string, FieldValue> = {};
-    for (const [label, v] of Object.entries(values)) out[fieldOf[label].id] = v;
-    const ev = fieldByLabel(tracker, 'Was ist passiert?');
-    if (ev && parsed.events.length) {
-      const opts = ev.config.options ?? [];
-      const list = parsed.events.filter((e) => opts.includes(e));
-      if (list.length) out[ev.id] = list;
-    }
-    const note = tracker.fields.find((f) => f.type === 'text' && f.config.multiline && !f.hidden);
+    for (const [label, value] of Object.entries(values)) out[fieldOf[label].id] = value;
+    if (eventField && events.length) out[eventField.id] = events;
     if (note && text.trim()) out[note.id] = `🎙 ${text.trim()}`;
     const now = new Date();
     const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: now.toISOString(), values: out, ...(body.length ? { body } : {}) };
     dispatch({ type: 'entry/save', entry });
-    if (wake) dispatch({ type: 'health/upsert', days: [{ date: dayKey(now), wake, source: data.health?.[dayKey(now)]?.source === 'health' ? 'health' : 'manual' }] });
-    setSaved(entry);
+    const date = dayKey(now);
+    const previous = data.health?.[date];
+    const health = wake ? { previous, next: { ...previous, date, wake, source: previous?.source ?? 'manual' } satisfies HealthDay } : undefined;
+    if (health) dispatch({ type: 'health/upsert', days: [health.next] });
+    setSaved({ entry, health });
+  };
+
+  const undo = () => {
+    if (!saved) return;
+    dispatch({ type: 'entry/delete', id: saved.entry.id });
+    const change = saved.health;
+    if (change) {
+      const current = data.health?.[change.next.date];
+      if (current && current.wake === change.next.wake) {
+        if (!change.previous && Object.keys(current).every((key) => key === 'date' || key === 'source' || key === 'wake')) {
+          dispatch({ type: 'health/delete', date: current.date });
+        } else {
+          dispatch({ type: 'health/upsert', days: [{ ...current, wake: change.previous?.wake }] });
+        }
+      }
+    }
+    setSaved(null);
+  };
+
+  const startNew = () => {
     setText('');
     setFix({});
+    setExcluded([]);
+    setSaved(null);
   };
 
   if (saved)
@@ -103,11 +129,11 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
       <section className="saved-card" role="status">
         <div className="saved-head">
           <span className="saved-check" aria-hidden>✓</span>
-          <strong>Gespeichert · {formatClock(new Date(saved.timestamp))}</strong>
+          <strong>Gespeichert · {formatClock(new Date(saved.entry.timestamp))}</strong>
         </div>
         <div className="saved-actions">
-          <button className="btn ghost small" onClick={() => { dispatch({ type: 'entry/delete', id: saved.id }); setSaved(null); }}>Rückgängig</button>
-          <button className="btn ghost small" onClick={() => setSaved(null)}>Noch mehr erzählen</button>
+          <button className="btn ghost small" onClick={undo}>Rückgängig</button>
+          <button className="btn ghost small" onClick={startNew}>Neuen Eintrag erzählen</button>
           {onDone && <button className="btn primary small" onClick={onDone}>Fertig</button>}
         </div>
       </section>
@@ -147,7 +173,12 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
           rows={4}
           value={dict.partial ? `${text} ${dict.partial}`.trim() : text}
           placeholder="z. B. „Um halb acht aufgewacht, gut geschlafen. Leichtes Bauchweh, krampfartig. Kein Kopfweh. Tinnitus links, Pfeifen.“"
-          onChange={(e) => setText(e.target.value)}
+          readOnly={dict.listening}
+          onChange={(e) => {
+            setText(e.target.value);
+            setFix({});
+            setExcluded([]);
+          }}
           aria-label="Was du erzählst"
         />
         {dict.error && <p className="error small">{dict.error} Tipp: ins Feld tippen und das 🎤 der Tastatur nutzen.</p>}
@@ -156,18 +187,23 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
 
       <section className="card speak-points" aria-live="polite">
         <h2>Das habe ich verstanden</h2>
+        {!count && <p className="muted small">{live ? 'Keine strukturierten Angaben erkannt.' : 'Erkannte Angaben erscheinen hier.'}</p>}
+        {events.length > 0 && (
+          <div className="sp-values" aria-label="Erkannte Ereignisse">
+            {events.map((event) => (
+              <span key={event} className="sp-chip">{event}<button type="button" aria-label={`${event} entfernen`} onClick={() => exclude(`event:${event}`)}>✕</button></span>
+            ))}
+          </div>
+        )}
         <ul>
-          {visiblePoints.map((p) => {
-            const done = pointDone(p);
-            return (
-              <li key={p.key} className={`sp-point ${done ? 'done' : ''} ${next === p ? 'next' : ''}`}>
+          {visiblePoints.filter(pointDone).map((p) => (
+              <li key={p.key} className="sp-point done">
                 <div className="sp-head">
-                  <span className="sp-icon" aria-hidden><Doodle name={done ? 'check' : p.icon} size={20} /></span>
+                  <span className="sp-icon" aria-hidden><Doodle name="check" size={20} /></span>
                   <strong>{p.title}</strong>
                 </div>
-                {done && (
-                  <div className="sp-values">
-                    {p.wake && wake && <span className="sp-chip">aufgewacht {wake}</span>}
+                <div className="sp-values">
+                    {p.wake && wake && <span className="sp-chip">aufgewacht {wake}<button type="button" aria-label="Aufwachzeit entfernen" onClick={() => exclude('wake')}>✕</button></span>}
                     {p.fields
                       .filter((l) => l in values)
                       .map((l) => {
@@ -186,11 +222,9 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
                           </span>
                         );
                       })}
-                  </div>
-                )}
+                </div>
               </li>
-            );
-          })}
+          ))}
         </ul>
         {body.length > 0 && (
           <div className="sp-body">
@@ -207,11 +241,12 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
                   ))}
               </div>
               <ul className="sp-body-list">
-                {body.map((o, i) => (
-                  <li key={i}>
+                {body.map((o) => (
+                  <li key={bodyKey(o)}>
                     <b>{regionName(o.region)}</b>: {featureLabel(o.feature)}
                     {o.level !== undefined && ` · ${levelName(o.level)}`}
                     {o.context?.length ? ` · ${o.context.join(', ')}` : ''}
+                    <button type="button" className="btn ghost small" aria-label={`${regionName(o.region)}: ${featureLabel(o.feature)} entfernen`} onClick={() => exclude(bodyKey(o))}>✕</button>
                     {o.level === undefined && o.feature !== 'verletzung' && o.feature !== 'haut' && <small className="muted"> (Stärke nicht genannt)</small>}
                   </li>
                 ))}
@@ -219,12 +254,12 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
             </div>
           </div>
         )}
-        <p className="muted small">Was du sagst, wird zusätzlich als Notiz gespeichert. Stärken kannst du oben antippen und ändern.</p>
+        {note && live && <p className="muted small">Der Text bleibt als Notiz erhalten, auch wenn du einen Vorschlag entfernst.</p>}
       </section>
 
       <div className="actions sticky quick-save">
-        <span className="muted small quick-count">{count ? `${count} ${count === 1 ? 'Angabe' : 'Angaben'} erkannt` : 'Noch nichts erkannt'}</span>
-        <button type="button" className="btn primary" disabled={!count && !text.trim()} onClick={save}>
+        <span className="muted small quick-count">{dict.listening ? 'Zum Speichern Aufnahme stoppen' : count ? `${count} ${count === 1 ? 'Angabe' : 'Angaben'} erkannt` : 'Noch nichts erkannt'}</span>
+        <button type="button" className="btn primary" disabled={!canSave} onClick={save}>
           Speichern
         </button>
       </div>

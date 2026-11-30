@@ -13,6 +13,7 @@ import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SettingsPage, SETTINGS_TITLES } from '../features/settings/SettingsPage';
 import { HistoryPage } from '../features/history/HistoryPage';
 import { ImpactsPage } from '../features/history/ImpactsPage';
+import { TrendsPage } from '../features/history/TrendsPage';
 import { ExperimentsPage } from '../features/experiments/ExperimentsPage';
 import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
@@ -76,6 +77,9 @@ export function App() {
       case 'impacts':
         page = <ImpactsPage />;
         break;
+      case 'trends':
+        page = <TrendsPage />;
+        break;
       case 'data':
         page = <HistoryPage key={route.day ?? 'all'} day={route.day} />;
         break;
@@ -135,7 +139,7 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'doctor':
       return { title: 'Arzttermin & Bericht', backLabel: 'Zurück', fallback: '/settings' };
     case 'impacts':
-      return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/data' };
+      return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/trends' };
     case 'health':
       return { title: 'Apple Health', backLabel: 'Zurück', fallback: '/' };
     case 'settings':
