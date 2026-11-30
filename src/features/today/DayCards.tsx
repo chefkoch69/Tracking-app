@@ -22,6 +22,7 @@ import { DashboardCards } from './DashboardCards';
  */
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
+const uniqueLabels = (items: string[]) => [...new Map(items.map((item) => [norm(item), item])).values()];
 const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen']);
 const short = (v: number) => (v === 0.5 ? '½' : fmtLevel(v));
 
@@ -196,12 +197,12 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const listOf = (label: string) => {
     const f = byLabel(label);
     if (!f) return [];
-    return [...new Set(d.dayEntries.flatMap((e) => {
+    return uniqueLabels(d.dayEntries.flatMap((e) => {
       const v = e.values[f.id];
       if (typeof v === 'string') return v.split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
       if (Array.isArray(v)) return v;
       return [];
-    }))].filter((x) => !META_EVENTS.has(norm(x)));
+    })).filter((x) => !META_EVENTS.has(norm(x)));
   };
   const influence = [
     { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(norm(x))) },
@@ -212,7 +213,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const evField = byLabel('Was ist passiert?');
   const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(norm(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(norm(o)));
   const dailyEvents = (evField && Array.isArray(d.entry?.values[evField.id]) ? (d.entry!.values[evField.id] as string[]) : []) as string[];
-  const infCount = influence.reduce((n, g) => n + g.items.length, 0);
+  const influenceSummary = uniqueLabels(influence.flatMap((group) => group.items));
 
   // --- Schlaf
   const sleepFields = fieldsOf(['Schlafqualität', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
@@ -324,15 +325,15 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         icon="sprout"
         title="Einflüsse"
         color="#7c6fd6"
-        filled={infCount > 0 || dailyEvents.length > 0}
+        filled={influenceSummary.length > 0}
         open={open.includes('inf')}
         onToggle={() => toggle('inf')}
-        badge={infCount + dailyEvents.length ? <span className="dc-count">{infCount + dailyEvents.length}</span> : undefined}
-        summary={[...dailyEvents, ...influence.flatMap((g) => g.items)].slice(0, 5).join(' · ') || 'Essen, Medikamente, Stress, was geholfen hat'}
+        badge={influenceSummary.length ? <span className="dc-count">{influenceSummary.length}</span> : undefined}
+        summary={influenceSummary.slice(0, 5).join(' · ') || 'Essen, Medikamente, Stress, was geholfen hat'}
       >
         {evField && evOptions.length > 0 && (
           <div className="inf-group">
-            <h4><Doodle name="zap" size={18} /> Heute war</h4>
+            <h4><Doodle name="zap" size={18} /> Tagesereignis markieren</h4>
             <div className="chips">
               {evOptions.map((o) => {
                 const on = dailyEvents.includes(o);
@@ -345,7 +346,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           </div>
         )}
-        {influence.slice(1).map((g) => (
+        {influence.map((g) => (
           <div key={g.key} className="inf-group">
             <h4>
               <Doodle name={g.icon} size={18} /> {g.label}

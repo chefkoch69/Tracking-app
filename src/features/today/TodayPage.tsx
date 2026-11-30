@@ -29,10 +29,9 @@ import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
 
 
-export function TodayPage() {
+export function TodayPage({ selectedDay, onSelectDay }: { selectedDay: string | null; onSelectDay: (day: string | null) => void }) {
   const { data, dispatch } = useStore();
   const now = useNow();
-  const [day, setDay] = useState(() => diaryDay(new Date()));
   const [logOpen, setLogOpen] = useState(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
@@ -47,13 +46,12 @@ export function TodayPage() {
     [...active].sort((a, b) => b.fields.filter((f) => f.type === 'scale').length - a.fields.filter((f) => f.type === 'scale').length).find((t) => t.fields.filter((f) => f.type === 'scale').length >= 2);
 
   const today = diaryDay(now);
+  const day = selectedDay && selectedDay < today ? selectedDay : today;
   const isToday = day === today;
-  const shift = (n: number) => {
-    setDay((selected) => {
-      const next = dayKey(addDays(parseDayKey(selected), n));
-      return next <= today ? next : selected;
-    });
+  const pickDay = (next: string) => {
+    if (next <= today) onSelectDay(next === today ? null : next);
   };
+  const shift = (offset: number) => pickDay(dayKey(addDays(parseDayKey(day), offset)));
 
   return (
     <div className="page today">
@@ -84,9 +82,9 @@ export function TodayPage() {
         </div>
         {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
         {!isToday && (
-          <button type="button" className="btn small dn-today" onClick={() => setDay(today)}>Zurück zu heute</button>
+          <button type="button" className="btn small dn-today" onClick={() => onSelectDay(null)}>Zurück zu heute</button>
         )}
-        <BandLine now={now} day={day} onPick={setDay} />
+        <BandLine now={now} day={day} onPick={pickDay} />
       </header>
 
       <SetupCard />
@@ -153,15 +151,22 @@ export function TodayPage() {
 
       {mainTracker?.quick && (
         <div className="fab-row">
-          <button type="button" className="fab fab-alt" aria-label="Erzählen" onClick={() => navigate('/now/talk')}>
-            <Doodle name="mic" size={24} />
-          </button>
-          <button type="button" className="fab" aria-label="Eintrag mit Uhrzeit" onClick={() => setLogOpen(true)}>
+          {isToday && (
+            <button type="button" className="fab fab-alt" aria-label="Erzählen" onClick={() => navigate('/now/talk')}>
+              <Doodle name="mic" size={24} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="fab"
+            aria-label={isToday ? 'Eintrag mit Uhrzeit' : 'Für diesen Tag nachtragen'}
+            onClick={() => isToday ? setLogOpen(true) : navigate(`/t/${mainTracker.id}/entry?d=${day}`)}
+          >
             ＋
           </button>
         </div>
       )}
-      {logOpen && mainTracker?.quick && (
+      {logOpen && isToday && mainTracker?.quick && (
         <Sheet title="Eintragen mit Uhrzeit" icon="calendar" onClose={() => setLogOpen(false)}>
           <TodayLog tracker={mainTracker} now={now} />
         </Sheet>

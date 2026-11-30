@@ -82,3 +82,43 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   await expect(figure).toHaveAttribute('aria-label', 'rechte Körperseite');
   await expect(rightKnee).toHaveClass(/\bhas\b/);
 });
+
+test.describe('Tagebuchdatum', () => {
+  test.use({ timezoneId: 'Europe/Vienna' });
+
+  test('Heute wechselt ab 04:00 und eine bewusste Auswahl bleibt stehen', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-11-30T03:58:00+01:00') });
+    await startDiary(page);
+    const heading = page.locator('.today h1');
+    await expect(heading).toHaveText(/Heute, 29\. November/);
+    await page.clock.fastForward(150_000);
+    await expect(heading).toHaveText(/Heute, 30\. November/);
+
+    await page.getByRole('button', { name: 'Tag davor' }).click();
+    await expect(heading).toHaveText(/29\. November/);
+    await page.clock.setSystemTime(new Date('2026-12-01T04:01:00+01:00'));
+    await page.clock.fastForward(31_000);
+    await expect(heading).toHaveText(/29\. November/);
+    await page.getByRole('button', { name: 'Zurück zu heute' }).click();
+    await expect(heading).toHaveText(/Heute, 1\. Dezember/);
+    await expect(page.getByRole('button', { name: 'Tag danach' })).toBeDisabled();
+  });
+
+  test('Nachtragen erhält das ausgewählte Datum und doppelte Einflüsse bleiben einmal sichtbar', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-30T12:00:00+01:00'));
+    await startDiary(page);
+    await page.getByRole('button', { name: 'Tag davor' }).click();
+    await page.getByRole('button', { name: 'Für diesen Tag nachtragen', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Nachtrag für 29. November 2026' })).toBeVisible();
+    await expect(page.locator('#when')).toHaveValue(/^2026-11-29T/);
+    await page.getByRole('checkbox', { name: 'Stress erlebt' }).check();
+    await page.getByRole('button', { name: 'Speichern & neu', exact: true }).click();
+    await expect(page.locator('#when')).toHaveValue(/^2026-11-29T/);
+    await page.getByRole('checkbox', { name: 'Stress erlebt' }).check();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(page.locator('.today h1')).toHaveText(/29\. November/);
+    const influences = page.locator('#dc-inf');
+    await expect(influences.locator('.dc-summary')).toHaveText('Stress');
+    await expect(influences.locator('.dc-count')).toHaveText('1');
+  });
+});
