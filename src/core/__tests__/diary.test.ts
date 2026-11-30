@@ -128,3 +128,40 @@ describe('Zepp-Export', () => {
 });
 function dayKeyOf(iso: string) { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function clock(iso: string) { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+
+import { parseShortcutDate } from '../diary/healthSamples';
+describe('Kurzbefehl: Rohdaten mehrerer Tage', () => {
+  it('liest Datumsformate', () => {
+    const iso = parseShortcutDate('2026-11-30T10:24:00+01:00')!;
+    expect(iso.toISOString()).toBe('2026-11-30T09:24:00.000Z');
+    const en = parseShortcutDate('Nov 30, 2026 at 10:24 AM')!;
+    expect([en.getDate(), en.getHours(), en.getMinutes()]).toEqual([30, 10, 24]);
+    const de = parseShortcutDate('30.11.2026, 22:05')!;
+    expect([de.getMonth(), de.getHours()]).toEqual([10, 22]);
+  });
+  it('macht aus Schlafphasen Nächte und füllt mehrere Tage nach', () => {
+    const lines = [
+      // Nacht 27./28.: Phasen vom Armband
+      'S|Nov 27, 2026 at 11:40 PM|Nov 28, 2026 at 3:00 AM|Core|Zepp Life',
+      'S|Nov 28, 2026 at 3:00 AM|Nov 28, 2026 at 4:30 AM|Deep|Zepp Life',
+      'S|Nov 28, 2026 at 4:30 AM|Nov 28, 2026 at 4:35 AM|Awake|Zepp Life',
+      'S|Nov 28, 2026 at 4:35 AM|Nov 28, 2026 at 7:50 AM|REM|Zepp Life',
+      'S|Nov 28, 2026 at 1:00 PM|Nov 28, 2026 at 1:40 PM|Core|Zepp Life', // Nickerchen
+      // Nacht 29./30.
+      'S|Nov 29, 2026 at 11:23 PM|Nov 30, 2026 at 10:24 AM|Asleep|Zepp Life',
+      'S|Nov 29, 2026 at 11:00 PM|Nov 30, 2026 at 10:40 AM|In Bed|iPhone',
+      // Schritte: Armband und iPhone → nicht doppelt
+      'T|Nov 28, 2026 at 9:00 AM|Nov 28, 2026 at 10:00 AM|3.000|Zepp Life',
+      'T|Nov 28, 2026 at 12:00 PM|Nov 28, 2026 at 1:00 PM|2,500|Zepp Life',
+      'T|Nov 28, 2026 at 9:00 AM|Nov 28, 2026 at 10:00 AM|2800|iPhone',
+    ].join('\n');
+    const days = parseHealthText(lines);
+    const d28 = days.find((d) => d.date === '2026-11-28')!;
+    expect(d28.wake).toBe('07:50');
+    expect(d28.sleepStart).toBe('23:40');
+    expect(d28.sleepHours).toBeCloseTo(8.08, 1);
+    expect(d28.steps).toBe(5500);
+    const d30 = days.find((d) => d.date === '2026-11-30')!;
+    expect([d30.wake, d30.sleepHours]).toEqual(['10:24', 11.02]);
+  });
+});

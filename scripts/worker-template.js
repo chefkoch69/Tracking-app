@@ -479,7 +479,7 @@ export default {
       const expected = env.DATA ? await env.DATA.get('auth:healthkey') : null;
       if (!key || !expected || !same(await sha(key), expected)) return json({ error: 'Schlüssel fehlt oder stimmt nicht.' }, 401);
       const text = await request.text();
-      if (!text.trim() || text.length > 20000) return json({ error: 'Leer oder zu groß.' }, 400);
+      if (!text.trim() || text.length > 2_000_000) return json({ error: 'Leer oder zu groß.' }, 400);
       await env.DATA.put(`healthin:${Date.now()}`, text, { expirationTtl: 60 * 60 * 24 * 30 });
       return new Response('Gespeichert ✓ – „Mein Befinden“ übernimmt die Werte beim nächsten Öffnen.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }

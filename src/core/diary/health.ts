@@ -1,3 +1,4 @@
+import { looksLikeSamples, parseHealthSamples } from './healthSamples';
 import { addDays, atMinutes, dayKey, parseDayKey, parseTime } from '../model/dates';
 import { makeField } from '../fields/templates';
 import type { AppData, Entry, FieldDef, HealthDay, Tracker } from '../model/types';
@@ -113,6 +114,8 @@ function fromObject(o: Record<string, unknown>, today: string): HealthDay | null
  * einfache Zeilen wie "Aufgestanden: 06:42" / "Schritte 4.512".
  */
 export function parseHealthText(text: string, today = dayKey(new Date())): HealthDay[] {
+  // Rohdaten mehrerer Tage vom Kurzbefehl (S|…, T|…, H|…)
+  if (looksLikeSamples(text)) return parseHealthSamples(text);
   const t = text.trim().replace(/^BYOT[-_ ]?HEALTH\s*/i, '');
   const jsonStart = t.search(/[[{]/);
   if (jsonStart !== -1) {

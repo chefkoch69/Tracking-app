@@ -147,53 +147,52 @@ export function HealthSettings() {
 
       {IS_WORKER && (
         <section className="shortcut-guide">
-          <h3>Optional: Schlaf und Schritte per Kurzbefehl (ca. 5 Minuten)</h3>
-          <p className="muted small">Erst oben den Verbindungs-Schlüssel erstellen. Dann in der App <b>Kurzbefehle</b>:</p>
+          <h3>Schlaf & Schritte automatisch – auch rückwirkend</h3>
+          <p className="muted small">
+            Ein Kurzbefehl schickt jedes Mal die <b>letzten 7 Tage</b> aus Apple Health. Warst du ein paar Tage nicht am Handy,
+            kommen die fehlenden Tage beim nächsten Mal von selbst nach. Englische Bezeichnungen in Klammern.
+          </p>
           <ol className="sg-steps">
+            <li>Oben die <b>Wecker-Adresse</b> erstellen – darunter erscheint auch die <b>Health-Adresse</b> zum Kopieren.</li>
             <li>
-              <b>+</b> tippen → Name <b>„Befinden Health“</b>.
+              App <b>Kurzbefehle</b> <i>(Shortcuts)</i> → <b>+</b> → Name „Befinden Sync“.
             </li>
             <li>
-              Aktion <b>„Health-Samples suchen“</b> hinzufügen: Typ <b>Schlafanalyse</b>, „Startdatum ist in den letzten <b>1 Tagen</b>“,
-              sortieren nach <b>Enddatum</b>, <b>Neueste zuerst</b>, Limit <b>1</b>.
+              Aktion <b>Health-Samples suchen</b> <i>(Find Health Samples)</i>: Typ <b>Schlafanalyse</b> <i>(Sleep Analysis)</i>, Startdatum
+              „in den letzten <b>7 Tagen</b>“ <i>(is in the last 7 days)</i>, Limit aus.
             </li>
             <li>
-              Aktion <b>„Health-Samples suchen“</b> noch einmal: Typ <b>Schritte</b>, Startdatum <b>heute</b> → darunter Aktion{' '}
-              <b>„Statistik berechnen“</b> → <b>Summe</b>.
+              Aktion <b>Wiederholen mit jedem</b> <i>(Repeat with Each)</i>, darin Aktion <b>Text</b>:
+              <code className="code-block">S|Startdatum|Enddatum|Wert|Quelle</code>
+              Die Wörter sind Variablen: auf <b>Wiederholungsobjekt</b> <i>(Repeat Item)</i> tippen und jeweils <i>Start Date</i>, <i>End Date</i>,
+              <i> Value</i>, <i>Source</i> wählen; die senkrechten Striche <code>|</code> dazwischen tippen.
             </li>
             <li>
-              Aktion <b>„Inhalte von URL abrufen“</b>:
+              Nach dem Wiederholen: <b>Text kombinieren</b> <i>(Combine Text)</i> mit <b>Neue Zeilen</b> <i>(New Lines)</i>.
+            </li>
+            <li>
+              Dasselbe noch einmal für <b>Schritte</b> <i>(Steps)</i>, Text: <code>T|Startdatum|Enddatum|Wert|Quelle</code>, wieder
+              kombinieren.
+            </li>
+            <li>
+              Aktion <b>Inhalte von URL abrufen</b> <i>(Get Contents of URL)</i>: die <b>Health-Adresse</b> einsetzen → Methode <b>POST</b>
+              → Anfragetext <b>Datei</b> <i>(File)</i> → beide kombinierten Texte.
+            </li>
+            <li>
+              Einmal <b>▶︎</b> tippen → „Gespeichert ✓“. Beim ersten Mal Health-Zugriff <b>erlauben</b>.
+            </li>
+            <li>
+              <b>Automatisch starten</b> (Automation → +), jeweils <b>Sofort ausführen</b> <i>(Run Immediately)</i> → „Befinden Sync“:
               <ul>
-                <li>
-                  URL: die <b>Adresse</b> von oben (Kopieren-Knopf)
-                </li>
-                <li>
-                  „Mehr anzeigen“ → Methode <b>POST</b>
-                </li>
-                <li>
-                  Header: Schlüssel <code>Authorization</code>, Wert: <code>Bearer …</code> (Knopf „„Bearer …“ kopieren“ oben)
-                </li>
-                <li>
-                  Anfragetext: <b>JSON</b> → zwei Felder hinzufügen:
-                  <br />
-                  <code>wake</code> = Variable <b>Health-Samples</b> → antippen → <b>Enddatum</b>
-                  <br />
-                  <code>steps</code> = Variable <b>Statistik</b>
-                </li>
+                <li><b>Wecker → Wird gestoppt</b> <i>(Alarm → Is Stopped)</i></li>
+                <li><b>App → Zepp → Wird geschlossen</b> <i>(App → Is Closed)</i> – nach dem Öffnen von Zepp ist das Armband frisch synchronisiert</li>
+                <li>optional <b>Tageszeit 12:00</b> <i>(Time of Day)</i></li>
               </ul>
-            </li>
-            <li>
-              Einmal auf <b>▶︎</b> tippen. Erscheint <b>„Gespeichert ✓“</b>, klappt es. Beim ersten Mal fragt das iPhone, ob der
-              Kurzbefehl Health lesen darf → <b>Erlauben</b>.
-            </li>
-            <li>
-              <b>Automatisch jeden Morgen:</b> unten <b>Automation</b> → <b>+</b> → <b>Wecker</b> → „Wenn <b>gestoppt</b>“ → <b>Sofort
-              ausführen</b> → „Befinden Health“ wählen.
             </li>
           </ol>
           <p className="muted small">
-            Optional zusätzlich <code>schlaf</code> (Schlafdauer in Minuten, Summe der Schlafanalyse „Schlafend“) – wenn du es
-            weglässt, kommt nur die Aufwachzeit und die Schritte. Die Namen der Aktionen können je nach iOS-Version leicht abweichen.
+            Wichtig nach Tagen ohne Handy: einmal die <b>Zepp-App öffnen</b>, damit das Armband seine Daten an Apple Health gibt. Beim
+            Schließen schickt der Kurzbefehl dann alles nach. Apple gibt Health-Daten nur bei <b>entsperrtem</b> iPhone heraus.
           </p>
         </section>
       )}
@@ -372,6 +371,9 @@ function AutoHealth() {
                 Deine Wecker-Adresse (nur jetzt sichtbar):
                 <code className="ah-url">{wakeUrl}</code>
                 <button className="btn primary small" onClick={() => copy(wakeUrl)}>Adresse kopieren</button>
+                <span className="muted small" style={{ display: 'block', marginTop: '0.6rem' }}>Health-Adresse für den Sync-Kurzbefehl (unten):</span>
+                <code className="ah-url">{`${window.location.origin}/api/health?key=${key}`}</code>
+                <button className="btn small" onClick={() => copy(`${window.location.origin}/api/health?key=${key}`)}>Health-Adresse kopieren</button>
               </>
             ) : (
               <button className="btn primary" disabled={busy} onClick={create}>Meine Wecker-Adresse erstellen</button>
