@@ -76,6 +76,9 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   'Art der Erschöpfung': { ask: 'Wie zeigt sich die Erschöpfung?' },
   'Wo kalt?': { ask: 'Wo ist dir kalt?' },
   'Kälte – welche Seite?': { ask: 'Welche Seite ist kälter?' },
+  'Kälte – seit wann?': { ask: 'Seit wann ist dir kalt?' },
+  'Was machst du gerade?': { ask: 'Was machst du gerade?' },
+  'Was hast du an?': { ask: 'Was hast du an?' },
   Raumtemperatur: { ask: 'Wie warm ist es im Raum?' },
   Notiz: { ask: 'Sonst noch etwas?', hint: 'Alles, was dir wichtig ist' },
 };

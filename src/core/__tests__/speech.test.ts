@@ -97,3 +97,14 @@ describe('Kopf – von oben und hinten oben', () => {
     expect(parseSpeech('Kopfweh oben am Kopf').values['Kopf – wo?']).toEqual(['scheitel']);
   });
 });
+
+describe('Kälte mit Situation', () => {
+  it('versteht Zehen, seit wann, Zug und Kleidung', () => {
+    const r = parseSpeech('Ich sitze im Zug und habe seit einer Stunde kalte Zehen trotz Schuhe, Socken, Skiunterwäsche und Haube.');
+    expect(r.values['Kälteempfinden']).toBe(2);
+    expect(r.values['Wo kalt?']).toEqual(['Zehen']);
+    expect(r.values['Kälte – seit wann?']).toBe('ca. 1 Std');
+    expect(r.values['Was machst du gerade?']).toEqual(['sitze (Zug, Büro, Sofa)']);
+    expect(r.values['Was hast du an?']).toEqual(expect.arrayContaining(['Schuhe', 'Socken', 'lange Unterwäsche', 'Haube / Mütze']));
+  });
+});

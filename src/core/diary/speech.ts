@@ -251,8 +251,44 @@ const DETAILS: Record<string, Detail[]> = {
       multi: true,
       options: [
         [/händ|hand/, 'Hände'],
+        [/finger/, 'Finger'],
+        [/zehe/, 'Zehen'],
         [/füß|fuß|füße/, 'Füße'],
         [/ganze[nr]? körper|überall/, 'ganzer Körper'],
+      ],
+    },
+    {
+      label: 'Kälte – seit wann?',
+      options: [
+        [/mehrere stunden|seit stunden|den ganzen tag|seit dem morgen/, 'mehrere Stunden'],
+        [/(?:einer|1) stunde|stunde schon/, 'ca. 1 Std'],
+        [/halbe stunde|viertelstunde|20 min|30 min/, '15–30 Min'],
+        [/gerade|eben|jetzt erst/, 'gerade eben'],
+      ],
+    },
+    {
+      label: 'Was machst du gerade?',
+      multi: true,
+      options: [
+        [/zug|bus|bahn|büro|sofa|sitze|sitzen|im auto/, 'sitze (Zug, Büro, Sofa)'],
+        [/liege|im bett/, 'liege'],
+        [/stehe|warte/, 'stehe / warte'],
+        [/gehe|spazier|unterwegs zu fuß/, 'gehe / bewege mich'],
+        [/sport|training/, 'Sport'],
+        [/draußen/, 'draußen'],
+      ],
+    },
+    {
+      label: 'Was hast du an?',
+      multi: true,
+      options: [
+        [/socke/, 'Socken'],
+        [/schuh/, 'Schuhe'],
+        [/unterwäsche|skiunterwäsche|schiunterwäsche|thermo/, 'lange Unterwäsche'],
+        [/haube|mütze/, 'Haube / Mütze'],
+        [/handschuh/, 'Handschuhe'],
+        [/jacke/, 'Jacke'],
+        [/pulli|pullover/, 'Pullover'],
       ],
     },
     {
@@ -437,11 +473,13 @@ export function parseSpeech(input: string): SpeechResult {
       }
       // Details zur zuletzt genannten Beschwerde – auch im nächsten Satzteil („es ist krampfartig“).
       const targets = found ? Object.keys(DETAILS).filter((k) => values[k] !== undefined && SYMPTOMS.find((x) => x.label === k)!.re.test(c)) : lastSymptom ? [lastSymptom] : [];
+      // Auch was im selben Satz davor stand („Ich sitze im Zug und habe kalte Zehen“)
+      const ctx = found && pending.length ? `${pending.join(' ').toLocaleLowerCase('de-DE')} ${c}` : c;
       for (const k of targets) {
         if ((values[k] as number) === 0) continue;
         for (const d of DETAILS[k] ?? []) {
           for (const [re, opt] of d.options) {
-            if (!re.test(c)) continue;
+            if (!re.test(ctx)) continue;
             if (d.multi) multi(d.label, opt);
             else values[d.label] = opt;
             if (!d.multi) break;

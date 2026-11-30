@@ -7,7 +7,7 @@ import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
-import { conditionMet } from '../../core/fields/fieldTypes';
+import { conditionMet, formatValue, isEmptyValue } from '../../core/fields/fieldTypes';
 import type { SavedNote } from './MomentCard';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
@@ -45,6 +45,8 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
   const tiles = symptomFields(tracker).main.filter((f) => TILE[f.label]);
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [details, setDetails] = useState<Record<string, FieldValue>>({});
+  /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
+  const [openId, setOpenId] = useState<string | null>(null);
   const chosen = tiles.filter((f) => levels[f.id] !== undefined);
 
   const save = (raw: Record<string, FieldValue>) => {
@@ -62,7 +64,8 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
     save(vals);
   };
   const allGood = () => save(Object.fromEntries(tiles.map((f) => [f.id, 0])));
-  const tap = (f: FieldDef) =>
+  const tap = (f: FieldDef) => {
+    const was = levels[f.id];
     setLevels((s) => {
       const n = next(s[f.id]);
       const copy = { ...s };
@@ -70,6 +73,9 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
       else copy[f.id] = n;
       return copy;
     });
+    // Neu gewählte Beschwerde: ihre Details öffnen, die anderen klappen zu
+    if (was === undefined) setOpenId(f.id);
+  };
 
   return (
     <div className="qc" data-dirty={chosen.length > 0 ? 'true' : undefined}>
@@ -127,15 +133,31 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
       {chosen.map((f) => {
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
         if (!ds.length) return null;
+        const open = openId === f.id;
+        const summary = ds
+          .filter((d) => !isEmptyValue(details[d.id]) && details[d.id] !== false)
+          .map((d) => formatValue(d, details[d.id]))
+          .join(' · ');
         return (
-          <div key={f.id} className="qc-details" style={{ '--cat': TILE[f.label].color } as React.CSSProperties}>
-            <span className="qc-details-title">{TILE[f.label].name} – genauer</span>
-            {ds.map((d) => (
-              <div key={d.id} className="field quick-field">
-                <label htmlFor={`qc-${d.id}`}>{questionFor(d.label, d.description).ask}</label>
-                <FieldInput id={`qc-${d.id}`} field={d} value={details[d.id] ?? null} onChange={(val) => setDetails((s) => ({ ...s, [d.id]: val }))} />
-              </div>
-            ))}
+          <div key={f.id} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': TILE[f.label].color } as React.CSSProperties}>
+            <button type="button" className="qc-details-head" aria-expanded={open} onClick={() => setOpenId(open ? null : f.id)}>
+              <span className="qc-details-title">{TILE[f.label].name} – genauer</span>
+              {!open && <small className="qc-details-sum">{summary || 'antippen zum Ausfüllen'}</small>}
+              <span className={`mc-chev ${open ? 'open' : ''}`} aria-hidden>›</span>
+            </button>
+            {open && (
+              <>
+                {ds.map((d) => (
+                  <div key={d.id} className="field quick-field">
+                    <label htmlFor={`qc-${d.id}`}>{questionFor(d.label, d.description).ask}</label>
+                    <FieldInput id={`qc-${d.id}`} field={d} value={details[d.id] ?? null} onChange={(val) => setDetails((s) => ({ ...s, [d.id]: val }))} />
+                  </div>
+                ))}
+                <button type="button" className="btn small qc-details-done" onClick={() => setOpenId(null)}>
+                  Fertig ✓
+                </button>
+              </>
+            )}
           </div>
         );
       })}
