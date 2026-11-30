@@ -362,3 +362,75 @@ input[type="range"].bfl-range { border: 0 !important; padding: 0 !important; bac
 @media (min-width: 650px) {
   .today .today-voice { grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.6fr); align-items: center; }
 }
+
+/* Kompakter Tageswechsel */
+.today .today-head {
+  gap: 0.15rem;
+  padding: 0.45rem 0.75rem 0.6rem;
+  touch-action: pan-y;
+}
+.today .week-strip { margin-top: 0.1rem; }
+.today .ws-day { min-height: 44px; gap: 0.1rem; }
+.today .ws-day small { opacity: 1; }
+.today .ws-ring { height: 27px; width: min(100%, 38px); border-radius: 9px; }
+.today .band-line { margin-top: 0.15rem; }
+
+/* Bearbeitungsformular */
+.entry-form .entry-stress,
+.entry-form .entry-group {
+  margin-block: 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.entry-form .entry-stress {
+  padding: 0.65rem 0.85rem;
+  background: var(--surface-2);
+}
+.entry-form .entry-stress h2, .entry-form .entry-group h2 { margin: 0; font: 800 1rem var(--font); }
+.entry-form .entry-stress label { display: flex; gap: 0.65rem; align-items: center; min-height: 44px; }
+.entry-form .entry-stress input { width: 1.15rem; height: 1.15rem; accent-color: var(--primary); }
+.entry-group h2 button {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.85rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.entry-group h2 button small { color: var(--muted); }
+.entry-group h2 button span:last-child { grid-column: 3; }
+.entry-group-fields { padding: 0.25rem 0.85rem; }
+
+/* Körperkarte */
+.body-page .body-controls { flex-wrap: wrap; }
+.body-page .body-controls .seg { flex: 1 0 min(100%, 16rem); }
+.body-page .body-controls .seg button { flex: 1; min-height: 44px; }
+.body-page .body-controls select, .body-filter select { min-height: 44px; max-width: 100%; }
+.body-stage {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.75rem 0.8rem;
+  border-radius: var(--radius-sm);
+  background: radial-gradient(ellipse at 50% 40%, var(--surface), var(--surface-2));
+}
+.body-stage .body-figure { width: auto; height: clamp(250px, 43vh, 410px); max-width: 100%; }
+.body-stage .bf-sil {
+  fill: color-mix(in srgb, var(--primary) 24%, var(--surface));
+  stroke: var(--outline);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.body-stage .bf-region:not(.has):not(.on):not(.joint) { stroke: transparent; }
+.body-stage .bf-region:focus-visible { stroke: var(--text) !important; stroke-width: 2; }
+.body-selection { margin: 0; font-weight: 800; }
+.body-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }

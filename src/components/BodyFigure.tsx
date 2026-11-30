@@ -170,7 +170,19 @@ export function BodyFigure({
           className: `bf-region ${on ? 'on' : ''} ${f ? 'has' : ''} ${joint ? 'joint' : ''} ${onPick ? 'clickable' : ''}`,
           fill: f ? f.color : on ? 'var(--accent)' : joint ? 'var(--surface)' : 'transparent',
           fillOpacity: f ? f.opacity : on ? 0.35 : 1,
-          onClick: onPick ? () => onPick(s.id) : undefined,
+          ...(onPick && {
+            role: 'button',
+            tabIndex: 0,
+            'aria-label': regionName(s.id),
+            'aria-pressed': on,
+            onClick: () => onPick(s.id),
+            onKeyDown: (event: React.KeyboardEvent<SVGElement>) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onPick(s.id);
+              }
+            },
+          }),
         };
         return (
           <g key={s.id}>

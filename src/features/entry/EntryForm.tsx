@@ -5,7 +5,7 @@ import { FIELD_TYPES, conditionMet, isEmptyValue, validateValues } from '../../c
 import { questionFor } from '../../core/diary/moments';
 import { askConfirm } from '../../components/confirm';
 import { uid } from '../../core/model/id';
-import type { Entry, FieldValue, Tracker } from '../../core/model/types';
+import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { FieldInput } from '../../components/fieldInputs';
 import { goBack } from '../../app/router';
@@ -34,17 +34,37 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
   // Ausgeblendete Felder erscheinen nicht im Formular; ihre alten Werte bleiben erhalten.
   // Details nur, wenn ihre Beschwerde angegeben ist (wie beim Eintragen).
   const visible = tracker.fields.filter((f) => !f.hidden && conditionMet(f, tracker.fields, values));
+  const eventField = visible.find((f) => f.type === 'multiselect' && f.label === 'Was ist passiert?' && f.config.options?.includes('Stress'));
+  const eventValue = eventField ? values[eventField.id] : undefined;
+  const events = Array.isArray(eventValue) ? eventValue : [];
+  const hasStress = events.includes('Stress');
+  const groups = new Map<string, FieldDef[]>();
+  for (const field of visible) {
+    const name = field.group || 'Weitere Angaben';
+    const group = groups.get(name);
+    if (group) group.push(field);
+    else groups.set(name, [field]);
+  }
+  const hasValue = (field: FieldDef) => !isEmptyValue(field === eventField ? events.filter((event) => event !== 'Stress') : values[field.id]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const errors = validateValues(visible, values);
   const hasErrors = Object.keys(errors).length > 0;
 
   const submit = (again: boolean) => {
     setTried(true);
-    if (hasErrors) return;
+    if (hasErrors) {
+      setExpanded((previous) => ({
+        ...previous,
+        ...Object.fromEntries([...groups].filter(([, fields]) => fields.some((f) => errors[f.id])).map(([name]) => [name, true])),
+      }));
+      return;
+    }
     const ts = new Date(when);
     const saved: Entry = {
+      ...entry,
       id: entry?.id ?? uid(),
       trackerId: tracker.id,
-      timestamp: (Number.isNaN(ts.getTime()) ? new Date() : ts).toISOString(),
+      timestamp: entry && when === toLocalInput(new Date(entry.timestamp)) ? entry.timestamp : (Number.isNaN(ts.getTime()) ? new Date() : ts).toISOString(),
       // Werte entfernter Felder bleiben beim Bearbeiten erhalten.
       // Leere Angaben nicht mitspeichern (sonst stehen lauter leere Felder im Eintrag).
       values: Object.fromEntries(Object.entries({ ...(entry?.values ?? {}), ...values }).filter(([, v]) => !isEmptyValue(v as FieldValue))),
@@ -54,6 +74,7 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
       setValues(Object.fromEntries(tracker.fields.map((f) => [f.id, FIELD_TYPES[f.type].emptyValue(f)])));
       setWhen(toLocalInput(new Date()));
       setTried(false);
+      setExpanded({});
       window.scrollTo(0, 0);
     } else {
       goBack('/');
@@ -78,23 +99,59 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
           <label htmlFor="when">Wann?</label>
           <input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
         </div>
-        <EntryDayContext.Provider value={when.slice(0, 10)}>
-        {visible.map((f, i) => (
-          <div key={f.id} className="field-wrap">
-          {(i === 0 ? !!f.group : (f.group ?? '') !== (visible[i - 1].group ?? '')) && <h3 className="form-group-title">{f.group || 'Weitere'}</h3>}
-          <div className={`field ${tried && errors[f.id] ? 'invalid' : ''}`}>
-            <label htmlFor={`f-${f.id}`}>
-              {questionFor(f.label, f.description).ask}
-              {f.required && <b className="req">*</b>}
+        {eventField && (
+          <section className="entry-stress" aria-labelledby="entry-stress-title">
+            <h2 id="entry-stress-title">Stress</h2>
+            <label>
+              <input
+                type="checkbox"
+                checked={hasStress}
+                onChange={(e) => setValues({ ...values, [eventField.id]: e.target.checked ? [...events, 'Stress'] : events.filter((event) => event !== 'Stress') })}
+              />
+              Stress erlebt
             </label>
-            {questionFor(f.label, f.description).hint && !visible.slice(0, i).some((p) => p.description === f.description && !questionFor(p.label).hint) && (
-              <small className="muted">{questionFor(f.label, f.description).hint}</small>
-            )}
-            <FieldInput id={`f-${f.id}`} field={f} value={values[f.id] ?? null} onChange={(v) => setValues((s) => ({ ...s, [f.id]: v }))} />
-            {tried && errors[f.id] && <small className="error">{errors[f.id]}</small>}
-          </div>
-          </div>
-        ))}
+          </section>
+        )}
+        <EntryDayContext.Provider value={when.slice(0, 10)}>
+          {[...groups].map(([name, fields], index) => {
+            const count = fields.filter(hasValue).length;
+            const open = expanded[name] ?? (entry ? count > 0 : index === 0);
+            const panelId = `entry-group-${index}`;
+            return (
+              <section key={name} className="entry-group">
+                <h2>
+                  <button type="button" aria-expanded={open} aria-controls={panelId} onClick={() => setExpanded((previous) => ({ ...previous, [name]: !open }))}>
+                    <span>{name}</span>
+                    {count > 0 && <small>{count} ausgefüllt</small>}
+                    <span aria-hidden="true">{open ? '−' : '+'}</span>
+                  </button>
+                </h2>
+                <div id={panelId} hidden={!open} className="entry-group-fields">
+                  {open && fields.map((f) => {
+                    const stressEvents = f === eventField;
+                    const inputField = stressEvents ? { ...f, config: { ...f.config, options: f.config.options?.filter((option) => option !== 'Stress') } } : f;
+                    const question = questionFor(f.label, f.description);
+                    return (
+                      <div key={f.id} className={`field ${tried && errors[f.id] ? 'invalid' : ''}`}>
+                        <label htmlFor={`f-${f.id}`}>{question.ask}{f.required && <b className="req">*</b>}</label>
+                        {question.hint && <small className="muted">{question.hint}</small>}
+                        <FieldInput
+                          id={`f-${f.id}`}
+                          field={inputField}
+                          value={stressEvents ? events.filter((event) => event !== 'Stress') : values[f.id] ?? null}
+                          onChange={(v) => {
+                            setExpanded((previous) => ({ ...previous, [name]: true }));
+                            setValues((s) => ({ ...s, [f.id]: stressEvents && hasStress && Array.isArray(v) ? [...v, 'Stress'] : v }));
+                          }}
+                        />
+                        {tried && errors[f.id] && <small className="error">{errors[f.id]}</small>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </EntryDayContext.Provider>
         {entry && (
           <button type="button" className="btn ghost danger entry-delete" onClick={remove}>
