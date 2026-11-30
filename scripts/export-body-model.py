@@ -17,7 +17,7 @@ for line in source.read_text().splitlines():
         vertices.append(tuple(map(float, values)))
     elif kind == "g":
         group = values[0]
-    elif kind == "f" and group == "body":
+    elif kind == "f" and group in {"body", "helper-l-eye", "helper-r-eye"}:
         faces.append([int(value.split("/")[0]) - 1 for value in values])
 
 used = sorted({index for face in faces for index in face})
@@ -41,9 +41,6 @@ bpy.context.view_layer.objects.active = body
 body.select_set(True)
 triangulate = body.modifiers.new("Triangulate", "TRIANGULATE")
 bpy.ops.object.modifier_apply(modifier=triangulate.name)
-simplify = body.modifiers.new("Mobile mesh", "DECIMATE")
-simplify.ratio = 0.48
-bpy.ops.object.modifier_apply(modifier=simplify.name)
 for polygon in body.data.polygons:
     polygon.use_smooth = True
 

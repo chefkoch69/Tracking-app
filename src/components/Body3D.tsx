@@ -216,11 +216,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     const FAR = 4.3;
+    const NEAR = 0.75;
     let dist = FAR;
-    const target = new THREE.Vector3(0, 0.86, 0);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2c9, 1.25));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
-    key.position.set(1.5, 2.5, 2.5);
+    const center = new THREE.Vector3(0, 0.82, 0);
+    const target = center.clone();
+    const focus = new THREE.Vector3(0, 1.25, 0);
+    let panY = 0;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2c9, 1.05));
+    const key = new THREE.DirectionalLight(0xfff4e8, 1.8);
+    key.position.set(2.4, 3.2, 1.9);
     scene.add(key);
     const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
     rim.position.set(-2, 1.5, -2);
@@ -361,6 +365,26 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     let dist0 = dist;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'none';
+    const raycaster = new THREE.Raycaster();
+    const hitBody = (x: number, y: number) => {
+      const rect = canvas.getBoundingClientRect();
+      raycaster.setFromCamera(
+        new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2),
+        camera,
+      );
+      return raycaster.intersectObject(body, true)[0];
+    };
+    const focusAt = (x: number, y: number) => {
+      const hit = hitBody(x, y);
+      if (hit) focus.copy(root.worldToLocal(hit.point));
+    };
+    const zoomTo = (distance: number) => {
+      dist = THREE.MathUtils.clamp(distance, NEAR, FAR);
+      if (dist === FAR) {
+        focus.set(0, 1.25, 0);
+        panY = 0;
+      }
+    };
     const onDown = (e: PointerEvent) => {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -368,6 +392,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       if (pointers.size === 2) {
         const [p, q] = [...pointers.values()];
         pinch0 = Math.hypot(p.x - q.x, p.y - q.y);
+        if (dist === FAR) focusAt((p.x + q.x) / 2, (p.y + q.y) / 2);
         dist0 = dist;
         downAt = null;
       }
@@ -379,21 +404,19 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       if (pointers.size === 1) {
         goal += (e.clientX - prev.x) * 0.012;
         angle = goal;
+        if (dist < FAR) panY = THREE.MathUtils.clamp(panY + (e.clientY - prev.y) * dist * 0.002, -focus.y, 1.73 - focus.y);
       } else if (pointers.size === 2 && pinch0) {
         const [p, q] = [...pointers.values()];
-        dist = Math.min(FAR, Math.max(1.3, dist0 * (pinch0 / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)))));
+        zoomTo(dist0 * (pinch0 / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y))));
       }
       invalidate();
     };
-    const raycaster = new THREE.Raycaster();
     const onUp = (e: PointerEvent) => {
       pointers.delete(e.pointerId);
       const d = downAt;
       downAt = null;
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 600 || !pickRef.current) return;
-      const r = canvas.getBoundingClientRect();
-      raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const hit = raycaster.intersectObject(body, true)[0];
+      const hit = hitBody(e.clientX, e.clientY);
       if (!hit) return;
       const local = root.worldToLocal(hit.point.clone());
       let best = '';
@@ -409,7 +432,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      dist = Math.min(FAR, Math.max(1.3, dist * (1 + Math.sign(e.deltaY) * 0.08)));
+      if (dist === FAR && e.deltaY < 0) focusAt(e.clientX, e.clientY);
+      zoomTo(dist * (1 + Math.sign(e.deltaY) * 0.08));
       invalidate();
     };
     canvas.addEventListener('pointerdown', onDown);
@@ -423,10 +447,10 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       const turning = Math.abs(goal - angle) > 0.001;
       angle = turning ? angle + (goal - angle) * 0.18 : goal;
       root.rotation.y = angle;
-      // beim Heranzoomen Richtung Oberkörper schauen
-      const zoom = (FAR - dist) / (FAR - 1.3);
-      target.y = 0.82 + zoom * 0.5;
-      camera.position.set(0, target.y + 0.05, dist);
+      const zoom = (FAR - dist) / (FAR - NEAR);
+      target.copy(center).lerp(root.localToWorld(focus.clone()), zoom);
+      target.y = THREE.MathUtils.clamp(target.y + panY, 0, 1.73);
+      camera.position.set(target.x, target.y + 0.05, target.z + dist);
       camera.lookAt(target);
       renderer.render(scene, camera);
       if (turning) invalidate();
