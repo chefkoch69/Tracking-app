@@ -1,0 +1,79 @@
+/* =========================================================
+   „Heute“ neu (nach den Vorbild-Screenshots): ruhige Kartenliste,
+   Eingaben im Fenster von unten, runde Aktionsknöpfe, Leiste „Tag abschließen“.
+   ========================================================= */
+
+/* Kartenliste */
+.today .day-cards { display: flex; flex-direction: column; gap: 0.75rem; }
+.today .day-cards > div { display: contents; }
+.today .day-card { padding: 0; border-radius: 22px; background: var(--soft-card, #fff); border: 0; box-shadow: 0 1px 2px rgba(31, 43, 77, 0.05), 0 6px 18px rgba(31, 43, 77, 0.06); }
+.today .dc-head { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 0.85rem; width: 100%; padding: 1rem 1.1rem; background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; min-height: 84px; }
+.today .dc-icon { position: relative; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #f4f5fa; border: 2px solid #e3e6f0; color: #9aa1b8; }
+.today .day-card.filled .dc-icon { background: color-mix(in srgb, var(--cat) 85%, #fff); border-color: transparent; color: #fff; }
+.today .dc-plus { position: absolute; top: -4px; right: -4px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #9aa1b8; font: 700 0.95rem/1 system-ui; font-style: normal; border: 1.5px solid #e3e6f0; }
+.today .dc-title { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.today .dc-title b { font-family: var(--hand); font-size: 1.15rem; font-weight: 800; color: var(--soft-ink, #1f2b4d); display: flex; align-items: center; gap: 0.45rem; }
+.today .dc-summary { color: var(--soft-muted, #7a8199); font-size: 0.9rem; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.today .dc-count { font: 800 1.15rem var(--hand); color: #6a5cd6; }
+.today .dc-more { color: #b5bacb; letter-spacing: 2px; font-size: 0.9rem; }
+.today .dc-body[hidden] { display: none !important; }
+.dashboard-edit { align-self: center; margin-top: 0.25rem; color: var(--soft-muted, #7a8199); font-weight: 600; }
+.dashboard-cards { display: flex; flex-direction: column; gap: 0.75rem; }
+
+/* Fenster von unten */
+.sheet-layer { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(15, 20, 40, 0.45); animation: sheetFade 0.18s ease-out; }
+.sheet { position: relative; width: min(640px, 100%); max-height: 92vh; display: flex; flex-direction: column; background: var(--soft-card, #fff); border-radius: 26px 26px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); animation: sheetUp 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sheet-grab { width: 40px; height: 5px; border-radius: 99px; background: #d9dce6; margin: 8px auto 0; }
+.sheet-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; padding: 0.6rem 1.1rem 0.7rem; border-bottom: 1px solid var(--soft-line, #eee); }
+.sheet-head h2 { margin: 0; font: 800 1.25rem var(--hand); color: var(--soft-ink, #1f2b4d); }
+.sheet-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--cat, #4a68b5) 18%, #fff); color: color-mix(in srgb, var(--cat, #4a68b5) 80%, #000); }
+.sheet-x { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #f1f2f7; color: #6d7591; font-size: 1rem; cursor: pointer; }
+.sheet-body { overflow-y: auto; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.9rem; -webkit-overflow-scrolling: touch; }
+.sheet-foot { padding: 0.7rem 1.1rem 1rem; border-top: 1px solid var(--soft-line, #eee); }
+.sheet-foot .btn { width: 100%; }
+.sheet .composer { box-shadow: none; border: 0; }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0.6; } }
+@keyframes sheetFade { from { opacity: 0; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .today .dc-icon { background: #262c42; border-color: #343b55; }
+  :root:not([data-theme="light"]) .today .dc-plus { background: #1d2234; border-color: #343b55; }
+  :root:not([data-theme="light"]) .sheet-x { background: #262c42; color: #c5cbe0; }
+}
+
+/* Skala-Knöpfe groß und farbig (wie 0–4 im Vorbild) */
+.sheet .scale-row, .sheet .energy-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }
+.sheet .sr-btn { min-height: 52px; border-radius: 14px; border: 1.5px solid #e3e6f0; background: #fafbfe; color: var(--c, #4a68b5); font: 800 1.25rem var(--hand); box-shadow: 0 3px 0 #e3e6f0; cursor: pointer; }
+.sheet .sr-btn.on { background: var(--c); color: #fff; border-color: transparent; box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 70%, #000); }
+.sheet .sym-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+.sheet .sym-label { font-weight: 700; color: var(--soft-ink, #1f2b4d); }
+.sheet .sym-row { padding: 0.7rem 0; border-bottom: 1px solid var(--soft-line, #eee); }
+.sheet .sym-group h4 { margin: 0.6rem 0 0; font: 700 0.8rem system-ui; text-transform: uppercase; letter-spacing: 0.06em; color: var(--soft-muted, #7a8199); }
+.sheet .qc-moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; }
+
+/* runde Aktionsknöpfe unten rechts */
+.fab-row { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--nav-space, 0px) + 84px); display: flex; flex-direction: column; gap: 0.6rem; z-index: 60; }
+.fab { width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--soft-accent, #3aa79a); color: #fff; font-size: 1.8rem; line-height: 1; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(58, 167, 154, 0.45); cursor: pointer; }
+.fab-alt { width: 50px; height: 50px; align-self: center; background: #fff; color: var(--soft-blue, #4a68b5); box-shadow: 0 4px 14px rgba(31, 43, 77, 0.18); }
+@media (min-width: 761px) { .fab-row { bottom: 32px; } }
+
+/* Leiste „Tag abschließen“ */
+.today .day-close-bar { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1.1rem; border-radius: 22px; background: #eef0f7; }
+.today .day-close-bar b { font: 800 0.95rem system-ui; letter-spacing: 0.06em; text-transform: uppercase; color: #8a90a8; }
+.today .day-close-bar.done b { color: var(--soft-accent, #3aa79a); }
+.today .day-close-bar small { display: block; color: var(--soft-muted, #7a8199); }
+.page.today { padding-bottom: 7rem; }
+
+/* Wochenleiste: gleichmäßige Kacheln, heute weiß hervorgehoben */
+.today .week-strip { gap: 6px; align-items: start; max-width: none; }
+.today .ws-day, .today .ws-day.today { background: none !important; min-height: 0; height: auto; align-self: start; color: #fff; }
+.today .ws-ring { width: 100% !important; height: 50px !important; border-radius: 14px !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: rgba(255, 255, 255, 0.1) !important; border: 1.5px solid rgba(255, 255, 255, 0.28) !important; color: #fff; font-size: 0.95rem; }
+.today .ws-day.today .ws-ring { background: #fff !important; color: var(--band-1, #3f5ba8) !important; border-color: #fff !important; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+.today .ws-ring .doodle { width: 18px; height: 18px; }
+
+/* „Eintragen mit Uhrzeit“ im Fenster: keine doppelte Überschrift, kein zweiter Rahmen */
+.sheet .composer, .sheet .cp-head { background: transparent; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
+.sheet .cp-title { display: none; }
+.page.today > .page-head { padding-bottom: 1.6rem !important; min-height: 0 !important; }
+.page.today > .page-head .band-line { margin-top: 0.4rem; }

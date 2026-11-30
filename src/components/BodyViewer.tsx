@@ -1,0 +1,62 @@
+import { lazy, Suspense, useState } from 'react';
+import { BodyFigure } from './BodyFigure';
+import type { BodyView } from '../core/body/regions';
+
+const Body3D = lazy(() => import('./Body3D'));
+
+const KEY = 'byot:body-mode';
+const supports3D = () => {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Körperansicht mit Umschalter „3D / Flach“ (Standard 3D, wenn das Gerät es kann).
+ * Gleiche Eingaben wie BodyFigure – Seiten, Favoriten, Verlauf funktionieren mit beiden.
+ */
+export function BodyViewer(props: {
+  view: BodyView;
+  fills?: Record<string, { color: string; opacity: number }>;
+  selected?: string | string[];
+  onPick?: (region: string) => void;
+}) {
+  const can3D = typeof document !== 'undefined' && supports3D();
+  const [mode, setMode] = useState<'3d' | 'flat'>(() => {
+    try {
+      const m = localStorage.getItem(KEY);
+      if (m === 'flat' || m === '3d') return can3D ? m : 'flat';
+    } catch {
+      /* egal */
+    }
+    return can3D ? '3d' : 'flat';
+  });
+  const pick = (m: '3d' | 'flat') => {
+    setMode(m);
+    try {
+      localStorage.setItem(KEY, m);
+    } catch {
+      /* egal */
+    }
+  };
+  return (
+    <div className="body-viewer">
+      {can3D && (
+        <div className="seg small bv-mode" role="tablist" aria-label="Darstellung">
+          <button role="tab" aria-selected={mode === '3d'} className={mode === '3d' ? 'active' : ''} onClick={() => pick('3d')}>3D</button>
+          <button role="tab" aria-selected={mode === 'flat'} className={mode === 'flat' ? 'active' : ''} onClick={() => pick('flat')}>Flach</button>
+        </div>
+      )}
+      {mode === '3d' ? (
+        <Suspense fallback={<div className="body3d loading" aria-busy="true" />}>
+          <Body3D view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} />
+        </Suspense>
+      ) : (
+        <BodyFigure view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} />
+      )}
+    </div>
+  );
+}

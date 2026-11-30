@@ -17,7 +17,7 @@ import { QuickCheck } from './QuickCheck';
 import { HelperCard } from './HelperCard';
 import { FieldsCard } from './FieldsCard';
 import { Onboarding } from './Onboarding';
-import { DayCard, DayCards, dayProgress } from './DayCards';
+import { DayCards, Sheet } from './DayCards';
 import { DashboardCards } from './DashboardCards';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
@@ -33,6 +33,7 @@ export function TodayPage() {
   const { data, dispatch } = useStore();
   const now = useNow();
   const [day, setDay] = useState(() => diaryDay(new Date()));
+  const [logOpen, setLogOpen] = useState(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
@@ -53,8 +54,6 @@ export function TodayPage() {
       return next <= today ? next : selected;
     });
   };
-  const checks = mainTracker?.quick ? dayCheckins(mainTracker, data.entries, today) : {};
-  const prog = mainTracker ? dayProgress(mainTracker, data.entries, day, data.days, data.health?.[day]?.sleepHours) : null;
 
   return (
     <div className="page today">
@@ -89,20 +88,6 @@ export function TodayPage() {
         )}
         <BandLine now={now} day={day} onPick={setDay} />
       </header>
-
-      {isToday && mainTracker?.quick && (
-        <section className="today-voice card" aria-labelledby="today-voice-title">
-          <div className="today-voice-copy">
-            <h2 id="today-voice-title">Wie geht’s dir heute?</h2>
-            <p>Erzähl frei, was dir auffällt. Prüfe die erkannten Werte vor dem Speichern.</p>
-          </div>
-          <button type="button" className="today-voice-action" onClick={() => navigate('/now/talk')}>
-            <span className="today-voice-icon" aria-hidden="true"><Doodle name="mic" size={24} /></span>
-            <span>Eintrag erzählen<small>Sprechen oder tippen</small></span>
-            <span aria-hidden="true" className="today-voice-arrow">›</span>
-          </button>
-        </section>
-      )}
 
       <SetupCard />
 
@@ -151,19 +136,6 @@ export function TodayPage() {
         </section>
       )}
 
-      {prog && mainTracker?.quick && (
-        <section className="card day-progress" aria-label="Tagesübersicht">
-          <div className="dp-top">
-            <h2>Tagesübersicht</h2>
-            <span className="dp-count">{prog.done} von {prog.total} erfasst</span>
-          </div>
-          <progress value={prog.done} max={prog.total} aria-label="Erfasste Bereiche" />
-        </section>
-      )}
-
-      {isToday && mainTracker?.quick && (
-        <LogCard tracker={mainTracker} now={now} checks={checks} />
-      )}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
       {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
@@ -172,13 +144,28 @@ export function TodayPage() {
 
       {isToday && [0, 1].includes(now.getDay()) && <WeekReviewCard />}
 
-      {isToday && <Streak now={now} />}
 
       <TodayTimeline trackers={active} now={now} main={mainTracker} day={day} />
 
       <RunningExperiments />
 
       <AppointmentHint now={now} />
+
+      {mainTracker?.quick && (
+        <div className="fab-row">
+          <button type="button" className="fab fab-alt" aria-label="Erzählen" onClick={() => navigate('/now/talk')}>
+            <Doodle name="mic" size={24} />
+          </button>
+          <button type="button" className="fab" aria-label="Eintrag mit Uhrzeit" onClick={() => setLogOpen(true)}>
+            ＋
+          </button>
+        </div>
+      )}
+      {logOpen && mainTracker?.quick && (
+        <Sheet title="Eintragen mit Uhrzeit" icon="calendar" onClose={() => setLogOpen(false)}>
+          <TodayLog tracker={mainTracker} now={now} />
+        </Sheet>
+      )}
     </div>
   );
 }
@@ -226,17 +213,6 @@ function DayClose({ day }: { day: string }) {
   );
 }
 
-/** Die drei festen Einträge (mit Uhrzeit) als einklappbare Karte. */
-function LogCard({ tracker, now, checks }: { tracker: Tracker; now: Date; checks: ReturnType<typeof dayCheckins> }) {
-  const [open, setOpen] = useState(true);
-  const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
-  const summary = `Morgen ${at(checks.morning)} · Mittag ${at(checks.midday)} · Abend ${at(checks.evening)}`;
-  return (
-    <DayCard id="log" icon="calendar" title="Eintragen mit Uhrzeit" color="#3aa79a" filled={Object.keys(checks).length > 0} open={open} onToggle={() => setOpen(!open)} summary={summary}>
-      <TodayLog key={tracker.id} tracker={tracker} now={now} />
-    </DayCard>
-  );
-}
 
 /** Woche im Band: je Tag ein Kreis, gefüllt nach erledigten Check-ins (0–3). */
 function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onPick: (d: string) => void }) {
@@ -492,25 +468,6 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
   );
 }
 
-/** Freundliche Rückmeldung zur Regelmäßigkeit – ohne schlechtes Gewissen. */
-function Streak({ now }: { now: Date }) {
-  const { data } = useStore();
-  const keys = new Set([...data.entries.map((e) => entryDay(e.timestamp)), ...Object.entries(data.days ?? {}).filter(([, d]) => d.mood).map(([k]) => k)]);
-  let week = 0;
-  for (let i = 0; i < 7; i++) if (keys.has(dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)))) week++;
-  if (!week) return null;
-  const text = week >= 6 ? 'Stark – fast jeden Tag dabei.' : week >= 3 ? 'Läuft. Jeder Eintrag hilft.' : 'Schön, dass du da bist.';
-  return (
-    <p className="streak">
-      <span className="streak-dots" aria-hidden>
-        {Array.from({ length: 7 }, (_, i) => (keys.has(dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i))) ? '●' : '○')).join(' ')}
-      </span>
-      <span>
-        {week} von 7 Tagen · {text}
-      </span>
-    </p>
-  );
-}
 
 /** Was gerade ausprobiert wird – mit Tag-Zähler. */
 function RunningExperiments() {

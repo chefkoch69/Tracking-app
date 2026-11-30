@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
@@ -93,12 +94,50 @@ export function DayCard({
           </b>
           {!open && summary && <small className="dc-summary">{summary}</small>}
         </span>
-        <span className={`dc-chev ${open ? 'open' : ''}`} aria-hidden>
-          ›
-        </span>
+        <span className="dc-more" aria-hidden>•••</span>
       </button>
-      <div className="dc-body" id={panelId} hidden={!open}>{open && children}</div>
+      <div className="dc-body" id={panelId} hidden>{null}</div>
+      {open && <Sheet title={title} icon={icon} color={color} onClose={onToggle}>{children}</Sheet>}
     </section>
+  );
+}
+
+/**
+ * Fenster von unten (wie bei Mobil-Apps üblich): Titel, Inhalt, großer „Fertig“-Knopf.
+ * Tippen auf den Hintergrund oder ✕ schließt; alles wird beim Antippen sofort gespeichert.
+ */
+export function Sheet({ title, icon, color, onClose, children, doneLabel = 'Fertig' }: { title: string; icon?: string; color?: string; onClose: () => void; children: ReactNode; doneLabel?: string }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', esc);
+    };
+  }, [onClose]);
+  return createPortal(
+    <div className="sheet-layer">
+      <div className="sheet-backdrop" onClick={onClose} aria-hidden />
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} style={{ '--cat': color } as React.CSSProperties}>
+        <div className="sheet-grab" aria-hidden />
+        <header className="sheet-head">
+          {icon && (
+            <span className="sheet-icon">
+              <Doodle name={icon} size={24} />
+            </span>
+          )}
+          <h2>{title}</h2>
+          <button type="button" className="sheet-x" aria-label="Schließen" onClick={onClose}>✕</button>
+        </header>
+        <div className="sheet-body">{children}</div>
+        <footer className="sheet-foot">
+          <button type="button" className="btn primary big" onClick={onClose}>{doneLabel}</button>
+        </footer>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -273,7 +312,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           </div>
         ))}
         {addSym ? (
-          <SearchOrCreate library={SYMPTOM_LIBRARY} own={symptoms.map((f) => f.label)} taken={symptoms.map((f) => f.label)} placeholder="Beschwerde suchen oder anlegen" onPick={addSymptom} />
+          <SearchOrCreate library={SYMPTOM_LIBRARY} own={symptoms.map((f) => f.label)} taken={symptoms.map((f) => f.label)} placeholder="Beschwerde suchen oder anlegen" onPick={addSymptom} limit={500} />
         ) : (
           <button type="button" className="btn ghost small" onClick={() => setAddSym(true)}>＋ Andere Beschwerde</button>
         )}
