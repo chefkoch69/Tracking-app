@@ -11,7 +11,7 @@ async function startDiary(page: Page) {
 
 test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) => {
   await startDiary(page);
-  await page.getByRole('button', { name: 'Erzählen', exact: true }).click();
+  await page.getByRole('button', { name: 'Erzählen', exact: true }).first().click();
   await page.getByRole('textbox', { name: 'Was du erzählst' }).fill('Ich hatte heute Stress.');
   await expect(page.getByRole('button', { name: 'Stress entfernen' })).toBeVisible();
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -105,8 +105,9 @@ test('Beschwerde mit Körperstelle öffnet den Körper (FB-03, S-03)', async ({ 
   await page.locator('.sheet').getByRole('button', { name: 'Knie rechts' }).press('Enter');
   await page.getByRole('button', { name: 'Weiter' }).click();
   await expect(page.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
-  await page.locator('.bfl-score-nums .sr-btn').nth(6).click();
-  await page.getByRole('button', { name: 'Speichern' }).first().click();
+  const sheet = page.locator('.sheet');
+  await sheet.locator('.bfl-score-nums .sr-btn').nth(6).click();
+  await sheet.getByRole('button', { name: 'Speichern' }).first().click();
   await expect(page.locator('.sym-body-list')).toContainText('Schmerz 6/10');
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(page.locator('#dc-sym')).toContainText('Schmerz 6/10');

@@ -151,13 +151,6 @@ export function TodayPage() {
 
       <AppointmentHint now={now} />
 
-      {mainTracker?.quick && (
-        <div className="fab-row">
-          <button type="button" className="fab fab-alt" aria-label="Erzählen" onClick={() => navigate('/now/talk')}>
-            <Doodle name="mic" size={24} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
