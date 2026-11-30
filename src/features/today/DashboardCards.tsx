@@ -80,13 +80,7 @@ export function DashboardCards({ cards, primaryTrackerId, day }: {
   };
 
   return (
-    <section className="dashboard-cards" aria-labelledby="dashboard-cards-title">
-      <div className="dashboard-heading">
-        <h2 id="dashboard-cards-title">Tageskarten</h2>
-        <button type="button" className="btn ghost small" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-          {editing ? 'Fertig' : 'Anpassen'}
-        </button>
-      </div>
+    <section className="dashboard-cards" aria-label="Tageskarten">
       {storageError && <p role="status">Die Anordnung konnte auf diesem Gerät nicht gespeichert werden.</p>}
       {editing && (
         <section className="card dashboard-editor" aria-label="Tageskarten anpassen">
@@ -133,8 +127,11 @@ export function DashboardCards({ cards, primaryTrackerId, day }: {
       )}
       <div className="day-cards">
         {shown.map((id) => <div key={id}>{items.get(id)?.content}</div>)}
-        {!shown.length && <p className="muted small">Unter „Anpassen“ kannst du Karten einblenden oder Tracker hinzufügen.</p>}
+        {!shown.length && <p className="muted small">Unter „Karten anpassen“ kannst du Karten einblenden oder Tracker hinzufügen.</p>}
       </div>
+      <button type="button" className="linkish dashboard-edit" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+        {editing ? 'Fertig mit Anpassen' : 'Karten anpassen'}
+      </button>
     </section>
   );
 }
