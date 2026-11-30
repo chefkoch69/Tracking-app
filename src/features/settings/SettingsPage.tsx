@@ -4,6 +4,7 @@ import { SyncInfo, useSyncStatus } from '../../platform/cloudSync';
 import { HealthSettings } from './HealthPanel';
 import { RemindersPanel } from './RemindersPanel';
 import { ZeppImport } from './ZeppImport';
+import { SessionsCard } from './SessionsCard';
 import { WeatherCard } from './WeatherCard';
 import { dayKey, parseDayKey } from '../../core/model/dates';
 import { saveFile } from '../../platform/save';
@@ -96,6 +97,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
         {IS_WORKER ? (
           <>
             <DbStatus />
+            <SessionsCard />
             <p className="muted">
               Deine Einträge liegen in einer eigenen Datenbank in deinem kostenlosen Cloudflare-Konto (Rechenzentrum in Westeuropa) –
               nur mit deinem Passwort erreichbar und auf all deinen Geräten gleich. Bei jeder Änderung wird die vorige Fassung
