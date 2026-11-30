@@ -181,10 +181,10 @@ Die Karte zeigt danach: „Stress (mittel), Kaffee (viel)“.
 | FB-02 | 1–10 in Stufenfarbe, Gefühle, Notiz (Stufe 1, PR „FB-02/03“) | — | erledigt |
 | FB-03 | „＋ Beschwerde am Körper“ und Suche öffnen den Körper; Stärke 0–10 in Stufenfarbe; Tagesliste | Kurzweg-Tasten für bekannte Körper-Beschwerden | 2 |
 | FB-04 | 3D-/Flach-Körper, mit FB-03 verbunden | Figur ist einfach | 4 (Anatomie-Modell) |
-| FB-05 | Einflüsse als Liste | Stärke und Gruppen fehlen | 2 |
-| FB-06 | Schlaf-Feld | Qualität 1–5 und Stunden mit −/＋ fehlen | 2 |
-| FB-07 | vorhanden | Tasten in Stufenfarbe prüfen | 2 |
-| FB-08 | Messwerte vorhanden | Listenform mit „＋“ fehlt | 2 |
+| FB-05 | „Heute war“ mit Stärke (wenig/mittel/viel), Suche mit Einfluss-Liste | Gruppen zum Aufklappen | 3 |
+| FB-06 | Stunden −/＋ (halbe Stunden, fließt in Trends/Wirkungen), Qualität 1–5 zuerst | — | erledigt |
+| FB-07 | Tasten 1–5 in Stufenfarbe | — | erledigt |
+| FB-08 | Liste: Name + Einheit, Wert oder gestricheltes „＋“ | „Andere hinzufügen“ | 3 |
 | FB-09 | Erzählen vorhanden | — | — |
 | FB-10 | Leiste vorhanden | Hinweis auf offene Karten fehlt | 3 |
 | FB-11 | vorhanden | ans neue Design anpassen | 3 |

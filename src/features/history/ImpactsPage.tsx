@@ -1,3 +1,4 @@
+import { healthWithManual } from '../../core/analysis/manualHealth';
 import { useMemo, useState } from 'react';
 import { factorsOf, impacts, outcomesOf, type Impact } from '../../core/analysis/impacts';
 import { useStore } from '../../state/store';
@@ -15,7 +16,7 @@ export function ImpactsPage() {
   const { data } = useStore();
   const outcomes = useMemo(() => outcomesOf(data.trackers, data.entries, data.days), [data.trackers, data.entries, data.days]);
   const factors = useMemo(
-    () => factorsOf(data.trackers, data.entries, data.health, data.weather).filter((f) => f.days.size >= 2),
+    () => factorsOf(data.trackers, data.entries, healthWithManual(data.health, data.days), data.weather).filter((f) => f.days.size >= 2),
     [data.trackers, data.entries, data.health, data.weather],
   );
   const [mode, setMode] = useState<'list' | 'grid'>('list');

@@ -1,3 +1,4 @@
+import { healthWithManual } from '../../core/analysis/manualHealth';
 import { useMemo, useState } from 'react';
 import { factorsOf } from '../../core/analysis/impacts';
 import { compare, dayRange, metricsOf, type Metric } from '../../core/analysis/trends';
@@ -28,7 +29,7 @@ export function TrendsPage() {
   const { data } = useStore();
   const metrics = useMemo(() => metricsOf(data), [data]);
   const factors = useMemo(
-    () => factorsOf(data.trackers, data.entries, data.health, data.weather).filter((f) => f.days.size >= 2).sort((a, b) => b.days.size - a.days.size),
+    () => factorsOf(data.trackers, data.entries, healthWithManual(data.health, data.days), data.weather).filter((f) => f.days.size >= 2).sort((a, b) => b.days.size - a.days.size),
     [data],
   );
   const [cfg, setCfg] = useState(load);
