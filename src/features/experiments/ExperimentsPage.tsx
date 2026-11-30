@@ -1,3 +1,4 @@
+import { navigate } from '../../app/router';
 import { useState } from 'react';
 import { dayKey, parseDayKey } from '../../core/model/dates';
 import { EXPERIMENT_CATEGORIES, EXPERIMENT_IDEAS, VERDICTS, experimentDay, experimentEffect } from '../../core/diary/experiments';
@@ -44,6 +45,19 @@ export function ExperimentsPage() {
         </div>
       </section>
 
+
+      <button type="button" className="card imp-link" onClick={() => navigate('/wirkungen')}>
+        <span className="imp-link-bars" aria-hidden>
+          <i style={{ width: '70%' }} />
+          <i className="bad" style={{ width: '40%' }} />
+          <i style={{ width: '55%' }} />
+        </span>
+        <span>
+          <b>Wirkungen</b>
+          <small className="muted">Was hilft dir, was schadet dir – am selben oder am nächsten Tag?</small>
+        </span>
+        <span aria-hidden>›</span>
+      </button>
 
       <section className="card exp-add">
         <label htmlFor="exp-title" className="exp-add-label">Was möchtest du ausprobieren?</label>

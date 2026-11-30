@@ -116,9 +116,9 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
   }
   symptoms.sort((a, b) => b.value - a.value);
   const body = (entry.body ?? []).map((o) => {
-    const lvl = o.level !== undefined ? ` ${levelName(o.level)}` : '';
+    const lvl = o.score !== undefined ? ` ${o.score}/10` : o.level !== undefined ? ` ${levelName(o.level)}` : '';
     const feat = FEATURES.find((f) => f.id === o.feature)?.label ?? o.feature.replace(/^eigen-/, '').replace(/-/g, ' ');
-    return `${regionName(o.region)}: ${feat}${lvl}${o.context?.length ? ` · ${o.context.join(', ')}` : ''}${o.note ? ` · „${o.note}“` : ''}`;
+    return `${regionName(o.region)}: ${feat}${lvl}${o.quality?.length ? ` · ${o.quality.join(', ')}` : ''}${o.context?.length ? ` · ${o.context.join(', ')}` : ''}${o.with?.length ? ` · dazu: ${o.with.join(', ')}` : ''}${o.note ? ` · „${o.note}“` : ''}`;
   });
   if (!titles.length && body.length) {
     icon = '🚶';
@@ -129,6 +129,7 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
     titles.push(symptoms.length ? 'Beschwerden' : none.length ? 'Keine Beschwerden' : 'Eintrag');
   }
 
+  if (entry.flare) titles.unshift('⚠ Schub');
   const note = tracker.fields.find((f) => f.type === 'text' && f.config.multiline);
   let noteText: string | undefined;
   if (note && typeof v[note.id] === 'string' && (v[note.id] as string).trim()) {

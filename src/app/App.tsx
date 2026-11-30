@@ -12,10 +12,12 @@ import { goBack, navigate, useRoute, type Route } from './router';
 import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SettingsPage, SETTINGS_TITLES } from '../features/settings/SettingsPage';
 import { HistoryPage } from '../features/history/HistoryPage';
+import { ImpactsPage } from '../features/history/ImpactsPage';
 import { ExperimentsPage } from '../features/experiments/ExperimentsPage';
 import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
+import { useWeatherSync } from '../platform/useWeatherSync';
 import { useAppBadge } from '../platform/pushReminders';
 import { TrackerBuilder } from '../features/builder/TrackerBuilder';
 import { TrackerDetail } from '../features/builder/TrackerDetail';
@@ -25,6 +27,7 @@ export function App() {
   useTypingClass();
   useAutoUpgrade();
   useHealthInbox();
+  useWeatherSync();
   useAppBadge();
   const route = useRoute();
   const { data } = useStore();
@@ -69,6 +72,9 @@ export function App() {
         break;
       case 'doctor':
         page = <DoctorReport />;
+        break;
+      case 'impacts':
+        page = <ImpactsPage />;
         break;
       case 'data':
         page = <HistoryPage key={route.day ?? 'all'} day={route.day} />;
@@ -128,6 +134,8 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
       return { title: 'Neuer Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'doctor':
       return { title: 'Arzttermin & Bericht', backLabel: 'Zurück', fallback: '/settings' };
+    case 'impacts':
+      return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/data' };
     case 'health':
       return { title: 'Apple Health', backLabel: 'Zurück', fallback: '/' };
     case 'settings':

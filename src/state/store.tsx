@@ -26,7 +26,8 @@ export type Action =
   | { type: 'experiment/delete'; id: string }
   | { type: 'day/update'; date: string; patch: DayNote }
   | { type: 'bodyFavorite/toggle'; region: string; feature: string }
-  | { type: 'bodyFeature/add'; id: string; label: string };
+  | { type: 'bodyFeature/add'; id: string; label: string }
+  | { type: 'meta/patch'; patch: Partial<Pick<AppData, 'weather' | 'weatherLoc' | 'labs'>> };
 
 function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   const i = list.findIndex((x) => x.id === item.id);
@@ -137,6 +138,8 @@ export function reducer(state: AppData, action: Action): AppData {
     }
     case 'bodyFeature/add':
       return (state.bodyFeatures ?? []).some((f) => f.id === action.id) ? state : { ...state, bodyFeatures: [...(state.bodyFeatures ?? []), { id: action.id, label: action.label }] };
+    case 'meta/patch':
+      return { ...state, ...action.patch };
     case 'day/update': {
       const cur = { ...(state.days?.[action.date] ?? {}), ...action.patch };
       const empty = cur.mood === undefined && !cur.note?.trim();

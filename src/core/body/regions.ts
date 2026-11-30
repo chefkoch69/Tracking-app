@@ -4,7 +4,7 @@
  */
 
 export type Side = 'r' | 'l' | 'm';
-export type BodyView = 'front' | 'back';
+export type BodyView = 'front' | 'back' | 'right' | 'left';
 
 export interface Region {
   id: string;
@@ -57,3 +57,21 @@ export const regionById = (id: string) => REGIONS.find((r) => r.id === id);
 export const regionName = (id: string) => regionById(id)?.label ?? id;
 /** Gegenstück auf der anderen Seite (Knie rechts ↔ Knie links). */
 export const mirrorRegion = (id: string) => (id.endsWith('-r') ? `${id.slice(0, -2)}-l` : id.endsWith('-l') ? `${id.slice(0, -2)}-r` : id);
+
+/** Regionen, die in der Seitenansicht (rechts/links) antippbar sind. */
+const SIDE_BASES = ['schulter', 'brust', 'bauchseite', 'ruecken-oben', 'ruecken-mitte', 'ruecken-unten', 'oberarm', 'ellenbogen', 'unterarm', 'handgelenk', 'hand', 'huefte', 'gesaess', 'oberschenkel', 'knie', 'kniekehle', 'schienbein', 'wade', 'knoechel', 'fuss', 'ferse', 'zehen'];
+/** In welchen Ansichten ist die Region zu sehen? (inkl. Seitenansichten) */
+export function viewsOf(id: string): BodyView[] {
+  const r = regionById(id);
+  if (!r) return ['front'];
+  const v: BodyView[] = [...r.views];
+  const base = id.replace(/-(r|l)$/, '');
+  if (id === 'kopf' || id === 'hals' || id === 'nacken') v.push('right', 'left');
+  else if (SIDE_BASES.includes(base)) v.push(r.side === 'r' ? 'right' : 'left');
+  return v;
+}
+/** Wandelt eine Stärke 0–10 in die vier Stufen um (0 = keine Stufe). */
+export function levelFromScore(n: number): number | undefined {
+  if (n <= 0) return undefined;
+  return n <= 2 ? 0.5 : n <= 4 ? 1 : n <= 6 ? 2 : 3;
+}

@@ -58,6 +58,19 @@ export function HistoryPage({ day }: { day?: string } = {}) {
         </div>
       </section>
 
+      <button type="button" className="card imp-link" onClick={() => navigate('/wirkungen')}>
+        <span className="imp-link-bars" aria-hidden>
+          <i style={{ width: '70%' }} />
+          <i className="bad" style={{ width: '40%' }} />
+          <i style={{ width: '55%' }} />
+        </span>
+        <span>
+          <b>Wirkungen</b>
+          <small className="muted">Was hilft dir, was schadet dir – am selben oder am nächsten Tag?</small>
+        </span>
+        <span aria-hidden>›</span>
+      </button>
+
       <div className="seg view-switch" role="tablist" aria-label="Ansicht">
         <button role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'active' : ''} onClick={() => setView('list')}>Tage</button>
         <button role="tab" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}>Monat</button>

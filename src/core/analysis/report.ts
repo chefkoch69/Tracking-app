@@ -1,5 +1,7 @@
 import { aggregate, entriesOf } from './analytics';
 import { regionLabel } from '../fields/bodyMaps';
+import { regionName } from '../body/regions';
+import { featureLabel } from '../body/features';
 import { addDays, dayKey, formatClock, parseDayKey, entryDay } from '../model/dates';
 import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isEmptyValue, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { questionList } from '../diary/feedback';
@@ -225,6 +227,11 @@ export function reportText(
     }
     lines.push('');
   }
+  const flares = inRange(allEntries, from, to).filter((e) => e.flare);
+  if (flares.length) {
+    lines.push(`SCHÜBE: ${flares.length} im Zeitraum (${flares.map((e) => new Date(e.timestamp).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })).join(', ')})`);
+    lines.push('');
+  }
   const keys = new Set<string>();
   for (const e of inRange(allEntries, from, to)) keys.add(entryDay(e.timestamp));
   for (const k of Object.keys(health ?? {})) if (k >= from && k <= to) keys.add(k);
@@ -254,6 +261,13 @@ export function reportText(
             if (f.type === 'bodymap' && Array.isArray(v)) return `${f.label}: ${v.map((id) => regionLabel(f.config.bodyMap ?? 'abdomen', id)).join(', ')}`;
             return `${f.label}: ${formatValue(f, v)}`;
           });
+        for (const o of e.body ?? []) {
+          const lvl = o.score !== undefined ? ` ${o.score}/10` : o.level !== undefined ? ` ${fmtLevel(o.level)}` : '';
+          parts.push(
+            `${regionName(o.region)}: ${featureLabel(o.feature)}${lvl}${o.quality?.length ? ` (${o.quality.join(', ')})` : ''}${o.context?.length ? `, ${o.context.join(', ')}` : ''}${o.with?.length ? `, dazu ${o.with.join(', ')}` : ''}${o.note ? `, „${o.note}“` : ''}`,
+          );
+        }
+        if (e.flare) parts.unshift('SCHUB');
         if (parts.length) lines.push(`  ${formatClock(new Date(e.timestamp))} ${t.name}: ${parts.join('; ')}`);
       }
     }

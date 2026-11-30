@@ -3,7 +3,7 @@ import { Doodle } from '../../components/Doodle';
 import { SetupCard } from './SetupCard';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import { askConfirm } from '../../components/confirm';
-import { dayKey, formatClock, entryDay, diaryDay, parseDayKey } from '../../core/model/dates';
+import { addDays, dayKey, formatClock, entryDay, diaryDay, parseDayKey } from '../../core/model/dates';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { uid } from '../../core/model/id';
@@ -124,13 +124,59 @@ export function TodayPage() {
 /** Aufwachzeit, Schlaf und Schritte vom Armband – eine Zeile. */
 function BandLine({ now }: { now: Date }) {
   const { data } = useStore();
-  const h = data.health?.[diaryDay(now)];
-  if (!h || (h.wake === undefined && h.sleepHours === undefined && h.steps === undefined)) return null;
+  const day = diaryDay(now);
+  const h = data.health?.[day];
+  const w = data.weather?.[day];
+  const hasH = h && (h.wake !== undefined || h.sleepHours !== undefined || h.steps !== undefined);
   return (
-    <div className="band-line">
-      {h.wake && <span><Doodle name="sun" size={18} /> wach {h.wake}</span>}
-      {h.sleepHours !== undefined && <span><Doodle name="moon" size={18} /> {fmtLevel(h.sleepHours)} h Schlaf</span>}
-      {h.steps !== undefined && <span><Doodle name="steps" size={18} /> {h.steps.toLocaleString('de-DE')}</span>}
+    <>
+      <WeekStrip now={now} />
+      {(hasH || w) && (
+        <div className="band-line">
+          {h?.wake && <span><Doodle name="sun" size={18} /> wach {h.wake}</span>}
+          {h?.sleepHours !== undefined && <span><Doodle name="moon" size={18} /> {fmtLevel(h.sleepHours)} h Schlaf</span>}
+          {h?.steps !== undefined && <span><Doodle name="steps" size={18} /> {h.steps.toLocaleString('de-DE')}</span>}
+          {w?.tmax !== undefined && (
+            <span>
+              🌡 {Math.round(w.tmin ?? w.tmax)}–{Math.round(w.tmax)}°
+              {w.pressureDelta !== undefined && Math.abs(w.pressureDelta) >= 4 ? ` · Luftdruck ${w.pressureDelta < 0 ? 'fällt' : 'steigt'}` : ''}
+            </span>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Woche im Band: je Tag ein Kreis, gefüllt nach erledigten Check-ins (0–3). */
+function WeekStrip({ now }: { now: Date }) {
+  const { data } = useStore();
+  const today = diaryDay(now);
+  const t = data.trackers.find((x) => x.quick && !x.archived && !x.demo);
+  const start = addDays(parseDayKey(today), -((parseDayKey(today).getDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => dayKey(addDays(start, i)));
+  return (
+    <div className="week-strip" aria-label="Diese Woche">
+      {days.map((k) => {
+        const done = t ? Object.keys(dayCheckins(t, data.entries, k)).length : 0;
+        const d = parseDayKey(k);
+        const flare = data.entries.some((e) => e.flare && entryDay(e.timestamp) === k);
+        return (
+          <button
+            key={k}
+            type="button"
+            className={`ws-day ${k === today ? 'today' : ''} ${k > today ? 'future' : ''}`}
+            onClick={() => k <= today && navigate(`/data?d=${k}`)}
+            aria-label={`${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${done} von 3 Check-ins${flare ? ', Schub' : ''}`}
+          >
+            <small>{d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</small>
+            <span className="ws-ring" style={{ '--p': `${(done / 3) * 100}%` } as React.CSSProperties}>
+              {d.getDate()}
+              {flare && <i className="ws-flare" />}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

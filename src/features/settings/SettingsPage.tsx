@@ -4,6 +4,7 @@ import { SyncInfo, useSyncStatus } from '../../platform/cloudSync';
 import { HealthSettings } from './HealthPanel';
 import { RemindersPanel } from './RemindersPanel';
 import { ZeppImport } from './ZeppImport';
+import { WeatherCard } from './WeatherCard';
 import { dayKey, parseDayKey } from '../../core/model/dates';
 import { saveFile } from '../../platform/save';
 import { askConfirm } from '../../components/confirm';
@@ -45,6 +46,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
   if (sub === 'health')
     return (
       <div className="page">
+        <WeatherCard />
         <ZeppImport />
         <HealthSettings />
       </div>

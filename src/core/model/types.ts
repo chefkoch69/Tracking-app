@@ -146,6 +146,8 @@ export interface Entry {
   values: Record<string, FieldValue>;
   /** Beobachtungen an Körperstellen (Körperkarte), z. B. Knie links: Schmerz mittel. */
   body?: BodyObservation[];
+  /** Als „Schub“ markiert – wird auf „Heute“ und im Arztzettel hervorgehoben. */
+  flare?: boolean;
 }
 
 /** Eine Beobachtung an einer Körperstelle: Region × Merkmal, optional Stärke, Umstände, Notiz. */
@@ -156,6 +158,12 @@ export interface BodyObservation {
   level?: number;
   context?: string[];
   note?: string;
+  /** Stärke 0–10, wenn mit dem Schieber angegeben (level wird daraus abgeleitet). */
+  score?: number;
+  /** Wie es sich anfühlt, z. B. stechend, dumpf, pochend. */
+  quality?: string[];
+  /** Was gleichzeitig da war, z. B. müde, übel, schwindelig. */
+  with?: string[];
 }
 
 /** Favorit: eine Körperstelle mit einem Merkmal (z. B. Füße · Kälte). */
@@ -243,4 +251,32 @@ export interface AppData {
   /** Körperkarte: Favoriten und eigene Merkmale. */
   bodyFavorites?: BodyFavorite[];
   bodyFeatures?: { id: string; label: string }[];
+  /** Wetter je Tag (automatisch geladen) und der ungefähre Ort dafür. */
+  weather?: Record<string, WeatherDay>;
+  weatherLoc?: { lat: number; lon: number; name?: string } | null;
+  /** Blutwerte und andere Laborwerte vom Arzt. */
+  labs?: LabValue[];
+}
+
+export interface WeatherDay {
+  date: string;
+  tmax?: number;
+  tmin?: number;
+  /** Luftdruck (hPa, Tagesmittel) und Änderung zum Vortag */
+  pressure?: number;
+  pressureDelta?: number;
+  precip?: number;
+  humidity?: number;
+}
+
+export interface LabValue {
+  id: string;
+  date: string;
+  name: string;
+  value: number;
+  unit?: string;
+  /** Referenzbereich, z. B. 0–5 */
+  low?: number;
+  high?: number;
+  note?: string;
 }

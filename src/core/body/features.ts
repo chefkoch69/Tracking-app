@@ -49,3 +49,10 @@ export function allFeatures(custom: { id: string; label: string }[] = []): Featu
   return [...FEATURES, ...custom.map((c) => ({ id: c.id, label: c.label, graded: true, color: '#7C93C9', custom: true }))];
 }
 export const featureLabel = (id: string, custom: { id: string; label: string }[] = []) => allFeatures(custom).find((f) => f.id === id)?.label ?? id;
+
+/** Wie fühlt sich der Schmerz an? */
+export const QUALITIES = ['stechend', 'dumpf', 'brennend', 'pochend', 'einschießend', 'ziehend', 'drückend', 'krampfartig', 'kribbelnd', 'taub'];
+/** Mögliche Auslöser (zusätzlich zu CONTEXTS). */
+export const TRIGGERS = ['Stress', 'Wetter', 'Essen', 'wenig Schlaf', 'Sport', 'Medikament', 'Alkohol', 'unbekannt'];
+/** Was gleichzeitig da sein kann. */
+export const COMPANIONS = ['müde', 'übel', 'schwindelig', 'steif', 'benommen', 'kein Appetit', 'licht-/lärmempfindlich', 'schlecht geschlafen', 'gereizt', 'niedergeschlagen'];

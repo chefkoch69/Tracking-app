@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react';
 import { BodyFigure } from '../../components/BodyFigure';
 import { Doodle } from '../../components/Doodle';
-import { CONTEXTS, LEVELS, allFeatures, featureLabel, levelName } from '../../core/body/features';
+import { allFeatures, featureLabel, levelName } from '../../core/body/features';
 import { observationsOf, regionStats } from '../../core/body/observations';
-import { mirrorRegion, regionById, regionName, type BodyView } from '../../core/body/regions';
+import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
+import { BodyFlow } from './BodyFlow';
 import { addDays, formatClock, startOfDay } from '../../core/model/dates';
-import { uid } from '../../core/model/id';
-import type { BodyObservation, Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
-import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import { navigate } from '../../app/router';
 import { severityColor } from '../../components/fieldInputs';
 
@@ -27,10 +25,12 @@ const RANGES = [
  */
 export function BodyPage({ region: initialRegion, feature: initialFeature }: { region?: string; feature?: string }) {
   const { data } = useStore();
-  const [view, setView] = useState<BodyView>(() => (initialRegion && regionById(initialRegion)?.views[0] === 'back' ? 'back' : 'front'));
+  const [view, setView] = useState<BodyView>(() => (initialRegion ? viewsOf(initialRegion)[0] : 'front'));
   const [filter, setFilter] = useState<string | undefined>();
   const [range, setRange] = useState('30');
-  const [region, setRegion] = useState<string | undefined>(initialRegion);
+  const [region, setRegion] = useState<string | undefined>(initialRegion && !initialFeature ? initialRegion : undefined);
+  const [flow, setFlow] = useState<{ regions: string[]; feature?: string } | null>(initialRegion && initialFeature ? { regions: [initialRegion], feature: initialFeature } : null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const features = allFeatures(data.bodyFeatures);
   const obs = useMemo(() => observationsOf(data.trackers, data.entries), [data.trackers, data.entries]);
   const r = RANGES.find((x) => x.key === range)!;
@@ -48,6 +48,29 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
         <h1>Körper</h1>
       </header>
 
+      {flow ? (
+        <BodyFlow
+          regions={flow.regions}
+          feature={flow.feature}
+          onClose={() => setFlow(null)}
+          onSaved={(e) => {
+            setSavedAt(formatClock(new Date(e.timestamp)));
+            const r0 = e.body?.[0]?.region;
+            setRegion(r0);
+            if (r0) setView(viewsOf(r0)[0]);
+          }}
+        />
+      ) : (
+        <button type="button" className="btn primary big body-add" onClick={() => setFlow({ regions: region ? [region] : [] })}>
+          ＋ Beschwerde eintragen
+        </button>
+      )}
+      {savedAt && !flow && (
+        <p className="info small">
+          <Doodle name="check" size={18} /> Gespeichert um {savedAt}.
+        </p>
+      )}
+
       {favs.length > 0 && (
         <section className="body-favs" aria-label="Favoriten">
           {favs.map((f) => (
@@ -56,8 +79,8 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
               type="button"
               className="cp-chip fav"
               onClick={() => {
-                setRegion(f.region);
-                setView(regionById(f.region)?.views.includes(view) ? view : regionById(f.region)?.views[0] ?? 'front');
+                setFlow({ regions: [f.region], feature: f.feature });
+                setView(viewsOf(f.region).includes(view) ? view : viewsOf(f.region)[0]);
               }}
             >
               ★ {regionName(f.region)} · {featureLabel(f.feature, data.bodyFeatures)}
@@ -66,11 +89,14 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
         </section>
       )}
 
+      {!flow && (
       <section className="card body-card">
         <div className="body-controls">
           <div className="seg small" role="tablist" aria-label="Ansicht">
             <button role="tab" aria-selected={view === 'front'} className={view === 'front' ? 'active' : ''} onClick={() => setView('front')}>Vorne</button>
             <button role="tab" aria-selected={view === 'back'} className={view === 'back' ? 'active' : ''} onClick={() => setView('back')}>Hinten</button>
+            <button role="tab" aria-selected={view === 'right'} className={view === 'right' ? 'active' : ''} onClick={() => setView('right')}>Re</button>
+            <button role="tab" aria-selected={view === 'left'} className={view === 'left' ? 'active' : ''} onClick={() => setView('left')}>Li</button>
           </div>
           <select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Zeitraum">
             {RANGES.map((x) => (
@@ -101,47 +127,21 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
           </div>
         )}
       </section>
+      )}
 
-      {region && <RegionPanel key={region} region={region} preset={region === initialRegion ? initialFeature : undefined} onChange={setRegion} onClose={() => setRegion(undefined)} />}
+      {region && !flow && <RegionPanel key={region} region={region} onChange={setRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
     </div>
   );
 }
 
-function RegionPanel({ region, preset, onChange, onClose }: { region: string; preset?: string; onChange: (r: string) => void; onClose: () => void }) {
+function RegionPanel({ region, onChange, onClose, onAdd }: { region: string; onChange: (r: string) => void; onClose: () => void; onAdd: (feature?: string) => void }) {
   const { data, dispatch } = useStore();
   const features = allFeatures(data.bodyFeatures);
-  const [chosen, setChosen] = useState<Record<string, number | true>>(() => (preset ? { [preset]: true } : {}));
-  const [context, setContext] = useState<string[]>([]);
-  const [note, setNote] = useState('');
   const [newFeature, setNewFeature] = useState('');
-  const [saved, setSaved] = useState<string | null>(null);
-  const tracker = data.trackers.find((t) => t.quick && !t.archived && !t.demo) ?? data.trackers.find((t) => !t.archived);
   const history = observationsOf(data.trackers, data.entries).filter((o) => o.region === region).slice(0, 12);
   const isFav = (f: string) => (data.bodyFavorites ?? []).some((x) => x.region === region && x.feature === f);
   const r = regionById(region);
   const other = mirrorRegion(region);
-
-  const save = () => {
-    if (!Object.keys(chosen).length) return;
-    let t = tracker;
-    if (!t) {
-      t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
-      dispatch({ type: 'tracker/save', tracker: t });
-    }
-    const body: BodyObservation[] = Object.entries(chosen).map(([feature, v]) => {
-      const o: BodyObservation = { region, feature };
-      if (typeof v === 'number') o.level = v;
-      if (context.length) o.context = context;
-      if (note.trim()) o.note = note.trim();
-      return o;
-    });
-    const entry: Entry = { id: uid(), trackerId: t.id, timestamp: new Date().toISOString(), values: {}, body };
-    dispatch({ type: 'entry/save', entry });
-    setSaved(formatClock(new Date()));
-    setChosen({});
-    setContext([]);
-    setNote('');
-  };
 
   return (
     <section className="card region-panel">
@@ -162,47 +162,18 @@ function RegionPanel({ region, preset, onChange, onClose }: { region: string; pr
         </p>
       )}
 
-      {saved && (
-        <p className="info small">
-          <Doodle name="check" size={18} /> Gespeichert um {saved}. Steht unten im Verlauf dieser Stelle.
-        </p>
-      )}
-
-      <h3 className="rp-sub">Was ist hier?</h3>
+      <h3 className="rp-sub">Eintragen</h3>
       <div className="rp-features">
-        {features.map((f) => {
-          const v = chosen[f.id];
-          return (
-            <div key={f.id} className={`rp-feature ${v !== undefined ? 'on' : ''}`} style={{ '--cat': f.color } as React.CSSProperties}>
-              <button
-                type="button"
-                className="rp-feature-btn"
-                onClick={() =>
-                  setChosen((s) => {
-                    const c = { ...s };
-                    if (c[f.id] !== undefined) delete c[f.id];
-                    else c[f.id] = true;
-                    return c;
-                  })
-                }
-              >
-                {f.label}
-              </button>
-              <button type="button" className={`rp-star ${isFav(f.id) ? 'on' : ''}`} aria-label={`${f.label} als Favorit`} onClick={() => dispatch({ type: 'bodyFavorite/toggle', region, feature: f.id })}>
-                {isFav(f.id) ? '★' : '☆'}
-              </button>
-              {v !== undefined && f.graded && (
-                <div className="rp-levels" role="radiogroup" aria-label={`${f.label}: wie stark?`}>
-                  {LEVELS.map((l) => (
-                    <button key={l.value} type="button" role="radio" aria-checked={v === l.value} className={`chip small ${v === l.value ? 'active' : ''}`} onClick={() => setChosen((s) => ({ ...s, [f.id]: v === l.value ? true : l.value }))}>
-                      {l.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {features.map((f) => (
+          <div key={f.id} className="rp-feature" style={{ '--cat': f.color } as React.CSSProperties}>
+            <button type="button" className="rp-feature-btn" onClick={() => onAdd(f.id)}>
+              {f.label}
+            </button>
+            <button type="button" className={`rp-star ${isFav(f.id) ? 'on' : ''}`} aria-label={`${f.label} als Favorit`} onClick={() => dispatch({ type: 'bodyFavorite/toggle', region, feature: f.id })}>
+              {isFav(f.id) ? '★' : '☆'}
+            </button>
+          </div>
+        ))}
       </div>
       <div className="rp-new">
         <input value={newFeature} placeholder="Eigenes Merkmal, z. B. Knacken" onChange={(e) => setNewFeature(e.target.value)} aria-label="Eigenes Merkmal" />
@@ -214,39 +185,23 @@ function RegionPanel({ region, preset, onChange, onClose }: { region: string; pr
             const label = newFeature.trim();
             const id = `eigen-${label.toLocaleLowerCase('de-DE').replace(/[^a-zäöüß0-9]+/g, '-')}`;
             dispatch({ type: 'bodyFeature/add', id, label });
-            setChosen((s) => ({ ...s, [id]: true }));
             setNewFeature('');
+            onAdd(id);
           }}
         >
-          ＋ hinzufügen
+          ＋ anlegen
         </button>
       </div>
-
-      {Object.keys(chosen).length > 0 && (
-        <>
-          <h3 className="rp-sub">Wann / wodurch?</h3>
-          <div className="chips">
-            {CONTEXTS.map((c) => (
-              <button key={c} type="button" className={`chip small ${context.includes(c) ? 'active' : ''}`} onClick={() => setContext((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]))}>
-                {c}
-              </button>
-            ))}
-          </div>
-          <input className="rp-note" value={note} placeholder="Notiz (optional)" onChange={(e) => setNote(e.target.value)} aria-label="Notiz" />
-          <button type="button" className="btn primary big" onClick={save}>
-            Speichern
-          </button>
-        </>
-      )}
 
       <h3 className="rp-sub">Verlauf hier</h3>
       {history.length ? (
         <ul className="rp-history">
           {history.map((o, i) => (
             <li key={`${o.entryId}-${o.feature}-${i}`}>
-              <button type="button" className="linkish" onClick={() => tracker && navigate(`/t/${o.trackerId}/entry/${o.entryId}`)}>
+              <button type="button" className="linkish" onClick={() => navigate(`/t/${o.trackerId}/entry/${o.entryId}`)}>
                 <b>{new Date(o.timestamp).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })} {formatClock(new Date(o.timestamp))}</b> · {featureLabel(o.feature, data.bodyFeatures)}
-                {o.level !== undefined && ` · ${levelName(o.level)}`}
+                {o.score !== undefined ? ` · ${o.score}/10` : o.level !== undefined ? ` · ${levelName(o.level)}` : ''}
+                {o.quality?.length ? ` · ${o.quality.join(', ')}` : ''}
                 {o.context?.length ? ` · ${o.context.join(', ')}` : ''}
                 {o.derived && <small className="muted"> (aus dem Tagebuch)</small>}
               </button>
