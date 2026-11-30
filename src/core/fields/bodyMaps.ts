@@ -69,6 +69,8 @@ export const HEAD_MAP = {
     { id: 'wange-l', short: 'Wange li', label: 'Wange / Nebenhöhle links' },
     { id: 'kiefer-r', short: 'Kiefer re', label: 'Kiefer rechts' },
     { id: 'kiefer-l', short: 'Kiefer li', label: 'Kiefer links' },
+    { id: 'ohr-r', short: 'Ohr re', label: 'am/hinter dem Ohr rechts' },
+    { id: 'ohr-l', short: 'Ohr li', label: 'am/hinter dem Ohr links' },
     // von oben (Gesicht zeigt nach oben im Bild)
     { id: 'top-vr', short: 'oben vorne re', label: 'oben vorne rechts' },
     { id: 'top-vm', short: 'oben vorne', label: 'oben vorne Mitte' },
