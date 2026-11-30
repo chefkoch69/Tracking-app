@@ -18,6 +18,7 @@ import { HelperCard } from './HelperCard';
 import { FieldsCard } from './FieldsCard';
 import { Onboarding } from './Onboarding';
 import { DayCard, DayCards, dayProgress } from './DayCards';
+import { DashboardCards } from './DashboardCards';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
 import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
@@ -165,7 +166,7 @@ export function TodayPage() {
       )}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
-      {mainTracker?.quick && <DayCards key={day} tracker={mainTracker} day={day} />}
+      {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
 
       <DayClose day={day} />
 

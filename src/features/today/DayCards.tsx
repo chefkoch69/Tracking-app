@@ -13,6 +13,7 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { MOOD_BLOB } from './QuickCheck';
+import { DashboardCards } from './DashboardCards';
 
 /**
  * „Heute“ als Tageskarten: Stimmung, Beschwerden, Einflüsse, Schlaf, Energie, Messwerte, Notiz.
@@ -194,9 +195,8 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
 
   const allNone = () => d.set(Object.fromEntries(symptoms.filter((f) => d.value(f) === undefined).map((f) => [f.id, 0])));
 
-  return (
-    <div className="day-cards">
-      <DayCard id="mood" icon={note?.mood ? `face${note.mood}` : 'face3'} title="Stimmung" filled={!!note?.mood} color={note?.mood ? MOOD_BLOB[note.mood] : undefined} open={open.includes('mood')} onToggle={() => toggle('mood')} summary={note?.mood ? MOODS.find((m) => m.value === note.mood)?.label : 'Wie geht’s dir?'}>
+  const cards = [
+      <DayCard key="mood" id="mood" icon={note?.mood ? `face${note.mood}` : 'face3'} title="Stimmung" filled={!!note?.mood} color={note?.mood ? MOOD_BLOB[note.mood] : undefined} open={open.includes('mood')} onToggle={() => toggle('mood')} summary={note?.mood ? MOODS.find((m) => m.value === note.mood)?.label : 'Wie geht’s dir?'}>
         <div className="qc-moods" role="radiogroup" aria-label="Stimmung">
           {MOODS.map((m) => (
             <button
@@ -215,10 +215,10 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </button>
           ))}
         </div>
-      </DayCard>
+      </DayCard>,
 
       <DayCard
-        id="sym"
+        key="sym" id="sym"
         icon="belly"
         title="Beschwerden"
         color="#E06A78"
@@ -278,10 +278,10 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <button type="button" className="btn ghost small" onClick={() => setAddSym(true)}>＋ Andere Beschwerde</button>
         )}
         <button type="button" className="btn ghost small" onClick={() => navigate('/body')}>🚶 Auf der Körperkarte eintragen</button>
-      </DayCard>
+      </DayCard>,
 
       <DayCard
-        id="inf"
+        key="inf" id="inf"
         icon="sprout"
         title="Einflüsse"
         color="#7c6fd6"
@@ -319,10 +319,10 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         ) : (
           <button type="button" className="btn ghost small" onClick={() => navigate(`/t/${tracker.id}/entry?d=${day}`)}>＋ Für diesen Tag nachtragen</button>
         )}
-      </DayCard>
+      </DayCard>,
 
       <DayCard
-        id="sleep"
+        key="sleep" id="sleep"
         icon="moon"
         title="Schlaf (letzte Nacht)"
         color="#8C9BE0"
@@ -355,9 +355,9 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             )}
           </div>
         ))}
-      </DayCard>
+      </DayCard>,
 
-      <DayCard id="energy" icon="battery" title="Energie" color="#E3A93B" filled={note?.energy !== undefined} open={open.includes('energy')} onToggle={() => toggle('energy')} summary={note?.energy ? `${note.energy} von 5` : 'Wie viel Kraft hast du heute?'}>
+      <DayCard key="energy" id="energy" icon="battery" title="Energie" color="#E3A93B" filled={note?.energy !== undefined} open={open.includes('energy')} onToggle={() => toggle('energy')} summary={note?.energy ? `${note.energy} von 5` : 'Wie viel Kraft hast du heute?'}>
         <div className="energy-row" role="radiogroup" aria-label="Energie">
           {[1, 2, 3, 4, 5].map((n) => (
             <button
@@ -379,11 +379,11 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <span>leer</span>
           <span>voll</span>
         </div>
-      </DayCard>
+      </DayCard>,
 
-      {(measureFields.length > 0 || healthPills.length > 0) && (
+      (measureFields.length > 0 || healthPills.length > 0) && (
         <DayCard
-          id="measure"
+          key="measure" id="measure"
           icon="heart"
           title="Messwerte"
           color="#C95A66"
@@ -408,11 +408,11 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           ))}
         </DayCard>
-      )}
+      ),
 
-      {wcFields.length > 0 && (
+      wcFields.length > 0 && (
         <DayCard
-          id="wc"
+          key="wc" id="wc"
           icon="toilet"
           title="Toilette"
           color="#B98D6A"
@@ -428,13 +428,13 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           ))}
         </DayCard>
-      )}
+      ),
 
-      <DayCard id="note" icon="note" title="Notiz" color="#6f9bd8" filled={!!note?.note?.trim()} open={open.includes('note')} onToggle={() => toggle('note')} summary={note?.note?.trim() || 'Was war heute besonders?'}>
+      <DayCard key="note" id="note" icon="note" title="Notiz" color="#6f9bd8" filled={!!note?.note?.trim()} open={open.includes('note')} onToggle={() => toggle('note')} summary={note?.note?.trim() || 'Was war heute besonders?'}>
         <NoteBox value={note?.note ?? ''} onSave={(v) => dispatch({ type: 'day/update', date: day, patch: { note: v } })} />
-      </DayCard>
-    </div>
-  );
+      </DayCard>,
+  ];
+  return <DashboardCards cards={cards} primaryTrackerId={tracker.id} day={day} />;
 }
 
 function NoteBox({ value, onSave }: { value: string; onSave: (v: string) => void }) {

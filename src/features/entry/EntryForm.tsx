@@ -27,7 +27,10 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
   const [when, setWhen] = useState(() => {
     if (entry) return toLocalInput(new Date(entry.timestamp));
     // Nachtragen für einen bestimmten Tag (aus dem Kalender): aktuelle Uhrzeit an diesem Tag.
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) return `${date}T${toLocalInput(new Date()).slice(11)}`;
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const now = new Date();
+      return `${date}T${now.getHours() < 4 ? '12:00' : toLocalInput(now).slice(11)}`;
+    }
     return toLocalInput(new Date());
   });
   const [tried, setTried] = useState(false);
