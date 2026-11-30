@@ -36,7 +36,10 @@ for (const p of walk(root)) {
   files[rel] = TEXT.has(ext) ? { type, text: buf.toString('utf8') } : { type, b64: buf.toString('base64') };
 }
 
-const template = readFileSync('scripts/worker-template.js', 'utf8');
+const templatePath = process.argv.includes('--preview')
+  ? 'scripts/preview-worker-template.js'
+  : 'scripts/worker-template.js';
+const template = readFileSync(templatePath, 'utf8');
 const worker = `// Automatisch erzeugt von scripts/build-worker.mjs – nicht von Hand ändern.\nconst FILES = ${JSON.stringify(files)};\n${template}`;
 mkdirSync('dist-worker', { recursive: true });
 writeFileSync('dist-worker/worker.js', worker);

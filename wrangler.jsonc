@@ -8,6 +8,8 @@
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
   "preview_urls": false,
+  // Die branchbezogene Vorschau speichert nur im Browser und bekommt keine Produktionsbindungen.
+  "previews": { "vars": { "APP_MODE": "preview" } },
   "kv_namespaces": [{ "binding": "DATA", "id": "cf53058564dc4e0cb81140f36998efb5" }],
   // Tagebuch-Daten: D1-Datenbank (SQLite) in Westeuropa, mit automatischer Wiederherstellung bis 30 Tage.
   "d1_databases": [{ "binding": "DB", "database_name": "mein-befinden-db", "database_id": "65287533-1d00-4944-98ef-8c4242883f4c" }],
