@@ -146,7 +146,7 @@ export interface Entry {
   values: Record<string, FieldValue>;
   /** Beobachtungen an Körperstellen (Körperkarte), z. B. Knie links: Schmerz mittel. */
   body?: BodyObservation[];
-  /** Tageskarte: ein Eintrag je Tag, den die Karten auf „Heute“ ergänzen (Beschwerden, Schlaf, Messwerte …). */
+  /** Gemeinsamer Eintrag für neue Kartenwerte eines Tagebuchtags. Bereits erfasste Werte bleiben in ihrem Ursprungseintrag. */
   daily?: boolean;
   /** Als „Schub“ markiert – wird auf „Heute“ und im Arztzettel hervorgehoben. */
   flare?: boolean;

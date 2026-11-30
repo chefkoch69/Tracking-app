@@ -31,7 +31,7 @@ import { WeekReviewCard } from '../history/WeekReviewCard';
 export function TodayPage() {
   const { data, dispatch } = useStore();
   const now = useNow();
-  const [day, setDay] = useState(() => diaryDay(new Date()));
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
 
@@ -44,13 +44,15 @@ export function TodayPage() {
     [...active].sort((a, b) => b.fields.filter((f) => f.type === 'scale').length - a.fields.filter((f) => f.type === 'scale').length).find((t) => t.fields.filter((f) => f.type === 'scale').length >= 2);
 
   const today = diaryDay(now);
+  const day = selectedDay && selectedDay < today ? selectedDay : today;
   const isToday = day === today;
+  const selectDay = (date: string) => setSelectedDay(date < today ? date : null);
   const shift = (n: number) => {
     const k = dayKey(addDays(parseDayKey(day), n));
-    if (k <= today) setDay(k);
+    if (k <= today) selectDay(k);
   };
   const checks = mainTracker?.quick ? dayCheckins(mainTracker, data.entries, today) : {};
-  const prog = mainTracker ? dayProgress(mainTracker, data.entries, day, data.days, data.health?.[day]?.sleepHours) : null;
+  const prog = mainTracker?.quick ? dayProgress(mainTracker, data.entries, day, data.days, data.health?.[day]?.sleepHours) : null;
 
   return (
     <div className="page today">
@@ -65,9 +67,9 @@ export function TodayPage() {
         </div>
         {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
         {!isToday && (
-          <button type="button" className="btn small dn-today" onClick={() => setDay(today)}>Zurück zu heute</button>
+          <button type="button" className="btn small dn-today" onClick={() => selectDay(today)}>Zurück zu heute</button>
         )}
-        <BandLine now={now} day={day} onPick={setDay} />
+        <BandLine now={now} day={day} onPick={selectDay} />
       </header>
 
       <SetupCard />
@@ -117,16 +119,16 @@ export function TodayPage() {
         </section>
       )}
 
-      {prog && mainTracker && (
-        <button type="button" className="card day-progress" onClick={() => document.querySelector('.day-card:not(.filled)')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+      {prog && (
+        <div className="card day-progress">
           <span className="dp-top">
             <Doodle name="heart" size={22} /> <b>Tages-Check-in</b>
             <span className="dp-count">{prog.done}/{prog.total}</span>
           </span>
-          <span className="dp-bar" aria-hidden>
+          <span className="dp-bar" role="progressbar" aria-label="Tages-Check-in" aria-valuemin={0} aria-valuenow={prog.done} aria-valuemax={prog.total}>
             <i style={{ width: `${(prog.done / prog.total) * 100}%` }} />
           </span>
-        </button>
+        </div>
       )}
 
       {isToday && mainTracker?.quick && (
@@ -188,7 +190,7 @@ function DayClose({ day }: { day: string }) {
       </button>
       <span>
         <b>{closed ? 'Tag abgeschlossen ✓' : 'Tag abschließen'}</b>
-        <small>{closed ? 'Was fehlt, gab es an diesem Tag nicht.' : 'Wenn alles Wichtige eingetragen ist'}</small>
+        <small>{closed ? 'Der Tag ist als abgeschlossen markiert.' : 'Wenn alles Wichtige eingetragen ist'}</small>
       </span>
     </div>
   );
@@ -225,7 +227,9 @@ function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onP
             key={k}
             type="button"
             className={`ws-day ${k === selected ? 'today' : ''} ${k > today ? 'future' : ''}`}
-            onClick={() => k <= today && onPick(k)}
+            disabled={k > today}
+            aria-current={k === today ? 'date' : undefined}
+            onClick={() => onPick(k)}
             aria-label={`${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${done} von 3 Check-ins${flare ? ', Schub' : ''}`}
           >
             <small>{d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</small>

@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
 import { emptyData, localStorageAdapter, type StorageAdapter } from '../core/model/storage';
+import { patchCardEntry, reuseCardSleepValues } from '../core/diary/dayCards';
 import { correctEntry } from '../core/diary/autocorrect';
 import { mergeHealth } from '../core/diary/health';
 import { mergeTrackers } from '../core/fields/trackerEdit';
-import type { AppData, DayNote, Entry, Experiment, HealthDay, Profile, ReminderState, Tracker } from '../core/model/types';
+import type { AppData, DayNote, Entry, Experiment, FieldValue, HealthDay, Profile, ReminderState, Tracker } from '../core/model/types';
 
 export type Action =
   | { type: 'tracker/save'; tracker: Tracker }
@@ -12,6 +13,7 @@ export type Action =
   | { type: 'tracker/reorder'; ids: string[] }
   | { type: 'tracker/merge'; sourceId: string; targetId: string }
   | { type: 'entry/save'; entry: Entry }
+  | { type: 'entry/cardPatch'; target: Entry; patch: Record<string, FieldValue | undefined>; existingId?: string }
   | { type: 'entries/autocorrect' }
   | { type: 'entry/delete'; id: string }
   | { type: 'entries/renameOption'; trackerId: string; fieldId: string; from: string; to: string }
@@ -75,9 +77,16 @@ export function reducer(state: AppData, action: Action): AppData {
         trackers: [...state.trackers].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)),
       };
     }
-    case 'entry/save':
-      // Essen, Trinken, Medikamente automatisch ausbessern („Mod Kartoffeln“ → „mit Kartoffeln“).
-      return { ...state, entries: upsert(state.entries, correctEntry(state.trackers.find((t) => t.id === action.entry.trackerId), action.entry)) };
+    case 'entry/cardPatch': {
+      const entries = patchCardEntry(state.entries, action.target, action.patch, action.existingId);
+      return entries === state.entries ? state : { ...state, entries };
+    }
+    case 'entry/save': {
+      const tracker = state.trackers.find((t) => t.id === action.entry.trackerId);
+      const { entries, entry } = reuseCardSleepValues(state.entries, action.entry, tracker);
+      // Essen, Trinken, Medikamente automatisch ausbessern.
+      return { ...state, entries: upsert(entries, correctEntry(tracker, entry)) };
+    }
     case 'entries/autocorrect': {
       let changed = false;
       const entries = state.entries.map((e) => {

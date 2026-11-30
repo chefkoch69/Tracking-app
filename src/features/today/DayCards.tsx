@@ -4,10 +4,11 @@ import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
 import { MOODS } from '../../core/diary/feedback';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
+import { cardValueSource, entriesForDay, noSymptomsPatch } from '../../core/diary/dayCards';
 import { detailsOf, questionFor } from '../../core/diary/moments';
 import { conditionMet, fmtLevel, formatValue, isEmptyValue, polarityOf, scaleLevels } from '../../core/fields/fieldTypes';
 import { symptomField } from '../../core/fields/templates';
-import { diaryDay, entryDay, parseDayKey } from '../../core/model/dates';
+import { atMinutes, diaryDay, formatClock, parseDayKey } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { navigate } from '../../app/router';
@@ -20,37 +21,32 @@ import { MOOD_BLOB } from './QuickCheck';
  */
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
-const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen']);
+const META_EVENTS = new Set([
+  'aufgestanden', 'mittags-check', 'schlafen gegangen',
+  'gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen',
+]);
+const isInfluenceEvent = (event: string) => !META_EVENTS.has(norm(event));
+const isSymptom = (f: FieldDef) => f.type === 'scale' && polarityOf(f) === 'higher-worse';
 const short = (v: number) => (v === 0.5 ? '½' : fmtLevel(v));
 
 /** Tageseintrag lesen und ändern (für heute oder einen vergangenen Tag). */
 export function useDaily(tracker: Tracker, day: string) {
   const { data, dispatch } = useStore();
-  const entry = data.entries.find((e) => e.trackerId === tracker.id && e.daily && entryDay(e.timestamp) === day);
-  const dayEntries = data.entries.filter((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === day);
-  const set = (patch: Record<string, FieldValue | undefined>) => {
-    const values: Record<string, FieldValue> = { ...(entry?.values ?? {}) };
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined || v === null || isEmptyValue(v)) delete values[k];
-      else values[k] = v;
-    }
-    if (!entry && !Object.keys(values).length) return;
-    const ts = day === diaryDay(new Date()) ? new Date() : new Date(parseDayKey(day).getTime() + 12 * 3600e3);
-    const next: Entry = entry ? { ...entry, values } : { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values, daily: true };
-    if (!Object.keys(values).length && entry) dispatch({ type: 'entry/delete', id: entry.id });
-    else dispatch({ type: 'entry/save', entry: next });
+  const dayEntries = entriesForDay(data.entries, tracker.id, day);
+  const entry = dayEntries.find((e) => e.daily);
+  const source = (field: FieldDef) => cardValueSource(dayEntries, field, isSymptom(field));
+  const value = (field: FieldDef) => source(field)?.values[field.id];
+  const set = (patch: Record<string, FieldValue | undefined>, owner?: Entry) => {
+    const now = new Date();
+    const timestamp = (day === diaryDay(now) ? now : atMinutes(parseDayKey(day), 12 * 60)).toISOString();
+    dispatch({
+      type: 'entry/cardPatch',
+      target: { id: uid(), trackerId: tracker.id, timestamp, values: {}, daily: true },
+      patch,
+      existingId: owner?.id,
+    });
   };
-  /** Wert des Tages: Tageseintrag zuerst, sonst (bei Skalen) der höchste Wert aus den Einträgen des Tages. */
-  const value = (f: FieldDef): FieldValue | undefined => {
-    const v = entry?.values[f.id];
-    if (v !== undefined) return v;
-    if (f.type === 'scale') {
-      const xs = dayEntries.map((e) => e.values[f.id]).filter((x): x is number => typeof x === 'number');
-      return xs.length ? Math.max(...xs) : undefined;
-    }
-    return undefined;
-  };
-  return { entry, dayEntries, set, value };
+  return { entry, dayEntries, set, value, source };
 }
 
 /** Eine einklappbare Karte mit rundem Symbol, Titel und Zusammenfassung. */
@@ -78,8 +74,8 @@ export function DayCard({
   badge?: ReactNode;
 }) {
   return (
-    <section className={`card day-card ${open ? 'open' : ''} ${filled ? 'filled' : ''}`} id={`dc-${id}`} style={{ '--cat': color } as React.CSSProperties}>
-      <button type="button" className="dc-head" aria-expanded={open} onClick={onToggle}>
+    <section className={`card day-card today-day-card ${open ? 'open' : ''} ${filled ? 'filled' : ''}`} id={`dc-${id}`} style={{ '--cat': color } as React.CSSProperties}>
+      <button type="button" className="dc-head" aria-expanded={open} aria-controls={`dc-${id}-body`} onClick={onToggle}>
         <span className="dc-icon">
           <Doodle name={icon} size={26} />
           {!filled && <i className="dc-plus">+</i>}
@@ -95,7 +91,7 @@ export function DayCard({
           ›
         </span>
       </button>
-      {open && <div className="dc-body">{children}</div>}
+      <div className="dc-body" id={`dc-${id}-body`} hidden={!open}>{open && children}</div>
     </section>
   );
 }
@@ -103,19 +99,20 @@ export function DayCard({
 /** Skala als Knopfreihe 0 · ½ · 1 · 2 · 3 – nochmal tippen = leeren. */
 export function ScaleRow({ field, value, onChange }: { field: FieldDef; value: FieldValue | undefined; onChange: (v: number | undefined) => void }) {
   const levels = scaleLevels(field.config);
-  const max = levels[levels.length - 1]?.value || 3;
+  const min = levels[0]?.value ?? 0;
+  const span = (levels[levels.length - 1]?.value ?? min) - min || 1;
   const worse = polarityOf(field) === 'higher-worse';
   return (
-    <div className="scale-row" role="radiogroup" aria-label={field.label}>
+    <div className="scale-row" role="group" aria-label={field.label}>
       {levels.map((l) => {
         const on = value === l.value;
-        const c = worse ? (l.value === 0 ? '#3aa79a' : severityColor(l.value / max)) : severityColor(1 - l.value / max);
+        const progress = (l.value - min) / span;
+        const c = worse ? severityColor(progress) : severityColor(1 - progress);
         return (
           <button
             key={l.value}
             type="button"
-            role="radio"
-            aria-checked={on}
+            aria-pressed={on}
             aria-label={`${l.value}${l.label ? ` – ${l.label}` : ''}`}
             className={`sr-btn ${on ? 'on' : ''}`}
             style={{ '--c': c } as React.CSSProperties}
@@ -140,9 +137,9 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const fieldsOf = (labels: string[]) => labels.map(byLabel).filter((f): f is FieldDef => !!f);
 
   // --- Beschwerden
-  const symptoms = tracker.fields.filter((f) => !f.hidden && f.type === 'scale' && polarityOf(f) === 'higher-worse');
+  const symptoms = tracker.fields.filter((f) => !f.hidden && !f.showIf && isSymptom(f));
   const groups = [...new Set(symptoms.map((f) => f.group ?? 'Weitere'))];
-  const withValue = symptoms.filter((f) => typeof d.value(f) === 'number' && (d.value(f) as number) > 0);
+  const withValue = symptoms.filter((f) => typeof d.value(f) === 'number' && (d.value(f) as number) !== 0);
   const answered = symptoms.filter((f) => typeof d.value(f) === 'number');
   const [addSym, setAddSym] = useState(false);
   const addSymptom = (label: string) => {
@@ -155,21 +152,22 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const listOf = (label: string) => {
     const f = byLabel(label);
     if (!f) return [];
-    return [...new Set(d.dayEntries.flatMap((e) => {
+    const items = d.dayEntries.flatMap((e) => {
       const v = e.values[f.id];
       if (typeof v === 'string') return v.split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
       if (Array.isArray(v)) return v;
       return [];
-    }))].filter((x) => !META_EVENTS.has(norm(x)));
+    });
+    return [...new Map(items.map((item) => [norm(item), item])).values()];
   };
   const influence = [
-    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(norm(x))) },
+    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter(isInfluenceEvent) },
     { key: 'food', label: 'Essen & Trinken', icon: 'plate', items: [...listOf('Was gegessen?'), ...listOf('Was getrunken?')] },
     { key: 'med', label: 'Medikamente', icon: 'pill', items: listOf('Medikamente') },
     { key: 'help', label: 'Was hilft', icon: 'sprout', items: listOf('Maßnahmen') },
   ];
   const evField = byLabel('Was ist passiert?');
-  const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(norm(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(norm(o)));
+  const evOptions = (evField?.config.options ?? []).filter(isInfluenceEvent);
   const dailyEvents = (evField && Array.isArray(d.entry?.values[evField.id]) ? (d.entry!.values[evField.id] as string[]) : []) as string[];
   const infCount = influence.reduce((n, g) => n + g.items.length, 0);
 
@@ -191,7 +189,8 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   // --- Toilette
   const wcFields = fieldsOf(['Stuhl – Form (Bristol)', 'Stuhl – Auffälligkeiten']);
 
-  const allNone = () => d.set(Object.fromEntries(symptoms.filter((f) => d.value(f) === undefined).map((f) => [f.id, 0])));
+  const nonePatch = noSymptomsPatch(symptoms, d.dayEntries);
+  const change = (field: FieldDef, value: FieldValue | undefined) => d.set({ [field.id]: value }, d.source(field));
 
   return (
     <div className="day-cards">
@@ -226,25 +225,28 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         open={open === 'sym'}
         onToggle={() => toggle('sym')}
         badge={withValue.length ? <span className="dc-count">{withValue.length}</span> : undefined}
-        summary={withValue.length ? withValue.map((f) => `${f.label} ${short(d.value(f) as number)}`).join(' · ') : answered.length ? 'keine Beschwerden' : 'Nichts eingetragen – „Keine?“ mit einem Tipp'}
+        summary={withValue.length ? withValue.map((f) => `${f.label} ${short(d.value(f) as number)}`).join(' · ') : answered.length === 0 ? 'Noch keine Angaben' : answered.length === symptoms.length ? 'Keine Beschwerden' : 'Erfasste Beschwerden: keine · übrige offen'}
       >
-        {answered.length === 0 && (
-          <button type="button" className="btn ghost small dc-none" onClick={allNone}>✓ Heute keine Beschwerden</button>
+        {withValue.length === 0 && Object.keys(nonePatch).length > 0 && (
+          <button type="button" className="btn ghost small dc-none" onClick={() => d.set(nonePatch)}>Übrige Beschwerden als beschwerdefrei markieren</button>
         )}
-        <p className="muted small">0 = keine · ½ sehr leicht · 1 leicht · 2 mittel · 3 stark. Nochmal tippen = leeren.</p>
+        <p className="muted small">Angezeigt wird die höchste erfasste Stärke. Tippe erneut auf einen gewählten Wert, um ihn zu entfernen.</p>
         {groups.map((g) => (
           <div key={g} className="sym-group">
             <h4>{g}</h4>
             {symptoms
               .filter((f) => (f.group ?? 'Weitere') === g)
               .map((f) => {
-                const v = d.value(f);
-                const details = typeof v === 'number' && v > 0 ? detailsOf(tracker, f).filter((x) => x.type !== 'timerange' && conditionMet(x, tracker.fields, { ...(d.entry?.values ?? {}), [f.id]: v })) : [];
+                const owner = d.source(f);
+                const v = owner?.values[f.id];
+                const details = typeof v === 'number' && v > 0 ? detailsOf(tracker, f).filter((x) => x.type !== 'timerange' && conditionMet(x, tracker.fields, owner?.values ?? {})) : [];
                 return (
                   <div key={f.id} className="sym-row">
                     <div className="sym-line">
-                      <span className="sym-label">{f.label}</span>
-                      <ScaleRow field={f} value={v} onChange={(n) => d.set({ [f.id]: n })} />
+                      <span className="sym-label">{f.label}
+                        {owner && !owner.daily && <small> · {formatClock(new Date(owner.timestamp))}</small>}
+                      </span>
+                      <ScaleRow field={f} value={v} onChange={(n) => change(f, n)} />
                     </div>
                     {details.length > 0 && (
                       <details className="sym-details">
@@ -252,15 +254,15 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
                           genauer{' '}
                           <small className="muted">
                             {details
-                              .filter((x) => !isEmptyValue(d.entry?.values[x.id]) && d.entry?.values[x.id] !== false)
-                              .map((x) => formatValue(x, d.entry!.values[x.id]))
+                              .filter((x) => !isEmptyValue(owner?.values[x.id]) && owner?.values[x.id] !== false)
+                              .map((x) => formatValue(x, owner!.values[x.id]))
                               .join(' · ')}
                           </small>
                         </summary>
                         {details.map((x) => (
                           <div key={x.id} className="field quick-field">
                             <label htmlFor={`dd-${x.id}`}>{questionFor(x.label, x.description).ask}</label>
-                            <FieldInput id={`dd-${x.id}`} field={x} value={d.entry?.values[x.id] ?? null} onChange={(val) => d.set({ [x.id]: val })} />
+                            <FieldInput id={`dd-${x.id}`} field={x} value={owner?.values[x.id] ?? null} onChange={(val) => d.set({ [x.id]: val }, owner)} />
                           </div>
                         ))}
                       </details>
@@ -283,11 +285,11 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         icon="sprout"
         title="Einflüsse"
         color="#7c6fd6"
-        filled={infCount > 0 || dailyEvents.length > 0}
+        filled={infCount > 0}
         open={open === 'inf'}
         onToggle={() => toggle('inf')}
-        badge={infCount + dailyEvents.length ? <span className="dc-count">{infCount + dailyEvents.length}</span> : undefined}
-        summary={[...dailyEvents, ...influence.flatMap((g) => g.items)].slice(0, 5).join(' · ') || 'Essen, Medikamente, Stress, was geholfen hat'}
+        badge={infCount ? <span className="dc-count">{infCount}</span> : undefined}
+        summary={influence.flatMap((g) => g.items).slice(0, 5).join(' · ') || 'Essen, Medikamente, Stress, was geholfen hat'}
       >
         {evField && evOptions.length > 0 && (
           <div className="inf-group">
@@ -296,7 +298,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
               {evOptions.map((o) => {
                 const on = dailyEvents.includes(o);
                 return (
-                  <button key={o} type="button" className={`chip ${on ? 'active' : ''}`} onClick={() => d.set({ [evField.id]: on ? dailyEvents.filter((x) => x !== o) : [...dailyEvents, o] })}>
+                  <button key={o} type="button" className={`chip ${on ? 'active' : ''}`} aria-pressed={on} disabled={!on && influence[0].items.some((item) => norm(item) === norm(o))} onClick={() => d.set({ [evField.id]: on ? dailyEvents.filter((x) => x !== o) : [...dailyEvents, o] })}>
                     {o}
                   </button>
                 );
@@ -304,7 +306,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           </div>
         )}
-        {influence.slice(1).map((g) => (
+        {influence.map((g) => (
           <div key={g.key} className="inf-group">
             <h4>
               <Doodle name={g.icon} size={18} /> {g.label}
@@ -342,9 +344,9 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <div key={f.id} className="field quick-field">
             <label htmlFor={`ds-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
             {f.type === 'scale' ? (
-              <ScaleRow field={f} value={d.value(f)} onChange={(n) => d.set({ [f.id]: n })} />
+              <ScaleRow field={f} value={d.value(f)} onChange={(n) => change(f, n)} />
             ) : (
-              <FieldInput id={`ds-${f.id}`} field={f} value={d.entry?.values[f.id] ?? null} onChange={(v) => d.set({ [f.id]: v })} />
+              <FieldInput id={`ds-${f.id}`} field={f} value={d.value(f) ?? null} onChange={(v) => change(f, v)} />
             )}
           </div>
         ))}
@@ -398,7 +400,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           {measureFields.map((f) => (
             <div key={f.id} className="field quick-field">
               <label htmlFor={`dm-${f.id}`}>{f.label}</label>
-              <FieldInput id={`dm-${f.id}`} field={f} value={d.entry?.values[f.id] ?? null} onChange={(v) => d.set({ [f.id]: v })} />
+              <FieldInput id={`dm-${f.id}`} field={f} value={d.value(f) ?? null} onChange={(v) => change(f, v)} />
             </div>
           ))}
         </DayCard>
@@ -418,7 +420,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           {wcFields.map((f) => (
             <div key={f.id} className="field quick-field">
               <label htmlFor={`dw-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
-              <FieldInput id={`dw-${f.id}`} field={f} value={d.entry?.values[f.id] ?? null} onChange={(v) => d.set({ [f.id]: v })} />
+              <FieldInput id={`dw-${f.id}`} field={f} value={d.value(f) ?? null} onChange={(v) => change(f, v)} />
             </div>
           ))}
         </DayCard>
@@ -443,12 +445,16 @@ function NoteBox({ value, onSave }: { value: string; onSave: (v: string) => void
 
 /** Wie viele Karten heute ausgefüllt sind – für den Fortschritt oben. */
 export function dayProgress(tracker: Tracker, entries: Entry[], day: string, days: Record<string, { mood?: number; energy?: number; note?: string }> = {}, sleepHours?: number) {
-  const es = entries.filter((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === day);
+  const es = entriesForDay(entries, tracker.id, day);
   const has = (pred: (f: FieldDef) => boolean) => tracker.fields.some((f) => !f.hidden && pred(f) && es.some((e) => !isEmptyValue(e.values[f.id])));
   const parts = [
     !!days[day]?.mood,
-    has((f) => f.type === 'scale' && polarityOf(f) === 'higher-worse'),
-    has((f) => ['Was gegessen?', 'Was getrunken?', 'Medikamente', 'Maßnahmen'].includes(f.label)),
+    has((f) => !f.showIf && isSymptom(f)),
+    has((f) => ['was gegessen?', 'was getrunken?', 'medikamente', 'maßnahmen'].includes(norm(f.label))) ||
+      tracker.fields.some((f) => !f.hidden && norm(f.label) === 'was ist passiert?' && es.some((e) => {
+        const values = e.values[f.id];
+        return Array.isArray(values) && values.some(isInfluenceEvent);
+      })),
     sleepHours !== undefined || has((f) => f.label === 'Schlafqualität'),
     days[day]?.energy !== undefined,
   ];
