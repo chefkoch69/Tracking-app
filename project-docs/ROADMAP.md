@@ -14,13 +14,13 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | ID | Aufgabe | Status | Nachweis / Lücke |
 |---|---|---|---|
 | R1-01 | Gemeinsame `AGENTS.md` | ✅ | Regeln für Claude und Codex, Dokumentenkarte, Akzeptanzkriterien |
-| R1-02 | Aufgabenverwaltung (GitHub Issues; Linear ist nicht verbunden) | 🟡 | Vorlage `.github/ISSUE_TEMPLATE/aufgabe.yml`; Issues für die nächsten Aufgaben |
+| R1-02 | Aufgabenverwaltung (GitHub Issues; Linear ist nicht verbunden) | ✅ | Vorlage „Aufgabe“; Issues #20–#23 |
 | R1-03 | Gemeinsame Projektdokumentation | ✅ | `project-docs/`: PRODUCT, ARCHITECTURE, ROADMAP, DECISIONS, FUNKTIONSPLAN, DESIGN |
 | R1-04 | Einheitliche Architekturregeln | ✅ | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| R1-05 | Getrennte Umgebungen Dev/Staging/Prod | 🟡 | Dev lokal und Prod vorhanden; **Staging fehlt** (eigener Worker, eigene D1/KV) |
+| R1-05 | Getrennte Umgebungen Dev/Staging/Prod | 🟡 | Dev lokal und Prod vorhanden; UI-Vorschau ohne Produktionsdaten in PR #16; **Staging mit eigener D1/KV fehlt** → #20 |
 | R1-06 | Git-Workflow mit Feature-Branches und PRs | ✅ | Integrationsbranch `claude/build-own-tracker-kev5yg`, PR-Vorlage |
 | R1-07 | Gegenseitige Reviews Claude ↔ Codex | 🟡 | Regel in AGENTS.md; Codex prüft PRs nach Bedarf |
-| R1-08 | Automatische Tests in GitHub Actions | ✅ | `checks.yml`: Typecheck, Unit, Build, mobile Browser-Tests |
+| R1-08 | Automatische Tests in GitHub Actions | 🟡 | `checks.yml`: Typecheck, Unit, Build, mobile Browser-Tests; **als Merge-Voraussetzung erzwingen** → #23 (Eigentümer) |
 | R1-09 | Einheitliche Akzeptanzkriterien | ✅ | AGENTS.md → „Fertig heißt“ |
 
 ## Phase 2 – Sicherheit und Daten
@@ -32,8 +32,8 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R2-03 | Sichere, widerrufbare Sitzungen | ✅ | zufällige Sitzung je Gerät, nur als Hash gespeichert, „Überall abmelden“ (#10) |
 | R2-04 | Sichere Health-Schnittstelle | 🟡 | eigener Schlüssel (gehasht); **Prüfung** auf Größe, Typen und Rate-Limit offen |
 | R2-05 | Automatische Backups | 🟡 | D1-Zeitreise 30 Tage + `doc_versions`; **regelmäßiger Export** außerhalb Cloudflare offen |
-| R2-06 | Wiederherstellung testen | ⬜ | Restore-Probe mit synthetischen Daten in Staging (hängt an R1-05) |
-| R2-07 | Stabile Feld-Schlüssel statt Namen | ⬜ | Tageskarten binden Felder über den sichtbaren Namen (siehe ARCHITECTURE „Label-Bindung“) |
+| R2-06 | Wiederherstellung testen | ⬜ | Restore-Probe mit synthetischen Daten in Staging → #20 |
+| R2-07 | Stabile Feld-Schlüssel statt Namen | ⬜ | Tageskarten binden Felder über den sichtbaren Namen (siehe ARCHITECTURE „Label-Bindung“) → #22 |
 | R2-08 | Mehrgeräte-Sync | ✅ | Revisionen, Zusammenführen (#4) |
 | R2-09 | Konflikte bei gleichzeitigen Änderungen | ✅ | `syncMerge`; ungelöste Konflikte → Sicherungsdatei (#4) |
 | R2-10 | Schutz vor Datenverlust und Dubletten | 🟡 | Einträge je ID zusammengeführt; Dublettenprüfung bei Importen offen |
@@ -49,7 +49,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R3-02 | Einklappbare Tageskarten | ✅ | |
 | R3-03 | Individuelle Kartenanordnung, ein-/ausblenden | ✅ | „Karten anpassen“ |
 | R3-04 | Karten hinzufügen/bearbeiten (eigene Tracker als Karte) | 🟡 | eigene Tracker werden Karten; Kartentyp-Editor offen |
-| R3-05 | Wochenkalender und Datumsnavigation | ✅ | Band oben, Wischen, ‹ › |
+| R3-05 | Wochenkalender und Datumsnavigation | 🟡 | Band oben, Wischen, ‹ ›; Tageswechsel 04:00 und Nachtragen abnehmen → #21 |
 | R3-06 | Fortschrittsanzeige | ➖ | auf Wunsch des Eigentümers entfernt; „Tag abschließen“ zeigt offene Karten (FB-10) |
 | R3-07 | Schnellaktionen und Favoriten | ✅ | Zwischendurch-Knöpfe, Körper-Favoriten |
 | R3-08 | Einheitliches Designsystem | ✅ | [DESIGN.md](DESIGN.md) (#18) |
@@ -116,9 +116,9 @@ R7-01 bis R7-10 (Mehrbenutzer, Konten, Trennung der Daten, Kontolöschung, DSGVO
 
 | # | ID | Aufgabe | Warum jetzt | Akzeptanzkriterien |
 |---|---|---|---|---|
-| 1 | R1-05 | Staging-Worker mit eigener D1/KV | Voraussetzung für Restore-Test und gefahrlose Vorschau | `npm run deploy:staging` baut und lädt nach `mein-befinden-staging`; eigene Datenbank-IDs; nur synthetische Daten; Produktion unberührt |
-| 2 | R2-06 | Restore-Probe | Backups sind erst echt, wenn Wiederherstellen geprüft ist | dokumentierter Ablauf; in Staging: Daten schreiben → ändern → Version wiederherstellen → Inhalt gleich; Test im Repo |
-| 3 | R2-07 | Feste Feld-Schlüssel (`FieldDef.key`) | Umbenennen darf keine Karte brechen | Vorlagen-Felder bekommen `key`; Karten suchen über `key`, Name als Rückfall; Migration setzt `key` für bestehende Tracker; Tests für Umbenennen |
+| 1 | R1-05 / R2-06 (#20) | Staging-Worker mit eigener D1/KV, danach Restore-Probe | Voraussetzung für Restore-Test und gefahrlose Vorschau | Kriterien in #20: nur eigene Ressourcen, zwei Clients ohne Verlust/Dubletten, Backup und Restore mit synthetischen Daten |
+| 2 | R1-08 (#23) | CI als Merge-Voraussetzung (Eigentümer stellt Branch-Schutz ein) | ohne Branch-Schutz lässt sich rot mergen | Kriterien in #23 |
+| 3 | R2-07 (#22) | Feste Feld-Schlüssel (`FieldDef.key`) | Umbenennen darf keine Karte brechen | Vorlagen-Felder bekommen `key`; Karten suchen über `key`, Name als Rückfall; Migration setzt `key` für bestehende Tracker; Tests für Umbenennen |
 | 4 | R2-05 | Wöchentlicher Export nach außen | Schutz auch bei Konto-Problemen | automatische JSON-Sicherung (z. B. Erinnerung + Download oder R2-Bucket); Wiederherstellen aus Datei getestet |
 | 5 | R2-04 | Health-Eingang härten | Schnittstelle ist von außen erreichbar | Größenlimit, Typprüfung, Rate-Limit; Tests im Worker |
 | 6 | R3-12 | Barrierefreiheits-Audit | | Kontrast AA, Tastaturbedienung, `prefers-reduced-motion`; Befunde als Aufgaben |
