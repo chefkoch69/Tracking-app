@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { cloudDiff, fromCloud, sameData, type CloudMeta, type CloudWeek } from '../core/model/cloudModel';
+import { cloudDiff, sameData, type CloudWeek } from '../core/model/cloudModel';
 import type { AppData } from '../core/model/types';
 import { useStore } from '../state/store';
 import { claudeUse, hasClaudeRuntime } from './claudeRuntime';
 import { IS_WORKER } from '../app/env';
 import { createWorkerDb } from './workerDb';
-import { baseOf, mergeData, pushWithMerge, type SyncBase } from '../core/model/syncMerge';
+import { applyConflictVersion, baseOf, mergeData, pushWithMerge, rawDiff, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
 /** Gibt es hier einen Online-Speicher (claude.ai oder eigene Cloudflare-Version)? */
 const hasRemote = () => IS_WORKER || hasClaudeRuntime();
@@ -30,7 +30,15 @@ interface SyncState {
   lastSaved?: Date;
 }
 
-const Ctx = createContext<SyncState>({ status: 'local' });
+interface SyncCtx extends SyncState {
+  conflicts: SyncConflict[];
+  /** Die andere Fassung übernehmen (und den Konflikt als erledigt markieren). */
+  takeOther(id: string): void;
+  /** Übernommene Fassung behalten, Konflikt schließen. */
+  dismiss(id: string): void;
+}
+
+const Ctx = createContext<SyncCtx>({ status: 'local', conflicts: [], takeOther: () => {}, dismiss: () => {} });
 export const useSyncStatus = () => useContext(Ctx);
 
 const DIRTY_KEY = 'byot:dirty';
@@ -70,6 +78,51 @@ const saveBase = (d: AppData | null) => {
   }
 };
 
+// Konflikte: die NICHT übernommene Fassung bleibt hier erhalten, bis man sie prüft (nur auf diesem Gerät).
+const CONFLICTS_KEY = 'byot:sync-conflicts';
+const loadConflicts = (): SyncConflict[] => {
+  try {
+    return JSON.parse(localStorage.getItem(CONFLICTS_KEY) ?? '[]') as SyncConflict[];
+  } catch {
+    return [];
+  }
+};
+const saveConflicts = (list: SyncConflict[]) => {
+  try {
+    if (list.length) localStorage.setItem(CONFLICTS_KEY, JSON.stringify(list.slice(-300)));
+    else localStorage.removeItem(CONFLICTS_KEY);
+  } catch {
+    /* ohne Browser-Speicher geht es auch */
+  }
+};
+/** Sicherung des lokalen Stands vor einem Abgleich ohne gemeinsamen Stand (Übergang/offline). */
+export const BACKUP_KEY = 'byot:backup-before-merge';
+const saveBackup = (d: AppData) => {
+  try {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: d }));
+  } catch {
+    /* zu groß / kein Speicher – der Abgleich verliert trotzdem nichts (Vereinigung) */
+  }
+};
+
+/** Server-Stand aus den Snapshots (Daten und Revisionen stammen aus demselben Abruf). */
+type Snap = { exists: boolean; id?: string; rev?: number; data(): unknown };
+function remoteFromSnaps(meta: Snap, weeks: Snap[]): RemoteState {
+  const docs: Record<string, unknown> = {};
+  if (meta.exists) docs['diary/meta'] = meta.data();
+  for (const w of weeks) {
+    const d = w.data() as Partial<CloudWeek>;
+    docs[`entries/${w.id ?? d?.week}`] = d;
+  }
+  const withRev = meta.rev !== undefined;
+  const revs: Record<string, number> = {};
+  if (withRev) {
+    revs['diary/meta'] = meta.rev!;
+    for (const w of weeks) revs[`entries/${w.id ?? (w.data() as Partial<CloudWeek>)?.week}`] = w.rev ?? 0;
+  }
+  return remoteFromRaw(docs, withRev ? revs : null);
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
@@ -79,11 +132,37 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const db = useRef<Db | null>(null);
   /** Zuletzt mit der Cloud übereinstimmender Zustand. */
   const synced = useRef<AppData | null>(null);
+  /** Derselbe Stand als Server-Abbild: Rohdokumente + Revisionen (nur eigene Cloudflare-Version). */
+  const syncedRemote = useRef<RemoteState | null>(null);
   /** Gemeinsamen Stand merken (im Speicher und als Fingerabdruck im Browser). */
-  const setSynced = (d: AppData | null) => {
+  const setSynced = (d: AppData | null, remote: RemoteState | null = null) => {
     synced.current = d;
+    syncedRemote.current = remote;
     saveBase(d);
   };
+  const [conflicts, setConflicts] = useState<SyncConflict[]>(() => loadConflicts());
+  const addConflicts = (list: SyncConflict[]) => {
+    if (!list.length) return;
+    setConflicts((cur) => {
+      const next = [...cur, ...list];
+      saveConflicts(next);
+      return next;
+    });
+  };
+  const dismiss = (id: string) =>
+    setConflicts((cur) => {
+      const next = cur.filter((c) => c.id !== id);
+      saveConflicts(next);
+      return next;
+    });
+  const takeOther = (id: string) => {
+    const c = conflicts.find((x) => x.id === id);
+    if (!c) return;
+    dispatch({ type: 'data/replace', data: applyConflictVersion(latest.current, c) });
+    dismiss(id);
+  };
+  /** Stand beim Start – Änderungen davor gelten als „noch nicht hochgeladen“. */
+  const initial = useRef(data);
   const ready = useRef(false);
   const latest = useRef(data);
   latest.current = data;
@@ -101,35 +180,42 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     }
     flushing.current = true;
     try {
-      let conflicts = 0;
+      let conflictCount = 0;
       do {
         again.current = false;
         const target = latest.current;
+        // Mit Revisionen gegen die Rohdokumente vergleichen (räumt z. B. halb geschriebene Wochenwechsel auf).
+        const raw = syncedRemote.current?.revs ? rawDiff(syncedRemote.current.fps, target, syncedRemote.current.ids) : null;
         const diff = cloudDiff(synced.current, target);
-        if (!diff.meta && !diff.write.length && !diff.remove.length) break;
+        if (raw ? !raw.write.length && !raw.remove.length : !diff.meta && !diff.write.length && !diff.remove.length) break;
         setState((s) => ({ ...s, status: 'saving' }));
-        if (db.current.hasRevisions?.()) {
-          // Eigene Cloudflare-Version mit Revisionen: bei Konflikt neu laden, zusammenführen, erneut schreiben.
+        if (syncedRemote.current?.revs) {
+          // Eigene Cloudflare-Version mit Revisionen. Vorbedingung jedes Schreibvorgangs ist die Revision
+          // aus GENAU dem Serverstand, auf dem `target` beruht (syncedRemote) – nicht ein späterer
+          // Hintergrund-Abruf. Bei Konflikt: frisch laden, zusammenführen, erneut schreiben.
           const store = db.current;
           const res = await pushWithMerge(
             {
-              write: (path, body) => store.doc(path).set(body as Record<string, unknown>),
-              remove: (path) => store.doc(path).delete(),
+              write: (path, body, rev) => store.doc(path).set(body as Record<string, unknown>, { rev }),
+              remove: (path, rev) => store.doc(path).delete({ rev }),
               loadRemote: async () => {
                 const raw = await store.loadAll();
-                return fromCloud(raw.meta as Partial<CloudMeta> | undefined, raw.weeks as Partial<CloudWeek>[]);
+                return remoteFromRaw(raw.docs, raw.revs);
               },
             },
             target,
-            synced.current,
+            syncedRemote.current,
             synced.current ? baseOf(synced.current) : loadBase(),
           );
-          conflicts += res.conflicts;
-          setSynced(res.synced);
+          conflictCount += res.conflicts.length;
+          addConflicts(res.conflicts);
+          setSynced(res.remote.data, res.remote);
           if (res.replaced) {
             // Was während des Speicherns noch dazukam, nicht verlieren: auf den zusammengeführten Stand legen.
             const now = latest.current;
-            const next = now === target ? res.synced : mergeData(now, res.synced, baseOf(target)).merged;
+            const m = now === target ? null : mergeData(now, res.remote.data, baseOf(target));
+            if (m) addConflicts(m.conflicts);
+            const next = m ? m.merged : res.remote.data;
             if (!sameData(next, now)) dispatch({ type: 'data/replace', data: next });
           }
         } else {
@@ -143,8 +229,8 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       setState({
         status: 'synced',
         lastSaved: new Date(),
-        ...(conflicts
-          ? { message: `Auf einem anderen Gerät wurde gleichzeitig etwas geändert – beides wurde zusammengeführt (${conflicts}× galt die neuere bzw. diese Änderung).` }
+        ...(conflictCount
+          ? { message: `Auf einem anderen Gerät wurde gleichzeitig etwas geändert – zusammengeführt. ${conflictCount} Stelle(n) zum Prüfen unter Einstellungen → Daten.` }
           : {}),
       });
     } catch (e) {
@@ -152,7 +238,9 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       setState({
         status: code === 'unavailable' ? 'offline' : 'error',
         message:
-          code === 'quota_exceeded'
+          code === 'update_required'
+            ? 'Die App wurde aktualisiert – bitte einmal neu laden. Deine Änderungen bleiben auf diesem Gerät und werden danach zusammengeführt.'
+            : code === 'quota_exceeded'
             ? 'Der Online-Speicher ist voll. Sichere alte Einträge als Datei und lösche sie dann.'
             : code === 'unavailable'
               ? 'Gerade keine Verbindung – Änderungen bleiben auf diesem Gerät und werden später hochgeladen.'
@@ -170,8 +258,8 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     if (!hasRemote()) return;
     let cancelled = false;
     const unsubs: (() => void)[] = [];
-    let metaSnap: { exists: boolean; data(): unknown; metadata: { fromCache: boolean; hasPendingWrites: boolean } } | null = null;
-    let weekSnap: { docs: { data(): unknown }[]; metadata: { fromCache: boolean; hasPendingWrites: boolean } } | null = null;
+    let metaSnap: (Snap & { metadata: { fromCache: boolean; hasPendingWrites: boolean } }) | null = null;
+    let weekSnap: { docs: Snap[]; metadata: { fromCache: boolean; hasPendingWrites: boolean } } | null = null;
     let metaFinal = false;
     let weeksFinal = false;
     const loadTimer = window.setTimeout(() => {
@@ -188,7 +276,8 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       if (cancelled || !metaSnap || !weekSnap || !metaFinal || !weeksFinal) return;
       if (metaSnap.metadata.hasPendingWrites || weekSnap.metadata.hasPendingWrites) return;
-      const remote = fromCloud(metaSnap.exists ? (metaSnap.data() as Partial<CloudMeta>) : undefined, weekSnap.docs.map((d) => d.data() as Partial<CloudWeek>));
+      const remoteState = remoteFromSnaps(metaSnap, weekSnap.docs);
+      const remote = remoteState.data;
       if (!ready.current) {
         ready.current = true;
         window.clearTimeout(loadTimer);
@@ -200,12 +289,16 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         } else if (isDirty()) {
           // Offline Geändertes: erst mit dem Online-Stand zusammenführen, dann hochladen –
           // sonst würde der lokale Stand ganze Wochen auf dem Server überschreiben (T-001).
-          const { merged } = mergeData(latest.current, remote, loadBase());
-          setSynced(remote);
-          if (!sameData(merged, latest.current)) dispatch({ type: 'data/replace', data: merged });
+          // Ohne gemeinsamen Stand (erster Abgleich nach dem Update) vorher lokal sichern.
+          const base = loadBase();
+          if (!base) saveBackup(latest.current);
+          const m = mergeData(latest.current, remote, base);
+          addConflicts(m.conflicts);
+          setSynced(remote, remoteState);
+          if (!sameData(m.merged, latest.current)) dispatch({ type: 'data/replace', data: m.merged });
           else void flush();
         } else {
-          setSynced(remote);
+          setSynced(remote, remoteState);
           if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
           setState({ status: 'synced' });
         }
@@ -214,8 +307,11 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       // Änderungen von einem anderen Gerät übernehmen (nie zurückschreiben).
       // Solange eigene Änderungen ausstehen, gewinnt der lokale Stand.
       if (flushing.current || pending.current || isDirty()) return;
-      if (synced.current && sameData(remote, synced.current)) return;
-      setSynced(remote);
+      if (synced.current && sameData(remote, synced.current)) {
+        syncedRemote.current = remoteState;
+        return;
+      }
+      setSynced(remote, remoteState);
       if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
     };
 
@@ -267,7 +363,11 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
 
   // Lokale Änderungen gebündelt hochladen.
   useEffect(() => {
-    if (!db.current || !ready.current) return;
+    if (!db.current || !ready.current) {
+      // Noch nicht verbunden: Änderungen trotzdem als „ausstehend“ merken – beim Verbinden wird zusammengeführt.
+      if (hasRemote() && data !== initial.current) setDirty(true);
+      return;
+    }
     if (synced.current && sameData(synced.current, data)) return;
     setDirty(true);
     pending.current = true;
@@ -279,7 +379,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  return <Ctx.Provider value={state}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss }}>{children}</Ctx.Provider>;
 }
 
 const LABEL: Record<SyncStatus, string> = {
@@ -305,10 +405,74 @@ export function SyncBadge() {
 export function SyncInfo() {
   const s = useSyncStatus();
   return (
-    <p className={`sync-info ${s.status}`}>
-      <b>{LABEL[s.status]}</b>
-      {s.lastSaved && s.status === 'synced' && <span className="muted"> · zuletzt {s.lastSaved.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
-      {s.message && <span className="muted"> · {s.message}</span>}
-    </p>
+    <>
+      <p className={`sync-info ${s.status}`}>
+        <b>{LABEL[s.status]}</b>
+        {s.lastSaved && s.status === 'synced' && <span className="muted"> · zuletzt {s.lastSaved.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
+        {s.message && <span className="muted"> · {s.message}</span>}
+      </p>
+      {s.conflicts.length > 0 && <ConflictList />}
+    </>
+  );
+}
+
+const dateDe = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** Verständliche Bezeichnung einer Metadaten-Einheit („health.2026-11-20“ → „Gesundheitsdaten 20.11.2026“). */
+function metaLabel(key: string): string {
+  const [top, rest] = key.includes('.') ? [key.slice(0, key.indexOf('.')), key.slice(key.indexOf('.') + 1)] : key.includes('#') ? [key.slice(0, key.indexOf('#')), ''] : [key, ''];
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(rest) ? ` ${new Date(rest).toLocaleDateString('de-DE')}` : '';
+  const names: Record<string, string> = {
+    health: 'Gesundheitsdaten', days: 'Tagesnotiz/Stimmung', weather: 'Wetter', reminders: 'Erinnerungen', trackers: 'Tagebuch-Einstellungen',
+    experiments: 'Ausprobieren', labs: 'Laborwert', bodyFeatures: 'Körper-Merkmal', bodyFavorites: 'Körper-Favorit', profile: 'Profil', weatherLoc: 'Wetter-Ort',
+  };
+  return `${names[top] ?? top}${day}`;
+}
+
+/**
+ * Zusammengeführte Stellen zum Prüfen: übernommen wurde eine Fassung, die andere ist hier
+ * erhalten. „Andere übernehmen“ tauscht sie aus, „Passt so“ schließt den Hinweis.
+ */
+function ConflictList() {
+  const s = useSyncStatus();
+  return (
+    <div className="sync-conflicts">
+      <p className="small">
+        <b>{s.conflicts.length} Stelle(n) zum Prüfen.</b> Auf zwei Geräten wurde dasselbe geändert, oder ein Abgleich lief ohne gemeinsamen Stand. Nichts ist verloren – die andere Fassung liegt hier.
+      </p>
+      <ul>
+        {s.conflicts.slice(-50).reverse().map((c) => {
+          const other = c.other as { timestamp?: string; values?: Record<string, unknown> } | null;
+          const what = c.kind === 'entry' ? `Eintrag${other?.timestamp ? ` vom ${dateDe(other.timestamp)}` : ''}` : metaLabel(c.key);
+          const why =
+            c.reason === 'delete-vs-edit'
+              ? c.kept === 'local'
+                ? 'Auf einem anderen Gerät gelöscht, hier bearbeitet – die Bearbeitung ist behalten.'
+                : 'Hier gelöscht, auf einem anderen Gerät bearbeitet – die Bearbeitung ist behalten.'
+              : c.reason === 'no-base'
+                ? other === null
+                  ? `Nur auf ${c.kept === 'local' ? 'diesem' : 'dem anderen'} Gerät vorhanden – behalten. Falls es woanders absichtlich gelöscht wurde: löschen.`
+                  : 'Auf beiden Geräten unterschiedlich – eine Fassung behalten.'
+                : `Auf beiden Geräten geändert – die ${c.kept === 'local' ? 'Fassung dieses Geräts' : 'neuere Fassung des anderen Geräts'} ist behalten.`;
+          return (
+            <li key={c.id}>
+              <span>
+                <b>{what}</b> <small className="muted">· {dateDe(c.at)}</small>
+                <br />
+                <small>{why}</small>
+              </span>
+              <span className="inline">
+                <button type="button" className="btn small" onClick={() => s.takeOther(c.id)}>
+                  {other === null ? 'Löschen' : 'Andere Fassung'}
+                </button>
+                <button type="button" className="btn ghost small" onClick={() => s.dismiss(c.id)}>
+                  Passt so
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

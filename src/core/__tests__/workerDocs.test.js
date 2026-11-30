@@ -92,15 +92,11 @@ const call = async (e, method, path, body) => {
 describe('Worker: Dokumente mit Revisionen (T-001)', () => {
   it('liefert Revisionen, schreibt nur mit aktueller Revision, sonst 409 mit aktuellem Stand', async () => {
     const e = await env();
-    // neu anlegen mit rev=0
     expect((await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=0', { week: '2026-W48', items: { a: 1 } })).body).toEqual({ ok: true, rev: 1 });
-    // zweites Anlegen mit rev=0 ist ein Konflikt
     const c = await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=0', { week: '2026-W48', items: { b: 1 } });
     expect(c.status).toBe(409);
     expect(c.body).toMatchObject({ error: 'conflict', rev: 1, body: { items: { a: 1 } } });
-    // mit rev=1 klappt es
     expect((await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=1', { week: '2026-W48', items: { a: 1, b: 1 } })).body).toEqual({ ok: true, rev: 2 });
-    // veraltete Revision → 409, Inhalt bleibt unverändert
     expect((await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=1', { week: '2026-W48', items: {} })).status).toBe(409);
     const all = await call(e, 'GET', '/api/docs');
     expect(all.body.docs['entries/2026-W48'].items).toEqual({ a: 1, b: 1 });
@@ -116,28 +112,104 @@ describe('Worker: Dokumente mit Revisionen (T-001)', () => {
     expect(e.DB.raw.prepare('SELECT COUNT(*) AS n FROM doc_versions').get().n).toBe(before);
   });
 
-  it('Altbestand ohne Revision (rev 0) lässt sich mit rev=0 aktualisieren', async () => {
+  it('Altbestand ohne Revisions-Spalten wird migriert und lässt sich mit rev=0 aktualisieren', async () => {
     const e = await env();
-    // Tabelle wie vor T-001 – ohne Spalte rev – mit vorhandenem Dokument
     e.DB.raw.exec("CREATE TABLE docs (path TEXT PRIMARY KEY, body TEXT NOT NULL, updated_at TEXT NOT NULL); INSERT INTO docs VALUES ('entries/2026-W40', '{\"week\":\"2026-W40\",\"items\":{}}', '2026-10-01')");
     const all = await call(e, 'GET', '/api/docs');
     expect(all.body.revs['entries/2026-W40']).toBe(0);
+    expect(all.body.docs['entries/2026-W40']).toEqual({ week: '2026-W40', items: {} });
     expect((await call(e, 'PUT', '/api/doc?path=entries/2026-W40&rev=0', { week: '2026-W40', items: { x: 1 } })).body).toEqual({ ok: true, rev: 1 });
   });
 
-  it('ältere App-Versionen (ohne rev) schreiben weiter wie bisher, Revision zählt hoch', async () => {
+  it('Migration verträgt gleichzeitig startende Instanzen (Spalte schon da)', async () => {
     const e = await env();
-    expect((await call(e, 'PUT', '/api/doc?path=diary/meta', { v: 1 })).body).toEqual({ ok: true, rev: 1 });
-    expect((await call(e, 'PUT', '/api/doc?path=diary/meta', { v: 1, x: 2 })).body).toEqual({ ok: true, rev: 2 });
+    const other = await loadWorker(); // zweite Worker-Instanz, gleiche Datenbank
+    const [a, b] = await Promise.all([call(e, 'GET', '/api/docs'), call({ ...e, W: other }, 'GET', '/api/docs')]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    const cols = e.DB.raw.prepare('PRAGMA table_info(docs)').all().map((c) => c.name);
+    expect(cols).toEqual(expect.arrayContaining(['rev', 'deleted']));
   });
 
-  it('Löschen mit veralteter Revision → 409; schon gelöscht → ok', async () => {
+  it('ohne oder mit ungültiger Revision wird nicht mehr überschrieben (428), Inhalt bleibt', async () => {
     const e = await env();
+    await call(e, 'PUT', '/api/doc?path=diary/meta&rev=0', { v: 1, keep: true });
+    for (const q of ['', '&rev=', '&rev=abc', '&rev=-1', '&rev=1.5']) {
+      const r = await call(e, 'PUT', `/api/doc?path=diary/meta${q}`, { v: 1, keep: false });
+      expect(r.status).toBe(428);
+      expect(r.body.error).toBe('update_required');
+    }
+    expect((await call(e, 'DELETE', '/api/doc?path=diary/meta')).status).toBe(428);
+    expect((await call(e, 'GET', '/api/docs')).body.docs['diary/meta']).toEqual({ v: 1, keep: true });
+  });
+
+  it('Löschen hinterlässt einen Grabstein: Revision steigt weiter, alte Revision wird nie wieder gültig', async () => {
+    const e = await env();
+    await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=0', { week: '2026-W48', items: { a: 1 } }); // rev 1
+    expect((await call(e, 'DELETE', '/api/doc?path=entries/2026-W48&rev=0')).status).toBe(409);
+    expect((await call(e, 'DELETE', '/api/doc?path=entries/2026-W48&rev=1')).body).toEqual({ ok: true, rev: 2 });
+    // schon gelöscht = ok (liefert aktuelle Revision)
+    expect((await call(e, 'DELETE', '/api/doc?path=entries/2026-W48&rev=1')).body).toEqual({ ok: true, rev: 2 });
+    const all = await call(e, 'GET', '/api/docs');
+    expect(all.body.docs).toEqual({});
+    expect(all.body.revs['entries/2026-W48']).toBe(2);
+    // Neuanlegen mit rev=0 (veraltetes Gerät) → Konflikt; mit Grabstein-Revision 2 → ok, Revision 3
+    expect((await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=0', { week: '2026-W48', items: { b: 1 } })).status).toBe(409);
+    expect((await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=2', { week: '2026-W48', items: { b: 1 } })).body).toEqual({ ok: true, rev: 3 });
+    // die alte Revision 1 bleibt ungültig
+    expect((await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=1', { week: '2026-W48', items: {} })).status).toBe(409);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Adapter: echter Client (src/platform/workerDb.ts) ↔ echter Worker ↔ SQLite
+
+describe('Client-Adapter (workerDb) gegen den Worker', () => {
+  /** fetch → handleApi des Workers; Browser-Globale minimal nachgebildet. */
+  async function setup({ failGet } = {}) {
+    const e = await env();
+    let failing = false;
+    globalThis.document = { addEventListener() {}, visibilityState: 'hidden' };
+    globalThis.window = { setInterval() {}, location: { href: '', pathname: '/', hash: '' } };
+    globalThis.fetch = async (path, init = {}) => {
+      if (failing && (init.method ?? 'GET') === 'GET') throw new TypeError('Failed to fetch');
+      const url = new URL(`https://x.test${path}`);
+      return e.W.handleApi(new Request(url, { method: init.method ?? 'GET', body: init.body }), e, url);
+    };
+    const { createWorkerDb } = await import('../../platform/workerDb');
+    const db = createWorkerDb();
+    return { e, db, setFailing: (v) => (failing = v), failGet };
+  }
+  const snapOf = (db, path) => new Promise((res) => db.doc(path).onSnapshot((s) => res(s)));
+
+  it('Hintergrund-Abruf ändert nicht die Vorbedingung eines Schreibvorgangs auf altem Stand', async () => {
+    const { e, db } = await setup();
     await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=0', { week: '2026-W48', items: { a: 1 } });
+    const s1 = await snapOf(db, 'entries/2026-W48'); // Gerät lädt Stand mit Revision 1
+    expect(s1.rev).toBe(1);
+    // anderes Gerät schreibt; dieses Gerät ruft im Hintergrund neu ab (Revision jetzt 2 im Zwischenspeicher)
     await call(e, 'PUT', '/api/doc?path=entries/2026-W48&rev=1', { week: '2026-W48', items: { a: 1, b: 1 } });
-    expect((await call(e, 'DELETE', '/api/doc?path=entries/2026-W48&rev=1')).status).toBe(409);
-    expect((await call(e, 'DELETE', '/api/doc?path=entries/2026-W48&rev=2')).body).toEqual({ ok: true });
-    expect((await call(e, 'DELETE', '/api/doc?path=entries/2026-W48&rev=2')).body).toEqual({ ok: true });
-    expect((await call(e, 'GET', '/api/docs')).body.docs).toEqual({});
+    await db.loadAll();
+    // lokale Änderung beruht auf Revision 1 → muss Konflikt geben, nicht still überschreiben
+    await expect(db.doc('entries/2026-W48').set({ week: '2026-W48', items: { a: 1, c: 1 } }, { rev: s1.rev })).rejects.toMatchObject({ code: 'conflict' });
+    expect((await call(e, 'GET', '/api/docs')).body.docs['entries/2026-W48'].items).toEqual({ a: 1, b: 1 });
+  });
+
+  it('loadAll scheitert bei Verbindungsfehler statt alten Zwischenspeicher zu liefern', async () => {
+    const { e, db, setFailing } = await setup();
+    await call(e, 'PUT', '/api/doc?path=diary/meta&rev=0', { v: 1 });
+    await db.loadAll();
+    setFailing(true);
+    await expect(db.loadAll()).rejects.toBeTruthy();
+  });
+
+  it('Löschen und Neuanlegen über den Client: Revisionen fallen nie zurück', async () => {
+    const { db } = await setup();
+    expect(await db.doc('entries/2026-W48').set({ week: '2026-W48', items: { a: 1 } }, { rev: 0 })).toBe(1);
+    expect(await db.doc('entries/2026-W48').delete({ rev: 1 })).toBe(2);
+    await expect(db.doc('entries/2026-W48').set({ week: '2026-W48', items: { x: 1 } }, { rev: 0 })).rejects.toMatchObject({ code: 'conflict' });
+    const all = await db.loadAll();
+    expect(all.revs['entries/2026-W48']).toBe(2);
+    expect(await db.doc('entries/2026-W48').set({ week: '2026-W48', items: { x: 1 } }, { rev: 2 })).toBe(3);
   });
 });
