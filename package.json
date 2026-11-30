@@ -11,9 +11,10 @@
     "deploy": "npm run build:worker && npx --yes wrangler@4.166.0 deploy",
     "build:artifact": "tsc --noEmit && VITE_TARGET=artifact vite build --outDir dist-artifact/build && node scripts/build-artifact.mjs",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run src",
     "typecheck": "tsc --noEmit",
-    "build:mobile": "npm run build && cap sync"
+    "build:mobile": "npm run build && cap sync",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3",
+    "@playwright/test": "1.65.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",

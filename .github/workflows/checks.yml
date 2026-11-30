@@ -2,6 +2,8 @@ name: Tests und Build
 
 on:
   pull_request:
+  push:
+    branches: [codex/integration-app]
 
 permissions:
   contents: read
@@ -18,3 +20,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mein-befinden-web-testbuild
+          path: dist/
+          retention-days: 7
