@@ -142,7 +142,7 @@ export function reducer(state: AppData, action: Action): AppData {
       return { ...state, ...action.patch };
     case 'day/update': {
       const cur = { ...(state.days?.[action.date] ?? {}), ...action.patch };
-      const empty = cur.mood === undefined && !cur.note?.trim() && !cur.closed;
+      const empty = cur.mood === undefined && cur.energy === undefined && !cur.note?.trim() && !cur.closed;
       const days = { ...(state.days ?? {}) };
       if (empty) delete days[action.date];
       else days[action.date] = cur;

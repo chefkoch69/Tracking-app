@@ -17,6 +17,7 @@ import { QuickCheck } from './QuickCheck';
 import { HelperCard } from './HelperCard';
 import { FieldsCard } from './FieldsCard';
 import { Onboarding } from './Onboarding';
+import { DayCard, DayCards, dayProgress } from './DayCards';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
 import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
@@ -30,6 +31,7 @@ import { WeekReviewCard } from '../history/WeekReviewCard';
 export function TodayPage() {
   const { data, dispatch } = useStore();
   const now = useNow();
+  const [day, setDay] = useState(() => diaryDay(new Date()));
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
 
@@ -41,12 +43,31 @@ export function TodayPage() {
     active.find((t) => t.quick) ??
     [...active].sort((a, b) => b.fields.filter((f) => f.type === 'scale').length - a.fields.filter((f) => f.type === 'scale').length).find((t) => t.fields.filter((f) => f.type === 'scale').length >= 2);
 
+  const today = diaryDay(now);
+  const isToday = day === today;
+  const shift = (n: number) => {
+    const k = dayKey(addDays(parseDayKey(day), n));
+    if (k <= today) setDay(k);
+  };
+  const checks = mainTracker?.quick ? dayCheckins(mainTracker, data.entries, today) : {};
+  const prog = mainTracker ? dayProgress(mainTracker, data.entries, day, data.days, data.health?.[day]?.sleepHours) : null;
+
   return (
     <div className="page today">
       <header className="page-head today-head">
-        <h1>{parseDayKey(diaryDay(now)).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-        {diaryDay(now) !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
-        <BandLine now={now} />
+        <div className="day-nav">
+          <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
+          <h1>
+            {isToday ? 'Heute, ' : ''}
+            {parseDayKey(day).toLocaleDateString('de-DE', isToday ? { day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'long' })}
+          </h1>
+          <button type="button" className="dn-btn" aria-label="Tag danach" disabled={isToday} onClick={() => shift(1)}>›</button>
+        </div>
+        {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
+        {!isToday && (
+          <button type="button" className="btn small dn-today" onClick={() => setDay(today)}>Zurück zu heute</button>
+        )}
+        <BandLine now={now} day={day} onPick={setDay} />
       </header>
 
       <SetupCard />
@@ -96,15 +117,32 @@ export function TodayPage() {
         </section>
       )}
 
-      {mainTracker?.quick ? <TodayLog key={mainTracker.id} tracker={mainTracker} now={now} /> : mainTracker && <FollowUpCard tracker={mainTracker} />}
+      {prog && mainTracker && (
+        <button type="button" className="card day-progress" onClick={() => document.querySelector('.day-card:not(.filled)')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+          <span className="dp-top">
+            <Doodle name="heart" size={22} /> <b>Tages-Check-in</b>
+            <span className="dp-count">{prog.done}/{prog.total}</span>
+          </span>
+          <span className="dp-bar" aria-hidden>
+            <i style={{ width: `${(prog.done / prog.total) * 100}%` }} />
+          </span>
+        </button>
+      )}
 
-      <DayClose now={now} />
+      {isToday && mainTracker?.quick && (
+        <LogCard tracker={mainTracker} now={now} checks={checks} />
+      )}
+      {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
-      {[0, 1].includes(now.getDay()) && <WeekReviewCard />}
+      {mainTracker?.quick && <DayCards key={day} tracker={mainTracker} day={day} />}
 
-      <Streak now={now} />
+      <DayClose day={day} />
 
-      <TodayTimeline trackers={active} now={now} main={mainTracker} />
+      {isToday && [0, 1].includes(now.getDay()) && <WeekReviewCard />}
+
+      {isToday && <Streak now={now} />}
+
+      <TodayTimeline trackers={active} now={now} main={mainTracker} day={day} />
 
       <RunningExperiments />
 
@@ -114,15 +152,14 @@ export function TodayPage() {
 }
 
 /** Aufwachzeit, Schlaf und Schritte vom Armband – eine Zeile. */
-function BandLine({ now }: { now: Date }) {
+function BandLine({ now, day, onPick }: { now: Date; day: string; onPick: (d: string) => void }) {
   const { data } = useStore();
-  const day = diaryDay(now);
   const h = data.health?.[day];
   const w = data.weather?.[day];
   const hasH = h && (h.wake !== undefined || h.sleepHours !== undefined || h.steps !== undefined);
   return (
     <>
-      <WeekStrip now={now} />
+      <WeekStrip now={now} selected={day} onPick={onPick} />
       {(hasH || w) && (
         <div className="band-line">
           {h?.wake && <span><Doodle name="sun" size={18} /> wach {h.wake}</span>}
@@ -140,31 +177,41 @@ function BandLine({ now }: { now: Date }) {
   );
 }
 
-/** „Tag abschließen“: ab dem Abend – heißt „heute ist alles eingetragen“. */
-function DayClose({ now }: { now: Date }) {
+/** „Tag abschließen“: Leiste unten – heißt „alles Wichtige ist eingetragen“. */
+function DayClose({ day }: { day: string }) {
   const { data, dispatch } = useStore();
-  const day = diaryDay(now);
   const closed = !!data.days?.[day]?.closed;
-  if (!closed && now.getHours() < 18 && now.getHours() >= 4) return null;
   return (
-    <section className={`card day-close ${closed ? 'done' : ''}`}>
-      <span>
-        <b>{closed ? 'Tag abgeschlossen' : 'Tag abschließen'}</b>
-        <small className="muted">{closed ? 'Danke! Was nicht eingetragen ist, gab es heute nicht.' : 'Heißt: Alles Wichtige von heute ist eingetragen. So weiß die Auswertung, dass fehlende Beschwerden wirklich „keine“ sind.'}</small>
-      </span>
+    <div className={`day-close-bar ${closed ? 'done' : ''}`}>
       <button type="button" className={`day-close-switch ${closed ? 'on' : ''}`} role="switch" aria-checked={closed} aria-label="Tag abschließen" onClick={() => dispatch({ type: 'day/update', date: day, patch: { closed: !closed } })}>
         <i />
       </button>
-    </section>
+      <span>
+        <b>{closed ? 'Tag abgeschlossen ✓' : 'Tag abschließen'}</b>
+        <small>{closed ? 'Was fehlt, gab es an diesem Tag nicht.' : 'Wenn alles Wichtige eingetragen ist'}</small>
+      </span>
+    </div>
+  );
+}
+
+/** Die drei festen Einträge (mit Uhrzeit) als einklappbare Karte. */
+function LogCard({ tracker, now, checks }: { tracker: Tracker; now: Date; checks: ReturnType<typeof dayCheckins> }) {
+  const [open, setOpen] = useState(true);
+  const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
+  const summary = `Morgen ${at(checks.morning)} · Mittag ${at(checks.midday)} · Abend ${at(checks.evening)}`;
+  return (
+    <DayCard id="log" icon="calendar" title="Eintragen mit Uhrzeit" color="#3aa79a" filled={Object.keys(checks).length > 0} open={open} onToggle={() => setOpen(!open)} summary={summary}>
+      <TodayLog key={tracker.id} tracker={tracker} now={now} />
+    </DayCard>
   );
 }
 
 /** Woche im Band: je Tag ein Kreis, gefüllt nach erledigten Check-ins (0–3). */
-function WeekStrip({ now }: { now: Date }) {
+function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onPick: (d: string) => void }) {
   const { data } = useStore();
   const today = diaryDay(now);
   const t = data.trackers.find((x) => x.quick && !x.archived && !x.demo);
-  const start = addDays(parseDayKey(today), -((parseDayKey(today).getDay() + 6) % 7));
+  const start = addDays(parseDayKey(selected), -((parseDayKey(selected).getDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, i) => dayKey(addDays(start, i)));
   return (
     <div className="week-strip" aria-label="Diese Woche">
@@ -177,12 +224,13 @@ function WeekStrip({ now }: { now: Date }) {
           <button
             key={k}
             type="button"
-            className={`ws-day ${k === today ? 'today' : ''} ${k > today ? 'future' : ''}`}
-            onClick={() => k <= today && navigate(`/data?d=${k}`)}
+            className={`ws-day ${k === selected ? 'today' : ''} ${k > today ? 'future' : ''}`}
+            onClick={() => k <= today && onPick(k)}
             aria-label={`${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${done} von 3 Check-ins${flare ? ', Schub' : ''}`}
           >
             <small>{d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</small>
             <span className="ws-ring" style={{ '--p': `${(done / 3) * 100}%` } as React.CSSProperties}>
+              {data.days?.[k]?.mood ? <Doodle name={`face${data.days[k].mood}`} size={18} /> : null}
               {d.getDate()}
               {flare && <i className="ws-flare" />}
               {closed && <i className="ws-closed">✓</i>}
@@ -468,10 +516,10 @@ function AppointmentHint({ now }: { now: Date }) {
   );
 }
 
-function TodayTimeline({ trackers, now, main }: { trackers: Tracker[]; now: Date; main?: Tracker }) {
+function TodayTimeline({ trackers, now, main, day }: { trackers: Tracker[]; now: Date; main?: Tracker; day?: string }) {
   const { data } = useStore();
   const [showAll, setShowAll] = useState(false);
-  const today = diaryDay(now);
+  const today = day ?? diaryDay(now);
   const rhythm = main ? dayRhythm(main, data.entries, parseDayKey(today)) : null;
   const items = data.entries
     .filter((e) => entryDay(e.timestamp) === today)
@@ -485,7 +533,7 @@ function TodayTimeline({ trackers, now, main }: { trackers: Tracker[]; now: Date
   return (
     <section className="card timeline-card">
       <div className="section-head">
-        <h2>Bisher heute</h2>
+        <h2>{today === diaryDay(now) ? 'Bisher heute' : 'Einträge an diesem Tag'}</h2>
         <button className="btn ghost small" onClick={() => navigate(`/data?d=${today}`)}>Ganzer Tag ›</button>
       </div>
       {rhythm && main && <DayRhythmChart rhythm={rhythm} onPick={(id) => navigate(`/t/${main.id}/entry/${id}`)} />}

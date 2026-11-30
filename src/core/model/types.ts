@@ -146,6 +146,8 @@ export interface Entry {
   values: Record<string, FieldValue>;
   /** Beobachtungen an Körperstellen (Körperkarte), z. B. Knie links: Schmerz mittel. */
   body?: BodyObservation[];
+  /** Tageskarte: ein Eintrag je Tag, den die Karten auf „Heute“ ergänzen (Beschwerden, Schlaf, Messwerte …). */
+  daily?: boolean;
   /** Als „Schub“ markiert – wird auf „Heute“ und im Arztzettel hervorgehoben. */
   flare?: boolean;
 }
@@ -236,6 +238,8 @@ export interface Experiment {
 export interface DayNote {
   mood?: number;
   note?: string;
+  /** Energie 1 (leer) – 5 (voll) */
+  energy?: number;
   /** Tag bewusst abgeschlossen („alles eingetragen“) */
   closed?: boolean;
 }
