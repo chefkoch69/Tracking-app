@@ -70,6 +70,20 @@ export function TodayPage() {
         <BandLine now={now} day={day} onPick={setDay} />
       </header>
 
+      {isToday && mainTracker?.quick && (
+        <section className="today-voice card" aria-labelledby="today-voice-title">
+          <div className="today-voice-copy">
+            <h2 id="today-voice-title">Wie geht’s dir heute?</h2>
+            <p>Erzähl frei, was dir auffällt. Prüfe die erkannten Werte vor dem Speichern.</p>
+          </div>
+          <button type="button" className="today-voice-action" onClick={() => navigate('/now/talk')}>
+            <span className="today-voice-icon" aria-hidden="true"><Doodle name="mic" size={24} /></span>
+            <span>Eintrag erzählen<small>Sprechen oder tippen</small></span>
+            <span aria-hidden="true" className="today-voice-arrow">›</span>
+          </button>
+        </section>
+      )}
+
       <SetupCard />
 
       {data.trackers.some((t) => t.demo) && !data.entries.some((e) => data.trackers.find((t) => t.id === e.trackerId && !t.demo)) && (
@@ -117,16 +131,14 @@ export function TodayPage() {
         </section>
       )}
 
-      {prog && mainTracker && (
-        <button type="button" className="card day-progress" onClick={() => document.querySelector('.day-card:not(.filled)')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-          <span className="dp-top">
-            <Doodle name="heart" size={22} /> <b>Tages-Check-in</b>
-            <span className="dp-count">{prog.done}/{prog.total}</span>
-          </span>
-          <span className="dp-bar" aria-hidden>
-            <i style={{ width: `${(prog.done / prog.total) * 100}%` }} />
-          </span>
-        </button>
+      {prog && mainTracker?.quick && (
+        <section className="card day-progress" aria-label="Tagesübersicht">
+          <div className="dp-top">
+            <h2>Tagesübersicht</h2>
+            <span className="dp-count">{prog.done} von {prog.total} erfasst</span>
+          </div>
+          <progress value={prog.done} max={prog.total} aria-label="Erfasste Bereiche" />
+        </section>
       )}
 
       {isToday && mainTracker?.quick && (
@@ -225,7 +237,9 @@ function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onP
             key={k}
             type="button"
             className={`ws-day ${k === selected ? 'today' : ''} ${k > today ? 'future' : ''}`}
-            onClick={() => k <= today && onPick(k)}
+            disabled={k > today}
+            aria-pressed={k === selected}
+            onClick={() => onPick(k)}
             aria-label={`${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${done} von 3 Check-ins${flare ? ', Schub' : ''}`}
           >
             <small>{d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</small>

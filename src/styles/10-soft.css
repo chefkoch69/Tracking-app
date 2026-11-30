@@ -287,3 +287,78 @@ input[type="range"].bfl-range { border: 0 !important; padding: 0 !important; bac
 .ob-area.on .ob-tick { background: var(--soft-accent); border-color: var(--soft-accent); }
 .ob-actions { display: flex; justify-content: space-between; gap: 0.6rem; }
 .ob-actions .btn.big { flex: 1; }
+
+/* Heute: Kalender, Spracheinstieg und Tagesübersicht */
+.today .today-head {
+  display: grid;
+  gap: 0.35rem;
+  padding: clamp(0.85rem, 3vw, 1.3rem);
+  border-radius: var(--radius);
+  background: var(--hero);
+  color: #fff;
+}
+.today .today-head .muted { color: #fff; }
+.today .today-head .dn-today { justify-self: center; }
+.today .day-nav h1 { font-family: var(--font); font-size: clamp(1.2rem, 4.5vw, 1.7rem); }
+.today .day-nav .dn-btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid #ffffff60;
+  border-radius: 50%;
+  background: #ffffff16;
+  color: inherit;
+  font: inherit;
+  font-size: 1.4rem;
+}
+.today .day-nav .dn-btn:disabled { opacity: 0.5; }
+.today .ws-day { min-height: 48px; }
+.today .ws-ring { width: min(100%, 42px); }
+
+.today .today-voice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: clamp(1rem, 4vw, 1.45rem);
+  background: color-mix(in srgb, var(--surface) 94%, var(--primary));
+}
+.today .today-voice h2 {
+  margin: 0;
+  font: 800 clamp(1.35rem, 4vw, 1.75rem)/1.15 var(--font);
+  color: var(--text);
+}
+.today .today-voice p { margin: 0.35rem 0 0; color: var(--muted); }
+.today-voice-action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 58px;
+  padding: 0.5rem 0.85rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: #244d50;
+  color: white;
+  text-align: left;
+  font: 800 1rem/1.25 var(--font);
+  cursor: pointer;
+}
+.today-voice-action:hover { background: #1d3f41; }
+.today-voice-action small { display: block; font-weight: 600; color: #e1efee; }
+.today-voice-icon {
+  display: grid;
+  flex: 0 0 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff22;
+}
+.today-voice-arrow { margin-inline-start: auto; font-size: 1.45rem; }
+.today .day-progress { padding: 0.8rem 1rem; }
+.today .dp-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.today .dp-top h2 { margin: 0; font: 800 1rem var(--font); }
+.today .dp-count { color: var(--muted); font-size: 0.83rem; }
+.today .day-progress progress { width: 100%; height: 0.65rem; accent-color: var(--primary); }
+
+@media (min-width: 650px) {
+  .today .today-voice { grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.6fr); align-items: center; }
+}
