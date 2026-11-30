@@ -80,3 +80,48 @@ describe('Sync-Engine: verzögertes Übernehmen in die App (React rendert späte
     expect(ids(final)).toEqual(['e0', 'l1', 'l2', 'o']);
   });
 });
+
+import { planOfflineMerge } from '../../platform/syncEngine';
+import type { SyncConflict } from '../model/syncMerge';
+
+describe('Erster Offline-Abgleich: Sicherung muss gelingen, sonst pausieren', () => {
+  const local = data([entry('nur-lokal', 23), entry('e0', 23)]);
+  const remote = data([entry('e0', 23), entry('nur-online', 24)]);
+
+  it('Speicher voll beim Sichern → pausiert, lokaler Stand wird nicht ersetzt', () => {
+    const r = planOfflineMerge({
+      local, remote, base: null, existingConflicts: [],
+      saveBackup: () => { throw new DOMException('QuotaExceededError'); },
+      saveConflicts: () => true,
+    });
+    expect(r).toEqual({ ok: false, reason: 'backup' });
+  });
+
+  it('Speicher voll beim Ablegen der Konflikte → pausiert', () => {
+    const r = planOfflineMerge({ local, remote, base: null, existingConflicts: [], saveBackup: () => true, saveConflicts: () => false });
+    expect(r).toEqual({ ok: false, reason: 'conflicts' });
+  });
+
+  it('Sicherung gelingt → Online-Stand, lokale Abweichung gesichert und zum Prüfen vorgemerkt', () => {
+    let saved: SyncConflict[] = [];
+    let backup: AppData | null = null;
+    const r = planOfflineMerge({
+      local, remote, base: null, existingConflicts: [],
+      saveBackup: (d) => ((backup = d), true),
+      saveConflicts: (all) => ((saved = all), true),
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(ids(r.merged)).toEqual(['e0', 'nur-online']);
+    expect(backup).toBe(local);
+    expect(saved.find((c) => c.key === 'nur-lokal')?.other).toMatchObject({ id: 'nur-lokal' });
+  });
+
+  it('mehr als 300 offene Konflikte: nichts wird verworfen', () => {
+    const many = Array.from({ length: 350 }, (_, i) => ({ id: `c${i}`, kind: 'entry', key: `k${i}`, reason: 'both-changed', kept: 'local', other: null, at: '' }) as SyncConflict);
+    let saved: SyncConflict[] = [];
+    const r = planOfflineMerge({ local, remote, base: null, existingConflicts: many, saveBackup: () => true, saveConflicts: (all) => ((saved = all), true) });
+    expect(r.ok).toBe(true);
+    expect(saved.length).toBe(350 + (r.ok ? r.conflicts.length : 0));
+  });
+});

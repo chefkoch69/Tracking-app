@@ -5,8 +5,8 @@ import { useStore } from '../state/store';
 import { claudeUse, hasClaudeRuntime } from './claudeRuntime';
 import { IS_WORKER } from '../app/env';
 import { createWorkerDb } from './workerDb';
-import { createSyncEngine } from './syncEngine';
-import { applyConflictVersion, baseOf, mergeData, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
+import { createSyncEngine, planOfflineMerge } from './syncEngine';
+import { applyConflictVersion, baseOf, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
 /** Gibt es hier einen Online-Speicher (claude.ai oder eigene Cloudflare-Version)? */
 const hasRemote = () => IS_WORKER || hasClaudeRuntime();
@@ -37,9 +37,13 @@ interface SyncCtx extends SyncState {
   takeOther(id: string): void;
   /** Übernommene Fassung behalten, Konflikt schließen. */
   dismiss(id: string): void;
+  /** Abgleich angehalten, weil die lokale Sicherung nicht gespeichert werden konnte */
+  paused: boolean;
+  /** lokalen Stand + Konflikte als Datei sichern */
+  exportBackup(): void;
 }
 
-const Ctx = createContext<SyncCtx>({ status: 'local', conflicts: [], takeOther: () => {}, dismiss: () => {} });
+const Ctx = createContext<SyncCtx>({ status: 'local', conflicts: [], takeOther: () => {}, dismiss: () => {}, paused: false, exportBackup: () => {} });
 export const useSyncStatus = () => useContext(Ctx);
 
 const DIRTY_KEY = 'byot:dirty';
@@ -88,22 +92,35 @@ const loadConflicts = (): SyncConflict[] => {
     return [];
   }
 };
-const saveConflicts = (list: SyncConflict[]) => {
+/** Alle offenen Konflikte dauerhaft speichern – ohne Obergrenze (nichts wird still verworfen). false = Speichern gescheitert. */
+const saveConflicts = (list: SyncConflict[]): boolean => {
   try {
-    if (list.length) localStorage.setItem(CONFLICTS_KEY, JSON.stringify(list.slice(-300)));
+    if (list.length) localStorage.setItem(CONFLICTS_KEY, JSON.stringify(list));
     else localStorage.removeItem(CONFLICTS_KEY);
+    return true;
   } catch {
-    /* ohne Browser-Speicher geht es auch */
+    return false;
   }
 };
-/** Sicherung des lokalen Stands vor einem Abgleich ohne gemeinsamen Stand (Übergang/offline). */
+/** Sicherung des lokalen Stands vor einem Abgleich ohne gemeinsamen Stand (Übergang/offline). false = gescheitert. */
 export const BACKUP_KEY = 'byot:backup-before-merge';
-const saveBackup = (d: AppData) => {
+const saveBackup = (d: AppData): boolean => {
   try {
     localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: d }));
+    return true;
   } catch {
-    /* zu groß / kein Speicher – der Abgleich verliert trotzdem nichts (Vereinigung) */
+    // z. B. Browser-Speicher voll – dann wird der Abgleich pausiert (planOfflineMerge)
+    return false;
   }
+};
+/** Lokalen Stand + offene Konflikte als Datei herunterladen (Ausweg, wenn der Browser-Speicher voll ist). */
+const downloadBackup = (d: AppData, conflicts: SyncConflict[]) => {
+  const blob = new Blob([JSON.stringify({ savedAt: new Date().toISOString(), data: d, conflicts }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mein-befinden-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 
 /** Server-Stand aus den Snapshots (Daten und Revisionen stammen aus demselben Abruf). */
@@ -146,20 +163,25 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     saveBase(d);
   };
   const [conflicts, setConflicts] = useState<SyncConflict[]>(() => loadConflicts());
+  const conflictsRef = useRef(conflicts);
+  conflictsRef.current = conflicts;
+  /** Abgleich angehalten (Sicherung gescheitert) – nichts ersetzen, nichts hochladen. */
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
   const addConflicts = (list: SyncConflict[]) => {
     if (!list.length) return;
-    setConflicts((cur) => {
-      const next = [...cur, ...list];
-      saveConflicts(next);
-      return next;
-    });
+    const next = [...conflictsRef.current, ...list];
+    conflictsRef.current = next;
+    setConflicts(next);
+    if (!saveConflicts(next))
+      setState({ status: 'error', message: 'Abweichende Fassungen konnten auf diesem Gerät nicht dauerhaft gespeichert werden (Speicher voll?). Bitte unter Einstellungen → Daten als Datei sichern.' });
   };
-  const dismiss = (id: string) =>
-    setConflicts((cur) => {
-      const next = cur.filter((c) => c.id !== id);
-      saveConflicts(next);
-      return next;
-    });
+  const dismiss = (id: string) => {
+    const next = conflictsRef.current.filter((c) => c.id !== id);
+    conflictsRef.current = next;
+    setConflicts(next);
+    saveConflicts(next);
+  };
   const takeOther = (id: string) => {
     const c = conflicts.find((x) => x.id === id);
     if (!c) return;
@@ -178,7 +200,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const pending = useRef(false);
 
   const flush = async () => {
-    if (!db.current || !ready.current) return;
+    if (!db.current || !ready.current || pausedRef.current) return;
     if (flushing.current) {
       again.current = true;
       return;
@@ -289,11 +311,29 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         } else if (isDirty()) {
           // Offline Geändertes: erst mit dem Online-Stand zusammenführen, dann hochladen –
           // sonst würde der lokale Stand ganze Wochen auf dem Server überschreiben (T-001).
-          // Ohne gemeinsamen Stand (erster Abgleich nach dem Update) vorher lokal sichern.
-          const base = loadBase();
-          if (!base) saveBackup(latest.current);
-          const m = mergeData(latest.current, remote, base);
-          addConflicts(m.conflicts);
+          // Ohne gemeinsamen Stand gilt der Online-Stand; lokale Abweichungen werden vorher als
+          // Sicherung und als „Stellen zum Prüfen“ dauerhaft gespeichert. Klappt das nicht: pausieren.
+          const plan = planOfflineMerge({
+            local: latest.current,
+            remote,
+            base: loadBase(),
+            existingConflicts: conflictsRef.current,
+            saveBackup,
+            saveConflicts,
+          });
+          if (!plan.ok) {
+            pausedRef.current = true;
+            setPaused(true);
+            setState({
+              status: 'error',
+              message:
+                'Abgleich angehalten: Die Sicherung deines lokalen Stands konnte auf diesem Gerät nicht gespeichert werden (Speicher voll?). Dein lokaler Stand bleibt unverändert. Bitte unter Einstellungen → Daten als Datei sichern und erneut versuchen.',
+            });
+            return;
+          }
+          const m = plan;
+          conflictsRef.current = [...conflictsRef.current, ...m.conflicts];
+          setConflicts(conflictsRef.current);
           setSynced(remote, remoteState);
           if (!sameData(m.merged, latest.current)) dispatch({ type: 'data/replace', data: m.merged });
           else void flush();
@@ -306,7 +346,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       }
       // Änderungen von einem anderen Gerät übernehmen (nie zurückschreiben).
       // Solange eigene Änderungen ausstehen, gewinnt der lokale Stand.
-      if (flushing.current || pending.current || isDirty()) return;
+      if (flushing.current || pending.current || isDirty() || pausedRef.current) return;
       if (synced.current && sameData(remote, synced.current)) {
         syncedRemote.current = remoteState;
         return;
@@ -383,7 +423,8 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  return <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss }}>{children}</Ctx.Provider>;
+  const exportBackup = () => downloadBackup(latest.current, conflictsRef.current);
+  return <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss, paused, exportBackup }}>{children}</Ctx.Provider>;
 }
 
 const LABEL: Record<SyncStatus, string> = {
@@ -415,6 +456,17 @@ export function SyncInfo() {
         {s.lastSaved && s.status === 'synced' && <span className="muted"> · zuletzt {s.lastSaved.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
         {s.message && <span className="muted"> · {s.message}</span>}
       </p>
+      {s.paused && (
+        <div className="sync-conflicts">
+          <p className="small">
+            <b>Abgleich angehalten.</b> Auf diesem Gerät ist zu wenig Platz für die Sicherung. Nichts wurde ersetzt oder hochgeladen.
+          </p>
+          <span className="inline">
+            <button type="button" className="btn small" onClick={s.exportBackup}>Als Datei sichern</button>
+            <button type="button" className="btn ghost small" onClick={() => window.location.reload()}>Erneut versuchen</button>
+          </span>
+        </div>
+      )}
       {s.conflicts.length > 0 && <ConflictList />}
     </>
   );
@@ -444,6 +496,12 @@ function ConflictList() {
       <p className="small">
         <b>{s.conflicts.length} Stelle(n) zum Prüfen.</b> Auf zwei Geräten wurde dasselbe geändert, oder ein Abgleich lief ohne gemeinsamen Stand. Nichts ist verloren – die andere Fassung liegt hier.
       </p>
+      {s.conflicts.length > 50 && (
+        <p className="small">
+          Angezeigt werden die neuesten 50 von {s.conflicts.length}.{' '}
+          <button type="button" className="linkish" onClick={s.exportBackup}>Alle als Datei sichern</button>
+        </p>
+      )}
       <ul>
         {s.conflicts.slice(-50).reverse().map((c) => {
           const other = c.other as { timestamp?: string; values?: Record<string, unknown> } | null;
