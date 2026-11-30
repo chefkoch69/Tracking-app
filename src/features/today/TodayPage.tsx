@@ -21,7 +21,7 @@ import { DayCards } from './DayCards';
 import { DashboardCards } from './DashboardCards';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
-import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
+import { dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
 import { navigate } from '../../app/router';
@@ -29,10 +29,9 @@ import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
 
 
-export function TodayPage() {
+export function TodayPage({ selectedDay, onSelectDay }: { selectedDay: string | null; onSelectDay: (day: string | null) => void }) {
   const { data, dispatch } = useStore();
   const now = useNow();
-  const [day, setDay] = useState(() => diaryDay(new Date()));
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
@@ -46,13 +45,12 @@ export function TodayPage() {
     [...active].sort((a, b) => b.fields.filter((f) => f.type === 'scale').length - a.fields.filter((f) => f.type === 'scale').length).find((t) => t.fields.filter((f) => f.type === 'scale').length >= 2);
 
   const today = diaryDay(now);
+  const day = selectedDay && selectedDay < today ? selectedDay : today;
   const isToday = day === today;
-  const shift = (n: number) => {
-    setDay((selected) => {
-      const next = dayKey(addDays(parseDayKey(selected), n));
-      return next <= today ? next : selected;
-    });
+  const pickDay = (next: string) => {
+    if (next <= today) onSelectDay(next === today ? null : next);
   };
+  const shift = (offset: number) => pickDay(dayKey(addDays(parseDayKey(day), offset)));
 
   return (
     <div className="page today">
@@ -83,9 +81,9 @@ export function TodayPage() {
         </div>
         {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
         {!isToday && (
-          <button type="button" className="btn small dn-today" onClick={() => setDay(today)}>Zurück zu heute</button>
+          <button type="button" className="btn small dn-today" onClick={() => onSelectDay(null)}>Zurück zu heute</button>
         )}
-        <BandLine now={now} day={day} onPick={setDay} />
+        <BandLine now={now} day={day} onPick={pickDay} />
       </header>
 
       <SetupCard />
@@ -135,7 +133,12 @@ export function TodayPage() {
         </section>
       )}
 
-      {isToday && mainTracker?.quick && <LogCard tracker={mainTracker} now={now} checks={dayCheckins(mainTracker, data.entries, today)} />}
+      {mainTracker?.quick && (
+        <section className="card log-card" aria-label="Eintragen mit Uhrzeit">
+          <header className="log-card-head"><h2>Eintragen mit Uhrzeit</h2></header>
+          <TodayLog key={`${mainTracker.id}-${day}`} tracker={mainTracker} now={now} day={day} />
+        </section>
+      )}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
       {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
@@ -199,23 +202,6 @@ function DayClose({ day }: { day: string }) {
 }
 
 
-/**
- * Morgen · Mittag · Abend · zwischendurch (mit Uhrzeit) – immer offen oben auf „Heute“.
- * Eingaben öffnen sich direkt in der Karte (nicht im Fenster), wie vor dem Umbau.
- */
-function LogCard({ tracker, now, checks }: { tracker: Tracker; now: Date; checks: ReturnType<typeof dayCheckins> }) {
-  const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
-  return (
-    <section className="card log-card" aria-label="Eintragen mit Uhrzeit">
-      <header className="log-card-head">
-        <h2>Eintragen mit Uhrzeit</h2>
-        <small className="muted">Morgen {at(checks.morning)} · Mittag {at(checks.midday)} · Abend {at(checks.evening)}</small>
-      </header>
-      <TodayLog key={tracker.id} tracker={tracker} now={now} />
-    </section>
-  );
-}
-
 /** Woche im Band: je Tag ein Kreis, gefüllt nach erledigten Check-ins (0–3). */
 function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onPick: (d: string) => void }) {
   const { data } = useStore();
@@ -261,12 +247,11 @@ type Tab = CheckinKey | Extra;
  * oben eine einzige Frage (ein Tipp reicht), darunter große Knöpfe für Essen, Medikament,
  * Morgen/Abend. Alles Weitere klappt nur auf, wenn man es antippt.
  */
-function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
+function TodayLog({ tracker, now, day }: { tracker: Tracker; now: Date; day: string }) {
   const { data, dispatch } = useStore();
-  const h = now.getHours();
-  const today = diaryDay(now);
-  const checks = dayCheckins(tracker, data.entries, today);
-  const [tab, setTab] = useState<Tab>(() => checkinForHour(h));
+  const isToday = day === diaryDay(now);
+  const checks = dayCheckins(tracker, data.entries, day);
+  const [tab, setTab] = useState<Tab | null>(null);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<SavedNote | null>(null);
   const [undone, setUndone] = useState(false);
@@ -284,10 +269,10 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
     window.setTimeout(() => document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
   const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : '');
-  const MAIN: { key: CheckinKey; icon: string; label: string; sub: string; color: string }[] = [
-    { key: 'morning', icon: 'sun', label: 'Morgen', sub: 'Aufstehen, Nacht & Nase', color: '#F0B43C' },
-    { key: 'midday', icon: 'face4', label: 'Mittag', sub: 'Stimmung & Beschwerden', color: '#4FAF92' },
-    { key: 'evening', icon: 'moon', label: 'Abend', sub: 'Schlafen gehen', color: '#8C9BE0' },
+  const MAIN: { key: CheckinKey; icon: string; label: string }[] = [
+    { key: 'morning', icon: 'sun', label: 'Morgen' },
+    { key: 'midday', icon: 'face4', label: 'Mittag' },
+    { key: 'evening', icon: 'moon', label: 'Abend' },
   ];
   const EXTRA: { key: Extra; icon: string; label: string; color: string }[] = [
     { key: 'symptom', icon: 'head', label: 'Beschwerde', color: '#E06A78' },
@@ -300,16 +285,18 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
   const isMain = tab === 'morning' || tab === 'midday' || tab === 'evening';
   const doneEntry = isMain ? checks[tab as CheckinKey] : undefined;
   const favFor = tab === 'meal' || tab === 'med' ? favs.filter((f) => (tab === 'med') === (f.kind === 'med')) : [];
-  const title = isMain ? MAIN.find((x) => x.key === tab)!.label : EXTRA.find((x) => x.key === tab)!.label;
+  const title = MAIN.find((item) => item.key === tab)?.label;
 
   let body: React.ReactNode;
-  if (saved) {
+  if (!tab) {
+    body = null;
+  } else if (saved) {
     body = (
       <div className="cp-done">
         <SavedCard
           saved={{ ...saved, rest: [] }}
           undone={undone}
-          today={today}
+          today={day}
           onClose={() => setSaved(null)}
           onUndo={() => {
             dispatch({ type: 'entry/delete', id: saved.entry.id });
@@ -317,7 +304,7 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
           }}
           onEdit={() => navigate(`/t/${tracker.id}/entry/${saved.entry.id}`)}
         />
-        <p className="muted small">{undone ? 'Nichts gespeichert.' : 'Steht jetzt unten unter „Bisher heute“ und im Verlauf.'}</p>
+        <p className="muted small">{undone ? 'Nichts gespeichert.' : 'Steht in der Tagesübersicht und im Verlauf.'}</p>
         <button type="button" className="btn big" onClick={() => setSaved(null)}>
           Fertig
         </button>
@@ -329,7 +316,7 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
         <p className="cp-summary-head">
           <Doodle name="check" size={22} />
           <span>
-            {title} heute um <b>{at(doneEntry)}</b> eingetragen
+            {title} um <b>{at(doneEntry)}</b> eingetragen
           </span>
         </p>
         <ul className="entry-list">
@@ -341,7 +328,7 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
       </div>
     );
   } else if (tab === 'midday' && !editing) {
-    body = <QuickCheck key="midday" tracker={tracker} momentKey="midday" onSaved={onSaved} />;
+    body = <QuickCheck key="midday" tracker={tracker} day={day} momentKey="midday" onSaved={onSaved} />;
   } else if (tab === 'symptom') {
     body = <QuickCheck key="symptom" tracker={tracker} onSaved={onSaved} />;
   } else if (tab === 'help') {
@@ -387,6 +374,8 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
           key={`${tab}-${editing ? doneEntry?.id : 'new'}`}
           bare
           tracker={tracker}
+          day={day}
+          checkinMood={isMain}
           momentKey={tab as MomentKey}
           entry={editing ? doneEntry : undefined}
           icon=""
@@ -406,11 +395,10 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
 
   return (
     <>
-      <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />
+      {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />}
 
       <section className="card composer">
         <div className="cp-head">
-          <h2 className="cp-title">Eintrag erstellen</h2>
           <div className="cp-main" role="tablist" aria-label="Die drei Einträge des Tages">
             {MAIN.map((m) => {
               const d = checks[m.key];
@@ -421,17 +409,20 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
                   role="tab"
                   aria-selected={tab === m.key}
                   className={`cp-mode ${tab === m.key ? 'on' : ''} ${d ? 'done' : ''}`}
-                  style={{ '--cat': m.color } as React.CSSProperties}
-                  onClick={() => pick(m.key)}
+                  style={{ '--cat': '#4FAF92' } as React.CSSProperties}
+                  onClick={() => {
+                    if (tab === m.key && !editing && !saved) setTab(null);
+                    else pick(m.key);
+                  }}
                 >
-                  <Doodle name={d ? 'check' : m.icon} size={26} />
+                  <Doodle name={d ? 'check' : m.icon} size={16} />
                   <span>{m.label}</span>
                   <small>{d ? `✓ ${at(d)}` : 'offen'}</small>
                 </button>
               );
             })}
           </div>
-          <div className="cp-extra" aria-label="Zwischendurch (freiwillig)">
+          {isToday && <div className="cp-extra" aria-label="Zwischendurch (freiwillig)">
             <span>Zwischendurch:</span>
             {EXTRA.map((x) => (
               <button
@@ -447,12 +438,12 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
             <button type="button" className="cp-chip" style={{ '--cat': '#A584D6' } as React.CSSProperties} onClick={() => navigate('/now/talk')}>
               <Doodle name="mic" size={18} /> Erzählen
             </button>
-          </div>
+          </div>}
         </div>
-        <div className="cp-body">{body}</div>
+        {body && <div className="cp-body">{body}</div>}
       </section>
 
-      {(data.bodyFavorites ?? []).length > 0 && (
+      {isToday && (data.bodyFavorites ?? []).length > 0 && (
         <section className="body-favs" aria-label="Körper-Favoriten">
           <small className="muted">Körper-Favoriten:</small>
           {(data.bodyFavorites ?? []).map((f) => (
@@ -464,7 +455,9 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
       )}
 
       <div className="more-links-row">
-        <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit / alle Felder</button>
+        <button type="button" className="linkish" onClick={() => navigate(isToday ? '/now?m=all' : `/t/${tracker.id}/entry?d=${day}`)}>
+          Andere Uhrzeit / alle Felder
+        </button>
       </div>
     </>
   );

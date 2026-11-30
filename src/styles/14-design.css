@@ -141,3 +141,19 @@ input[type="text"], input[type="search"], input[type="number"], textarea, select
 /* ---------- Eintragen mit Uhrzeit (Morgen · Mittag · Abend) ---------- */
 .log-card { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; }
 .log-card-head h2 { margin: 0; font: 700 1.1rem var(--ds-font); }
+
+.log-card { gap: 0.35rem; padding: 0.65rem; }
+.log-card .composer { border: 0; background: transparent; box-shadow: none; }
+.log-card .cp-head { padding: 0; background: transparent; }
+.log-card .cp-main .cp-mode {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  justify-items: start;
+  column-gap: 0.3rem;
+  min-height: 44px;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.83rem;
+}
+.log-card .cp-mode small { grid-column: 2; }
+.log-card .cp-extra, .log-card .cp-body { margin-top: 0.5rem; }

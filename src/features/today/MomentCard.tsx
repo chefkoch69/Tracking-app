@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { entriesOf } from '../../core/analysis/analytics';
-import { dayKey, formatClock, diaryDay } from '../../core/model/dates';
+import { dayKey, formatClock, diaryDay, parseDayKey } from '../../core/model/dates';
 import { conditionMet, FIELD_TYPES, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
 import { entryFeedback, type ValueChange } from '../../core/diary/feedback';
 import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
@@ -10,6 +10,8 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { useStore } from '../../state/store';
 import { EntryDayContext } from '../../components/entryContext';
 import { CompactScale, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
+
+import { CheckinMood } from './QuickCheck';
 
 export interface SavedNote {
   entry: Entry;
@@ -34,6 +36,8 @@ export function MomentCard({
   done,
   bare = false,
   entry: editing,
+  day = diaryDay(new Date()),
+  checkinMood = false,
 }: {
   tracker: Tracker;
   momentKey: MomentKey;
@@ -50,6 +54,8 @@ export function MomentCard({
   bare?: boolean;
   /** Bestehenden Eintrag bearbeiten (Formular vorausgefüllt, gleicher Zeitpunkt). */
   entry?: Entry;
+  day?: string;
+  checkinMood?: boolean;
 }) {
   const { data, dispatch } = useStore();
   const m = momentByKey(momentKey)!;
@@ -61,7 +67,8 @@ export function MomentCard({
   const [showOptional, setShowOptional] = useState(false);
   const [showExtra, setShowExtra] = useState(false);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
-  const today = diaryDay(new Date());
+  const historical = day !== diaryDay(new Date());
+  const [localTime, setLocalTime] = useState(m.key === 'morning' ? '08:00' : '21:00');
 
   const last = (f: FieldDef): { v: FieldValue; t: Date } | null => {
     const limit = Date.now() - 24 * 3600 * 1000;
@@ -92,7 +99,12 @@ export function MomentCard({
   const save = () => {
     if (!filled.length || Object.keys(errors).length) return;
     const minutes = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
-    const ts = new Date(Date.now() - minutes * 60000);
+    const ts = historical ? parseDayKey(day) : new Date(Date.now() - minutes * 60000);
+    if (historical) {
+      const [hours, mins] = localTime.split(':').map(Number);
+      if (hours < 4) ts.setDate(ts.getDate() + 1);
+      ts.setHours(hours, mins);
+    }
     const shown = new Set(visible.map((f) => f.id));
     // Beim Bearbeiten: alle Angaben stehen im Formular-Zustand; ausgeblendete Felder bleiben unverändert.
     const kept = editing ? Object.fromEntries(Object.entries(editing.values).filter(([id]) => !shown.has(id))) : {};
@@ -145,10 +157,11 @@ export function MomentCard({
             save();
           }}
         >
-          <EntryDayContext.Provider value={today}>
-            {m.wake && <WakeControl day={today} />}
-            {m.key === 'evening' && <DayMoodControl day={today} />}
-            {m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={new Date()} />}
+          <EntryDayContext.Provider value={day}>
+            {checkinMood && <CheckinMood day={day} />}
+            {m.wake && <WakeControl day={day} />}
+            {!checkinMood && m.key === 'evening' && <DayMoodControl day={day} />}
+            {!historical && m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={new Date()} />}
             {momentFields.map(({ f, ask }, i) => {
               const head = f.group && f.group !== momentFields[i - 1]?.f.group && i > 0 ? <h3 className="mc-sub mc-group">{f.group}</h3> : null;
               // Beschwerden als Stärke-Zeile (mit ihren Details), Details selbst nicht doppelt
@@ -212,13 +225,13 @@ export function MomentCard({
             {!editing && (
             <label className="mc-when">
               <span className="sr-only">Zeitpunkt</span>
-              <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
+              {historical ? <input aria-label="Uhrzeit" type="time" required value={localTime} onChange={(event) => setLocalTime(event.target.value)} /> : <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
                 {TIME_CHOICES.map((c) => (
                   <option key={c.key} value={c.key}>
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </select>}
             </label>
             )}
             {filled.length > 0 && !editing && (
