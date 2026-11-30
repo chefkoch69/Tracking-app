@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { SetupCard } from './SetupCard';
 import { askConfirm } from '../../components/confirm';
@@ -17,7 +17,8 @@ import { QuickCheck } from './QuickCheck';
 import { HelperCard } from './HelperCard';
 import { FieldsCard } from './FieldsCard';
 import { Onboarding } from './Onboarding';
-import { DayCard, DayCards, dayProgress } from './DayCards';
+import { DayCards, Sheet } from './DayCards';
+import { DashboardCards } from './DashboardCards';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
 import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
@@ -32,6 +33,8 @@ export function TodayPage() {
   const { data, dispatch } = useStore();
   const now = useNow();
   const [day, setDay] = useState(() => diaryDay(new Date()));
+  const [logOpen, setLogOpen] = useState(false);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
 
@@ -46,15 +49,31 @@ export function TodayPage() {
   const today = diaryDay(now);
   const isToday = day === today;
   const shift = (n: number) => {
-    const k = dayKey(addDays(parseDayKey(day), n));
-    if (k <= today) setDay(k);
+    setDay((selected) => {
+      const next = dayKey(addDays(parseDayKey(selected), n));
+      return next <= today ? next : selected;
+    });
   };
-  const checks = mainTracker?.quick ? dayCheckins(mainTracker, data.entries, today) : {};
-  const prog = mainTracker ? dayProgress(mainTracker, data.entries, day, data.days, data.health?.[day]?.sleepHours) : null;
 
   return (
     <div className="page today">
-      <header className="page-head today-head">
+      <header
+        className="page-head today-head"
+        onTouchStart={(e) => {
+          const touch = e.touches[0];
+          swipeStart.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+        }}
+        onTouchCancel={() => { swipeStart.current = null; }}
+        onTouchEnd={(e) => {
+          const start = swipeStart.current;
+          swipeStart.current = null;
+          if (!start) return;
+          const touch = e.changedTouches[0];
+          const dx = touch.clientX - start.x;
+          const dy = touch.clientY - start.y;
+          if (Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) shift(dx > 0 ? -1 : 1);
+        }}
+      >
         <div className="day-nav">
           <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
           <h1>
@@ -117,36 +136,36 @@ export function TodayPage() {
         </section>
       )}
 
-      {prog && mainTracker && (
-        <button type="button" className="card day-progress" onClick={() => document.querySelector('.day-card:not(.filled)')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-          <span className="dp-top">
-            <Doodle name="heart" size={22} /> <b>Tages-Check-in</b>
-            <span className="dp-count">{prog.done}/{prog.total}</span>
-          </span>
-          <span className="dp-bar" aria-hidden>
-            <i style={{ width: `${(prog.done / prog.total) * 100}%` }} />
-          </span>
-        </button>
-      )}
-
-      {isToday && mainTracker?.quick && (
-        <LogCard tracker={mainTracker} now={now} checks={checks} />
-      )}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
-      {mainTracker?.quick && <DayCards key={day} tracker={mainTracker} day={day} />}
+      {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
 
       <DayClose day={day} />
 
       {isToday && [0, 1].includes(now.getDay()) && <WeekReviewCard />}
 
-      {isToday && <Streak now={now} />}
 
       <TodayTimeline trackers={active} now={now} main={mainTracker} day={day} />
 
       <RunningExperiments />
 
       <AppointmentHint now={now} />
+
+      {mainTracker?.quick && (
+        <div className="fab-row">
+          <button type="button" className="fab fab-alt" aria-label="Erzählen" onClick={() => navigate('/now/talk')}>
+            <Doodle name="mic" size={24} />
+          </button>
+          <button type="button" className="fab" aria-label="Eintrag mit Uhrzeit" onClick={() => setLogOpen(true)}>
+            ＋
+          </button>
+        </div>
+      )}
+      {logOpen && mainTracker?.quick && (
+        <Sheet title="Eintragen mit Uhrzeit" icon="calendar" onClose={() => setLogOpen(false)}>
+          <TodayLog tracker={mainTracker} now={now} />
+        </Sheet>
+      )}
     </div>
   );
 }
@@ -194,17 +213,6 @@ function DayClose({ day }: { day: string }) {
   );
 }
 
-/** Die drei festen Einträge (mit Uhrzeit) als einklappbare Karte. */
-function LogCard({ tracker, now, checks }: { tracker: Tracker; now: Date; checks: ReturnType<typeof dayCheckins> }) {
-  const [open, setOpen] = useState(true);
-  const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
-  const summary = `Morgen ${at(checks.morning)} · Mittag ${at(checks.midday)} · Abend ${at(checks.evening)}`;
-  return (
-    <DayCard id="log" icon="calendar" title="Eintragen mit Uhrzeit" color="#3aa79a" filled={Object.keys(checks).length > 0} open={open} onToggle={() => setOpen(!open)} summary={summary}>
-      <TodayLog key={tracker.id} tracker={tracker} now={now} />
-    </DayCard>
-  );
-}
 
 /** Woche im Band: je Tag ein Kreis, gefüllt nach erledigten Check-ins (0–3). */
 function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onPick: (d: string) => void }) {
@@ -225,12 +233,13 @@ function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onP
             key={k}
             type="button"
             className={`ws-day ${k === selected ? 'today' : ''} ${k > today ? 'future' : ''}`}
-            onClick={() => k <= today && onPick(k)}
+            disabled={k > today}
+            aria-pressed={k === selected}
+            onClick={() => onPick(k)}
             aria-label={`${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: ${done} von 3 Check-ins${flare ? ', Schub' : ''}`}
           >
-            <small>{d.toLocaleDateString('de-DE', { weekday: 'narrow' })}</small>
+            <small>{d.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '')}</small>
             <span className="ws-ring" style={{ '--p': `${(done / 3) * 100}%` } as React.CSSProperties}>
-              {data.days?.[k]?.mood ? <Doodle name={`face${data.days[k].mood}`} size={18} /> : null}
               {d.getDate()}
               {flare && <i className="ws-flare" />}
               {closed && <i className="ws-closed">✓</i>}
@@ -459,25 +468,6 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
   );
 }
 
-/** Freundliche Rückmeldung zur Regelmäßigkeit – ohne schlechtes Gewissen. */
-function Streak({ now }: { now: Date }) {
-  const { data } = useStore();
-  const keys = new Set([...data.entries.map((e) => entryDay(e.timestamp)), ...Object.entries(data.days ?? {}).filter(([, d]) => d.mood).map(([k]) => k)]);
-  let week = 0;
-  for (let i = 0; i < 7; i++) if (keys.has(dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)))) week++;
-  if (!week) return null;
-  const text = week >= 6 ? 'Stark – fast jeden Tag dabei.' : week >= 3 ? 'Läuft. Jeder Eintrag hilft.' : 'Schön, dass du da bist.';
-  return (
-    <p className="streak">
-      <span className="streak-dots" aria-hidden>
-        {Array.from({ length: 7 }, (_, i) => (keys.has(dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i))) ? '●' : '○')).join(' ')}
-      </span>
-      <span>
-        {week} von 7 Tagen · {text}
-      </span>
-    </p>
-  );
-}
 
 /** Was gerade ausprobiert wird – mit Tag-Zähler. */
 function RunningExperiments() {

@@ -11,8 +11,9 @@
     "deploy": "npm run build:worker && npx --yes wrangler@4.166.0 deploy",
     "build:artifact": "tsc --noEmit && VITE_TARGET=artifact vite build --outDir dist-artifact/build && node scripts/build-artifact.mjs",
     "preview": "vite preview",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "test": "vitest run src",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/caveat": "^5.3.0",
@@ -20,11 +21,14 @@
     "@fontsource/nunito": "^5.3.0",
     "@fontsource/playfair-display": "^5.3.0",
     "@fontsource/shantell-sans": "^5.3.0",
+    "@types/three": "^0.170.0",
     "@zip.js/zip.js": "^2.7.45",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "three": "^0.170.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
