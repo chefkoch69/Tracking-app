@@ -43,3 +43,37 @@ test('Tageskarten umsortieren und nach einem Neuladen beibehalten', async ({ pag
   await expect(page.locator('.day-cards .dashboard-day-card').first()).toHaveAttribute('id', 'dc-sym');
   await expect(page.locator('#dc-mood')).toHaveCount(0);
 });
+
+test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => {
+    const key = 'byot:data';
+    const data = JSON.parse(localStorage.getItem(key)!);
+    data.entries.push({
+      id: 'body-example',
+      trackerId: data.trackers[0].id,
+      timestamp: new Date().toISOString(),
+      values: {},
+      body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }],
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  const figure = page.locator('.body-stage svg');
+  const rightKnee = figure.getByRole('button', { name: 'Knie rechts' });
+  const leftKnee = figure.getByRole('button', { name: 'Knie links' });
+  await expect(rightKnee).toHaveClass(/\bhas\b/);
+  await expect(leftKnee).not.toHaveClass(/\bhas\b/);
+  await rightKnee.press('Enter');
+  await expect(rightKnee).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('tab', { name: 'Hinten' }).click();
+  await expect(figure).toHaveAttribute('aria-label', 'Körper von hinten');
+  await page.getByRole('tab', { name: 'Links' }).click();
+  await expect(figure).toHaveAttribute('aria-label', 'linke Körperseite');
+  await expect(rightKnee).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Rechts' }).click();
+  await expect(figure).toHaveAttribute('aria-label', 'rechte Körperseite');
+  await expect(rightKnee).toHaveClass(/\bhas\b/);
+});
