@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { BodyView } from '../core/body/regions';
 import { regionName } from '../core/body/regions';
 
@@ -58,15 +59,10 @@ const BACK_A: Shape[] = [
 const FRONT_MID: Shape[] = [E('kopf', 100, 34, 20, 24), R('hals', 91, 56, 18, 16, 6), R('oberbauch', 84, 116, 32, 28, 6), R('unterbauch', 84, 144, 32, 28, 6)];
 const BACK_MID: Shape[] = [E('kopf', 100, 34, 20, 24), R('nacken', 91, 56, 18, 16, 6), R('kreuzbein', 92, 168, 16, 18, 6)];
 
-/** Silhouette vorne/hinten (linke Bildhälfte; die rechte wird gespiegelt). */
-const SIL_HALF = [
-  // Rumpf mit Schulter
-  'M100,66 L91,66 C82,70 62,72 54,80 C49,86 60,96 68,102 C70,130 70,160 70,172 C70,184 71,194 72,200 L100,200 Z',
-  // Arm
-  'M54,80 C44,84 43,96 43,112 L43,150 C43,170 44,188 45,206 C41,216 41,234 46,246 C50,251 57,250 59,244 C62,232 61,216 59,206 C60,188 61,170 61,150 L62,104 C60,94 58,86 54,80 Z',
-  // Bein
-  'M72,196 C70,230 71,262 73,284 C73,312 75,342 77,372 C73,384 64,396 65,404 C69,409 89,409 93,402 C95,392 95,382 94,372 C96,342 98,312 98,286 C99,252 100,224 100,200 Z',
-];
+/** Außenkontur und Orientierungslinien teilen sich die Koordinaten der Regionsflächen. */
+const SIL_AXIAL = 'M100 9 C87 9 80 19 80 33 C80 45 85 53 91 57 L91 64 C86 72 69 69 57 78 C48 84 44 97 43 117 L43 151 C41 170 43 191 46 205 C41 213 41 227 45 241 Q48 250 53 246 Q59 249 60 237 L61 217 L58 204 C61 180 63 156 62 137 L64 105 C70 125 73 141 71 160 C69 174 67 189 70 204 C69 230 71 266 74 283 C72 310 75 344 78 372 C78 382 68 390 66 399 Q63 407 76 407 L86 407 Q96 407 95 399 L93 373 C95 346 97 312 97 286 C98 264 98 231 100 211 C102 231 102 264 103 286 C103 312 105 346 107 373 L105 399 Q104 407 114 407 L124 407 Q137 407 134 399 C132 390 122 382 122 372 C125 344 128 310 126 283 C129 266 131 230 130 204 C133 189 131 174 129 160 C127 141 130 125 136 105 L138 137 C137 156 139 180 142 204 L139 217 L140 237 Q141 249 147 246 Q152 250 155 241 C159 227 159 213 154 205 C157 191 159 170 157 151 L157 117 C156 97 152 84 143 78 C131 69 114 72 109 64 L109 57 C115 53 120 45 120 33 C120 19 113 9 100 9 Z';
+const FRONT_LANDMARKS = 'M86 33 Q90 30 94 33 M106 33 Q110 30 114 33 M100 34 L98 42 L102 42 M96 48 Q100 50 104 48 M76 85 Q88 81 96 86 M104 86 Q112 81 124 85 M100 89 L100 121 M97 149 Q100 153 103 149 M78 174 Q90 181 100 193 Q110 181 122 174 M79 281 Q85 277 92 281 M108 281 Q115 277 121 281';
+const BACK_LANDMARKS = 'M92 56 Q100 59 108 56 M100 74 C98 108 102 141 100 170 M73 87 Q78 103 92 113 M127 87 Q122 103 108 113 M76 157 Q87 154 94 160 M106 160 Q113 154 124 157 M76 187 Q90 199 99 193 M101 193 Q110 199 124 187 M79 284 Q85 288 92 284 M108 284 Q115 288 121 284';
 
 // ---------- Seite (Gesicht schaut nach rechts; „S“ = gezeigte Seite) ----------
 const SIDE_S: Shape[] = [
@@ -94,13 +90,8 @@ const SIDE_S: Shape[] = [
   E('knoechel-S', 100, 377, 6, 6),
 ];
 const SIDE_MID: Shape[] = [E('kopf', 100, 34, 19, 23), R('nacken', 88, 55, 11, 15, 5), R('hals', 99, 55, 12, 15, 5)];
-const SIL_SIDE = [
-  'M88,54 L112,54 L112,70 C122,72 128,80 128,96 L127,170 C128,186 126,200 120,208 L80,208 C72,200 72,186 74,170 L74,96 C74,80 78,72 88,70 Z',
-  'M80,204 L120,204 C122,236 118,262 116,286 C118,318 116,346 112,378 C120,388 134,394 134,402 C130,407 100,407 82,404 C78,396 82,386 88,378 C84,346 80,318 82,286 C80,262 78,236 80,204 Z',
-  'M88,84 C92,78 102,78 105,86 L104,150 C104,172 103,190 102,206 C106,216 106,232 101,236 C96,238 90,234 89,226 C88,214 90,208 92,204 C90,188 89,170 89,150 Z',
-  // Nase/Gesicht angedeutet
-  'M117,30 C121,34 121,38 118,40 Z',
-];
+const SIL_PROFILE = 'M100 10 C86 10 79 22 80 36 Q80 48 88 53 L87 65 C78 73 74 87 75 107 C76 131 79 151 75 165 C71 180 73 194 80 210 C77 239 80 264 83 286 C79 313 83 342 88 374 C86 385 79 394 81 402 Q85 407 105 406 L128 406 Q136 406 134 401 C130 394 119 391 112 381 C113 366 116 343 115 319 C114 307 117 296 118 285 C119 268 121 240 120 214 Q125 195 126 178 C130 165 124 152 123 139 C122 125 128 111 128 98 C128 81 121 73 112 68 L110 58 Q118 55 118 48 L121 43 L124 41 L120 34 C120 20 113 10 100 10 Z';
+const PROFILE_LANDMARKS = 'M113 31 L118 32 M116 45 L119 45 M100 30 Q92 27 92 35 Q93 41 98 38 M85 73 C76 101 89 136 82 164 M108 80 Q121 85 123 97 M88 89 Q93 78 104 86 C109 103 105 132 105 150 C105 172 102 188 103 204 Q110 219 104 232 Q98 240 91 231 Q86 220 92 204 C89 181 88 164 89 150 Z M108 280 Q115 281 117 286 M90 379 Q102 384 111 380';
 
 function shapesFor(view: BodyView): Shape[] {
   if (view === 'right' || view === 'left') {
@@ -136,31 +127,22 @@ export function BodyFigure({
   onPick?: (region: string) => void;
   size?: 'normal' | 'small';
 }) {
+  const tone = useId();
   const sel = Array.isArray(selected) ? selected : selected ? [selected] : [];
   const side = view === 'right' || view === 'left';
   const flipSide = view === 'left' ? 'matrix(-1 0 0 1 200 0)' : undefined;
   return (
     <svg className={`body-figure ${size}`} viewBox="0 0 200 412" role="group" aria-label={VIEW_LABEL[view]}>
-      <g className="bf-sil" aria-hidden>
-        {side ? (
-          <g transform={flipSide}>
-            <ellipse cx={100} cy={34} rx={19} ry={23} />
-            {SIL_SIDE.map((d, i) => (
-              <path key={i} d={d} />
-            ))}
-          </g>
-        ) : (
-          <>
-            <ellipse cx={100} cy={34} rx={20} ry={24} />
-            <rect x={91} y={54} width={18} height={18} rx={6} />
-            {SIL_HALF.map((d, i) => (
-              <g key={i}>
-                <path d={d} />
-                <path d={d} transform="matrix(-1 0 0 1 200 0)" />
-              </g>
-            ))}
-          </>
-        )}
+      <defs>
+        <linearGradient id={tone} x2="100%" y2="0%">
+          <stop stopColor="var(--surface-2)" />
+          <stop offset="52%" stopColor="var(--surface)" />
+          <stop offset="100%" stopColor="var(--surface-3)" />
+        </linearGradient>
+      </defs>
+      <g aria-hidden="true" transform={flipSide} pointerEvents="none">
+        <path d={side ? SIL_PROFILE : SIL_AXIAL} style={{ fill: `url(#${tone})`, stroke: 'var(--outline)', strokeWidth: 1.2, strokeLinejoin: 'round' }} />
+        <path d={side ? PROFILE_LANDMARKS : view === 'front' ? FRONT_LANDMARKS : BACK_LANDMARKS} fill="none" stroke="var(--outline)" strokeWidth={1.05} strokeLinecap="round" />
       </g>
       {shapesFor(view).map((s) => {
         const f = fills[s.id];
