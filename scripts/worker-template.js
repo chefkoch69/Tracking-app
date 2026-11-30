@@ -186,8 +186,22 @@ function ensureDb(env) {
       env.DB.prepare('CREATE TABLE IF NOT EXISTS doc_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, body TEXT NOT NULL, saved_at TEXT NOT NULL)'),
       env.DB.prepare('CREATE INDEX IF NOT EXISTS doc_versions_path ON doc_versions (path, id)'),
     ]);
+    // Revision je Dokument (T-001): Schreiben nur, wenn der Client den aktuellen Stand kannte.
+    // Bestehende Dokumente starten mit Revision 0. Gelöschte Dokumente bleiben als Grabstein-Zeile
+    // (deleted = 1) mit ihrer Revision erhalten – so wird eine alte Revision nie wieder gültig.
+    // Mehrere Worker-Instanzen können gleichzeitig starten: „Spalte gibt es schon“ ist dann kein Fehler.
+    for (const ddl of ['ALTER TABLE docs ADD COLUMN rev INTEGER NOT NULL DEFAULT 0', 'ALTER TABLE docs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0']) {
+      const col = ddl.split(' ')[5];
+      const cols = await env.DB.prepare('PRAGMA table_info(docs)').all();
+      if ((cols.results || []).some((c) => c.name === col)) continue;
+      try {
+        await env.DB.prepare(ddl).run();
+      } catch (e) {
+        if (!/duplicate column/i.test(String(e?.message ?? e))) throw e;
+      }
+    }
     // Einmalig: bisherige Daten aus dem KV-Speicher übernehmen (der KV-Stand bleibt als Kopie liegen).
-    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM docs').first('n');
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM docs WHERE deleted = 0').first('n');
     if (!n && env.DATA) {
       const old = await listKvDocs(env);
       const now = new Date().toISOString();
@@ -218,34 +232,78 @@ async function listKvDocs(env) {
   return out;
 }
 
+/**
+ * Alle Dokumente und ihre Revisionen. `revs` enthält auch gelöschte Dokumente (Grabsteine), damit
+ * ein Client ein gelöschtes Dokument nur mit der aktuellen Revision neu anlegen kann.
+ * Ohne D1 (lokaler Test) gibt es keine Revisionen (revs = null).
+ */
 async function listDocs(env) {
-  if (!(await ensureDb(env))) return listKvDocs(env);
-  const { results } = await env.DB.prepare('SELECT path, body FROM docs').all();
-  return Object.fromEntries(results.map((r) => [r.path, JSON.parse(r.body)]));
+  if (!(await ensureDb(env))) return { docs: await listKvDocs(env), revs: null };
+  const { results } = await env.DB.prepare('SELECT path, body, rev, deleted FROM docs').all();
+  return {
+    docs: Object.fromEntries(results.filter((r) => !r.deleted).map((r) => [r.path, JSON.parse(r.body)])),
+    revs: Object.fromEntries(results.map((r) => [r.path, r.rev])),
+  };
 }
 
-async function putDoc(env, path, text) {
-  if (!(await ensureDb(env))) return env.DATA.put(`doc:${path}`, text);
+async function currentDoc(env, path) {
+  const row = await env.DB.prepare('SELECT body, rev, deleted FROM docs WHERE path = ?').bind(path).first();
+  return row ? { body: row.deleted ? null : JSON.parse(row.body), rev: row.rev } : { body: null, rev: 0 };
+}
+
+/**
+ * Dokument schreiben – nur, wenn die gespeicherte Revision noch genau `rev` ist. Prüfen und
+ * Schreiben passieren in EINER Transaktion (D1-Batch). rev 0 = neues Dokument (es gab nie eins)
+ * oder Altbestand mit Revision 0. Ein gelöschtes Dokument wird mit seiner Grabstein-Revision neu belegt.
+ * Ergebnis: { ok: true, rev } oder { conflict: true, rev, body } mit dem aktuellen Stand.
+ */
+async function putDoc(env, path, text, rev) {
+  if (!(await ensureDb(env))) {
+    await env.DATA.put(`doc:${path}`, text);
+    return { ok: true, rev: null };
+  }
   const now = new Date().toISOString();
-  await env.DB.batch([
-    // alte Fassung aufheben, dann überschreiben, dann nur die letzten Fassungen behalten
-    env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ? AND body <> ?').bind(path, text),
-    env.DB.prepare('INSERT INTO docs (path, body, updated_at) VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at').bind(path, text, now),
-    env.DB.prepare('DELETE FROM doc_versions WHERE path = ? AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?)').bind(path, path, KEEP_VERSIONS),
-  ]);
+  const steps = [
+    // alte Fassung aufheben (nicht bei Grabsteinen), dann bedingt überschreiben, dann Verlauf kürzen
+    env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ? AND rev = ? AND deleted = 0 AND body <> ?').bind(path, rev, text),
+    env.DB.prepare('UPDATE docs SET body = ?, updated_at = ?, rev = rev + 1, deleted = 0 WHERE path = ? AND rev = ?').bind(text, now, path, rev),
+  ];
+  if (rev === 0) steps.push(env.DB.prepare('INSERT OR IGNORE INTO docs (path, body, updated_at, rev, deleted) VALUES (?, ?, ?, 1, 0)').bind(path, text, now));
+  steps.push(env.DB.prepare('DELETE FROM doc_versions WHERE path = ? AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?)').bind(path, path, KEEP_VERSIONS));
+  const res = await env.DB.batch(steps);
+  const changed = (res[1].meta?.changes ?? 0) + (rev === 0 ? res[2].meta?.changes ?? 0 : 0);
+  if (!changed) return { conflict: true, ...(await currentDoc(env, path)) };
+  return { ok: true, rev: rev + 1 };
 }
 
-async function deleteDoc(env, path) {
-  if (!(await ensureDb(env))) return env.DATA.delete(`doc:${path}`);
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ?').bind(path),
-    env.DB.prepare('DELETE FROM docs WHERE path = ?').bind(path),
+/**
+ * Dokument löschen – nur mit aktueller Revision. Die Zeile bleibt als Grabstein (deleted = 1) mit
+ * erhöhter Revision stehen; die letzte Fassung kommt in den Verlauf. Schon gelöscht = ok.
+ */
+async function deleteDoc(env, path, rev) {
+  if (!(await ensureDb(env))) {
+    await env.DATA.delete(`doc:${path}`);
+    return { ok: true, rev: null };
+  }
+  const now = new Date().toISOString();
+  const res = await env.DB.batch([
+    env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ? AND rev = ? AND deleted = 0').bind(path, rev),
+    env.DB.prepare("UPDATE docs SET deleted = 1, body = '{}', updated_at = ?, rev = rev + 1 WHERE path = ? AND rev = ? AND deleted = 0").bind(now, path, rev),
   ]);
+  if (res[1].meta?.changes) return { ok: true, rev: rev + 1 };
+  const cur = await currentDoc(env, path);
+  return cur.body === null ? { ok: true, rev: cur.rev } : { conflict: true, ...cur };
+}
+
+/** `?rev=` als nicht-negative ganze Zahl, sonst null. */
+function revParam(url) {
+  const v = url.searchParams.get('rev');
+  return v !== null && /^\d+$/.test(v) ? Number(v) : null;
 }
 
 async function handleApi(request, env, url) {
   if (!env.DATA) return json({ error: 'Kein Speicher verbunden.' }, 500);
-  if (url.pathname === '/api/docs' && request.method === 'GET') return json({ docs: await listDocs(env) });
+  if (url.pathname === '/api/docs' && request.method === 'GET') return json(await listDocs(env));
   if (url.pathname === '/api/push') {
     if (request.method === 'GET') {
       const cfg = { ...PUSH_DEFAULT, ...((await env.DATA.get('push:settings', 'json')) || {}) };
@@ -273,7 +331,7 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/status' && request.method === 'GET') {
     // Für „Daten & Sicherung“: wo und wie viel gespeichert ist.
     if (!(await ensureDb(env))) return json({ storage: 'kv' });
-    const docs = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(updated_at) AS last FROM docs').first();
+    const docs = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(updated_at) AS last FROM docs WHERE deleted = 0').first();
     const versions = await env.DB.prepare('SELECT COUNT(*) AS n FROM doc_versions').first('n');
     return json({ storage: 'd1', docs: docs.n, lastSaved: docs.last, versions });
   }
@@ -306,12 +364,18 @@ async function handleApi(request, env, url) {
       } catch {
         return json({ error: 'Kein gültiges JSON.' }, 400);
       }
-      await putDoc(env, path, text);
-      return json({ ok: true });
+      const rev = revParam(url);
+      // Ohne gültige Revision (ältere App-Version) wird nicht mehr blind überschrieben (T-001).
+      // Die alte App behält ihre Änderungen lokal; nach dem automatischen Update führt sie zusammen.
+      if (rev === null && (await ensureDb(env))) return json({ error: 'update_required', message: 'Bitte die App neu laden – sie wurde aktualisiert.' }, 428);
+      const r = await putDoc(env, path, text, rev);
+      return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json(r);
     }
     if (request.method === 'DELETE') {
-      await deleteDoc(env, path);
-      return json({ ok: true });
+      const rev = revParam(url);
+      if (rev === null && (await ensureDb(env))) return json({ error: 'update_required', message: 'Bitte die App neu laden – sie wurde aktualisiert.' }, 428);
+      const r = await deleteDoc(env, path, rev);
+      return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json(r);
     }
   }
   return json({ error: 'Nicht gefunden.' }, 404);
@@ -366,7 +430,7 @@ function localNow(tz) {
 /** Zeitpunkt des letzten Eintrags (aus den Wochen-Dokumenten der Datenbank). */
 async function lastEntryAt(env) {
   if (!(await ensureDb(env))) return 0;
-  const { results } = await env.DB.prepare("SELECT body FROM docs WHERE path LIKE 'entries/%' ORDER BY path DESC LIMIT 2").all();
+  const { results } = await env.DB.prepare("SELECT body FROM docs WHERE path LIKE 'entries/%' AND deleted = 0 ORDER BY path DESC LIMIT 2").all();
   let last = 0;
   for (const r of results) {
     const items = Object.values(JSON.parse(r.body).items || {});

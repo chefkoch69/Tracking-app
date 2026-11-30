@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { toCloud } from '../model/cloudModel';
+import { remoteFromRaw, type RevIO } from '../model/syncMerge';
+import type { AppData, Entry } from '../model/types';
+import { createSyncEngine } from '../../platform/syncEngine';
+
+/** Synthetische Testdaten. */
+const entry = (id: string, day: number): Entry => ({ id, trackerId: 't1', timestamp: new Date(Date.UTC(2026, 10, day, 10)).toISOString(), values: {} });
+const data = (entries: Entry[]): AppData => ({ version: 1, trackers: [], reminders: {}, entries });
+const ids = (d: AppData) => d.entries.map((e) => e.id).sort();
+
+function server(initial: AppData) {
+  const docs = new Map<string, { body: unknown; rev: number }>();
+  const { meta, weeks } = toCloud(initial);
+  docs.set('diary/meta', { body: meta, rev: 1 });
+  for (const [k, w] of weeks) docs.set(`entries/${k}`, { body: w, rev: 1 });
+  const snapshot = () => {
+    const d: Record<string, unknown> = {};
+    const r: Record<string, number> = {};
+    for (const [k, v] of docs) {
+      d[k] = structuredClone(v.body);
+      r[k] = v.rev;
+    }
+    return remoteFromRaw(d, r);
+  };
+  const put = (path: string, body: unknown, rev: number | undefined) => {
+    const cur = docs.get(path);
+    if ((cur?.rev ?? 0) !== (rev ?? 0)) throw Object.assign(new Error('conflict'), { code: 'conflict' });
+    docs.set(path, { body: structuredClone(body), rev: (rev ?? 0) + 1 });
+    return (rev ?? 0) + 1;
+  };
+  return { docs, snapshot, put };
+}
+
+describe('Sync-Engine: verzögertes Übernehmen in die App (React rendert später)', () => {
+  it('zweite Runde während eines langsamen Merges schreibt mit dem zusammengeführten Stand, nicht dem alten', async () => {
+    const srv = server(data([entry('e0', 23)]));
+    const start = srv.snapshot();
+    // Anderes Gerät schreibt dazwischen → unser erster Schreibversuch gibt 409
+    const other = srv.snapshot();
+    srv.put('entries/' + [...toCloud(data([entry('o', 23)])).weeks.keys()][0], toCloud(data([...other.data.entries, entry('o', 23)])).weeks.values().next().value, 1);
+
+    // „App“: setLocal wird erst später sichtbar (wie React nach dem Rendern)
+    let appData = data([...start.data.entries, entry('l1', 23)]);
+    let pendingRender: AppData | null = null;
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const io: RevIO = {
+      write: async (p, b, rev) => srv.put(p, b, rev),
+      remove: async () => undefined,
+      loadRemote: async () => {
+        await slow; // langsamer Abruf beim Konflikt
+        return srv.snapshot();
+      },
+    };
+    const engine = createSyncEngine(
+      {
+        io,
+        getLocal: () => appData,
+        setLocal: (next) => (pendingRender = next), // noch nicht gerendert!
+        onSynced: () => {},
+        onConflicts: () => {},
+      },
+      start,
+    );
+    const first = engine.flush();
+    // Während des langsamen Merges: neue lokale Änderung + erneuter Speicherwunsch (Timer)
+    await Promise.resolve();
+    appData = data([...appData.entries, entry('l2', 23)]);
+    expect(await engine.flush()).toBe('queued');
+    release();
+    await first;
+    // Entscheidend: direkt nach der Runde – BEVOR die App neu gerendert hat – darf nichts fehlen
+    expect(ids(srv.snapshot().data)).toEqual(['e0', 'l1', 'l2', 'o']);
+    // React hat inzwischen gerendert – erst jetzt (zu spät für die Engine) wäre der Stand sichtbar
+    if (pendingRender) appData = data([...(pendingRender as AppData).entries, ...appData.entries.filter((e) => !(pendingRender as AppData).entries.some((x) => x.id === e.id))]);
+    await engine.flush();
+    const final = srv.snapshot().data;
+    // nichts überschrieben: Eintrag des anderen Geräts und beide lokalen Einträge sind da
+    expect(ids(final)).toEqual(['e0', 'l1', 'l2', 'o']);
+  });
+});
+
+import { planOfflineMerge } from '../../platform/syncEngine';
+import type { SyncConflict } from '../model/syncMerge';
+
+describe('Erster Offline-Abgleich: Sicherung muss gelingen, sonst pausieren', () => {
+  const local = data([entry('nur-lokal', 23), entry('e0', 23)]);
+  const remote = data([entry('e0', 23), entry('nur-online', 24)]);
+
+  it('Speicher voll beim Sichern → pausiert, lokaler Stand wird nicht ersetzt', () => {
+    const r = planOfflineMerge({
+      local, remote, base: null, existingConflicts: [],
+      saveBackup: () => { throw new DOMException('QuotaExceededError'); },
+      saveConflicts: () => true,
+    });
+    expect(r).toEqual({ ok: false, reason: 'backup' });
+  });
+
+  it('Speicher voll beim Ablegen der Konflikte → pausiert', () => {
+    const r = planOfflineMerge({ local, remote, base: null, existingConflicts: [], saveBackup: () => true, saveConflicts: () => false });
+    expect(r).toEqual({ ok: false, reason: 'conflicts' });
+  });
+
+  it('Sicherung gelingt → Online-Stand, lokale Abweichung gesichert und zum Prüfen vorgemerkt', () => {
+    let saved: SyncConflict[] = [];
+    let backup: AppData | null = null;
+    const r = planOfflineMerge({
+      local, remote, base: null, existingConflicts: [],
+      saveBackup: (d) => ((backup = d), true),
+      saveConflicts: (all) => ((saved = all), true),
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(ids(r.merged)).toEqual(['e0', 'nur-online']);
+    expect(backup).toBe(local);
+    expect(saved.find((c) => c.key === 'nur-lokal')?.other).toMatchObject({ id: 'nur-lokal' });
+  });
+
+  it('mehr als 300 offene Konflikte: nichts wird verworfen', () => {
+    const many = Array.from({ length: 350 }, (_, i) => ({ id: `c${i}`, kind: 'entry', key: `k${i}`, reason: 'both-changed', kept: 'local', other: null, at: '' }) as SyncConflict);
+    let saved: SyncConflict[] = [];
+    const r = planOfflineMerge({ local, remote, base: null, existingConflicts: many, saveBackup: () => true, saveConflicts: (all) => ((saved = all), true) });
+    expect(r.ok).toBe(true);
+    expect(saved.length).toBe(350 + (r.ok ? r.conflicts.length : 0));
+  });
+});

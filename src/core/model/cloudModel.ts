@@ -70,11 +70,21 @@ export function toCloud(data: AppData): { meta: CloudMeta; weeks: Map<string, Cl
 }
 
 export function fromCloud(meta: Partial<CloudMeta> | undefined, weeks: Partial<CloudWeek>[]): AppData {
-  const entries: Entry[] = [];
+  // Dieselbe ID kann kurzzeitig in zwei Wochen stehen (Wochenwechsel, Schreiben unterbrochen).
+  // Dann gilt die neuere Fassung, bei Gleichstand die aus der Woche, in die der Eintrag gehört.
+  const byId = new Map<string, { e: Entry; home: boolean }>();
   for (const w of weeks) {
     if (!w || typeof w !== 'object') continue;
-    for (const e of Object.values(w.items ?? {})) if (e && e.id && e.trackerId) entries.push(e);
+    for (const e of Object.values(w.items ?? {})) {
+      if (!e || !e.id || !e.trackerId) continue;
+      const home = w.week === weekKey(new Date(e.timestamp));
+      const cur = byId.get(e.id);
+      const a = e.updatedAt ?? '';
+      const b = cur?.e.updatedAt ?? '';
+      if (!cur || a > b || (a === b && home && !cur.home)) byId.set(e.id, { e, home });
+    }
   }
+  const entries: Entry[] = [...byId.values()].map((x) => x.e);
   entries.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   return {
     version: 1,

@@ -77,7 +77,10 @@ export function reducer(state: AppData, action: Action): AppData {
     }
     case 'entry/save':
       // Essen, Trinken, Medikamente automatisch ausbessern („Mod Kartoffeln“ → „mit Kartoffeln“).
-      return { ...state, entries: upsert(state.entries, correctEntry(state.trackers.find((t) => t.id === action.entry.trackerId), action.entry)) };
+      return {
+        ...state,
+        entries: upsert(state.entries, { ...correctEntry(state.trackers.find((t) => t.id === action.entry.trackerId), action.entry), updatedAt: new Date().toISOString() }),
+      };
     case 'entries/autocorrect': {
       let changed = false;
       const entries = state.entries.map((e) => {
