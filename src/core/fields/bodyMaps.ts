@@ -9,6 +9,10 @@ export interface BodyRegion {
   label: string;
   /** Kurzbezeichnung für Tabellen/Berichte. */
   short: string;
+  /** Ältere, gröbere Region – bleibt für alte Einträge lesbar, wird aber nicht mehr angeboten. */
+  legacy?: boolean;
+  /** Nicht in der Zeichnung, sondern als Knopf darunter (z. B. „ganzer Kopf“). */
+  chip?: boolean;
 }
 
 export const BODY_MAPS = {
@@ -52,18 +56,36 @@ export const BODY_MAPS = {
 export const HEAD_MAP = {
   label: 'Kopf',
   regions: [
-    { id: 'stirn', short: 'Stirn', label: 'Stirn' },
-    { id: 'augen', short: 'Augen', label: 'Augen / Nasenwurzel' },
+    // vorne (Ansicht von vorne: links im Bild = deine rechte Seite)
+    { id: 'stirn-r', short: 'Stirn re', label: 'Stirn rechts' },
+    { id: 'stirn-m', short: 'Stirn Mitte', label: 'Stirn Mitte' },
+    { id: 'stirn-l', short: 'Stirn li', label: 'Stirn links' },
     { id: 'schlaefe-r', short: 'Schl. re', label: 'Schläfe rechts' },
     { id: 'schlaefe-l', short: 'Schl. li', label: 'Schläfe links' },
-    { id: 'kiefer', short: 'Kiefer', label: 'Kiefer / Gesicht' },
+    { id: 'auge-r', short: 'Auge re', label: 'Auge rechts' },
+    { id: 'nasenwurzel', short: 'Nasenwurzel', label: 'Nasenwurzel' },
+    { id: 'auge-l', short: 'Auge li', label: 'Auge links' },
+    { id: 'wange-r', short: 'Wange re', label: 'Wange / Nebenhöhle rechts' },
+    { id: 'wange-l', short: 'Wange li', label: 'Wange / Nebenhöhle links' },
+    { id: 'kiefer-r', short: 'Kiefer re', label: 'Kiefer rechts' },
+    { id: 'kiefer-l', short: 'Kiefer li', label: 'Kiefer links' },
+    // hinten (Ansicht von hinten: links im Bild = deine linke Seite)
     { id: 'scheitel', short: 'Scheitel', label: 'Scheitel (oben)' },
-    { id: 'hinterkopf', short: 'Hinterkopf', label: 'Hinterkopf' },
-    { id: 'nacken', short: 'Nacken', label: 'Nacken' },
-    { id: 'seite-r', short: 'einseitig re', label: 'ganze rechte Seite' },
-    { id: 'seite-l', short: 'einseitig li', label: 'ganze linke Seite' },
-    { id: 'ganz', short: 'ganz', label: 'ganzer Kopf' },
-  ],
+    { id: 'hinterkopf-l', short: 'Hinterk. li', label: 'Hinterkopf links' },
+    { id: 'hinterkopf-r', short: 'Hinterk. re', label: 'Hinterkopf rechts' },
+    { id: 'nacken-l', short: 'Nacken li', label: 'Nacken links' },
+    { id: 'nacken-r', short: 'Nacken re', label: 'Nacken rechts' },
+    // als Knöpfe
+    { id: 'seite-r', short: 'einseitig re', label: 'ganze rechte Seite', chip: true },
+    { id: 'seite-l', short: 'einseitig li', label: 'ganze linke Seite', chip: true },
+    { id: 'ganz', short: 'ganz', label: 'ganzer Kopf', chip: true },
+    // frühere, gröbere Regionen (für alte Einträge)
+    { id: 'stirn', short: 'Stirn', label: 'Stirn', legacy: true },
+    { id: 'augen', short: 'Augen', label: 'Augen / Nasenwurzel', legacy: true },
+    { id: 'kiefer', short: 'Kiefer', label: 'Kiefer / Gesicht', legacy: true },
+    { id: 'hinterkopf', short: 'Hinterkopf', label: 'Hinterkopf', legacy: true },
+    { id: 'nacken', short: 'Nacken', label: 'Nacken', legacy: true },
+  ] as BodyRegion[],
 };
 BODY_MAPS.head = HEAD_MAP;
 

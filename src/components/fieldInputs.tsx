@@ -163,7 +163,9 @@ function BodyMapInput({ field, value, onChange, id }: InputProps) {
     <div className="bodymap-input" id={id}>
       <BodyMapSvg kind={kind} selected={sel} onToggle={toggle} color="var(--accent)" />
       <div className="chips">
-        {BODY_MAPS[kind].regions.map((r) => (
+        {BODY_MAPS[kind].regions
+          .filter((r) => (kind === 'head' ? r.chip || (r.legacy && sel.includes(r.id)) : !r.legacy))
+          .map((r) => (
           <button key={r.id} type="button" aria-pressed={sel.includes(r.id)} className={`chip small ${sel.includes(r.id) ? 'active' : ''}`} onClick={() => toggle(r.id)}>
             {kind === 'abdomen' ? `${r.id} · ` : ''}
             {r.label}

@@ -59,23 +59,39 @@ const BODY: Shape[] = [
   { id: 'foot-l', el: e(118, 390, 15, 8) },
 ];
 
-// Kopf: links von vorne, rechts von hinten (links im Bild = rechte Kopfseite).
+// Kopf: links von vorne, rechts von hinten.
+// Vorne: links im Bild = deine rechte Seite. Hinten: links im Bild = deine linke Seite.
 const HEAD_FRONT_CLIP = 'M60,12 C88,12 104,36 104,66 C104,98 86,124 60,124 C34,124 16,98 16,66 C16,36 32,12 60,12 Z';
 const HEAD_BACK_CLIP = 'M180,12 C208,12 224,36 224,66 C224,98 206,124 180,124 C154,124 136,98 136,66 C136,36 152,12 180,12 Z';
-const HEAD: Shape[] = [
-  { id: 'stirn', el: r(10, 8, 100, 36, 0) },
-  { id: 'augen', el: r(10, 44, 100, 24, 0) },
-  { id: 'kiefer', el: r(10, 68, 100, 62, 0) },
-  { id: 'schlaefe-r', el: r(10, 30, 22, 44, 0) },
-  { id: 'schlaefe-l', el: r(88, 30, 22, 44, 0) },
-  { id: 'scheitel', el: r(130, 8, 100, 34, 0) },
-  { id: 'hinterkopf', el: r(130, 42, 100, 88, 0) },
+const HEAD_FRONT: Shape[] = [
+  { id: 'stirn-r', el: r(10, 6, 39, 34, 0), label: [40, 31] },
+  { id: 'stirn-m', el: r(49, 6, 22, 34, 0), label: [60, 25] },
+  { id: 'stirn-l', el: r(71, 6, 39, 34, 0), label: [80, 31] },
+  { id: 'wange-r', el: r(10, 62, 50, 30, 0), label: [40, 79] },
+  { id: 'wange-l', el: r(60, 62, 50, 30, 0), label: [80, 79] },
+  { id: 'kiefer-r', el: r(10, 92, 50, 40, 0), label: [44, 106] },
+  { id: 'kiefer-l', el: r(60, 92, 50, 40, 0), label: [76, 106] },
+  { id: 'schlaefe-r', el: r(10, 40, 20, 26, 0), label: [24, 53] },
+  { id: 'schlaefe-l', el: r(90, 40, 20, 26, 0), label: [96, 53] },
+  { id: 'auge-r', el: r(30, 40, 22, 22, 0), label: [41, 51] },
+  { id: 'nasenwurzel', el: r(52, 40, 16, 22, 0), label: [60, 51] },
+  { id: 'auge-l', el: r(68, 40, 22, 22, 0), label: [79, 51] },
 ];
+const HEAD_BACK: Shape[] = [
+  { id: 'scheitel', el: r(130, 6, 100, 34, 0), label: [180, 28] },
+  { id: 'hinterkopf-l', el: r(130, 40, 50, 92, 0), label: [160, 82] },
+  { id: 'hinterkopf-r', el: r(180, 40, 50, 92, 0), label: [200, 82] },
+];
+const HEAD_TEXT: Record<string, string> = {
+  'stirn-r': 'Stirn', 'stirn-m': 'Stirn', 'stirn-l': 'Stirn', 'schlaefe-r': 'Schl.', 'schlaefe-l': 'Schl.', 'auge-r': 'Auge', nasenwurzel: 'Nase',
+  'auge-l': 'Auge', 'wange-r': 'Wange', 'wange-l': 'Wange', 'kiefer-r': 'Kiefer', 'kiefer-l': 'Kiefer', scheitel: 'Scheitel',
+  'hinterkopf-l': 'Hinter-', 'hinterkopf-r': 'Hinter-',
+};
 
 export function BodyMapSvg({ kind, selected = [], intensity, color = 'var(--primary)', onToggle, size = 'normal' }: Props) {
   const regions = BODY_MAPS[kind].regions;
   const name = (id: string) => regions.find((x) => x.id === id)?.label ?? id;
-  const shapes = kind === 'abdomen' ? ABDOMEN : kind === 'head' ? HEAD : BODY;
+  const shapes = kind === 'abdomen' ? ABDOMEN : kind === 'head' ? [...HEAD_FRONT, ...HEAD_BACK] : BODY;
 
   const props = (id: string): ShapeProps => {
     const on = selected.includes(id);
@@ -119,14 +135,28 @@ export function BodyMapSvg({ kind, selected = [], intensity, color = 'var(--prim
             <clipPath id="head-front-clip"><path d={HEAD_FRONT_CLIP} /></clipPath>
             <clipPath id="head-back-clip"><path d={HEAD_BACK_CLIP} /></clipPath>
           </defs>
-          <g clipPath="url(#head-front-clip)">{body.filter((_, i) => i < 5)}</g>
-          <g clipPath="url(#head-back-clip)">{body.filter((_, i) => i >= 5)}</g>
+          <g clipPath="url(#head-front-clip)">{body.filter((_, i) => i < HEAD_FRONT.length)}</g>
+          <g clipPath="url(#head-back-clip)">{body.filter((_, i) => i >= HEAD_FRONT.length)}</g>
           <path d={HEAD_FRONT_CLIP} fill="none" className="outline" />
           <path d={HEAD_BACK_CLIP} fill="none" className="outline" />
           <g>
-            <rect x={160} y={124} width={40} height={24} rx={8} {...props('nacken')} />
-            <title>{name('nacken')}</title>
+            <rect x={160} y={124} width={20} height={24} rx={6} {...props('nacken-l')} />
+            <title>{name('nacken-l')}</title>
           </g>
+          <g>
+            <rect x={180} y={124} width={20} height={24} rx={6} {...props('nacken-r')} />
+            <title>{name('nacken-r')}</title>
+          </g>
+          {[...HEAD_FRONT, ...HEAD_BACK].map((sh) => (
+            <text key={`t-${sh.id}`} x={sh.label![0]} y={sh.label![1]} textAnchor="middle" dominantBaseline="middle" pointerEvents="none" className={`head-label ${selected.includes(sh.id) ? 'on' : ''}`}>
+              {HEAD_TEXT[sh.id]}
+              {sh.id.startsWith('hinterkopf') && <tspan x={sh.label![0]} dy="7">kopf</tspan>}
+            </text>
+          ))}
+          <text x={14} y={20} textAnchor="middle" className="map-caption">re</text>
+          <text x={106} y={20} textAnchor="middle" className="map-caption">li</text>
+          <text x={134} y={20} textAnchor="middle" className="map-caption">li</text>
+          <text x={226} y={20} textAnchor="middle" className="map-caption">re</text>
           <ellipse cx={14} cy={70} rx={5} ry={11} className="outline" fill="none" />
           <ellipse cx={106} cy={70} rx={5} ry={11} className="outline" fill="none" />
           <text x={60} y={150} textAnchor="middle" className="map-caption">vorne</text>
@@ -137,7 +167,10 @@ export function BodyMapSvg({ kind, selected = [], intensity, color = 'var(--prim
           {body}
         </svg>
       )}
-      <small className="bodymap-hint muted">{kind === 'head' ? 'Antippen, wo es weh tut · links im Bild = deine rechte Seite' : 'Ansicht von vorne · links im Bild = deine rechte Seite'}</small>
+      {kind === 'head' && onToggle && selected.length > 0 && (
+        <small className="bodymap-chosen">Gewählt: {selected.map(name).join(', ')}</small>
+      )}
+      <small className="bodymap-hint muted">{kind === 'head' ? 'Antippen, wo es weh tut · „re“/„li“ = deine rechte/linke Seite' : 'Ansicht von vorne · links im Bild = deine rechte Seite'}</small>
     </div>
   );
 }

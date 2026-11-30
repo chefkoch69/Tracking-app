@@ -363,3 +363,6 @@ body {
 .zepp-import { display: flex; flex-direction: column; gap: 0.6rem; }
 .zepp-import .btn { align-self: flex-start; }
 .zepp-import .btn.big { align-self: stretch; }
+.head-label { font-size: 6.2px; font-weight: 700; fill: color-mix(in srgb, var(--text) 55%, transparent); font-family: var(--font); }
+.head-label.on { fill: #fff; }
+.bodymap-chosen { display: block; text-align: center; font-weight: 700; margin-top: 0.2rem; }

@@ -78,3 +78,12 @@ describe('Nasenbluten', () => {
     expect(r.values['Finger in der Nase – warum?']).toEqual(['automatisch / Gewohnheit']);
   });
 });
+
+describe('Kopf – feinere Regionen', () => {
+  it('erkennt Seite und Bereich', () => {
+    expect(parseSpeech('Kopfweh an der Stirn rechts').values['Kopf – wo?']).toEqual(['stirn-r']);
+    expect(parseSpeech('Kopfschmerzen hinter dem linken Auge').values['Kopf – wo?']).toEqual(['auge-l']);
+    expect(parseSpeech('Kopfweh am Hinterkopf und Nacken').values['Kopf – wo?']).toEqual(['hinterkopf-r', 'hinterkopf-l', 'nacken-r', 'nacken-l']);
+    expect(parseSpeech('leichtes Kopfweh an der Stirn').values['Kopf – wo?']).toEqual(['stirn-m']);
+  });
+});

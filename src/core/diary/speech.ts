@@ -140,22 +140,7 @@ const DETAILS: Record<string, Detail[]> = {
         [/dumpf/, 'dumpf'],
       ],
     },
-    {
-      label: 'Kopf – wo?',
-      multi: true,
-      region: true,
-      options: [
-        [/stirn/, 'stirn'],
-        [/auge|nasenwurzel/, 'augen'],
-        [/schläfe[n]?\s+rechts|rechte[n]?\s+schläfe/, 'schlaefe-r'],
-        [/schläfe[n]?\s+links|linke[n]?\s+schläfe/, 'schlaefe-l'],
-        [/kiefer|gesicht/, 'kiefer'],
-        [/scheitel|oben am kopf|oben auf dem kopf/, 'scheitel'],
-        [/hinterkopf/, 'hinterkopf'],
-        [/nacken/, 'nacken'],
-        [/ganze[nr]? kopf|ganzen kopf|überall/, 'ganz'],
-      ],
-    },
+    // „Kopf – wo?“ wird unten mit Seiten ausgewertet (headRegions)
   ],
   Tinnitus: [
     {
@@ -280,6 +265,26 @@ const DETAILS: Record<string, Detail[]> = {
     },
   ],
 };
+
+/** Kopf-Regionen mit Seite: „Stirn rechts“, „hinter dem linken Auge“, „Hinterkopf“ (= beide Seiten). */
+function headRegions(c: string): string[] {
+  const right = /\brechts\b|\brechte[nrs]?\b/.test(c);
+  const left = /\blinks\b|\blinke[nrs]?\b/.test(c);
+  const sides = (base: string, both = true) => (right && !left ? [`${base}-r`] : left && !right ? [`${base}-l`] : both ? [`${base}-r`, `${base}-l`] : []);
+  const out: string[] = [];
+  if (/ganze[nr]? kopf|ganzen kopf|überall/.test(c)) return ['ganz'];
+  if (/stirn/.test(c)) out.push(...(right || left ? sides('stirn') : ['stirn-m']));
+  if (/schläfe/.test(c)) out.push(...sides('schlaefe'));
+  if (/nasenwurzel|zwischen den augen/.test(c)) out.push('nasenwurzel');
+  if (/auge/.test(c)) out.push(...sides('auge'));
+  if (/wange|nebenhöhle|kieferhöhle/.test(c)) out.push(...sides('wange'));
+  if (/kiefer(?!höhle)/.test(c)) out.push(...sides('kiefer'));
+  if (/scheitel|oben am kopf|oben auf dem kopf/.test(c)) out.push('scheitel');
+  if (/hinterkopf/.test(c)) out.push(...sides('hinterkopf'));
+  if (/nacken/.test(c)) out.push(...sides('nacken'));
+  if (!out.length && (right || left) && /seite|einseitig/.test(c)) out.push(right ? 'seite-r' : 'seite-l');
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Essen, Trinken, Medikamente
@@ -436,11 +441,7 @@ export function parseSpeech(input: string): SpeechResult {
           }
         }
       }
-      // Schläfe ohne Seite → beide
-      if (targets.includes('Kopfschmerz') && /schläfe/.test(c) && !/rechts|links|rechte|linke/.test(c)) {
-        multi('Kopf – wo?', 'schlaefe-r');
-        multi('Kopf – wo?', 'schlaefe-l');
-      }
+      if (targets.includes('Kopfschmerz') && (values['Kopfschmerz'] as number) > 0) for (const id of headRegions(c)) multi('Kopf – wo?', id);
       if (!found && lastList && !/\b(ist|war|bin|habe|hab|tut|fühl)\b/.test(c)) {
         lastList.push(...items([orig]));
         continue;
