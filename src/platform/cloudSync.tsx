@@ -5,6 +5,7 @@ import { useStore } from '../state/store';
 import { claudeUse, hasClaudeRuntime } from './claudeRuntime';
 import { IS_WORKER } from '../app/env';
 import { createWorkerDb } from './workerDb';
+import { baseOf, mergeData, pushWithMerge, type SyncBase } from '../core/model/syncMerge';
 
 /** Gibt es hier einen Online-Speicher (claude.ai oder eigene Cloudflare-Version)? */
 const hasRemote = () => IS_WORKER || hasClaudeRuntime();
@@ -49,6 +50,26 @@ const isDirty = () => {
   }
 };
 
+// Fingerabdrücke des letzten gemeinsamen Stands – damit nach einem Neuladen (z. B. offline
+// geändert, dann App geschlossen) noch erkennbar ist, wer seitdem was geändert hat (T-001).
+const BASE_KEY = 'byot:sync-base';
+const loadBase = (): SyncBase | null => {
+  try {
+    const raw = localStorage.getItem(BASE_KEY);
+    return raw ? (JSON.parse(raw) as SyncBase) : null;
+  } catch {
+    return null;
+  }
+};
+const saveBase = (d: AppData | null) => {
+  try {
+    if (d) localStorage.setItem(BASE_KEY, JSON.stringify(baseOf(d)));
+    else localStorage.removeItem(BASE_KEY);
+  } catch {
+    /* ohne Browser-Speicher geht es auch */
+  }
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
@@ -58,6 +79,11 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const db = useRef<Db | null>(null);
   /** Zuletzt mit der Cloud übereinstimmender Zustand. */
   const synced = useRef<AppData | null>(null);
+  /** Gemeinsamen Stand merken (im Speicher und als Fingerabdruck im Browser). */
+  const setSynced = (d: AppData | null) => {
+    synced.current = d;
+    saveBase(d);
+  };
   const ready = useRef(false);
   const latest = useRef(data);
   latest.current = data;
@@ -75,19 +101,52 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     }
     flushing.current = true;
     try {
+      let conflicts = 0;
       do {
         again.current = false;
         const target = latest.current;
         const diff = cloudDiff(synced.current, target);
         if (!diff.meta && !diff.write.length && !diff.remove.length) break;
         setState((s) => ({ ...s, status: 'saving' }));
-        if (diff.meta) await db.current.doc('diary/meta').set(diff.meta as unknown as Record<string, unknown>);
-        for (const w of diff.write) await db.current.collection('entries').doc(w.week).set(w as unknown as Record<string, unknown>);
-        for (const k of diff.remove) await db.current.collection('entries').doc(k).delete();
-        synced.current = target;
+        if (db.current.hasRevisions?.()) {
+          // Eigene Cloudflare-Version mit Revisionen: bei Konflikt neu laden, zusammenführen, erneut schreiben.
+          const store = db.current;
+          const res = await pushWithMerge(
+            {
+              write: (path, body) => store.doc(path).set(body as Record<string, unknown>),
+              remove: (path) => store.doc(path).delete(),
+              loadRemote: async () => {
+                const raw = await store.loadAll();
+                return fromCloud(raw.meta as Partial<CloudMeta> | undefined, raw.weeks as Partial<CloudWeek>[]);
+              },
+            },
+            target,
+            synced.current,
+            synced.current ? baseOf(synced.current) : loadBase(),
+          );
+          conflicts += res.conflicts;
+          setSynced(res.synced);
+          if (res.replaced) {
+            // Was während des Speicherns noch dazukam, nicht verlieren: auf den zusammengeführten Stand legen.
+            const now = latest.current;
+            const next = now === target ? res.synced : mergeData(now, res.synced, baseOf(target)).merged;
+            if (!sameData(next, now)) dispatch({ type: 'data/replace', data: next });
+          }
+        } else {
+          if (diff.meta) await db.current.doc('diary/meta').set(diff.meta as unknown as Record<string, unknown>);
+          for (const w of diff.write) await db.current.collection('entries').doc(w.week).set(w as unknown as Record<string, unknown>);
+          for (const k of diff.remove) await db.current.collection('entries').doc(k).delete();
+          setSynced(target);
+        }
       } while (again.current);
       setDirty(!sameData(synced.current!, latest.current));
-      setState({ status: 'synced', lastSaved: new Date() });
+      setState({
+        status: 'synced',
+        lastSaved: new Date(),
+        ...(conflicts
+          ? { message: `Auf einem anderen Gerät wurde gleichzeitig etwas geändert – beides wurde zusammengeführt (${conflicts}× galt die neuere bzw. diese Änderung).` }
+          : {}),
+      });
     } catch (e) {
       const code = (e as { code?: string })?.code;
       setState({
@@ -134,12 +193,19 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         ready.current = true;
         window.clearTimeout(loadTimer);
         const cloudEmpty = !metaSnap.exists && weekSnap.docs.length === 0;
-        if (cloudEmpty || isDirty()) {
-          // Erstes Mal (oder offline Geändertes): lokalen Stand hochladen.
-          synced.current = cloudEmpty ? null : remote;
+        if (cloudEmpty) {
+          // Erstes Mal: lokalen Stand hochladen.
+          setSynced(null);
           void flush();
+        } else if (isDirty()) {
+          // Offline Geändertes: erst mit dem Online-Stand zusammenführen, dann hochladen –
+          // sonst würde der lokale Stand ganze Wochen auf dem Server überschreiben (T-001).
+          const { merged } = mergeData(latest.current, remote, loadBase());
+          setSynced(remote);
+          if (!sameData(merged, latest.current)) dispatch({ type: 'data/replace', data: merged });
+          else void flush();
         } else {
-          synced.current = remote;
+          setSynced(remote);
           if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
           setState({ status: 'synced' });
         }
@@ -149,7 +215,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       // Solange eigene Änderungen ausstehen, gewinnt der lokale Stand.
       if (flushing.current || pending.current || isDirty()) return;
       if (synced.current && sameData(remote, synced.current)) return;
-      synced.current = remote;
+      setSynced(remote);
       if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
     };
 

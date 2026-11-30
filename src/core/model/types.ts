@@ -143,6 +143,8 @@ export interface Entry {
   trackerId: string;
   /** ISO-Zeitstempel des Eintrags (automatisch, änderbar). */
   timestamp: string;
+  /** Zuletzt gespeichert (ISO) – entscheidet bei gleichzeitigen Änderungen auf zwei Geräten. */
+  updatedAt?: string;
   values: Record<string, FieldValue>;
   /** Beobachtungen an Körperstellen (Körperkarte), z. B. Knie links: Schmerz mittel. */
   body?: BodyObservation[];

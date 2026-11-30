@@ -186,6 +186,10 @@ function ensureDb(env) {
       env.DB.prepare('CREATE TABLE IF NOT EXISTS doc_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, body TEXT NOT NULL, saved_at TEXT NOT NULL)'),
       env.DB.prepare('CREATE INDEX IF NOT EXISTS doc_versions_path ON doc_versions (path, id)'),
     ]);
+    // Revision je Dokument (T-001): Schreiben nur, wenn der Client den aktuellen Stand kannte.
+    // Bestehende Dokumente starten mit Revision 0.
+    const cols = await env.DB.prepare('PRAGMA table_info(docs)').all();
+    if (!(cols.results || []).some((c) => c.name === 'rev')) await env.DB.prepare('ALTER TABLE docs ADD COLUMN rev INTEGER NOT NULL DEFAULT 0').run();
     // Einmalig: bisherige Daten aus dem KV-Speicher übernehmen (der KV-Stand bleibt als Kopie liegen).
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM docs').first('n');
     if (!n && env.DATA) {
@@ -218,34 +222,84 @@ async function listKvDocs(env) {
   return out;
 }
 
+/** Alle Dokumente und ihre Revisionen. Ohne D1 (lokaler Test) gibt es keine Revisionen (revs = null). */
 async function listDocs(env) {
-  if (!(await ensureDb(env))) return listKvDocs(env);
-  const { results } = await env.DB.prepare('SELECT path, body FROM docs').all();
-  return Object.fromEntries(results.map((r) => [r.path, JSON.parse(r.body)]));
+  if (!(await ensureDb(env))) return { docs: await listKvDocs(env), revs: null };
+  const { results } = await env.DB.prepare('SELECT path, body, rev FROM docs').all();
+  return {
+    docs: Object.fromEntries(results.map((r) => [r.path, JSON.parse(r.body)])),
+    revs: Object.fromEntries(results.map((r) => [r.path, r.rev])),
+  };
 }
 
-async function putDoc(env, path, text) {
-  if (!(await ensureDb(env))) return env.DATA.put(`doc:${path}`, text);
+async function currentDoc(env, path) {
+  const row = await env.DB.prepare('SELECT body, rev FROM docs WHERE path = ?').bind(path).first();
+  return row ? { body: JSON.parse(row.body), rev: row.rev } : { body: null, rev: 0 };
+}
+
+/**
+ * Dokument schreiben. Mit `rev` (Zahl) nur, wenn die gespeicherte Revision noch genau `rev` ist –
+ * Prüfen und Schreiben passieren in EINER Transaktion (D1-Batch). rev 0 heißt: Dokument neu
+ * anlegen oder eines mit Revision 0 (Altbestand) ersetzen.
+ * Ohne `rev` (ältere App-Versionen): wie bisher überschreiben, Revision zählt trotzdem hoch.
+ * Ergebnis: { ok: true, rev } oder { conflict: true, rev, body } mit dem aktuellen Stand.
+ */
+async function putDoc(env, path, text, rev = null) {
+  if (!(await ensureDb(env))) {
+    await env.DATA.put(`doc:${path}`, text);
+    return { ok: true, rev: null };
+  }
   const now = new Date().toISOString();
-  await env.DB.batch([
-    // alte Fassung aufheben, dann überschreiben, dann nur die letzten Fassungen behalten
-    env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ? AND body <> ?').bind(path, text),
-    env.DB.prepare('INSERT INTO docs (path, body, updated_at) VALUES (?, ?, ?) ON CONFLICT(path) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at').bind(path, text, now),
-    env.DB.prepare('DELETE FROM doc_versions WHERE path = ? AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?)').bind(path, path, KEEP_VERSIONS),
-  ]);
+  const prune = env.DB.prepare('DELETE FROM doc_versions WHERE path = ? AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?)').bind(path, path, KEEP_VERSIONS);
+  if (rev === null) {
+    await env.DB.batch([
+      // alte Fassung aufheben, dann überschreiben, dann nur die letzten Fassungen behalten
+      env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ? AND body <> ?').bind(path, text),
+      env.DB.prepare('INSERT INTO docs (path, body, updated_at, rev) VALUES (?, ?, ?, 1) ON CONFLICT(path) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at, rev = docs.rev + 1').bind(path, text, now),
+      prune,
+    ]);
+    return { ok: true, rev: (await currentDoc(env, path)).rev };
+  }
+  const steps = [
+    env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ? AND rev = ? AND body <> ?').bind(path, rev, text),
+    env.DB.prepare('UPDATE docs SET body = ?, updated_at = ?, rev = rev + 1 WHERE path = ? AND rev = ?').bind(text, now, path, rev),
+  ];
+  if (rev === 0) steps.push(env.DB.prepare('INSERT OR IGNORE INTO docs (path, body, updated_at, rev) VALUES (?, ?, ?, 1)').bind(path, text, now));
+  steps.push(prune);
+  const res = await env.DB.batch(steps);
+  const changed = (res[1].meta?.changes ?? 0) + (rev === 0 ? res[2].meta?.changes ?? 0 : 0);
+  if (!changed) return { conflict: true, ...(await currentDoc(env, path)) };
+  return { ok: true, rev: rev + 1 };
 }
 
-async function deleteDoc(env, path) {
-  if (!(await ensureDb(env))) return env.DATA.delete(`doc:${path}`);
-  await env.DB.batch([
-    env.DB.prepare('INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ?').bind(path),
-    env.DB.prepare('DELETE FROM docs WHERE path = ?').bind(path),
+/** Dokument löschen; mit `rev` nur, wenn es noch diese Revision hat. Schon gelöscht = ok. */
+async function deleteDoc(env, path, rev = null) {
+  if (!(await ensureDb(env))) {
+    await env.DATA.delete(`doc:${path}`);
+    return { ok: true };
+  }
+  const cond = rev === null ? '' : ' AND rev = ?';
+  const args = rev === null ? [path] : [path, rev];
+  const res = await env.DB.batch([
+    env.DB.prepare(`INSERT INTO doc_versions (path, body, saved_at) SELECT path, body, updated_at FROM docs WHERE path = ?${cond}`).bind(...args),
+    env.DB.prepare(`DELETE FROM docs WHERE path = ?${cond}`).bind(...args),
   ]);
+  if (rev !== null && !(res[1].meta?.changes ?? 0)) {
+    const cur = await currentDoc(env, path);
+    if (cur.body !== null) return { conflict: true, ...cur };
+  }
+  return { ok: true };
+}
+
+/** `?rev=` als nicht-negative ganze Zahl, sonst null (= ohne Prüfung, ältere App-Versionen). */
+function revParam(url) {
+  const v = url.searchParams.get('rev');
+  return v !== null && /^\d+$/.test(v) ? Number(v) : null;
 }
 
 async function handleApi(request, env, url) {
   if (!env.DATA) return json({ error: 'Kein Speicher verbunden.' }, 500);
-  if (url.pathname === '/api/docs' && request.method === 'GET') return json({ docs: await listDocs(env) });
+  if (url.pathname === '/api/docs' && request.method === 'GET') return json(await listDocs(env));
   if (url.pathname === '/api/push') {
     if (request.method === 'GET') {
       const cfg = { ...PUSH_DEFAULT, ...((await env.DATA.get('push:settings', 'json')) || {}) };
@@ -306,12 +360,12 @@ async function handleApi(request, env, url) {
       } catch {
         return json({ error: 'Kein gültiges JSON.' }, 400);
       }
-      await putDoc(env, path, text);
-      return json({ ok: true });
+      const r = await putDoc(env, path, text, revParam(url));
+      return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json(r);
     }
     if (request.method === 'DELETE') {
-      await deleteDoc(env, path);
-      return json({ ok: true });
+      const r = await deleteDoc(env, path, revParam(url));
+      return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json(r);
     }
   }
   return json({ error: 'Nicht gefunden.' }, 404);

@@ -20,12 +20,18 @@ async function api(method: string, path: string, body?: unknown): Promise<Respon
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (res.status === 401) throw new NeedsLogin('login');
+  // 409: ein anderes Gerät hat das Dokument inzwischen geändert (T-001)
+  if (res.status === 409) throw Object.assign(new Error('conflict'), { code: 'conflict' });
   if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { code: res.status === 413 ? 'quota_exceeded' : 'upstream_error' });
   return res;
 }
 
 export function createWorkerDb() {
   const docs = new Map<string, unknown>();
+  /** Revision je Dokument, wie zuletzt vom Server gemeldet. null = Server kennt keine Revisionen (ältere Version / lokaler Test). */
+  let revs: Map<string, number> | null = null;
+  /** Revision für einen Schreibvorgang: bekannte Revision, 0 für neue Dokumente, ohne Revisionen nichts. */
+  const revQuery = (path: string) => (revs ? `&rev=${revs.get(path) ?? 0}` : '');
   const docListeners = new Map<string, Set<{ next: (s: Snapshot) => void; err?: ErrorCb }>>();
   const colListeners = new Map<string, Set<{ next: (q: QuerySnap) => void; err?: ErrorCb }>>();
   let loaded = false;
@@ -63,9 +69,10 @@ export function createWorkerDb() {
     inflight = (async () => {
       try {
         const res = await api('GET', '/api/docs');
-        const body = (await res.json()) as { docs: Record<string, unknown> };
+        const body = (await res.json()) as { docs: Record<string, unknown>; revs?: Record<string, number> | null };
         docs.clear();
         for (const [k, v] of Object.entries(body.docs ?? {})) docs.set(k, v);
+        revs = body.revs ? new Map(Object.entries(body.revs)) : null;
         loaded = true;
         notify();
       } catch (e) {
@@ -94,7 +101,9 @@ export function createWorkerDb() {
     },
     async set(data: unknown) {
       try {
-        await api('PUT', `/api/doc?path=${encodeURIComponent(path)}`, data);
+        const res = await api('PUT', `/api/doc?path=${encodeURIComponent(path)}${revQuery(path)}`, data);
+        const body = (await res.json().catch(() => ({}))) as { rev?: number | null };
+        if (revs && typeof body.rev === 'number') revs.set(path, body.rev);
       } catch (e) {
         if (e instanceof NeedsLogin) fail(e);
         throw Object.assign(new Error('save failed'), { code: (e as { code?: string })?.code ?? 'unavailable' });
@@ -103,12 +112,13 @@ export function createWorkerDb() {
     },
     async delete() {
       try {
-        await api('DELETE', `/api/doc?path=${encodeURIComponent(path)}`);
+        await api('DELETE', `/api/doc?path=${encodeURIComponent(path)}${revQuery(path)}`);
       } catch (e) {
         if (e instanceof NeedsLogin) fail(e);
         throw Object.assign(new Error('delete failed'), { code: (e as { code?: string })?.code ?? 'unavailable' });
       }
       docs.delete(path);
+      revs?.delete(path);
     },
     onSnapshot(next: (s: Snapshot) => void, err?: ErrorCb) {
       const set = docListeners.get(path) ?? new Set();
@@ -122,6 +132,17 @@ export function createWorkerDb() {
   });
 
   return {
+    /** Unterstützt der Server Revisionen (dann sind Konflikte erkennbar)? */
+    hasRevisions: () => revs !== null,
+    /** Alles frisch laden und als Rohdokumente liefern (für das Zusammenführen bei Konflikten). */
+    async loadAll(): Promise<{ meta: unknown; weeks: unknown[] }> {
+      await refresh();
+      if (!loaded) throw Object.assign(new Error('load failed'), { code: 'unavailable' });
+      return {
+        meta: docs.get('diary/meta'),
+        weeks: [...docs.keys()].filter((k) => k.startsWith('entries/')).map((k) => docs.get(k)),
+      };
+    },
     doc: docRef,
     collection: (col: string) => ({
       doc: (id: string) => docRef(`${col}/${id}`),
