@@ -3,7 +3,7 @@ name: Tests und Build
 on:
   pull_request:
   push:
-    branches: [codex/integration-app]
+    branches: [claude/build-own-tracker-kev5yg]
 
 permissions:
   contents: read
@@ -18,6 +18,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium

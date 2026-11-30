@@ -1,0 +1,58 @@
+name: Aufgabe
+description: Eine Entwicklungsaufgabe aus der Roadmap oder dem Funktionsplan
+title: "R?-??: "
+body:
+  - type: markdown
+    attributes:
+      value: "Keine echten Gesundheitsdaten und keine Zugangsdaten eintragen. Regeln: AGENTS.md"
+  - type: input
+    id: id
+    attributes:
+      label: ID
+      description: R-ID aus project-docs/ROADMAP.md oder FB-Nummer aus dem Funktionsplan
+      placeholder: R2-07
+    validations:
+      required: true
+  - type: textarea
+    id: ziel
+    attributes:
+      label: Ziel und Beschreibung
+    validations:
+      required: true
+  - type: dropdown
+    id: prio
+    attributes:
+      label: Priorität
+      options: ["P0 – Sicherheit / Datenverlust", "P1 – nächste Aufgabe", "P2 – geplant", "P3 – später"]
+    validations:
+      required: true
+  - type: dropdown
+    id: wer
+    attributes:
+      label: Zuständig
+      options: ["Claude Code (baut)", "Codex (baut)", "Codex (prüft)", "Claude (prüft)", "Eigentümer (entscheidet)"]
+  - type: input
+    id: module
+    attributes:
+      label: Betroffene Module / zentrale Dateien
+      placeholder: core/model/types.ts, features/today/DayCards.tsx
+  - type: input
+    id: abh
+    attributes:
+      label: Abhängigkeiten
+      placeholder: "braucht R1-05"
+  - type: textarea
+    id: ak
+    attributes:
+      label: Akzeptanzkriterien
+      value: |
+        - [ ] …
+        - [ ] Bestehende Daten bleiben lesbar
+        - [ ] typecheck, test, build, e2e grün
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Testergebnisse
+      description: wird beim Abschluss ausgefüllt
