@@ -144,6 +144,24 @@ export interface Entry {
   /** ISO-Zeitstempel des Eintrags (automatisch, änderbar). */
   timestamp: string;
   values: Record<string, FieldValue>;
+  /** Beobachtungen an Körperstellen (Körperkarte), z. B. Knie links: Schmerz mittel. */
+  body?: BodyObservation[];
+}
+
+/** Eine Beobachtung an einer Körperstelle: Region × Merkmal, optional Stärke, Umstände, Notiz. */
+export interface BodyObservation {
+  region: string;
+  feature: string;
+  /** 0,5 sehr leicht … 3 stark; leer = nur „ja“. */
+  level?: number;
+  context?: string[];
+  note?: string;
+}
+
+/** Favorit: eine Körperstelle mit einem Merkmal (z. B. Füße · Kälte). */
+export interface BodyFavorite {
+  region: string;
+  feature: string;
 }
 
 /** Zustand der Erinnerungen je Tracker (für Wiederholungen / Schlummern). */
@@ -222,4 +240,7 @@ export interface AppData {
   experiments?: Experiment[];
   /** Je Tag (YYYY-MM-DD): „Wie war der Tag?“ */
   days?: Record<string, DayNote>;
+  /** Körperkarte: Favoriten und eigene Merkmale. */
+  bodyFavorites?: BodyFavorite[];
+  bodyFeatures?: { id: string; label: string }[];
 }

@@ -165,3 +165,17 @@ describe('Kurzbefehl: Rohdaten mehrerer Tage', () => {
     expect([d30.wake, d30.sleepHours]).toEqual(['10:24', 11.02]);
   });
 });
+
+import { observationsOf, regionStats } from '../body/observations';
+describe('Körperkarte: ein System mit dem Tagebuch', () => {
+  it('leitet Körperstellen aus Kälte, Kopf und Bauch ab und nimmt direkte Einträge dazu', () => {
+    const e1 = entry('2026-11-30T09:00', { Kälteempfinden: 2, 'Wo kalt?': ['Zehen'], 'Kälte – welche Seite?': 'rechts kälter' });
+    const e2 = entry('2026-11-30T12:00', { Bauchschmerz: 1, Lokalisation: ['1', '6'] });
+    const e3 = { ...entry('2026-11-30T13:00', {}), body: [{ region: 'knie-l', feature: 'schmerz', level: 2, context: ['nach Sport'] }] };
+    const obs = observationsOf([t], [e1, e2, e3]);
+    expect(obs.map((o) => `${o.region}:${o.feature}`).sort()).toEqual(['knie-l:schmerz', 'oberbauch:schmerz', 'zehen-r:kaelte']);
+    const pain = regionStats(obs, { feature: 'schmerz' });
+    expect(Object.keys(pain).sort()).toEqual(['knie-l', 'oberbauch']);
+    expect(pain['knie-l'].max).toBe(2);
+  });
+});

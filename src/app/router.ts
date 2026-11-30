@@ -9,6 +9,7 @@ export type Route =
   | { name: 'data'; day?: string }
   | { name: 'now'; talk?: boolean; moment?: string; at?: string }
   | { name: 'try' }
+  | { name: 'body'; region?: string; feature?: string }
   | { name: 'doctor' }
   | { name: 'health'; payload?: string }
   | { name: 'settings'; sub?: string };
@@ -21,6 +22,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'data') return { name: 'data', day: params.get('d') ?? undefined };
   if (parts[0] === 'now') return { name: 'now', talk: parts[1] === 'talk', moment: params.get('m') ?? undefined, at: params.get('at') ?? undefined };
   if (parts[0] === 'try') return { name: 'try' };
+  if (parts[0] === 'body') return { name: 'body', region: params.get('r') ?? undefined, feature: params.get('f') ?? undefined };
   if (parts[0] === 'arzt') return { name: 'doctor' };
   if (parts[0] === 'health') return { name: 'health', payload: params.get('data') ?? undefined };
   if (parts[0] === 'settings') return { name: 'settings', sub: parts[1] };

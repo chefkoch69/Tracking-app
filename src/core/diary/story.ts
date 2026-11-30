@@ -1,6 +1,8 @@
 import { formatValue, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText } from './feedback';
+import { FEATURES, levelName } from '../body/features';
+import { regionName } from '../body/regions';
 
 /**
  * Ein Eintrag als lesbare Zeile statt einer Liste von Feldwerten:
@@ -25,6 +27,8 @@ export interface EntryStory {
   /** Weitere Angaben, z. B. „Schlaf: 4 · gut“, „Wecker 07:00 Uhr“. */
   facts: string[];
   note?: string;
+  /** Körperstellen, z. B. „Knie links: Schmerz mittel · nach Sport“ */
+  body: string[];
 }
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
@@ -111,6 +115,15 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
     symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), details });
   }
   symptoms.sort((a, b) => b.value - a.value);
+  const body = (entry.body ?? []).map((o) => {
+    const lvl = o.level !== undefined ? ` ${levelName(o.level)}` : '';
+    const feat = FEATURES.find((f) => f.id === o.feature)?.label ?? o.feature.replace(/^eigen-/, '').replace(/-/g, ' ');
+    return `${regionName(o.region)}: ${feat}${lvl}${o.context?.length ? ` · ${o.context.join(', ')}` : ''}${o.note ? ` · „${o.note}“` : ''}`;
+  });
+  if (!titles.length && body.length) {
+    icon = '🚶';
+    titles.push('Körper');
+  }
   if (!titles.length) {
     icon = symptoms.length ? '🤕' : none.length ? '😊' : '📝';
     titles.push(symptoms.length ? 'Beschwerden' : none.length ? 'Keine Beschwerden' : 'Eintrag');
@@ -127,5 +140,5 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
     .filter((f: FieldDef) => !used.has(f.id) && !isEmptyValue(v[f.id]) && v[f.id] !== false)
     .map((f) => `${SHORT[f.label] ?? f.label.replace(/\?$/, '')}: ${formatValue(f, v[f.id])}`);
 
-  return { icon, title: titles.join(' · '), symptoms, none, facts, note: noteText };
+  return { icon, title: titles.join(' · '), symptoms, none, facts, note: noteText, body };
 }

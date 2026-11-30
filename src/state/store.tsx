@@ -24,7 +24,9 @@ export type Action =
   | { type: 'demo/remove' }
   | { type: 'experiment/save'; experiment: Experiment }
   | { type: 'experiment/delete'; id: string }
-  | { type: 'day/update'; date: string; patch: DayNote };
+  | { type: 'day/update'; date: string; patch: DayNote }
+  | { type: 'bodyFavorite/toggle'; region: string; feature: string }
+  | { type: 'bodyFeature/add'; id: string; label: string };
 
 function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   const i = list.findIndex((x) => x.id === item.id);
@@ -128,6 +130,13 @@ export function reducer(state: AppData, action: Action): AppData {
         // Eigene (nicht-Demo) Health-Werte haben Vorrang.
         health: action.health ? { ...action.health, ...state.health } : state.health,
       };
+    case 'bodyFavorite/toggle': {
+      const list = state.bodyFavorites ?? [];
+      const has = list.some((f) => f.region === action.region && f.feature === action.feature);
+      return { ...state, bodyFavorites: has ? list.filter((f) => !(f.region === action.region && f.feature === action.feature)) : [...list, { region: action.region, feature: action.feature }] };
+    }
+    case 'bodyFeature/add':
+      return (state.bodyFeatures ?? []).some((f) => f.id === action.id) ? state : { ...state, bodyFeatures: [...(state.bodyFeatures ?? []), { id: action.id, label: action.label }] };
     case 'day/update': {
       const cur = { ...(state.days?.[action.date] ?? {}), ...action.patch };
       const empty = cur.mood === undefined && !cur.note?.trim();

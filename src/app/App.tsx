@@ -13,6 +13,7 @@ import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SettingsPage, SETTINGS_TITLES } from '../features/settings/SettingsPage';
 import { HistoryPage } from '../features/history/HistoryPage';
 import { ExperimentsPage } from '../features/experiments/ExperimentsPage';
+import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
 import { useAppBadge } from '../platform/pushReminders';
@@ -62,6 +63,9 @@ export function App() {
         break;
       case 'try':
         page = <ExperimentsPage />;
+        break;
+      case 'body':
+        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}`} region={route.region} feature={route.feature} />;
         break;
       case 'doctor':
         page = <DoctorReport />;

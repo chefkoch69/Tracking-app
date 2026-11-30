@@ -17,6 +17,8 @@ export interface CloudMeta {
   health: NonNullable<AppData['health']>;
   experiments?: NonNullable<AppData['experiments']>;
   days?: NonNullable<AppData['days']>;
+  bodyFavorites?: NonNullable<AppData['bodyFavorites']>;
+  bodyFeatures?: NonNullable<AppData['bodyFeatures']>;
 }
 
 export interface CloudWeek {
@@ -48,6 +50,8 @@ export function toCloud(data: AppData): { meta: CloudMeta; weeks: Map<string, Cl
     health: data.health ?? {},
     experiments: data.experiments ?? [],
     days: data.days ?? {},
+    bodyFavorites: data.bodyFavorites ?? [],
+    bodyFeatures: data.bodyFeatures ?? [],
   });
   const weeks = new Map<string, CloudWeek>();
   for (const e of data.entries) {
@@ -74,6 +78,8 @@ export function fromCloud(meta: Partial<CloudMeta> | undefined, weeks: Partial<C
     health: meta?.health ?? {},
     experiments: meta?.experiments ?? [],
     days: meta?.days ?? {},
+    bodyFavorites: meta?.bodyFavorites ?? [],
+    bodyFeatures: meta?.bodyFeatures ?? [],
     entries,
   };
 }

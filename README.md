@@ -66,6 +66,15 @@ Regeln:
 - Feldbezeichnungen sind die Schlüssel der Vorlage (z. B. „Bauchschmerz“). Die Fragen, die
   beim Eintragen erscheinen, stehen zentral in `core/diary/moments.ts` (`QUESTIONS`).
 
+## Körperkarte (ein System mit dem Tagebuch)
+
+- **Tab „Körper“**: Figur von vorne/hinten. Stelle antippen → Merkmal (Schmerz, Kälte, Kribbeln, Verspannt, Schwellung, Jucken, Verletzung, Haut, eigene) mit Stufe, Umständen und Notiz speichern. ★ macht eine Kombination zum Favoriten; Favoriten stehen auch auf „Heute“.
+- **Heatmap**: Farbe = im Zeitraum dokumentiert (Filter nach Merkmal und Zeitraum). Weiß bedeutet nur „nichts eingetragen“, nicht „beschwerdefrei“.
+- **Datenmodell**: `Entry.body?: BodyObservation[]` (`region`, `feature`, `level?`, `context?`, `note?`) im selben Eintrag wie die Tagebuchfelder. Kälte (Wo kalt?), Kopfschmerz und Bauchschmerz-Lokalisation werden als *abgeleitete* Beobachtungen angezeigt (`core/body/observations.ts`), damit nichts doppelt erfasst wird.
+- **Erzählen**: `parseBodySpeech` (lokal, ohne KI) erkennt Stellen, Seiten, Merkmale, Umstände und „X von zehn“. Ohne genannte Stärke wird keine erfunden; die Vorschau zeigt alles vor dem Speichern.
+- Dateien: `core/body/{regions,features,observations,speech}.ts`, `components/BodyFigure.tsx`, `features/body/BodyPage.tsx`.
+- Offen: optionale KI-Auswertung (braucht API-Schlüssel), Gewohnheiten per Sprache, Langzeit-Diagramme je Stelle, Fotos.
+
 ## Entwickeln
 
 ```bash

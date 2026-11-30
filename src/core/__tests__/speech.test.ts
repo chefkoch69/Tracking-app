@@ -108,3 +108,31 @@ describe('Kälte mit Situation', () => {
     expect(r.values['Was hast du an?']).toEqual(expect.arrayContaining(['Schuhe', 'Socken', 'lange Unterwäsche', 'Haube / Mütze']));
   });
 });
+
+import { parseBodySpeech } from '../body/speech';
+describe('Körperstellen aus Sprache', () => {
+  it('erkennt Region, Seite, Merkmal, Stärke und Umstände – erfindet keine Stärke', () => {
+    const r = parseBodySpeech('Heute Morgen bin ich aufgewacht und mein unterer Rücken hat auf der linken Seite wehgetan, ungefähr vier von zehn. Das linke Knie ist geschwollen. Ich habe mir den Nacken verrissen.');
+    expect(r).toEqual(expect.arrayContaining([
+      { region: 'ruecken-unten-l', feature: 'schmerz', level: 1, context: ['nach dem Aufwachen'] },
+      { region: 'knie-l', feature: 'schwellung' },
+      { region: 'nacken', feature: 'verletzung', context: ['verrissen / verdreht'] },
+    ]));
+  });
+  it('lässt kalte Hände dem Tagebuch und erkennt Kribbeln in beiden Füßen', () => {
+    const r = parseBodySpeech('Meine Hände waren eiskalt. Beide Füße kribbeln.');
+    expect(r).toEqual([{ region: 'fuss-r', feature: 'kribbeln' }, { region: 'fuss-l', feature: 'kribbeln' }]);
+  });
+});
+
+describe('Körper-Sprache: Umstände', () => {
+  it('Umstand gehört nur zur eigenen Stelle', () => {
+    const r = parseBodySpeech('Mein linkes Knie tut weh seit dem Aufwachen, sieben von zehn, und der untere Rücken ist verspannt');
+    expect(r.find((o) => o.region === 'knie-l')).toMatchObject({ feature: 'schmerz', level: 3, context: ['nach dem Aufwachen'] });
+    expect(r.find((o) => o.region === 'ruecken-unten-l')?.context).toBeUndefined();
+  });
+  it('nachgestellter Umstand', () => {
+    const r = parseBodySpeech('rechte Schulter tut weh, nach Sport');
+    expect(r[0]).toMatchObject({ region: 'schulter-r', context: ['nach Sport'] });
+  });
+});

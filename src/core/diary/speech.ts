@@ -6,7 +6,12 @@ import type { FieldValue } from '../model/types';
  * Wecker, Handy, Essen, Trinken und Medikamente. Ergebnis: Werte nach Feldbezeichnung.
  */
 
+import { parseBodySpeech } from '../body/speech';
+import type { BodyObservation } from '../model/types';
+
 export interface SpeechResult {
+  /** Körperstellen (Knie links: Schmerz …) für die Körperkarte. */
+  body: BodyObservation[];
   /** Werte je Feldbezeichnung (z. B. „Bauchschmerz“ → 3). */
   values: Record<string, FieldValue>;
   /** Aufwachzeit „HH:MM“, falls genannt. */
@@ -502,5 +507,5 @@ export function parseSpeech(input: string): SpeechResult {
   if (meds.length) values['Medikamente'] = join(meds);
   if (measures.length) values['Maßnahmen'] = join(measures);
   if (wake) events.add('aufgestanden');
-  return { values, wake, events: [...events] };
+  return { values, wake, events: [...events], body: parseBodySpeech(input) };
 }

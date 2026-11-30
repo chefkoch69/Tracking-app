@@ -5,7 +5,7 @@ import type { Entry, Tracker } from '../core/model/types';
 import { navigate } from '../app/router';
 import { severityColor } from './fieldInputs';
 
-const ICON_COLOR: Record<string, string> = { '☀️': '#F0B43C', '🌙': '#7F8FD6', '🍽': '#E8835F', '🥤': '#5E9FD8', '💊': '#4FAF92', '🤕': '#E06A78', '😊': '#8DBA5E', '📝': '#A584D6' };
+const ICON_COLOR: Record<string, string> = { '🚶': '#7C93C9', '☀️': '#F0B43C', '🌙': '#7F8FD6', '🍽': '#E8835F', '🥤': '#5E9FD8', '💊': '#4FAF92', '🤕': '#E06A78', '😊': '#8DBA5E', '📝': '#A584D6' };
 
 /** Ein Eintrag als lesbare Zeile – antippen öffnet ihn zum Bearbeiten (dort auch Löschen). */
 export function EntryRow({ tracker, entry, showTracker }: { tracker: Tracker; entry: Entry; showTracker?: boolean }) {
@@ -31,6 +31,9 @@ export function EntryRow({ tracker, entry, showTracker }: { tracker: Tracker; en
               ))}
             </span>
           )}
+          {s.body.map((b) => (
+            <small key={b} className="er-body-line">📍 {b}</small>
+          ))}
           {s.facts.length > 0 && <small className="er-facts">{s.facts.join(' · ')}</small>}
           {s.none.length > 0 && <small className="er-none">✓ keine: {s.none.join(', ')}</small>}
           {s.note && <small className="er-note">„{s.note}“</small>}

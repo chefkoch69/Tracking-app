@@ -78,7 +78,7 @@
   .brand-text { font-size: 0.95rem; }
   main { padding-bottom: calc(var(--nav-space) + 2.5rem); }
   .tabbar {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
     position: fixed; z-index: 25; left: 0; right: 0; bottom: 0;
     padding: 6px max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
     background: color-mix(in srgb, var(--surface) 94%, transparent);

@@ -36,6 +36,18 @@ export const TABS: Tab[] = [
     ),
   },
   {
+    key: 'body',
+    href: '#/body',
+    label: 'Körper',
+    match: ['body'],
+    icon: (
+      <svg viewBox="0 0 24 24" {...stroke}>
+        <circle cx="12" cy="4.6" r="2.3" />
+        <path d="M7 8.6h10M12 8.6v6.2M12 14.8l-3 6.4M12 14.8l3 6.4M7 8.6l-1.6 5.6M17 8.6l1.6 5.6" />
+      </svg>
+    ),
+  },
+  {
     key: 'try',
     href: '#/try',
     label: 'Ausprobieren',

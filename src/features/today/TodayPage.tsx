@@ -15,6 +15,8 @@ import { appointmentLabel, dayRhythm, daysUntil, questionList } from '../../core
 import { experimentDay } from '../../core/diary/experiments';
 import { MomentCard, type SavedNote } from './MomentCard';
 import { QuickCheck } from './QuickCheck';
+import { regionName } from '../../core/body/regions';
+import { featureLabel } from '../../core/body/features';
 import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
@@ -313,6 +315,17 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
         </div>
         <div className="cp-body">{body}</div>
       </section>
+
+      {(data.bodyFavorites ?? []).length > 0 && (
+        <section className="body-favs" aria-label="Körper-Favoriten">
+          <small className="muted">Körper-Favoriten:</small>
+          {(data.bodyFavorites ?? []).map((f) => (
+            <button key={`${f.region}|${f.feature}`} type="button" className="cp-chip fav" onClick={() => navigate(`/body?r=${f.region}&f=${f.feature}`)}>
+              ★ {regionName(f.region)} · {featureLabel(f.feature, data.bodyFeatures)}
+            </button>
+          ))}
+        </section>
+      )}
 
       <div className="more-links-row">
         <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit / alle Felder</button>

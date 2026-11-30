@@ -9,6 +9,9 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { useStore } from '../../state/store';
 import { CompactScale } from './EntryPage';
 import { useDictation } from '../../platform/useDictation';
+import { BodyFigure } from '../../components/BodyFigure';
+import { featureLabel, levelName } from '../../core/body/features';
+import { regionById, regionName } from '../../core/body/regions';
 
 /** Die Punkte, die man beim Erzählen durchgeht – mit einem Beispiel, was man sagen kann. */
 const POINTS: { key: string; icon: string; title: string; say: string; fields: string[]; wake?: boolean }[] = [
@@ -64,7 +67,8 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
       if (v !== undefined && v !== null && fits(f, v)) values[label] = v;
     }
   const wake = parsed.wake;
-  const count = Object.keys(values).length + (wake ? 1 : 0);
+  const body = parsed.body;
+  const count = Object.keys(values).length + (wake ? 1 : 0) + body.length;
   const pointDone = (p: (typeof POINTS)[number]) => p.fields.some((l) => l in values) || (p.wake && !!wake);
   const visiblePoints = POINTS.filter((p) => p.fields.some((l) => fieldOf[l]));
   const next = visiblePoints.find((p) => !pointDone(p));
@@ -83,7 +87,7 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
     const note = tracker.fields.find((f) => f.type === 'text' && f.config.multiline && !f.hidden);
     if (note && text.trim()) out[note.id] = `🎙 ${text.trim()}`;
     const now = new Date();
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: now.toISOString(), values: out };
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: now.toISOString(), values: out, ...(body.length ? { body } : {}) };
     dispatch({ type: 'entry/save', entry });
     if (wake) dispatch({ type: 'health/upsert', days: [{ date: dayKey(now), wake, source: data.health?.[dayKey(now)]?.source === 'health' ? 'health' : 'manual' }] });
     setSaved(entry);
@@ -181,6 +185,33 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
             );
           })}
         </ul>
+        {body.length > 0 && (
+          <div className="sp-body">
+            <div className="sp-head">
+              <span className="sp-icon" aria-hidden><Doodle name="check" size={20} /></span>
+              <strong>Körper</strong>
+            </div>
+            <div className="sp-body-row">
+              <div className="sp-body-figs">
+                {(['front', 'back'] as const)
+                  .filter((v) => body.some((o) => regionById(o.region)?.views.includes(v)))
+                  .map((v) => (
+                    <BodyFigure key={v} view={v} selected={body.map((o) => o.region)} size="small" />
+                  ))}
+              </div>
+              <ul className="sp-body-list">
+                {body.map((o, i) => (
+                  <li key={i}>
+                    <b>{regionName(o.region)}</b>: {featureLabel(o.feature)}
+                    {o.level !== undefined && ` · ${levelName(o.level)}`}
+                    {o.context?.length ? ` · ${o.context.join(', ')}` : ''}
+                    {o.level === undefined && o.feature !== 'verletzung' && o.feature !== 'haut' && <small className="muted"> (Stärke nicht genannt)</small>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
         <p className="muted small">Was du sagst, wird zusätzlich als Notiz gespeichert. Stärken kannst du oben antippen und ändern.</p>
       </section>
 
