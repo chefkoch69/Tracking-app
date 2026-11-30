@@ -86,6 +86,9 @@ Regeln:
 
 ## Entwickeln
 
+Der technische Stand steht in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+Die [Produktspezifikation](PRODUCT_SPEC.md) enthält Funktionsstand und Roadmap.
+
 ```bash
 npm install
 npm run dev          # lokal starten

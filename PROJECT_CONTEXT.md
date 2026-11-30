@@ -14,8 +14,7 @@
 **Idee:** Ein ruhiges, persönliches **Körper- und Symptom-Tagebuch** als Web-App (installierbar auf dem iPhone-Homescreen). Man trägt mit wenigen Tipps oder per Sprache Beschwerden, Essen, Schlaf, Medikamente usw. ein. Die App zeigt danach, **was mit besseren oder schlechteren Tagen zusammenhängt**, und erstellt einen **Arztbericht**.
 
 **Zielgruppe:**
-- Primär: **ein einzelner Nutzer** (der Eigentümer). Er hat chronische, unklare Beschwerden: Bauch, Übelkeit, Nase/Nasenbluten, Kopf, Tinnitus, Müdigkeit, Kälteempfinden.
-- Er ist nicht technisch versiert und hat oft wenig Energie („für einen abgestumpften Geist“). Daraus folgen die Leitlinien: so wenig Aufwand wie möglich, ruhiges Design, große Tippflächen, deutsche Sprache.
+- Primär: **persönliche Nutzung** mit geringem Erfassungsaufwand. Ruhiges Design, große Tippflächen und kurze deutsche Texte unterstützen die Bedienung bei wenig Energie.
 - Sekundär (📋): eine spätere Veröffentlichung für andere Menschen mit chronischen Beschwerden ist angedacht, aber noch nicht vorbereitet (siehe Abschnitt 11).
 
 **Ziele:**
@@ -28,15 +27,11 @@
 
 ## 2. Aktueller Entwicklungsstand
 
-- **Produktiv** als Cloudflare Worker `mein-befinden` (workers.dev-Subdomain des Eigentümers), passwortgeschützt, täglich genutzt.
-- Letzter **deployter und gepushter** Stand: Commit `54c62db` (Was hilft, Suchen oder anlegen, Toilette nach Bristol, Messwerte, HRV, Tag abschließen, Erzählen-Kugel, Zeitraffer, Laborwerte, Einrichtung).
-- 🚧 **Nicht committete Arbeit im Arbeitsverzeichnis** (zum Zeitpunkt dieses Dokuments):
-  - Neuer Aufbau von „Heute“ als **einklappbare Tageskarten**, angelehnt an die Struktur der App „Bearable“. Gemeint ist der Aufbau, nicht das Aussehen: keine Maskottchen, keine Marken-Elemente.
-  - Dateien: `src/features/today/DayCards.tsx` (neu) sowie Änderungen in `TodayPage.tsx`, `types.ts` (`Entry.daily`, `DayNote.energy`) und `store.tsx`.
-  - **Es fehlt noch:** CSS für `.day-card`, `.dc-*`, `.scale-row`, `.sr-btn`, `.sym-*`, `.inf-*`, `.day-progress`, `.dp-*`, `.day-nav`, `.dn-*`, `.day-close-bar`, `.energy-*`, `.dc-pills`, `.dc-sync`, `.note-box`.
-  - **Noch nicht erledigt:** Browser-Test, Tests für `useDaily`/`dayProgress`, Deploy.
-  - Laut letzter Prüfung kompiliert `tsc` ohne Fehler.
-- **Tests:** 107 Vitest-Tests grün (Stand des letzten Commits).
+- **Produktivstand laut bisheriger Übergabe:** Worker `mein-befinden`, zuletzt dokumentierter Deploy `54c62db`. Der aktuelle Codex-Stand wurde ausschließlich lokal geprüft.
+- **Codex-Übergabe auf `codex/tageskarten-stabilisieren`**, Basis `ddf7788`: „Heute“ hat mobile Tageskarten im Hell-/Dunkelmodus, Navigation ab 4 Uhr, Fortschritt und sichtbare Einflüsse. Die Karte bearbeitet den Eintrag, aus dem der Wert stammt. Bei Beschwerden ist das der höchste dokumentierte Wert mit Uhrzeit. Explizite Null gilt nur für unbeantwortete Skalen mit Nullstufe. Neue Angaben werden im vorhandenen Tageseintrag zusammengeführt. Ausgewählte Schlafwerte aus festen Check-ins werden in eine vorhandene Tageskarte übernommen, wenn sie dort bereits geführt werden. Historische Einträge werden beim Laden nicht verändert.
+- **Dateien:** `DayCards.tsx`, `TodayPage.tsx`, `10-soft.css`, Eintragskommentar in `types.ts`, Store-Aktion in `store.tsx`, Kernlogik in `core/diary/dayCards.ts` und Regressionstests in `core/__tests__/dayCards.test.ts`.
+- **Geprüft:** 112 Vitest-Tests, TypeScript und Vite-Build. Chromium mit synthetischen Daten bei 390 × 844 in hell und dunkel: Tageswechsel, Aufklappen, Bearbeitung des Quell-Eintrags, Einflüsse, Nullwerte, Abschluss, Persistenz und Überlauf. Echter iPhone-/Safari-Test steht aus.
+- **Nächste Priorität:** Cloud-Sync mit atomarem Versionsvergleich und Konflikttests. Produktspezifikation und Roadmap stehen in [PRODUCT_SPEC.md](PRODUCT_SPEC.md).
 
 ---
 
@@ -86,7 +81,7 @@ src/
                        BodyMap, Charts, EntryRow, SearchOrCreate, confirm, …
   features/
     today/             TodayPage, QuickCheck, MomentCard, HelperCard, FieldsCard, Onboarding,
-                       SetupCard, DayCards (🚧)
+                       SetupCard, DayCards
     entry/             EntryPage, EntryForm, SpeakCard (Erzählen)
     body/              BodyPage, BodyFlow (Schritt für Schritt)
     history/           HistoryPage, ImpactsPage, Insights, WeekReviewCard, SymptomTrendCard, DataTable
@@ -198,7 +193,7 @@ src/
 - D1:
   - `docs(path PK, body, updated_at)`;
   - `doc_versions(id, path, body, saved_at)` für Wiederherstellung.
-- ❓ Die Konfliktbehandlung bei gleichzeitigem Bearbeiten auf zwei Geräten ist nicht im Detail verifiziert. Vermutlich gilt „letzter Schreiber gewinnt“ je Dokument.
+- **Sync-Konflikte:** `cloudSync.tsx` schreibt ganze Wochendokumente. `putDoc` in `worker-template.js` ersetzt das aktuelle Dokument ohne Prüfung auf einen veralteten Stand.
 
 **Worker-API** (`scripts/worker-template.js`), alle Routen unter `/api/` außer Health/Wake hinter dem Login:
 
@@ -255,7 +250,7 @@ src/
 
 ## 9. Bekannte Bugs und technische Schulden
 
-- 🚧 **Tageskarten (`DayCards`) unvollständig:** CSS fehlt, nicht getestet, nicht deployt. „Heute“ sieht im aktuellen Arbeitsstand deshalb ungestylt aus. Vor einem Deploy fertigstellen oder zurücknehmen.
+- **Tageskarten:** Lokaler Stand getestet. Die allgemeine Feld-Zeitbezugskonfiguration, konfigurierbare Karten und Safari-Gerätetests sind offen.
 - **Label-Abhängigkeit:** Viel Logik findet Felder über deutsche Labels (`'Was gegessen?'`, `'Maßnahmen'` …). Fragil bei Umbenennungen oder Übersetzungen. Besser wären stabile Schlüssel je Vorlagenfeld.
 - **Doppelte Stuhl-Felder:** `Stuhlgang` (alte Skala 0–4) und `Stuhl – Form (Bristol)` existieren parallel.
 - **Große Dateien:** `TodayPage.tsx`, `fieldInputs.tsx`, `speech.ts` und `insights.ts` sind sehr lang. Aufteilen würde die Wartbarkeit verbessern.
@@ -274,10 +269,10 @@ src/
 **Sicherheit**
 - **Ein gemeinsames Passwort, keine Benutzerkonten.** Für die private Nutzung ok, für eine Veröffentlichung ungeeignet.
 - **Session-Token wird deterministisch aus dem gespeicherten Schlüssel abgeleitet.** „Abmelden“ macht ein gestohlenes Cookie also nicht ungültig. Nur ein Passwortwechsel hilft.
-- **Kein Brute-Force-Schutz** (Rate-Limit) beim Login im Worker-Code gefunden. Empfehlung: KV-Zähler oder Cloudflare-Regel.
+- **Login-Sperre vorhanden:** Der Worker nutzt einen KV-Zähler pro IP mit einstündigem Ablauf. Verhalten unter parallelen Requests und verteilten Anfragen ist offen.
 - **Health-Schlüssel per URL-Parameter** (`?key=`) möglich. URLs können in Logs oder im Verlauf landen. Bearer bevorzugen.
 - Gesundheitsdaten liegen unverschlüsselt (Anwendungsebene) in D1. Cloudflare verschlüsselt im Ruhezustand. Eine Ende-zu-Ende-Verschlüsselung gibt es nicht.
-- ❓ Keine Content-Security-Policy im Worker gesetzt.
+- Der Worker setzt `nosniff`, `no-referrer` und `X-Frame-Options`. Eine Content-Security-Policy ist im geprüften Template nicht vorhanden.
 - Externe Abfragen nur an Open-Meteo (gerundeter Ort). Die KI-Funktion läuft nur innerhalb der claude.ai-Laufzeit.
 - Zugangsdaten (Passwort, `VAPID_PRIVATE`, Cloudflare-Token) gehören **nie** ins Repo. Der Eigentümer verwaltet sie im Cloudflare-Dashboard.
 
@@ -291,7 +286,7 @@ src/
 ## 11. Geplante Funktionen und offene Aufgaben 📋
 
 **Kurzfristig**
-1. **Tageskarten fertigstellen:** CSS, Test, Deploy. Danach entscheiden, wie sich die drei Check-ins und die Tageskarten zueinander verhalten.
+1. **Cloud-Sync absichern:** atomare Dokumentrevision, Konfliktbehandlung, Tests mit zwei Clients und Sicherung/Wiederherstellung.
 2. Stuhl-Felder vereinheitlichen.
 3. Habit-Tracker per Sprache aktualisieren („2 Liter getrunken“).
 4. Langzeit-Diagramme je Körperstelle; Fotos zu einer Körperstelle.
