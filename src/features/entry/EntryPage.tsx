@@ -265,7 +265,7 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
         <CompactScale field={f} value={values[f.id] ?? null} prev={last(f)} onChange={(v) => set(f, v)} />
         {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && detailsOf(tracker, f).length > 0 && (
           <div className="cs-details">
-            {detailsOf(tracker, f).map((d) => field(d))}
+            {detailsOf(tracker, f).filter((d) => conditionMet(d, tracker.fields, values)).map((d) => field(d))}
           </div>
         )}
       </div>

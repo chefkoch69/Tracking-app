@@ -70,6 +70,7 @@ const SYMPTOMS: Symptom[] = [
   { label: 'Müdigkeit', re: /müde|müdigkeit|schläfrig/ },
   { label: 'Erschöpfung', re: /erschöpf|kaputt|schlapp|ausgelaugt|k\.?\s?o\.?\b|energielos|keine energie|keine kraft/ },
   { label: 'Nase zu', re: /nase\b[^.,;]{0,30}\b(?:zu|verstopft|dicht|frei)\b|verstopfte nase|keine luft durch die nase/ },
+  { label: 'Nasenbluten', re: /nasenbluten|nase (?:hat )?(?:ge)?blutet|blut aus der nase/ },
   { label: 'Mund trocken', re: /mund\b[^.,;]{0,30}(?:trocken|ausgetrocknet)|trocken(?:er|en) mund/ },
   { label: 'Halskratzen', re: /hals (?:kratzt|kratzig|wund|tut weh)|halskratzen|halsschmerz/ },
   { label: 'Kälteempfinden', re: /\bkalt|kälte|frier|fröstel/, not: /getrunken|gegessen|wasser|getränk/ },
@@ -208,6 +209,54 @@ const DETAILS: Record<string, Detail[]> = {
         [/wechsel/, 'wechselnd'],
         [/links|linke/, 'links'],
         [/rechts|rechte/, 'rechts'],
+      ],
+    },
+  ],
+  Nasenbluten: [
+    { label: 'Nasenbluten – Seite', options: [[/beide|beidseitig/, 'beide'], [/links|linke/, 'links'], [/rechts|rechte/, 'rechts']] },
+    {
+      label: 'Nasenbluten – Dauer',
+      options: [
+        [/hört nicht auf|hörte nicht auf|blutet noch/, 'hört nicht auf'],
+        [/kurz|paar minuten|gleich (?:wieder )?aufgehört|schnell aufgehört/, 'unter 5 Min'],
+        [/viertelstunde|15 min/, '10–20 Min'],
+        [/lang|lange|ewig|halbe stunde/, 'über 20 Min'],
+      ],
+    },
+    {
+      label: 'Nasenbluten – was getan?',
+      multi: true,
+      options: [
+        [/taschentuch|watte|eingeschoben|reingesteckt|tampon/, 'Taschentuch / Watte eingeschoben'],
+        [/zugedrückt|zusammengedrückt|zugehalten/, 'Nase zugedrückt'],
+        [/nach vorne|vorgebeugt/, 'Kopf nach vorne'],
+        [/gekühlt|kühl|eis/, 'gekühlt'],
+      ],
+    },
+    {
+      label: 'Nasenbluten – Auslöser',
+      multi: true,
+      options: [
+        [/finger|gebohrt|bohren|popel|gekratzt/, 'Finger in der Nase'],
+        [/schnäuz|geschneuzt|nase geputzt/, 'Schnäuzen'],
+        [/nies/, 'Niesen'],
+        [/trocken|heizung/, 'trockene Luft / Heizung'],
+        [/nasenspray/, 'Nasenspray'],
+        [/anstreng|gebückt|bücken|sport/, 'Anstrengung / Bücken'],
+        [/gestoßen|stoß|schlag/, 'Stoß / Verletzung'],
+        [/einfach so|von selbst|ohne grund/, 'einfach so'],
+      ],
+    },
+    {
+      label: 'Finger in der Nase – warum?',
+      multi: true,
+      options: [
+        [/keine luft|luft bekommen|schlecht luft|zu war|verstopft|atmen/, 'Nase zu / schlecht Luft bekommen'],
+        [/kruste|borke|trocken/, 'Krusten / trocken'],
+        [/juck/, 'Juckreiz'],
+        [/automatisch|gewohnheit|ohne nachzudenken/, 'automatisch / Gewohnheit'],
+        [/stress|langeweile|nervös/, 'Stress / Langeweile'],
+        [/im schlaf|unbewusst|nachts/, 'im Schlaf / unbewusst'],
       ],
     },
   ],
@@ -360,7 +409,7 @@ export function parseSpeech(input: string): SpeechResult {
         continue;
       }
       if (/durchgeschlafen/.test(c)) values['Nachts aufgewacht'] = 'durchgeschlafen';
-      if (/nasenbluten/.test(c)) values['Blut im Rachen / Nasenbluten'] = /kein|nicht/.test(c) ? 'nein' : 'Nasenbluten';
+      if (/nasenbluten/.test(c) && /nacht|nachts|aufgewacht|morgen/.test(sentence.toLocaleLowerCase('de-DE'))) values['Blut im Rachen / Nasenbluten'] = /kein|nicht/.test(c) ? 'nein' : 'Nasenbluten';
       else if (/blut/.test(c) && /rachen|hals|speichel|spucke|mund|geschluckt/.test(c)) values['Blut im Rachen / Nasenbluten'] = /kein|nicht/.test(c) ? 'nein' : 'etwas Blut im Rachen / Speichel';
 
       // --- Beschwerden

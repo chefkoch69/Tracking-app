@@ -260,3 +260,4 @@ h1, h2, h3, .btn, .qc-tname, .qa-text, .set-text strong, .er-title, .tabbar a, .
 .page-head h1 { font-weight: 700; }
 .page-head h1::after { opacity: 0.6; }
 .card { border-color: var(--calm-line); }
+.qc-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }

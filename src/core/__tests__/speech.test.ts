@@ -66,3 +66,15 @@ describe('Bauch pulsierend', () => {
     expect(parseSpeech('Bauchweh mittel, pulsierend').values['Art der Bauchschmerzen']).toEqual(['pulsierend']);
   });
 });
+
+describe('Nasenbluten', () => {
+  it('versteht Seite, Dauer, was getan und Auslöser', () => {
+    const r = parseSpeech('Hatte leichtes Nasenbluten rechts, Taschentuch eingeschoben, hat nach ein paar Minuten aufgehört. War vorher mit dem Finger in der Nase, automatisch aus Gewohnheit.');
+    expect(r.values['Nasenbluten']).toBe(1);
+    expect(r.values['Nasenbluten – Seite']).toBe('rechts');
+    expect(r.values['Nasenbluten – was getan?']).toEqual(['Taschentuch / Watte eingeschoben']);
+    expect(r.values['Nasenbluten – Dauer']).toBe('unter 5 Min');
+    expect(r.values['Nasenbluten – Auslöser']).toEqual(['Finger in der Nase']);
+    expect(r.values['Finger in der Nase – warum?']).toEqual(['automatisch / Gewohnheit']);
+  });
+});

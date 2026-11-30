@@ -33,7 +33,7 @@ export interface Moment {
 }
 
 /** Die Beschwerden, die im Kurz-Check immer oben stehen. */
-export const MAIN_SYMPTOMS = ['Bauchschmerz', 'Übelkeit', 'Nase zu', 'Kopfschmerz', 'Tinnitus', 'Müdigkeit', 'Erschöpfung', 'Kälteempfinden'];
+export const MAIN_SYMPTOMS = ['Bauchschmerz', 'Übelkeit', 'Nase zu', 'Nasenbluten', 'Kopfschmerz', 'Tinnitus', 'Müdigkeit', 'Erschöpfung', 'Kälteempfinden'];
 
 /**
  * Wie ein Feld beim Eintragen gefragt wird: eine kurze, natürliche Frage statt der
@@ -57,6 +57,11 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   'Blut im Rachen / Nasenbluten': { ask: 'Blut im Rachen oder Nasenbluten?' },
   'Nachts aufgewacht': { ask: 'Bist du nachts aufgewacht?' },
   'Nachts aufs Klo': { ask: 'Musstest du nachts aufs Klo?' },
+  'Nasenbluten – Seite': { ask: 'Welche Seite?' },
+  'Nasenbluten – Dauer': { ask: 'Wie lange hat es geblutet?' },
+  'Nasenbluten – was getan?': { ask: 'Was hast du gemacht?' },
+  'Nasenbluten – Auslöser': { ask: 'Wodurch kam es?' },
+  'Finger in der Nase – warum?': { ask: 'Warum warst du mit dem Finger in der Nase?' },
   'Art der Bauchschmerzen': { ask: 'Wie fühlt sich der Bauch an?' },
   Lokalisation: { ask: 'Wo genau?' },
   'Uhrzeit von–bis': { ask: 'Seit wann – bis wann?' },
@@ -174,10 +179,17 @@ export function symptomFields(t: Tracker): { main: FieldDef[]; more: FieldDef[] 
   return { main: main.length ? main : all, more: main.length ? all.filter((f) => !main.includes(f)) : [] };
 }
 
-/** Details, die zu einer Beschwerde gehören (Bedingung zeigt auf sie) – aus ihrem Abschnitt zuerst. */
+/** Details, die zu einer Beschwerde gehören (Bedingung zeigt auf sie) – aus ihrem Abschnitt zuerst –,
+ *  samt Unterfragen, deren Bedingung auf ein solches Detail zeigt (z. B. „Warum Finger in der Nase?“). */
 export const detailsOf = (t: Tracker, symptom: FieldDef) => {
   const list = t.fields.filter((f) => !f.hidden && f.showIf?.fieldId === symptom.id);
-  return [...list.filter((f) => f.group === symptom.group), ...list.filter((f) => f.group !== symptom.group)];
+  const direct = [...list.filter((f) => f.group === symptom.group), ...list.filter((f) => f.group !== symptom.group)];
+  const out: FieldDef[] = [];
+  for (const d of direct) {
+    out.push(d);
+    out.push(...t.fields.filter((f) => !f.hidden && f.showIf?.fieldId === d.id));
+  }
+  return out;
 };
 
 /** Ereignis passend zum Moment eintragen (z. B. „gegessen“ – oder „getrunken“, wenn nur getrunken wurde). */

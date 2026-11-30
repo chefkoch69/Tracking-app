@@ -7,6 +7,7 @@ import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
+import { conditionMet } from '../../core/fields/fieldTypes';
 import type { SavedNote } from './MomentCard';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
@@ -14,6 +15,7 @@ const TILE: Record<string, { icon: string; name: string; color: string }> = {
   Bauchschmerz: { icon: 'belly', name: 'Bauch', color: '#E8835F' },
   Übelkeit: { icon: 'nausea', name: 'Übel', color: '#8DBA5E' },
   'Nase zu': { icon: 'nose', name: 'Nase zu', color: '#7C93C9' },
+  Nasenbluten: { icon: 'nosebleed', name: 'Nasenbluten', color: '#C95A66' },
   Kopfschmerz: { icon: 'head', name: 'Kopf', color: '#E06A78' },
   Tinnitus: { icon: 'ear', name: 'Tinnitus', color: '#5E9FD8' },
   Müdigkeit: { icon: 'tired', name: 'Müde', color: '#A584D6' },
@@ -56,7 +58,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
   };
   const saveChosen = () => {
     const vals: Record<string, FieldValue> = Object.fromEntries(chosen.map((f) => [f.id, levels[f.id]]));
-    for (const f of chosen) for (const d of detailsOf(tracker, f)) if (details[d.id] !== undefined && details[d.id] !== null) vals[d.id] = details[d.id];
+    for (const f of chosen) for (const d of detailsOf(tracker, f)) if (details[d.id] !== undefined && details[d.id] !== null && conditionMet(d, tracker.fields, { ...details, ...levels })) vals[d.id] = details[d.id];
     save(vals);
   };
   const allGood = () => save(Object.fromEntries(tiles.map((f) => [f.id, 0])));
@@ -123,7 +125,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
       </div>
 
       {chosen.map((f) => {
-        const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange');
+        const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
         if (!ds.length) return null;
         return (
           <div key={f.id} className="qc-details" style={{ '--cat': TILE[f.label].color } as React.CSSProperties}>

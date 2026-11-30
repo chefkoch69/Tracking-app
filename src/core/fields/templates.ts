@@ -71,6 +71,7 @@ export const TEMPLATES: TrackerTemplate[] = [
       const AL = 'Allgemein';
       const KA = 'Kälte';
       const NA = 'Nacht & Nase';
+      const NB = 'Nasenbluten';
       const fields: FieldDef[] = [
         g(EV, makeField('multiselect', 'Was ist passiert?', {
           options: ['aufgestanden', 'Mittags-Check', 'gegessen', 'getrunken', 'Medikament genommen', 'Toilette', 'Bewegung', 'Pause / hingelegt', 'geschlafen', 'Stress', 'schlafen gegangen'],
@@ -102,6 +103,13 @@ export const TEMPLATES: TrackerTemplate[] = [
         g(NA, makeField('select', 'Blut im Rachen / Nasenbluten', { options: ['nein', 'etwas Blut im Rachen / Speichel', 'Nasenbluten'] })),
         g(NA, makeField('select', 'Nachts aufgewacht', { options: ['durchgeschlafen', '1×', '2×', '3× oder öfter'] })),
         g(NA, makeField('select', 'Nachts aufs Klo', { options: ['nein', '1×', '2×', '3× oder öfter'] })),
+        // Nasenbluten: Stärke, Seite, Dauer, was getan, Auslöser – und warum der Finger in der Nase war
+        g(NB, symptom('Nasenbluten')),
+        g(NB, makeField('select', 'Nasenbluten – Seite', { options: ['links', 'rechts', 'beide'] })),
+        g(NB, makeField('select', 'Nasenbluten – Dauer', { options: ['unter 5 Min', '5–10 Min', '10–20 Min', 'über 20 Min', 'hört nicht auf'] })),
+        g(NB, makeField('multiselect', 'Nasenbluten – was getan?', { options: ['Taschentuch / Watte eingeschoben', 'Nase zugedrückt', 'Kopf nach vorne', 'gekühlt', 'nichts'] })),
+        g(NB, makeField('multiselect', 'Nasenbluten – Auslöser', { options: ['Finger in der Nase', 'Schnäuzen', 'Niesen', 'trockene Luft / Heizung', 'Nasenspray', 'Anstrengung / Bücken', 'Stoß / Verletzung', 'einfach so'] })),
+        g(NB, makeField('multiselect', 'Finger in der Nase – warum?', { options: ['Nase zu / schlecht Luft bekommen', 'Krusten / trocken', 'Juckreiz', 'automatisch / Gewohnheit', 'Stress / Langeweile', 'im Schlaf / unbewusst'] })),
         g(BA, symptom('Bauchschmerz')),
         g(BA, makeField('multiselect', 'Art der Bauchschmerzen', { options: ['krampfartig', 'stechend', 'drückend', 'brennend', 'dumpf', 'pulsierend', 'Blähungen / Völlegefühl'] })),
         g(BA, makeField('bodymap', 'Lokalisation', { bodyMap: 'abdomen' })),
@@ -147,12 +155,20 @@ export const TEMPLATES: TrackerTemplate[] = [
         'Wo kalt?': 'Kälteempfinden',
         'Kälte – welche Seite?': 'Kälteempfinden',
         'Nase – welche Seite?': 'Nase zu',
+        'Nasenbluten – Seite': 'Nasenbluten',
+        'Nasenbluten – Dauer': 'Nasenbluten',
+        'Nasenbluten – was getan?': 'Nasenbluten',
+        'Nasenbluten – Auslöser': 'Nasenbluten',
         Raumtemperatur: 'Kälteempfinden',
       };
       for (const f of fields) {
         const ref = when[f.label] && fields.find((x) => x.label === when[f.label]);
         if (ref) f.showIf = { fieldId: ref.id };
       }
+      // „Warum Finger in der Nase?“ erst, wenn das als Auslöser angegeben ist
+      const why = fields.find((f) => f.label === 'Finger in der Nase – warum?');
+      const trig = fields.find((f) => f.label === 'Nasenbluten – Auslöser');
+      if (why && trig) why.showIf = { fieldId: trig.id, equals: 'Finger in der Nase' };
       return {
         fields,
         schedule: sched({ mode: 'times', times: ['20:00'], repeatMinutes: 30, maxRepeats: 2 }),
