@@ -2,17 +2,18 @@
 
 Die [README](README.md) beschreibt Entwicklung und Projektstruktur. Der [Projektkontext](PROJECT_CONTEXT.md) erklärt Datenmodell, Schnittstellen und Produktentscheidungen. Die [Claude-Einschätzung](ASSESSMENT_CLAUDE.md) liefert Hinweise für Folgeaufgaben. Prüfe ihre Befunde gegen den aktuellen Code.
 
-## Arbeitsablauf
+## Einstieg und Arbeitsablauf
 
-- Beginne jede Aufgabe auf einem eigenen Branch vom aktuellen GitHub-Standardbranch. Halte im Pull Request fest, was sich ändert und welche Prüfungen gelaufen sind.
-- Koordiniere Aufgaben über GitHub-Issues oder Pull Requests. Wenn zwei Aufgaben dieselben Dateien oder Datenformate betreffen, stimme die Reihenfolge ab oder teile Umsetzung und Review auf.
-- Nutze in Cloud-Aufgaben den vorhandenen Checkout. Lege einen Worktree nur auf ausdrücklichen Wunsch an.
+- Lies den [Projektkontext](PROJECT_CONTEXT.md) und den aktuellen [KI-Kanal](project-docs/AI_CHANNEL.md). [GitHub Issues](https://github.com/chefkoch69/Tracking-app/issues) sind die Aufgabenliste. Die Roadmap beschreibt Reihenfolge und Abhängigkeiten.
+- Der stabile Integrationsbranch ist der GitHub-Standardbranch `claude/build-own-tracker-kev5yg`. Jede Aufgabe beginnt auf einem eigenen Feature-Branch vom aktuellen Stand. In parallel genutzten lokalen Checkouts separate Worktrees oder isolierte Umgebungen verwenden. In Codex Cloud ist die Aufgabe bereits isoliert. Nutze dort den vorhandenen Checkout.
+- Übernimm vor Änderungen ein Issue und vermerke im KI-Kanal, welche Module du bearbeitest. Pro Aufgabe gibt es eine ausführende und eine prüfende KI. Der Review erfolgt im PR. Stimmt Änderungen in gemeinsamen Dateien und Datenformaten vorher ab.
+- Halte Pull Requests klein und verwende die Issue- und PR-Vorlagen. Ein Issue enthält Ziel, Priorität, Zuständigkeit, Module, Abhängigkeiten, Akzeptanzkriterien und Prüfergebnisse.
 
 ## Entwicklung und Prüfungen
 
-- Installiere die Abhängigkeiten mit `npm ci` und starte lokal mit `npm run dev`. Der Workflow ist mit Node.js 24 geprüft.
-- Führe vor dem Review `npm test` und `npm run build` aus. Der Build enthält die TypeScript-Prüfung. Prüfe bei UI-Änderungen zusätzlich den betroffenen Ablauf im Browser.
-- Verwende synthetische Tagebucheinträge für Tests und Screenshots. Halte persönliche Gesundheitsdaten und Zugangsdaten aus dem Repository und aus GitHub-Kommentaren heraus. Deployments erfolgen auf ausdrücklichen Auftrag.
+- Nutze Node.js 24 und installiere mit `npm ci`. Starte die lokale App mit `npm run dev`.
+- Standard vor dem Review sind `npm run typecheck`, `npm test` und `npm run build`. Bei UI-Änderungen prüfe den betroffenen Ablauf mit `npm run test:e2e` oder gezielt im Browser. Bei Änderungen am Worker prüfe zusätzlich `npm run build:worker`.
+- Nutze synthetische Daten für Tests, Screenshots, Logs und KI-Prompts. Zugangsdaten gehören in den zuständigen Secret-Speicher. Merge und Produktionsdeployment unterliegen der Freigabe des Projekteigentümers.
 
 ## Wo Änderungen hingehören
 
@@ -21,21 +22,9 @@ Die [README](README.md) beschreibt Entwicklung und Projektstruktur. Der [Projekt
 - `src/state/` verwaltet Zustand und Aktionen. Browser- und Cloud-Anbindungen liegen in `src/platform/`. Der Cloudflare-Worker wird aus `scripts/worker-template.js` gebaut.
 - Prüfe bei Änderungen an Feldern, Speicherung oder Sync auch bestehende Einträge und gegebenenfalls parallele Änderungen. Das Überschreiben beim Sync ist laut Claude-Einschätzung der erste zu prüfende Punkt vor dem weiteren Ausbau der Tageskarten.
 
-## Gemeinsamer Teststand
+## Review, Integration und Freigabe
 
-- Das Nutzerfeedback wird im Codex-Chat aufgenommen. Die ausführende KI überträgt Aufgaben und Review-Übergaben in den [KI-Kanal](project-docs/AI_CHANNEL.md) oder in den betroffenen Pull Request.
-- Codex verantwortet Oberfläche, Bedienung und Browser-Regressionen. Claude verantwortet Sync, Speicher und Worker. Änderungen an gemeinsamen Formaten werden vor der Umsetzung abgestimmt.
-- Der Integrations-PR sammelt die zur gemeinsamen Prüfung vorgesehenen UI-Änderungen. GitHub Actions baut ihn automatisch, führt Unit- und mobile Browser-Tests aus und legt den Web-Testbuild als Artefakt ab.
-- Browser-Prüfung lokal: `npm run build`, dann `npx playwright install chromium` und `npm run test:e2e`. Ein vorhandenes Chromium lässt sich über `TRACKING_CHROMIUM_PATH` verwenden.
-- Dateien und PR-Kommentare bleiben für beide Assistenten abrufbar. Eine laufende Claude-Sitzung liest den Kanal beim nächsten Abruf. Produktionsdeployment und Merge in den Standardbranch benötigen die Freigabe des Projekteigentümers.
-
-## Zusammenarbeit zweier KIs (verbindlich, seit 30.11.)
-
-Grundlage: Erfahrungen vom 30.11. (Doppelarbeit, gestapelte PRs, nichts live) und gängige Praxis beim Einsatz von Claude und Codex/ChatGPT.
-
-- **Eine KI baut, die andere prüft.** Wer prüft, kommentiert nur im PR und baut keine eigene Lösung für denselben Punkt. Die Korrektur macht der Autor. Rollen: Claude baut, ChatGPT/Codex prüft und bringt Ideen ein. Der Eigentümer kann das jederzeit umdrehen.
-- **Höchstens ein offener PR je KI.** Kein PR baut auf einem ungemergten PR auf.
-- **Erst mergen, dann Neues.** Ein PR gilt erst als fertig, wenn er im Hauptbranch ist. Nach der Freigabe des Eigentümers wird zeitnah gemergt und veröffentlicht.
-- **Vor dem Start im KI-Kanal eintragen.** Steht eine Aufgabe dort schon, fängt die andere KI sie nicht an.
-- **Prüfrunden begrenzen.** Bei Oberfläche eine Runde, danach im Live-Stand nachbessern. Bei Daten und Sicherheit so viele Runden wie nötig, aber nur echte Blocker.
-- **Übergabe:** Jeder PR nennt kurz, was sich ändert, wie es geprüft wurde und was der Eigentümer auf dem Handy sehen soll.
+- Für jede Aufgabe baut eine KI und die andere prüft. Korrekturen setzt die ausführende KI um. Reviews zu Datenintegrität und Sicherheit bleiben offen, bis die konkreten Blocker behoben sind.
+- Höchstens ein offener PR pro KI und keine gestapelten PRs als Standard. Auf ausdrücklichen Auftrag kann ein unabhängiger PR parallel bereitgestellt werden. Vor dem Merge müssen die anwendbaren automatischen Prüfungen erfolgreich sein. Ein Cloudflare-Preview-Check wird separat vom App-Build und von der Live-Freigabe bewertet.
+- Für Chromium lokal `npx playwright install chromium` ausführen oder `TRACKING_CHROMIUM_PATH` auf ein vorhandenes Chromium setzen. GitHub Actions führt Unit-Tests, Build und mobile Browserchecks aus und legt den Web-Build als Artefakt ab.
+- Vor Änderungen an Datenformat oder Sync Altbestand, Offline-Verhalten, Konflikte und Rückfall testen. Aktualisiere das Issue mit Ergebnissen und die Roadmap bei geänderter Reihenfolge. Produktionsdaten und -bindungen bleiben für Entwicklungs- und Testumgebungen ausgeschlossen.
