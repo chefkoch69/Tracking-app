@@ -1,5 +1,5 @@
 import { sameData } from '../core/model/cloudModel';
-import { baseOf, mergeData, pushWithMerge, rawDiff, type RemoteState, type RevIO, type SyncConflict } from '../core/model/syncMerge';
+import { baseOf, mergeData, pushWithMerge, rawDiff, type RemoteState, type RevIO, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 import type { AppData } from '../core/model/types';
 
 /**
@@ -94,4 +94,32 @@ export function createSyncEngine(deps: SyncEngineDeps, initial: RemoteState) {
       remote = r;
     },
   };
+}
+
+/**
+ * Erster Abgleich mit offline geänderten Daten (T-001): erst zusammenführen, dann – BEVOR der
+ * lokale Stand ersetzt wird – Sicherung und abweichende Fassungen dauerhaft speichern. Scheitert
+ * das (z. B. Browser-Speicher voll), wird PAUSIERT: der lokale Stand bleibt unverändert, nichts wird
+ * ersetzt oder hochgeladen; die App bietet „Als Datei sichern“ und „Erneut versuchen“ an.
+ */
+export function planOfflineMerge(args: {
+  local: AppData;
+  remote: AppData;
+  base: SyncBase | null;
+  existingConflicts: SyncConflict[];
+  /** dauerhaft speichern; false/Fehler = nicht gesichert */
+  saveBackup(local: AppData): boolean;
+  saveConflicts(all: SyncConflict[]): boolean;
+}): { ok: true; merged: AppData; conflicts: SyncConflict[] } | { ok: false; reason: 'backup' | 'conflicts' } {
+  const m = mergeData(args.local, args.remote, args.base);
+  const safe = (f: () => boolean) => {
+    try {
+      return f();
+    } catch {
+      return false;
+    }
+  };
+  if (!args.base && !safe(() => args.saveBackup(args.local))) return { ok: false, reason: 'backup' };
+  if (m.conflicts.length && !safe(() => args.saveConflicts([...args.existingConflicts, ...m.conflicts]))) return { ok: false, reason: 'conflicts' };
+  return { ok: true, merged: m.merged, conflicts: m.conflicts };
 }
