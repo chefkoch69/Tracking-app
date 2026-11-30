@@ -4,13 +4,21 @@
 // - Ohne Passwort kommt niemand hinein. Festgelegt wird es einmalig in der App (/setup) mit einem
 //   Einrichtungs-Code, dessen Hash im Speicher liegt (auth:setup); gespeichert wird nur ein PBKDF2-Hash.
 //   Alternativ gilt ein Cloudflare-Geheimnis PASSWORT. Ohne beides bleibt die App gesperrt.
-// - Nach der Anmeldung merkt sich das Gerät die Sitzung (Cookie, 1 Jahr). Ein neues Passwort
-//   meldet alle Geräte ab.
+// - Nach der Anmeldung bekommt das Gerät eine eigene, zufällige Sitzung (Cookie __Host-mb_session,
+//   1 Jahr; gespeichert wird im KV nur ihr Hash). Abmelden beendet sie wirklich, „Überall abmelden“
+//   beendet alle. Ein neues Passwort macht alle Sitzungen ungültig (T-003).
 // - /api/docs: die Tagebuch-Daten im Cloudflare-Speicher (KV, Bindung DATA) – nur angemeldet.
 
 /* global FILES */
 const PUBLIC = new Set(['/icon-180.png', '/icon-192.png', '/icon-512.png', '/icon.svg', '/manifest.webmanifest']);
-const COOKIE = 'mb_session';
+/** Frühere, aus dem Passwort abgeleitete Sitzung – nur noch während einer Übergangsfrist gültig. */
+const LEGACY_COOKIE = 'mb_session';
+/** Neue Sitzung: zufällig, je Gerät, widerrufbar. __Host- = nur über HTTPS, nur diese Domain. */
+const COOKIE = '__Host-mb_session';
+/** So lange nach der ersten neuen Sitzung werden alte Cookies noch umgestellt (Geräte, die selten öffnen). */
+const LEGACY_GRACE = 60 * 60 * 24 * 30;
+/** Fehlversuche insgesamt (alle Adressen) pro Stunde, bevor die Anmeldung kurz gesperrt wird. */
+const MAX_FAILS_ALL = 100;
 const YEAR = 60 * 60 * 24 * 365;
 const MAX_FAILS = 10;
 const enc = new TextEncoder();
@@ -26,7 +34,27 @@ const SECURITY = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'x-frame-options': 'DENY',
+  'strict-transport-security': 'max-age=31536000',
+  'permissions-policy': 'camera=(), payment=(), usb=(), geolocation=(self), microphone=(self)',
 };
+/**
+ * Browser-Regeln für die App-Seiten (T-003): Skripte, Schriften und Daten nur von hier;
+ * nach außen nur Open-Meteo (Wetter). Inline-Stile sind nötig (React style-Attribute, Anmeldeseite).
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
 
 function serveFile(request, path) {
   if (path.endsWith('/')) path += 'index.html';
@@ -42,6 +70,7 @@ function serveFile(request, path) {
       'content-type': f.type,
       'cache-control': fresh ? 'no-cache' : 'public, max-age=31536000, immutable',
       ...SECURITY,
+      ...(f.type.startsWith('text/html') ? { 'content-security-policy': CSP } : {}),
     },
   });
 }
@@ -98,10 +127,67 @@ async function checkPassword(state, given) {
   return same(await pbkdf2(given, state.rec.salt), state.rec.hash);
 }
 
-async function signedIn(request, env) {
-  const c = readCookie(request, COOKIE);
-  const st = c ? await passwordState(env) : null;
-  return !!(c && st && same(c, await sessionToken(st.key)));
+/** Fingerabdruck des aktuellen Passworts – Sitzungen gelten nur, solange er sich nicht ändert. */
+const pwPrint = async (state) => (await sha(`pw:${state.key}`)).slice(0, 16);
+
+/** Neue zufällige Sitzung anlegen; liefert den Set-Cookie-Wert. */
+async function newSession(env, state, request) {
+  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const rec = { pw: await pwPrint(state), created: new Date().toISOString(), seen: new Date().toISOString(), ua: (request.headers.get('user-agent') || '').slice(0, 120) };
+  await env.DATA.put(`sess:${await sha(token)}`, JSON.stringify(rec), { expirationTtl: YEAR });
+  // Übergangsfrist für alte Cookies starten (einmalig)
+  if (!(await env.DATA.get('auth:legacy-until'))) await env.DATA.put('auth:legacy-until', String(Date.now() + LEGACY_GRACE * 1000));
+  return `${COOKIE}=${token}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+/**
+ * Angemeldet? Ergebnis: { ok, upgrade? }. `upgrade` = Set-Cookie für ein Gerät, das noch das alte,
+ * aus dem Passwort abgeleitete Cookie hatte (während der Übergangsfrist automatisch umgestellt).
+ */
+async function signedIn(request, env, state) {
+  if (!state) return { ok: false };
+  const token = readCookie(request, COOKIE);
+  if (token) {
+    const key = `sess:${await sha(token)}`;
+    const rec = await env.DATA.get(key, 'json');
+    if (rec && rec.pw === (await pwPrint(state))) {
+      // „zuletzt gesehen“ höchstens einmal am Tag schreiben
+      if (Date.now() - Date.parse(rec.seen || 0) > 86400000) await env.DATA.put(key, JSON.stringify({ ...rec, seen: new Date().toISOString() }), { expirationTtl: YEAR });
+      return { ok: true };
+    }
+  }
+  const legacy = readCookie(request, LEGACY_COOKIE);
+  if (legacy && same(legacy, await sessionToken(state.key))) {
+    const until = Number((await env.DATA.get('auth:legacy-until')) || 0);
+    if (!until || Date.now() < until) {
+      const cookie = await newSession(env, state, request);
+      return { ok: true, upgrade: [cookie, `${LEGACY_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`] };
+    }
+  }
+  return { ok: false };
+}
+
+/** Sitzung dieses Geräts beenden. */
+async function endSession(request, env) {
+  const token = readCookie(request, COOKIE);
+  if (token) await env.DATA.delete(`sess:${await sha(token)}`);
+}
+
+/** Alle Sitzungen beenden (auch alte Cookies sofort ungültig). */
+async function endAllSessions(env) {
+  let cursor;
+  do {
+    const page = await env.DATA.list({ prefix: 'sess:', cursor });
+    await Promise.all(page.keys.map((k) => env.DATA.delete(k.name)));
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  await env.DATA.put('auth:legacy-until', '1');
+}
+
+async function listSessions(env) {
+  const page = await env.DATA.list({ prefix: 'sess:' });
+  const recs = await Promise.all(page.keys.map((k) => env.DATA.get(k.name, 'json')));
+  return recs.filter(Boolean).map((r) => ({ created: r.created, seen: r.seen, device: r.ua }));
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -125,7 +211,7 @@ function page(title, inner, status = 200, headers = {}) {
       `<meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Befinden">` +
       `<link rel="apple-touch-icon" href="/icon-180.png"><link rel="manifest" href="/manifest.webmanifest"><title>${esc(title)}</title><style>${CSS}</style></head>` +
       `<body><main>${inner}</main></body></html>`,
-    { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SECURITY, ...headers } },
+    { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SECURITY, 'content-security-policy': CSP, ...headers } },
   );
 }
 
@@ -157,14 +243,27 @@ function setupPage(error) {
   );
 }
 
+/** Zu viele Fehlversuche – je Adresse (10/Std.) und insgesamt (100/Std., gegen verteiltes Raten). */
 async function tooManyFails(env, ip) {
-  if (!env.DATA || !ip) return false;
-  return Number((await env.DATA.get(`fail:${ip}`)) || 0) >= MAX_FAILS;
+  if (!env.DATA) return false;
+  if (Number((await env.DATA.get('fail:all')) || 0) >= MAX_FAILS_ALL) return true;
+  return !!ip && Number((await env.DATA.get(`fail:${ip}`)) || 0) >= MAX_FAILS;
 }
 async function countFail(env, ip) {
-  if (!env.DATA || !ip) return;
+  if (!env.DATA) return;
+  const all = Number((await env.DATA.get('fail:all')) || 0) + 1;
+  await env.DATA.put('fail:all', String(all), { expirationTtl: 3600 });
+  if (!ip) return;
   const n = Number((await env.DATA.get(`fail:${ip}`)) || 0) + 1;
   await env.DATA.put(`fail:${ip}`, String(n), { expirationTtl: 3600 });
+}
+
+/** Set-Cookie-Kopfzeilen an eine Antwort hängen (z. B. Umstellung alter Sitzungen). */
+function withCookies(res, cookies) {
+  if (!cookies || !cookies.length) return res;
+  const out = new Response(res.body, res);
+  for (const c of cookies) out.headers.append('set-cookie', c);
+  return out;
 }
 
 // ---------- Daten ----------
@@ -488,9 +587,11 @@ export default {
       const rec = { salt, hash: await pbkdf2(pw, salt) };
       await env.DATA.put('auth:pw', JSON.stringify(rec));
       await env.DATA.delete('auth:setup');
+      await endAllSessions(env);
+      const st = await passwordState(env);
       return new Response(null, {
         status: 303,
-        headers: { location: '/', 'set-cookie': `${COOKIE}=${await sessionToken(rec.hash)}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' },
+        headers: { location: '/', 'set-cookie': await newSession(env, st, request), 'cache-control': 'no-store' },
       });
     }
 
@@ -506,32 +607,33 @@ export default {
         if (await checkPassword(state, String(form.get('password') || ''))) {
           return new Response(null, {
             status: 303,
-            headers: {
-              location: to,
-              'set-cookie': `${COOKIE}=${await sessionToken(state.key)}; Path=/; Max-Age=${YEAR}; HttpOnly; Secure; SameSite=Lax`,
-              'cache-control': 'no-store',
-            },
+            headers: { location: to, 'set-cookie': await newSession(env, state, request), 'cache-control': 'no-store' },
           });
         }
         await countFail(env, ip);
         return loginPage(to, 'Das Passwort stimmt nicht.');
       }
-      if (await signedIn(request, env)) return Response.redirect(new URL(next, url).toString(), 303);
+      if ((await signedIn(request, env, state)).ok) return Response.redirect(new URL(next, url).toString(), 303);
       return loginPage(next);
     }
 
     if (path === '/logout') {
-      return new Response(null, {
-        status: 303,
-        headers: { location: '/login', 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store' },
-      });
+      // Sitzung wirklich beenden – nicht nur das Cookie im Browser löschen.
+      if (env.DATA) await endSession(request, env);
+      const h = new Headers({ location: '/login', 'cache-control': 'no-store' });
+      h.append('set-cookie', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      h.append('set-cookie', `${LEGACY_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      return new Response(null, { status: 303, headers: h });
     }
 
     // Apple-Health-Kurzbefehl: eigener Schlüssel statt Anmeldung (Kurzbefehle haben kein Cookie).
     // Wecker ausgeschaltet → Aufstehzeit. Eine iPhone-Automation ruft nur diese Adresse auf
     // (Schlüssel in der Adresse); die Uhrzeit ist der Zeitpunkt des Aufrufs.
     if (path === '/api/wake' && (request.method === 'GET' || request.method === 'POST')) {
-      const key = (url.searchParams.get('key') || '').trim();
+      // Schlüssel bevorzugt im Header (Authorization: Bearer …); in der Adresse (?key=) weiter erlaubt,
+      // damit eingerichtete Kurzbefehle funktionieren – Adressen können aber in Protokollen landen.
+      const auth = request.headers.get('authorization') || '';
+      const key = (auth.replace(/^Bearer\s+/i, '').trim() || url.searchParams.get('key') || '').trim();
       const expected = env.DATA ? await env.DATA.get('auth:healthkey') : null;
       if (!key || !expected || !same(await sha(key), expected)) return json({ error: 'Schlüssel fehlt oder stimmt nicht.' }, 401);
       await env.DATA.put(`healthin:${Date.now()}`, JSON.stringify({ wake: new Date().toISOString() }), { expirationTtl: 60 * 60 * 24 * 30 });
@@ -550,11 +652,20 @@ export default {
 
     const isApi = path.startsWith('/api/');
     if (!state) return isApi ? json({ error: 'Noch kein Passwort festgelegt.' }, 503) : Response.redirect(new URL('/setup', url).toString(), 303);
-    if (!(await signedIn(request, env))) {
+    const auth = await signedIn(request, env, state);
+    if (!auth.ok) {
       if (isApi) return json({ error: 'Bitte anmelden.' }, 401);
       return Response.redirect(new URL(`/login?next=${encodeURIComponent(path + url.search)}`, url).toString(), 303);
     }
-    if (isApi) return handleApi(request, env, url);
-    return serveFile(request, path);
+    if (isApi && path === '/api/sessions') {
+      if (request.method === 'GET') return withCookies(json({ sessions: await listSessions(env) }), auth.upgrade);
+      // „Überall abmelden“: alle Sitzungen beenden (auch diese)
+      if (request.method === 'DELETE') {
+        await endAllSessions(env);
+        return withCookies(json({ ok: true }), [`${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`]);
+      }
+    }
+    const res = isApi ? await handleApi(request, env, url) : serveFile(request, path);
+    return withCookies(res, auth.upgrade);
   },
 };
