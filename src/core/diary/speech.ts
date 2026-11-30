@@ -239,13 +239,14 @@ const FILLER = new Set(
   (
     'ich hab habe hatte heute gerade eben vorhin grad zum zur zu frühstück frühstücken mittagessen mittag abendessen abend gegessen gefrühstückt ' +
     'getrunken trinke trank esse aß es gab gibt dann noch auch nur morgens mittags abends danach später einen eine ein einem paar genommen eingenommen ' +
-    'tablette tabletten mir mich um uhr gegen so also halt jetzt etwa ungefähr was wieder bisher schon'
+    'tablette tabletten mir mich um uhr gegen so also halt jetzt etwa ungefähr was wieder bisher schon vorher ist war es'
   ).split(' '),
 );
 
 function cleanItem(s: string): string {
   const words = s
     .replace(/\b(?:um|gegen)\s+\S+(?:\s+uhr)?(?:\s+\d+)?/gi, ' ')
+    .replace(/\b\d{1,2}[:.]\d{2}\b(?:\s*uhr)?/gi, ' ')
     .split(/\s+/)
     .filter((w) => w && !FILLER.has(w.toLocaleLowerCase('de-DE')));
   return words.join(' ').trim();

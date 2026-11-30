@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { dayKey, toLocalInput } from '../../core/model/dates';
 import { EntryDayContext } from '../../components/entryContext';
-import { FIELD_TYPES, conditionMet, validateValues } from '../../core/fields/fieldTypes';
+import { FIELD_TYPES, conditionMet, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
 import { questionFor } from '../../core/diary/moments';
 import { askConfirm } from '../../components/confirm';
 import { uid } from '../../core/model/id';
@@ -46,7 +46,8 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
       trackerId: tracker.id,
       timestamp: (Number.isNaN(ts.getTime()) ? new Date() : ts).toISOString(),
       // Werte entfernter Felder bleiben beim Bearbeiten erhalten.
-      values: { ...(entry?.values ?? {}), ...values },
+      // Leere Angaben nicht mitspeichern (sonst stehen lauter leere Felder im Eintrag).
+      values: Object.fromEntries(Object.entries({ ...(entry?.values ?? {}), ...values }).filter(([, v]) => !isEmptyValue(v as FieldValue))),
     };
     dispatch({ type: 'entry/save', entry: saved });
     if (again) {

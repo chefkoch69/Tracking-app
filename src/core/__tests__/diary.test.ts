@@ -73,6 +73,8 @@ describe('Einträge ausbessern', () => {
     expect(correctText('2 scheiben brot mit kaese unt marmelade')).toBe('2 Scheiben Brot mit Käse und Marmelade');
     expect(correctText('kafee, 0,5 l wasser')).toBe('Kaffee, 0,5 l Wasser');
     expect(correctText('ibuprofen 400 mg')).toBe('Ibuprofen 400 mg');
+    expect(correctText('Aökohol')).toBe('Alkohol');
+    expect(correctText('30 zropfen')).toBe('30 Tropfen');
   });
   it('lässt Richtiges und Unbekanntes in Ruhe', () => {
     expect(correctText('Reis mit Eis')).toBe('Reis mit Eis');

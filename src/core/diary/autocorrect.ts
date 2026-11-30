@@ -15,7 +15,7 @@ Ei Eier Spiegelei Rührei Omelett Käse Frischkäse Hüttenkäse Mozzarella Parm
 Huhn Hühnchen Hähnchen Hendl Backhendl Brathuhn Brathähnchen Hühnerbrust Putenbrust Pute Truthahn Rindfleisch Rind Steak Schweinefleisch Schweinsbraten Schweinebraten Schnitzel Wiener Faschiertes Hackfleisch Frikadellen Fleischlaibchen Laibchen Gulasch Braten Wurst Würstel Bratwurst Currywurst Leberkäse Leberkäs Schinken Speck Salami Fleisch Fisch Lachs Thunfisch Forelle Kabeljau Garnelen Shrimps Sardinen
 Gemüse Salat Blattsalat Gurke Gurken Tomaten Tomate Paradeiser Paprika Karotten Karotte Möhren Zucchini Aubergine Brokkoli Karfiol Blumenkohl Kohl Kraut Sauerkraut Kohlsprossen Rosenkohl Spinat Erbsen Bohnen Fisolen Linsen Kichererbsen Mais Zwiebel Zwiebeln Knoblauch Lauch Pilze Champignons Schwammerl Kürbis Spargel Sellerie Rote Rüben Radieschen Avocado Oliven Suppe Gemüsesuppe Hühnersuppe Nudelsuppe Linsensuppe Kürbissuppe Tomatensuppe Rindsuppe Eintopf Sauce Soße Dressing Ketchup Mayonnaise Senf Pesto
 Nüsse Walnüsse Mandeln Haselnüsse Erdnüsse Cashews Samen Leinsamen Chiasamen Erdnussbutter Honig Marmelade Nutella Zucker Schokolade Kuchen Torte Sachertorte Kekse Keks Muffin Brownie Krapfen Donut Waffeln Palatschinken Pfannkuchen Kaiserschmarrn Strudel Eis Eiscreme Gummibärchen Chips Popcorn Riegel Müsliriegel Dessert Tiramisu
-Wasser Mineralwasser Leitungswasser Sprudel Tee Pfefferminztee Kamillentee Fencheltee Kräutertee Ingwertee Grüntee Schwarztee Früchtetee Kaffee Espresso Cappuccino Latte Melange Verlängerter Milchkaffee Kakao Saft Apfelsaft Orangensaft Limonade Limo Cola Eistee Almdudler Spezi Bier Wein Rotwein Weißwein Sekt Spritzer Gspritzter Radler Energydrink Suppe Brühe
+Alkohol Wasser Mineralwasser Leitungswasser Sprudel Tee Pfefferminztee Kamillentee Fencheltee Kräutertee Ingwertee Grüntee Schwarztee Früchtetee Kaffee Espresso Cappuccino Latte Melange Verlängerter Milchkaffee Kakao Saft Apfelsaft Orangensaft Limonade Limo Cola Eistee Almdudler Spezi Bier Wein Rotwein Weißwein Sekt Spritzer Gspritzter Radler Energydrink Suppe Brühe
 Ibuprofen Paracetamol Aspirin Buscopan Iberogast Pantoprazol Omeprazol Nexium Mexalen Novalgin Metamizol Lefax Imodium Vomex Kohletabletten Magnesium Eisen Vitamin Zink Probiotikum Tropfen Tabletten Tablette Kapsel Kapseln Globuli Sab Simplex Gaviscon Rennie Talcid Wärmeflasche Wärmflasche Spaziergang Tee Hinlegen Massage Bad Dusche Atemübung Kirschkernkissen
 Scheibe Scheiben Stück Stk Portion Teller Schüssel Glas Gläser Tasse Tassen Becher Flasche Löffel Handvoll Prise Hälfte Dose Packung Riegel
 `;
@@ -73,7 +73,7 @@ export function correctWord(w: string, first: boolean, more = false): string {
     let bestD = max + 1;
     let tie = false;
     for (const v of words) {
-      if (lower(v)[0] !== l[0] && fold(v)[0] !== fold(l)[0]) continue;
+      if (lower(v)[0] !== l[0] && fold(v)[0] !== fold(l)[0] && l.length < 6) continue;
       const dd = dist(fold(w), fold(v), max);
       if (dd < bestD) {
         bestD = dd;
