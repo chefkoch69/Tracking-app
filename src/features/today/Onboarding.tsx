@@ -3,6 +3,23 @@ import { Doodle } from '../../components/Doodle';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import { useStore } from '../../state/store';
 import { WeatherCard } from '../settings/WeatherCard';
+import { SearchOrCreate } from '../../components/SearchOrCreate';
+
+/** Wie ausführlich? → welche Tageskarten anfangs sichtbar sind (später unter „Anpassen“ änderbar). */
+const DETAIL: { key: 'wenig' | 'mittel' | 'viel'; label: string; text: string; hidden: string[] }[] = [
+  { key: 'wenig', label: 'Wenig', text: 'Nur Stimmung, Beschwerden und Notiz – an schlechten Tagen in Sekunden.', hidden: ['inf', 'sleep', 'energy', 'measure', 'wc'] },
+  { key: 'mittel', label: 'Mittel', text: 'Dazu Schlaf, Energie und Einflüsse.', hidden: ['measure', 'wc'] },
+  { key: 'viel', label: 'Ausführlich', text: 'Alle Karten inkl. Messwerte und Toilette.', hidden: [] },
+];
+/** Mögliche Auslöser – werden als antippbare Ereignisse angelegt und in „Wirkungen“ ausgewertet. */
+const TRIGGERS = ['Stress', 'Alkohol', 'Koffein', 'Arbeit', 'Bewegung', 'Wenig Schlaf', 'Bildschirm spät', 'Zucker', 'Scharfes Essen', 'Laktose', 'Reisen'];
+/** Beispiel, wie „Wirkungen“ später aussehen – ausdrücklich als Beispiel gekennzeichnet. */
+const EXAMPLE = [
+  { label: 'Weniger als 6 h Schlaf', pct: -32 },
+  { label: 'Alkohol am Vorabend', pct: -21 },
+  { label: 'Spaziergang', pct: 14 },
+  { label: 'Wärmflasche', pct: 9 },
+];
 
 /** Bereiche des Tagebuchs, die man beim Einrichten an- oder abwählt (Abschnitte der Vorlage). */
 const AREAS: { key: string; label: string; icon: string; groups: string[] }[] = [
@@ -23,19 +40,39 @@ export function Onboarding() {
   const { dispatch } = useStore();
   const [step, setStep] = useState(0);
   const [areas, setAreas] = useState<string[]>(AREAS.map((a) => a.key));
+  const [detail, setDetail] = useState<(typeof DETAIL)[number]['key']>('mittel');
+  const [triggers, setTriggers] = useState<string[]>(['Stress']);
+  const toggleTrigger = (t: string) => setTriggers((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
 
   const finish = () => {
     const t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
     const hide = new Set(AREAS.filter((a) => !areas.includes(a.key)).flatMap((a) => a.groups));
-    dispatch({ type: 'tracker/save', tracker: { ...t, fields: t.fields.map((f) => (f.group && hide.has(f.group) ? { ...f, hidden: true } : f)) } });
+    const fields = t.fields.map((f) => {
+      let g = f.group && hide.has(f.group) ? { ...f, hidden: true } : f;
+      // gewählte Auslöser als antippbare Ereignisse ergänzen
+      if (g.label === 'Was ist passiert?') {
+        const opts = g.config.options ?? [];
+        g = { ...g, config: { ...g.config, options: [...opts, ...triggers.filter((x) => !opts.some((o) => o.toLocaleLowerCase('de-DE') === x.toLocaleLowerCase('de-DE')))] } };
+      }
+      return g;
+    });
+    try {
+      const d = DETAIL.find((x) => x.key === detail)!;
+      localStorage.setItem('byot:dashboard-layout', JSON.stringify({ order: [], hidden: d.hidden, trackers: [] }));
+    } catch {
+      /* egal */
+    }
+    dispatch({ type: 'tracker/save', tracker: { ...t, fields } });
   };
+  const STEPS = 6;
+  const TITLES = ['Willkommen', 'Was möchtest du festhalten?', 'Wie ausführlich?', 'Was könnte auslösen?', 'Das bekommst du', 'Wetter einbeziehen?'];
 
   return (
     <div className="page onboarding">
       <header className="page-head">
-        <h1>{step === 0 ? 'Willkommen' : step === 1 ? 'Was möchtest du festhalten?' : 'Wetter einbeziehen?'}</h1>
+        <h1>{TITLES[step]}</h1>
         <div className="ob-progress" aria-hidden>
-          {[0, 1, 2].map((i) => (
+          {Array.from({ length: STEPS }, (_, i) => i).map((i) => (
             <i key={i} className={i <= step ? 'on' : ''} />
           ))}
         </div>
@@ -77,10 +114,75 @@ export function Onboarding() {
       )}
 
       {step === 2 && (
+        <section className="card ob-card">
+          <p className="muted small">Du kannst das jederzeit unter „Anpassen“ ändern.</p>
+          <div className="ob-areas" role="radiogroup" aria-label="Wie ausführlich">
+            {DETAIL.map((d) => (
+              <button key={d.key} type="button" role="radio" aria-checked={detail === d.key} className={`ob-area ob-detail ${detail === d.key ? 'on' : ''}`} onClick={() => setDetail(d.key)}>
+                <span className="ob-level" aria-hidden>{d.key === 'wenig' ? '●○○' : d.key === 'mittel' ? '●●○' : '●●●'}</span>
+                <span>
+                  <b>{d.label}</b>
+                  <small className="muted">{d.text}</small>
+                </span>
+                <span className="ob-tick" aria-hidden>{detail === d.key ? '✓' : ''}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ob-actions">
+            <button type="button" className="btn" onClick={() => setStep(1)}>Zurück</button>
+            <button type="button" className="btn primary" onClick={() => setStep(3)}>Weiter</button>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && (
+        <section className="card ob-card">
+          <p className="muted small">Die App achtet darauf, ob diese Dinge mit besseren oder schlechteren Tagen zusammenhängen. Später kannst du sie mit einem Tipp eintragen.</p>
+          <div className="chips">
+            {[...TRIGGERS, ...triggers.filter((t) => !TRIGGERS.includes(t))].map((t) => (
+              <button key={t} type="button" className={`chip ${triggers.includes(t) ? 'active' : ''}`} aria-pressed={triggers.includes(t)} onClick={() => toggleTrigger(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <SearchOrCreate library={[]} own={[]} taken={triggers} placeholder="Eigenen Auslöser hinzufügen" onPick={(t) => setTriggers((x) => (x.includes(t) ? x : [...x, t]))} limit={0} />
+          <div className="ob-actions">
+            <button type="button" className="btn" onClick={() => setStep(2)}>Zurück</button>
+            <button type="button" className="btn primary" onClick={() => setStep(4)}>Weiter</button>
+          </div>
+        </section>
+      )}
+
+      {step === 4 && (
+        <section className="card ob-card">
+          <p className="muted small">Nach ein paar Wochen siehst du unter „Trends“ so etwas – <b>hier nur ein Beispiel</b>, nicht deine Daten:</p>
+          <p className="ob-ex-title">Wirkung auf deine Beschwerden am nächsten Tag</p>
+          <ul className="imp-list">
+            {EXAMPLE.map((e) => (
+              <li key={e.label} className="imp-row">
+                <div className="imp-row-head">
+                  <span className="imp-label">{e.label}</span>
+                  <b className={e.pct > 0 ? 'imp-good' : 'imp-bad'}>{e.pct > 0 ? '+' : '−'}{Math.abs(e.pct)} %</b>
+                </div>
+                <div className="imp-bar" aria-hidden>
+                  <i className={e.pct > 0 ? 'good' : 'bad'} style={e.pct > 0 ? { left: '50%', width: `${e.pct / 2}%` } : { right: '50%', width: `${-e.pct / 2}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">Das zeigt Zusammenhänge, keine Diagnose.</p>
+          <div className="ob-actions">
+            <button type="button" className="btn" onClick={() => setStep(3)}>Zurück</button>
+            <button type="button" className="btn primary" onClick={() => setStep(5)}>Weiter</button>
+          </div>
+        </section>
+      )}
+
+      {step === 5 && (
         <>
           <WeatherCard />
           <div className="ob-actions">
-            <button type="button" className="btn" onClick={() => setStep(1)}>Zurück</button>
+            <button type="button" className="btn" onClick={() => setStep(4)}>Zurück</button>
             <button type="button" className="btn primary big" onClick={finish}>💙 Tagebuch starten</button>
           </div>
         </>

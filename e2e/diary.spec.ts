@@ -3,8 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 async function startDiary(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Los geht’s' }).click();
-  await page.getByRole('button', { name: 'Weiter' }).click();
-  await page.getByRole('button', { name: 'Tagebuch starten' }).click();
+  // Einrichtung: so oft „Weiter“, bis „Tagebuch starten“ erscheint (Zahl der Schritte kann sich ändern)
+  const start = page.getByRole('button', { name: 'Tagebuch starten' });
+  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
+  await start.click();
 }
 
 test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) => {
