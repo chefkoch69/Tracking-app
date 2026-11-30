@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { BodyView } from '../core/body/regions';
 import { regionName } from '../core/body/regions';
+import { isBodyRegionVisible, pickBodyRegion } from '../core/body/pickRegion';
 
 /**
  * 3D-Körper: weich gezeichnete Figur, mit einem Finger drehen, mit zwei Fingern zoomen,
@@ -39,7 +40,7 @@ export const ANCHORS: Record<string, V3> = (() => {
   pair('unterarm', 0.288, 0.97, 0.01);
   pair('handgelenk', 0.3, 0.85, 0);
   pair('hand', 0.3, 0.81, 0.02);
-  pair('finger', 0.302, 0.76, 0.02);
+  pair('finger', 0.303, 0.75, 0.025);
   pair('oberschenkel', 0.095, 0.65, 0.04);
   pair('knie', 0.1, 0.47, 0.065);
   pair('kniekehle', 0.1, 0.47, -0.06);
@@ -47,7 +48,7 @@ export const ANCHORS: Record<string, V3> = (() => {
   pair('wade', 0.1, 0.3, -0.055);
   pair('knoechel', 0.1, 0.1, 0);
   pair('fuss', 0.1, 0.045, 0.085);
-  pair('zehen', 0.1, 0.035, 0.16);
+  pair('zehen', 0.1, 0.03, 0.134);
   pair('ferse', 0.1, 0.035, -0.045);
   pair('fusssohle', 0.1, 0.005, 0.05);
   return a;
@@ -84,7 +85,10 @@ function buildFigure(material: THREE.Material): THREE.Group {
   };
   const sphere = (r: number) => new THREE.SphereGeometry(r, 40, 28);
   // Kopf (leicht eiförmig, Kinn) und Ohren
-  mesh(sphere(0.1), [0, 1.615, 0.005], [0.9, 1.17, 1.02]); // Kopf
+  lathe([[0, 1.515], [0.042, 1.529], [0.063, 1.553], [0.077, 1.583], [0.086, 1.624], [0.082, 1.677], [0.061, 1.717], [0, 1.736]], [0, 0, 0], [1, 1, 1.12]);
+  // Nasenrücken und -spitze machen die Blickrichtung auch im Profil lesbar.
+  mesh(sphere(0.021), [0, 1.604, 0.092], [0.54, 1.35, 0.83]);
+  mesh(sphere(0.017), [0, 1.588, 0.106], [0.82, 0.64, 0.88]);
   mesh(sphere(0.022), [-0.093, 1.6, -0.005], [0.5, 1.2, 0.9]);
   mesh(sphere(0.022), [0.093, 1.6, -0.005], [0.5, 1.2, 0.9]);
   // Hals
@@ -104,13 +108,20 @@ function buildFigure(material: THREE.Material): THREE.Group {
   for (const s of [-1, 1]) {
     limb([0.205 * s, 1.35, 0], [0.265 * s, 1.1, -0.015], 0.05, 0.038); // Oberarm
     limb([0.265 * s, 1.1, -0.015], [0.295 * s, 0.86, 0.015], 0.037, 0.027); // Unterarm
-    mesh(sphere(0.04), [0.3 * s, 0.81, 0.02], [0.6, 1.35, 0.95]); // Hand
+    mesh(sphere(0.035), [0.30 * s, 0.816, 0.02], [0.73, 1.25, 0.50]); // Handfläche
+    limb([0.284 * s, 0.831, 0.025], [0.269 * s, 0.792, 0.031], 0.011, 0.008); // Daumen
+    for (const [offset, length] of [[-0.013, 0.04], [0, 0.048], [0.013, 0.044], [0.023, 0.033]]) {
+      const x = (0.30 + offset) * s;
+      limb([x, 0.79, 0.023], [x, 0.79 - length, 0.029], 0.0075, 0.0055);
+    }
     mesh(sphere(0.037), [0.265 * s, 1.1, -0.015]); // Ellenbogen (fugenlos)
     limb([0.085 * s, 0.86, 0], [0.1 * s, 0.48, 0.012], 0.086, 0.052); // Oberschenkel
-    mesh(sphere(0.052), [0.1 * s, 0.475, 0.012], [1, 1.1, 1]); // Knie (fugenlos)
+    mesh(sphere(0.052), [0.1 * s, 0.475, 0.012], [0.98, 1.1, 1]);
+    mesh(sphere(0.028), [0.1 * s, 0.475, 0.055], [1.05, 1.23, 0.56]); // Kniescheibe
     limb([0.1 * s, 0.475, 0.012], [0.1 * s, 0.1, -0.008], 0.052, 0.032); // Unterschenkel
     mesh(sphere(0.033), [0.1 * s, 0.09, -0.006]); // Knöchel
-    mesh(sphere(0.045), [0.1 * s, 0.05, 0.04], [0.85, 0.75, 2.0]); // Fuß
+    mesh(sphere(0.039), [0.1 * s, 0.05, 0.024], [0.88, 1.02, 1.75]); // Fußrücken
+    mesh(sphere(0.045), [0.096 * s, 0.029, 0.087], [0.92, 0.60, 1.26]); // Vorfuß
   }
   return g;
 }
@@ -181,8 +192,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     })();
     const markers = new THREE.Group();
     root.add(markers);
-    const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
+    const clearMarkers = () => {
+      for (const marker of markers.children) {
+        if (marker instanceof THREE.Mesh) marker.geometry.dispose();
+        if (marker instanceof THREE.Mesh || marker instanceof THREE.Sprite) marker.material.dispose();
+      }
       markers.clear();
+    };
+    const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
+      clearMarkers();
       const dot = (id: string, color: string, r: number, opacity: number) => {
         const p = ANCHORS[id];
         if (!p) return;
@@ -201,6 +219,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         sp.scale.set(size, size, 1);
         sp.position.set(...p);
         sp.renderOrder = 1;
+        sp.userData.region = id;
         markers.add(sp);
       };
       for (const [id, v] of Object.entries(f ?? {})) {
@@ -272,19 +291,12 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 600 || !pickRef.current) return;
       const r = canvas.getBoundingClientRect();
       raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const hit = raycaster.intersectObjects([body, markers], true)[0];
+      const hit = raycaster.intersectObject(body, true)[0];
       if (!hit) return;
-      const local = root.worldToLocal(hit.point.clone());
-      let best = '';
-      let bestD = Infinity;
-      for (const [id, p] of Object.entries(ANCHORS)) {
-        const dd = local.distanceTo(new THREE.Vector3(...p));
-        if (dd < bestD) {
-          bestD = dd;
-          best = id;
-        }
-      }
-      if (best) pickRef.current(best);
+      const point = root.worldToLocal(hit.point.clone());
+      const eye = root.worldToLocal(camera.position.clone()).normalize();
+      const region = pickBodyRegion(ANCHORS, point.toArray(), eye.toArray());
+      if (region) pickRef.current(region);
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -305,6 +317,12 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       target.y = 0.82 + zoom * 0.5;
       camera.position.set(0, target.y + 0.05, dist);
       camera.lookAt(target);
+      root.updateMatrixWorld();
+      const eye = root.worldToLocal(camera.position.clone()).normalize();
+      for (const marker of markers.children) {
+        const id = marker.userData.region as string;
+        marker.visible = isBodyRegionVisible(id, eye.toArray());
+      }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
     };
@@ -314,6 +332,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       cancelAnimationFrame(raf);
       ro.disconnect();
       api.current = null;
+      clearMarkers();
+      skin.dispose();
+      shadow.material.dispose();
       renderer.dispose();
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
