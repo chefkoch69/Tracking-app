@@ -86,6 +86,8 @@ Regeln:
 
 ## Entwickeln
 
+Die gemeinsame [Arbeitsanleitung für Codex und Claude Code](AGENTS.md) beschreibt Branches, Reviews und Prüfungen.
+
 ```bash
 npm install
 npm run dev          # lokal starten
