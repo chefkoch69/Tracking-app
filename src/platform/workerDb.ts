@@ -9,7 +9,7 @@
 type Snapshot = { exists: boolean; id: string; rev?: number; data(): unknown; metadata: { fromCache: boolean; hasPendingWrites: boolean } };
 /** Schreiben mit ausdrücklicher Vorbedingung: die Revision des Stands, auf dem die Änderung beruht. */
 export type WriteOpts = { rev?: number };
-type QuerySnap = { docs: Snapshot[]; size: number; empty: boolean; metadata: { fromCache: boolean; hasPendingWrites: boolean } };
+type QuerySnap = { docs: Snapshot[]; size: number; empty: boolean; metadata: { fromCache: boolean; hasPendingWrites: boolean }; revs?: Record<string, number> };
 type ErrorCb = (e: { code?: string }) => void;
 
 class NeedsLogin extends Error {}
@@ -55,7 +55,8 @@ export function createWorkerDb() {
   });
   const query = (col: string): QuerySnap => {
     const list = [...docs.keys()].filter((k) => k.startsWith(`${col}/`) && k.split('/').length === 2).sort().map(snap);
-    return { docs: list, size: list.length, empty: !list.length, metadata: meta };
+    // revs: alle Revisionen dieses Abrufs, auch gelöschte Dokumente (Grabsteine)
+    return { docs: list, size: list.length, empty: !list.length, metadata: meta, revs: revs ? Object.fromEntries(revs) : undefined };
   };
   const notify = () => {
     if (!loaded) return;

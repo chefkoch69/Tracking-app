@@ -17,10 +17,11 @@ import type { AppData, Entry } from './types';
  *      · gelöscht vs. bearbeitet → die Bearbeitung wird übernommen
  *      · bearbeitet vs. bearbeitet → neueres `updatedAt` wird übernommen, sonst die lokale
  *      · Metadaten-Einheit → die lokale wird übernommen
- *  - Ohne Basis (erster Abgleich nach dem Update mit offline geänderten Daten): vereinigen –
- *    nichts geht verloren. Jede einseitige oder abweichende Einheit wird als Konflikt zum Prüfen
- *    angezeigt (sie könnte anderswo absichtlich gelöscht worden sein). Zusätzlich sichert die App
- *    vorher den lokalen Stand (siehe cloudSync).
+ *  - Ohne Basis (erster Abgleich nach dem Update mit offline geänderten Daten): Es ist nicht
+ *    entscheidbar, ob etwas hier neu oder anderswo gelöscht wurde. Darum gilt der Online-Stand;
+ *    jede lokal abweichende Fassung bleibt als Konflikt erhalten und wird erst hochgeladen, wenn
+ *    man sie übernimmt (nichts taucht ungefragt wieder auf, nichts geht verloren). Zusätzlich
+ *    sichert die App vorher den lokalen Stand (siehe cloudSync).
  */
 
 export interface SyncBase {
@@ -38,7 +39,7 @@ export interface SyncConflict {
   reason: 'both-changed' | 'delete-vs-edit' | 'no-base';
   /** Woher die übernommene Fassung stammt */
   kept: 'local' | 'remote';
-  /** Die NICHT übernommene Fassung (null = dort gelöscht/nicht vorhanden) */
+  /** Die NICHT übernommene Fassung (null = dort gelöscht/nicht vorhanden). Bei 'no-base' die lokale. */
   other: unknown | null;
   at: string;
 }
@@ -150,18 +151,10 @@ export function mergeData(local: AppData, remote: AppData, base: SyncBase | null
       note(kind, key, 'both-changed', takeRemote ? 'remote' : 'local', takeRemote ? l : r);
       return takeRemote ? r : l;
     }
-    // ohne Basis: vereinigen, alles Abweichende zum Prüfen vormerken
-    if (l === undefined) {
-      note(kind, key, 'no-base', 'remote', null);
-      return r;
-    }
-    if (r === undefined) {
-      note(kind, key, 'no-base', 'local', null);
-      return l;
-    }
-    const takeRemote = preferNewer ? preferNewer(l, r) : false;
-    note(kind, key, 'no-base', takeRemote ? 'remote' : 'local', takeRemote ? l : r);
-    return takeRemote ? r : l;
+    // Ohne Basis ist nicht entscheidbar, wer was geändert/gelöscht hat: der Online-Stand gilt, die
+    // abweichende lokale Fassung wird NICHT hochgeladen, sondern zur Entscheidung aufgehoben.
+    note(kind, key, 'no-base', 'remote', l ?? null);
+    return r;
   }
 
   // --- Einträge, je ID
@@ -231,25 +224,36 @@ export function remoteFromRaw(docs: Record<string, unknown>, revs: Record<string
 
 /**
  * Was geschrieben/gelöscht werden muss, damit der Server genau `target` enthält – verglichen mit den
- * Rohdokumenten. Reihenfolge: erst Dokumente, die nichts verlieren (z. B. Zielwoche eines verschobenen
- * Eintrags), dann solche, aus denen Einträge verschwinden, zuletzt Löschungen. Bricht die Verbindung
- * dazwischen ab, steht ein Eintrag höchstens doppelt (wird beim Lesen bereinigt), nie nirgends.
+ * Rohdokumenten. Zwei Phasen, damit ein Abbruch an JEDER Stelle keinen Eintrag verliert:
+ *  1. Alle Dokumente, die nichts verlieren, in ihrer Endfassung – und Dokumente, aus denen ein
+ *     Eintrag nur WEGVERSCHOBEN wird (er steht in `target` in einer anderen Woche), zunächst in einer
+ *     Zwischenfassung, die diesen Eintrag noch enthält (auch bei gekreuzten Wochenwechseln).
+ *  2. Diese Dokumente in ihrer Endfassung, danach Löschungen ganzer Wochen.
+ * Nach einem Abbruch steht ein Eintrag höchstens doppelt (beim Lesen bereinigt), nie nirgends.
  */
 export function rawDiff(fps: Map<string, string>, target: AppData, ids: Map<string, Set<string>> = new Map()) {
   const { meta, weeks } = toCloud(target);
   const want = new Map<string, unknown>([['diary/meta', meta], ...[...weeks].map(([k, w]) => [`entries/${k}`, w] as [string, unknown])]);
-  const write: [string, unknown][] = [];
-  for (const [path, body] of want) if (fps.get(path) !== stableStringify(body)) write.push([path, body]);
-  const loses = (path: string, body: unknown) => {
-    const before = ids.get(path);
-    if (!before) return false;
+  const byId = new Map(target.entries.map((e) => [e.id, e]));
+  const first: [string, unknown][] = [];
+  const second: [string, unknown][] = [];
+  for (const [path, body] of want) {
+    if (fps.get(path) === stableStringify(body)) continue;
+    const before = ids.get(path) ?? new Set<string>();
     const after = itemIds(body);
-    for (const id of before) if (!after.has(id)) return true;
-    return false;
-  };
-  write.sort((a, b) => Number(loses(a[0], a[1])) - Number(loses(b[0], b[1])));
+    const moved = [...before].filter((id) => !after.has(id) && byId.has(id));
+    if (!moved.length) {
+      first.push([path, body]);
+      continue;
+    }
+    const w = body as CloudWeek;
+    const interim: CloudWeek = { ...w, items: { ...w.items, ...Object.fromEntries(moved.map((id) => [id, byId.get(id)!])) } };
+    if (fps.get(path) !== stableStringify(interim)) first.push([path, interim]);
+    second.push([path, body]);
+  }
+  // Wochen, die ganz wegfallen: verschobene Einträge stehen nach Phase 1 schon in ihrer neuen Woche
   const remove = [...fps.keys()].filter((p) => p.startsWith('entries/') && !want.has(p));
-  return { write, remove };
+  return { write: [...first, ...second], remove };
 }
 
 /** Schnittstelle zum Speicher mit Revisionen (Cloudflare-Worker). */

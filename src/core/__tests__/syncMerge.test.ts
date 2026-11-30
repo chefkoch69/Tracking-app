@@ -195,6 +195,34 @@ describe('T-001: Sync ohne Überschreiben', () => {
     expect(weeksWith(server, 'mv').map(([k]) => k)).toEqual([w49]);
   });
 
+  it('gekreuzter Wochenwechsel: bei Abbruch nach JEDEM Schreibvorgang fehlt kein Eintrag', async () => {
+    for (let failAt = 1; failAt <= 6; failAt++) {
+      const server = new FakeServer();
+      server.load(data([entry('x', 24, 'X'), entry('y', 30, 'Y')])); // x in KW48, y in KW49
+      const a = device(server);
+      const start = a.sync();
+      // x → KW49, y → KW48 (gekreuzt)
+      const target = move(move(start.data, 'x', 30), 'y', 24);
+      let n = 0;
+      const flaky: RevIO = {
+        ...a,
+        async write(path, body, rev) {
+          if (++n >= failAt) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+          return a.write(path, body, rev);
+        },
+      };
+      await pushWithMerge(flaky, target, start, baseOf(start.data)).catch(() => undefined);
+      const st = server.state();
+      expect(ids(st), `Abbruch bei Schreibvorgang ${failAt}`).toEqual(['x', 'y']);
+      // und ein normaler nächster Abgleich bringt alles in die Endform
+      const mid = a.sync();
+      await pushWithMerge(a, target, mid, baseOf(start.data));
+      expect(weeksWith(server, 'x')).toHaveLength(1);
+      expect(weeksWith(server, 'y')).toHaveLength(1);
+      expect(server.state().entries.find((e) => e.id === 'x')?.timestamp).toBe(entry('x', 30).timestamp);
+    }
+  });
+
   it('zweiter Konflikt während des Wiederholens: am Ende ist alles da', async () => {
     const server = new FakeServer();
     server.load(data([entry('e0', 23)]));
@@ -233,14 +261,22 @@ describe('T-001: Sync ohne Überschreiben', () => {
 });
 
 describe('Zusammenführen (mergeData)', () => {
-  it('ohne Basis: nichts geht verloren, alles Abweichende ist zum Prüfen vorgemerkt', () => {
+  it('ohne Basis: Online-Stand gilt, lokale Abweichungen werden nicht hochgeladen, aber aufgehoben', () => {
     const local = data([entry('a', 23), entry('same', 23, 'L')]);
     const remote = data([entry('b', 23), entry('same', 23, 'R')]);
     const { merged, conflicts } = mergeData(local, remote, null);
-    expect(ids(merged)).toEqual(['a', 'b', 'same']);
-    expect(merged.entries.find((e) => e.id === 'same')?.values.f1).toBe('L');
-    expect(conflicts.map((c) => c.key).sort()).toEqual(['a', 'b', 'same']);
-    expect(conflicts.every((c) => c.reason === 'no-base')).toBe(true);
+    // nichts taucht ungefragt wieder auf: der zusammengeführte (hochzuladende) Stand ist der Online-Stand
+    expect(ids(merged)).toEqual(['b', 'same']);
+    expect(merged.entries.find((e) => e.id === 'same')?.values.f1).toBe('R');
+    // …aber nichts geht verloren: die lokalen Fassungen stehen zur Entscheidung bereit
+    const a = conflicts.find((c) => c.key === 'a')!;
+    expect(a).toMatchObject({ reason: 'no-base', kept: 'remote' });
+    expect((a.other as Entry).id).toBe('a');
+    expect((conflicts.find((c) => c.key === 'same')!.other as Entry).values.f1).toBe('L');
+    // „b“ fehlt lokal (neu online oder hier gelöscht?) → Hinweis mit other = null („Löschen“ möglich)
+    expect(conflicts.find((c) => c.key === 'b')).toMatchObject({ other: null });
+    // Übernehmen der lokalen Fassung
+    expect(ids(applyConflictVersion(merged, a))).toEqual(['a', 'b', 'same']);
   });
 
   it('Metadaten je Einheit: verschiedene Tage von beiden Seiten; gleicher Tag lokal, andere Fassung erhalten', () => {

@@ -5,7 +5,8 @@ import { useStore } from '../state/store';
 import { claudeUse, hasClaudeRuntime } from './claudeRuntime';
 import { IS_WORKER } from '../app/env';
 import { createWorkerDb } from './workerDb';
-import { applyConflictVersion, baseOf, mergeData, pushWithMerge, rawDiff, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
+import { createSyncEngine } from './syncEngine';
+import { applyConflictVersion, baseOf, mergeData, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
 /** Gibt es hier einen Online-Speicher (claude.ai oder eigene Cloudflare-Version)? */
 const hasRemote = () => IS_WORKER || hasClaudeRuntime();
@@ -107,7 +108,7 @@ const saveBackup = (d: AppData) => {
 
 /** Server-Stand aus den Snapshots (Daten und Revisionen stammen aus demselben Abruf). */
 type Snap = { exists: boolean; id?: string; rev?: number; data(): unknown };
-function remoteFromSnaps(meta: Snap, weeks: Snap[]): RemoteState {
+function remoteFromSnaps(meta: Snap, weeks: Snap[], allRevs?: Record<string, number>): RemoteState {
   const docs: Record<string, unknown> = {};
   if (meta.exists) docs['diary/meta'] = meta.data();
   for (const w of weeks) {
@@ -120,7 +121,8 @@ function remoteFromSnaps(meta: Snap, weeks: Snap[]): RemoteState {
     revs['diary/meta'] = meta.rev!;
     for (const w of weeks) revs[`entries/${w.id ?? (w.data() as Partial<CloudWeek>)?.week}`] = w.rev ?? 0;
   }
-  return remoteFromRaw(docs, withRev ? revs : null);
+  // Revisionen gelöschter Wochen (Grabsteine) mitnehmen, damit ein Neuanlegen gleich passt
+  return remoteFromRaw(docs, withRev ? { ...(allRevs ?? {}), ...revs } : null);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -134,10 +136,13 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const synced = useRef<AppData | null>(null);
   /** Derselbe Stand als Server-Abbild: Rohdokumente + Revisionen (nur eigene Cloudflare-Version). */
   const syncedRemote = useRef<RemoteState | null>(null);
+  /** Speicher-Schleife für die Cloudflare-Version mit Revisionen (siehe syncEngine.ts) */
+  const engine = useRef<ReturnType<typeof createSyncEngine> | null>(null);
   /** Gemeinsamen Stand merken (im Speicher und als Fingerabdruck im Browser). */
   const setSynced = (d: AppData | null, remote: RemoteState | null = null) => {
     synced.current = d;
     syncedRemote.current = remote;
+    if (remote) engine.current?.setRemote(remote);
     saveBase(d);
   };
   const [conflicts, setConflicts] = useState<SyncConflict[]>(() => loadConflicts());
@@ -181,51 +186,26 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     flushing.current = true;
     try {
       let conflictCount = 0;
-      do {
-        again.current = false;
-        const target = latest.current;
-        // Mit Revisionen gegen die Rohdokumente vergleichen (räumt z. B. halb geschriebene Wochenwechsel auf).
-        const raw = syncedRemote.current?.revs ? rawDiff(syncedRemote.current.fps, target, syncedRemote.current.ids) : null;
-        const diff = cloudDiff(synced.current, target);
-        if (raw ? !raw.write.length && !raw.remove.length : !diff.meta && !diff.write.length && !diff.remove.length) break;
-        setState((s) => ({ ...s, status: 'saving' }));
-        if (syncedRemote.current?.revs) {
-          // Eigene Cloudflare-Version mit Revisionen. Vorbedingung jedes Schreibvorgangs ist die Revision
-          // aus GENAU dem Serverstand, auf dem `target` beruht (syncedRemote) – nicht ein späterer
-          // Hintergrund-Abruf. Bei Konflikt: frisch laden, zusammenführen, erneut schreiben.
-          const store = db.current;
-          const res = await pushWithMerge(
-            {
-              write: (path, body, rev) => store.doc(path).set(body as Record<string, unknown>, { rev }),
-              remove: (path, rev) => store.doc(path).delete({ rev }),
-              loadRemote: async () => {
-                const raw = await store.loadAll();
-                return remoteFromRaw(raw.docs, raw.revs);
-              },
-            },
-            target,
-            syncedRemote.current,
-            synced.current ? baseOf(synced.current) : loadBase(),
-          );
-          conflictCount += res.conflicts.length;
-          addConflicts(res.conflicts);
-          setSynced(res.remote.data, res.remote);
-          if (res.replaced) {
-            // Was während des Speicherns noch dazukam, nicht verlieren: auf den zusammengeführten Stand legen.
-            const now = latest.current;
-            const m = now === target ? null : mergeData(now, res.remote.data, baseOf(target));
-            if (m) addConflicts(m.conflicts);
-            const next = m ? m.merged : res.remote.data;
-            if (!sameData(next, now)) dispatch({ type: 'data/replace', data: next });
-          }
-        } else {
+      if (engine.current) {
+        // Eigene Cloudflare-Version mit Revisionen: Schleife mit Konflikt-Zusammenführung (syncEngine).
+        if (engine.current.pendingWork()) setState((s) => ({ ...s, status: 'saving' }));
+        const res = await engine.current.flush();
+        if (res !== 'queued') conflictCount = res.conflicts;
+        setDirty(engine.current.pendingWork());
+      } else {
+        do {
+          again.current = false;
+          const target = latest.current;
+          const diff = cloudDiff(synced.current, target);
+          if (!diff.meta && !diff.write.length && !diff.remove.length) break;
+          setState((s) => ({ ...s, status: 'saving' }));
           if (diff.meta) await db.current.doc('diary/meta').set(diff.meta as unknown as Record<string, unknown>);
           for (const w of diff.write) await db.current.collection('entries').doc(w.week).set(w as unknown as Record<string, unknown>);
           for (const k of diff.remove) await db.current.collection('entries').doc(k).delete();
           setSynced(target);
-        }
-      } while (again.current);
-      setDirty(!sameData(synced.current!, latest.current));
+        } while (again.current);
+        setDirty(!sameData(synced.current!, latest.current));
+      }
       setState({
         status: 'synced',
         lastSaved: new Date(),
@@ -259,7 +239,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const unsubs: (() => void)[] = [];
     let metaSnap: (Snap & { metadata: { fromCache: boolean; hasPendingWrites: boolean } }) | null = null;
-    let weekSnap: { docs: Snap[]; metadata: { fromCache: boolean; hasPendingWrites: boolean } } | null = null;
+    let weekSnap: { docs: Snap[]; revs?: Record<string, number>; metadata: { fromCache: boolean; hasPendingWrites: boolean } } | null = null;
     let metaFinal = false;
     let weeksFinal = false;
     const loadTimer = window.setTimeout(() => {
@@ -276,8 +256,28 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     const apply = () => {
       if (cancelled || !metaSnap || !weekSnap || !metaFinal || !weeksFinal) return;
       if (metaSnap.metadata.hasPendingWrites || weekSnap.metadata.hasPendingWrites) return;
-      const remoteState = remoteFromSnaps(metaSnap, weekSnap.docs);
+      const remoteState = remoteFromSnaps(metaSnap, weekSnap.docs, weekSnap.revs);
       const remote = remoteState.data;
+      if (!engine.current && remoteState.revs && db.current?.hasRevisions?.()) {
+        const store = db.current;
+        engine.current = createSyncEngine(
+          {
+            io: {
+              write: (path, body, rev) => store.doc(path).set(body as Record<string, unknown>, { rev }),
+              remove: (path, rev) => store.doc(path).delete({ rev }),
+              loadRemote: async () => {
+                const raw = await store.loadAll();
+                return remoteFromRaw(raw.docs, raw.revs);
+              },
+            },
+            getLocal: () => latest.current,
+            setLocal: (next) => dispatch({ type: 'data/replace', data: next }),
+            onSynced: (r) => setSynced(r.data, r),
+            onConflicts: addConflicts,
+          },
+          remoteState,
+        );
+      }
       if (!ready.current) {
         ready.current = true;
         window.clearTimeout(loadTimer);
@@ -368,7 +368,11 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       if (hasRemote() && data !== initial.current) setDirty(true);
       return;
     }
-    if (synced.current && sameData(synced.current, data)) return;
+    if (synced.current && sameData(synced.current, data)) {
+      // nichts ausstehend (z. B. Offline-Abgleich ergab genau den Online-Stand) → wieder Online-Stände übernehmen
+      if (!flushing.current && !(engine.current?.pendingWork() ?? false)) setDirty(false);
+      return;
+    }
     setDirty(true);
     pending.current = true;
     window.clearTimeout(timer.current);
