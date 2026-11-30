@@ -238,7 +238,14 @@ export interface Experiment {
 
 /** Tagebuch-Notiz eines Tages: Gesamteindruck (1 = schlecht … 5 = sehr gut) und ein Satz. */
 export interface DayNote {
+  /** Stimmung 1–5 (für Auswertungen; bei Eingabe 1–10 abgeleitet) */
   mood?: number;
+  /** Stimmung 1–10, wie eingegeben */
+  moodScore?: number;
+  /** Gefühle zur Stimmung, z. B. „müde“, „ruhig“ */
+  feelings?: string[];
+  /** Notiz zur Stimmung */
+  moodNote?: string;
   note?: string;
   /** Energie 1 (leer) – 5 (voll) */
   energy?: number;

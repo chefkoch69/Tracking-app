@@ -82,3 +82,32 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   await expect(figure).toHaveAttribute('aria-label', 'rechte Körperseite');
   await expect(rightKnee).toHaveClass(/\bhas\b/);
 });
+
+test('Stimmung 1–10 mit Gefühl eintragen (FB-02)', async ({ page }) => {
+  await startDiary(page);
+  await page.locator('#dc-mood .dc-head').click();
+  await page.getByRole('radio', { name: 'Stimmung 7 von 10' }).click();
+  await page.getByRole('button', { name: 'müde', exact: true }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.locator('#dc-mood')).toContainText('gut · müde');
+  await expect(page.locator('#dc-mood .dc-count')).toHaveText('7');
+});
+
+test('Beschwerde mit Körperstelle öffnet den Körper (FB-03, S-03)', async ({ page }) => {
+  await startDiary(page);
+  await page.locator('#dc-sym .dc-head').click();
+  await page.getByRole('button', { name: /Andere Beschwerde suchen/ }).click();
+  await page.getByRole('searchbox', { name: 'Beschwerde suchen oder anlegen' }).fill('knie');
+  await page.getByRole('button', { name: 'Knieschmerz', exact: true }).click();
+  // Körper ist offen: flache Ansicht wählen (3D braucht WebGL) und das Knie antippen
+  await expect(page.getByRole('heading', { name: 'Wo genau?' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Flach' }).click({ timeout: 3000 }).catch(() => undefined);
+  await page.locator('.sheet').getByRole('button', { name: 'Knie rechts' }).press('Enter');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await expect(page.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
+  await page.locator('.bfl-score-nums .sr-btn').nth(6).click();
+  await page.getByRole('button', { name: 'Speichern' }).first().click();
+  await expect(page.locator('.sym-body-list')).toContainText('Schmerz 6/10');
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.locator('#dc-sym')).toContainText('Schmerz 6/10');
+});
