@@ -32,6 +32,7 @@ interface SyncState {
 }
 
 interface SyncCtx extends SyncState {
+  retryBackup?: () => void;
   conflicts: SyncConflict[];
   /** Die andere Fassung übernehmen (und den Konflikt als erledigt markieren). */
   takeOther(id: string): void;
@@ -90,10 +91,11 @@ const loadConflicts = (): SyncConflict[] => {
 };
 const saveConflicts = (list: SyncConflict[]) => {
   try {
-    if (list.length) localStorage.setItem(CONFLICTS_KEY, JSON.stringify(list.slice(-300)));
+    if (list.length) localStorage.setItem(CONFLICTS_KEY, JSON.stringify(list));
     else localStorage.removeItem(CONFLICTS_KEY);
+    return true;
   } catch {
-    /* ohne Browser-Speicher geht es auch */
+    return false;
   }
 };
 /** Sicherung des lokalen Stands vor einem Abgleich ohne gemeinsamen Stand (Übergang/offline). */
@@ -101,8 +103,9 @@ export const BACKUP_KEY = 'byot:backup-before-merge';
 const saveBackup = (d: AppData) => {
   try {
     localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: d }));
+    return true;
   } catch {
-    /* zu groß / kein Speicher – der Abgleich verliert trotzdem nichts (Vereinigung) */
+    return false;
   }
 };
 
@@ -145,6 +148,8 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     if (remote) engine.current?.setRemote(remote);
     saveBase(d);
   };
+  const retryInitial = useRef<(() => void) | undefined>(undefined);
+  const [backupBlocked, setBackupBlocked] = useState(false);
   const [conflicts, setConflicts] = useState<SyncConflict[]>(() => loadConflicts());
   const addConflicts = (list: SyncConflict[]) => {
     if (!list.length) return;
@@ -279,24 +284,32 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         );
       }
       if (!ready.current) {
-        ready.current = true;
         window.clearTimeout(loadTimer);
         const cloudEmpty = !metaSnap.exists && weekSnap.docs.length === 0;
+        const dirty = !cloudEmpty && (isDirty() || latest.current !== initial.current);
+        const base = dirty ? loadBase() : null;
+        const result = dirty ? mergeData(latest.current, remote, base) : null;
+        if (result && result.conflicts.length > 0) {
+          const saved = [...loadConflicts(), ...result.conflicts];
+          if ((!base && !saveBackup(latest.current)) || !saveConflicts(saved)) {
+            setBackupBlocked(true);
+            setState({ status: 'error', message: 'Die lokale Sicherung konnte nicht gespeichert werden. Der Abgleich ist pausiert. Exportiere deine Daten unter Einstellungen → Daten und versuche es erneut, sobald wieder Speicherplatz frei ist.' });
+            return;
+          }
+          setConflicts(saved);
+        }
+        setBackupBlocked(false);
+        ready.current = true;
         if (cloudEmpty) {
           // Erstes Mal: lokalen Stand hochladen.
           setSynced(null);
           void flush();
-        } else if (isDirty()) {
-          // Offline Geändertes: erst mit dem Online-Stand zusammenführen, dann hochladen –
-          // sonst würde der lokale Stand ganze Wochen auf dem Server überschreiben (T-001).
-          // Ohne gemeinsamen Stand (erster Abgleich nach dem Update) vorher lokal sichern.
-          const base = loadBase();
-          if (!base) saveBackup(latest.current);
-          const m = mergeData(latest.current, remote, base);
-          addConflicts(m.conflicts);
+        } else if (result) {
           setSynced(remote, remoteState);
-          if (!sameData(m.merged, latest.current)) dispatch({ type: 'data/replace', data: m.merged });
-          else void flush();
+          if (!sameData(result.merged, latest.current)) {
+            dispatch({ type: 'data/replace', data: result.merged });
+            if (sameData(result.merged, remote)) setState({ status: 'synced' });
+          } else void flush();
         } else {
           setSynced(remote, remoteState);
           if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
@@ -314,6 +327,8 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       setSynced(remote, remoteState);
       if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
     };
+
+    retryInitial.current = scheduleApply;
 
     (async () => {
       // Eigene Cloudflare-Version: angemeldet ist, wer das Passwort kennt – kein Besitzer-Check nötig.
@@ -354,6 +369,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      retryInitial.current = undefined;
       window.clearTimeout(loadTimer);
       window.clearTimeout(applyTimer);
       unsubs.forEach((u) => u());
@@ -383,7 +399,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
-  return <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss, retryBackup: backupBlocked ? () => retryInitial.current?.() : undefined }}>{children}</Ctx.Provider>;
 }
 
 const LABEL: Record<SyncStatus, string> = {
@@ -415,6 +431,7 @@ export function SyncInfo() {
         {s.lastSaved && s.status === 'synced' && <span className="muted"> · zuletzt {s.lastSaved.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
         {s.message && <span className="muted"> · {s.message}</span>}
       </p>
+      {s.retryBackup && <button type="button" className="btn small" onClick={s.retryBackup}>Abgleich erneut versuchen</button>}
       {s.conflicts.length > 0 && <ConflictList />}
     </>
   );
