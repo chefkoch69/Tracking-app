@@ -107,3 +107,22 @@ describe('Tagebuch-Tag bis 4 Uhr früh', () => {
     expect(dayCheckins(t, [late], '2026-11-26').evening?.id).toBe(late.id);
   });
 });
+
+import { parseZeppExport } from '../diary/zeppImport';
+describe('Zepp-Export', () => {
+  it('liest Schlaf, Schritte und Ruhepuls', () => {
+    const r = parseZeppExport([
+      { name: 'SLEEP/SLEEP_1.csv', text: 'date,deepSleepTime,shallowSleepTime,wakeTime,start,stop,REMTime,naps\n2026-11-29,160,365,5,2026-11-29 22:23:00+0000,2026-11-30 09:24:00+0000,131,\n' },
+      { name: 'ACTIVITY/ACTIVITY_1.csv', text: 'date,steps,distance,runDistance,calories\n2026-11-29,6512,4800,0,210\n' },
+      { name: 'HEARTRATE_AUTO/HEARTRATE_AUTO_1.csv', text: 'date,time,heartRate\n2026-11-30,02:10,46\n2026-11-30,03:10,48\n2026-11-30,12:00,80\n' },
+    ]);
+    const mon = r.days.find((d) => d.date === dayKeyOf('2026-11-30T09:24:00Z'))!;
+    expect(mon.sleepHours).toBeCloseTo(10.93, 1);
+    expect(mon.wake).toBe(clock('2026-11-30T09:24:00Z'));
+    expect(mon.restingHr).toBe(46);
+    expect(r.days.find((d) => d.date === '2026-11-29')!.steps).toBe(6512);
+    expect([r.sleepNights, r.stepDays]).toEqual([1, 1]);
+  });
+});
+function dayKeyOf(iso: string) { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function clock(iso: string) { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
