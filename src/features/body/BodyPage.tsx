@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BodyFigure } from '../../components/BodyFigure';
+import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { allFeatures, featureLabel, levelName } from '../../core/body/features';
 import { observationsOf, regionStats } from '../../core/body/observations';
@@ -118,7 +118,7 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
           </select>
         </div>
         <div className="body-stage">
-          <BodyFigure view={view} fills={fills} selected={region} onPick={pickRegion} />
+          <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} />
           <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Körperstelle auswählen'}</p>
           {region && (
             <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>

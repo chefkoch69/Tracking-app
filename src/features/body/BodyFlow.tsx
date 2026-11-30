@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BodyFigure } from '../../components/BodyFigure';
+import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { COMPANIONS, CONTEXTS, QUALITIES, TRIGGERS, allFeatures } from '../../core/body/features';
 import { levelFromScore, regionName, viewsOf, type BodyView } from '../../core/body/regions';
@@ -119,7 +119,7 @@ export function BodyFlow({
               </button>
             ))}
           </div>
-          <BodyFigure view={view} selected={regions} onPick={(r) => toggle(regions, setRegions, r)} />
+          <BodyViewer view={view} selected={regions} onPick={(r) => toggle(regions, setRegions, r)} />
           <p className="muted small center">{regions.length ? `Gewählt: ${regions.map(regionName).join(', ')}` : 'Tippe auf die Stelle – auch mehrere.'}</p>
         </>
       )}

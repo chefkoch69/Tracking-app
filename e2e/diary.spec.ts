@@ -11,7 +11,7 @@ async function startDiary(page: Page) {
 
 test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) => {
   await startDiary(page);
-  await page.getByRole('button', { name: 'Eintrag erzählen' }).click();
+  await page.getByRole('button', { name: 'Erzählen', exact: true }).click();
   await page.getByRole('textbox', { name: 'Was du erzählst' }).fill('Ich hatte heute Stress.');
   await expect(page.getByRole('button', { name: 'Stress entfernen' })).toBeVisible();
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -38,7 +38,7 @@ test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) =
 
 test('Tageskarten umsortieren und nach einem Neuladen beibehalten', async ({ page }) => {
   await startDiary(page);
-  await page.getByRole('button', { name: 'Anpassen', exact: true }).click();
+  await page.getByRole('button', { name: 'Karten anpassen', exact: true }).click();
   await page.getByRole('button', { name: 'Beschwerden nach oben' }).click();
   await page.getByRole('checkbox', { name: 'Stimmung' }).uncheck();
   await page.reload();
@@ -62,6 +62,9 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   });
   await page.reload();
   await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  // flache Figur (3D ist im Test-Browser ohne Grafik nicht zuverlässig)
+  const flat = page.getByRole('tab', { name: 'Flach' });
+  await flat.click({ timeout: 3000 }).catch(() => undefined);
   const figure = page.locator('.body-stage svg');
   const rightKnee = figure.getByRole('button', { name: 'Knie rechts' });
   const leftKnee = figure.getByRole('button', { name: 'Knie links' });
