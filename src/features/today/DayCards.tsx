@@ -312,7 +312,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           </div>
         ))}
         {addSym ? (
-          <SearchOrCreate library={SYMPTOM_LIBRARY} own={symptoms.map((f) => f.label)} taken={symptoms.map((f) => f.label)} placeholder="Beschwerde suchen oder anlegen" onPick={addSymptom} />
+          <SearchOrCreate library={SYMPTOM_LIBRARY} own={symptoms.map((f) => f.label)} taken={symptoms.map((f) => f.label)} placeholder="Beschwerde suchen oder anlegen" onPick={addSymptom} limit={500} />
         ) : (
           <button type="button" className="btn ghost small" onClick={() => setAddSym(true)}>＋ Andere Beschwerde</button>
         )}

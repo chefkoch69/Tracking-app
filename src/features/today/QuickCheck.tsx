@@ -148,6 +148,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
         <div className="qc-search">
           <SearchOrCreate
             library={SYMPTOM_LIBRARY}
+            limit={500}
             own={sf.more.map((f) => f.label)}
             taken={tiles.map((f) => f.label)}
             placeholder="Beschwerde suchen oder anlegen"
