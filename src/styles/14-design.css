@@ -137,3 +137,7 @@ input[type="text"], input[type="search"], input[type="number"], textarea, select
 .bfl-score-nums { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
 .bfl-score-nums .sr-btn { min-height: 48px; background: var(--ds-key); border: 1.5px solid var(--ds-key-edge); border-radius: 12px; box-shadow: 0 3px 0 var(--ds-key-edge); color: var(--c); font: 700 1.2rem var(--ds-font); }
 .bfl-score-nums .sr-btn.on { background: var(--c); color: #fff; border-color: transparent; }
+
+/* ---------- Eintragen mit Uhrzeit (Morgen · Mittag · Abend) ---------- */
+.log-card { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.log-card-head h2 { margin: 0; font: 700 1.1rem var(--ds-font); }
