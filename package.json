@@ -12,9 +12,13 @@
     "build:artifact": "tsc --noEmit && VITE_TARGET=artifact vite build --outDir dist-artifact/build && node scripts/build-artifact.mjs",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:mobile": "npm run build && cap sync"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
     "@fontsource/caveat": "^5.3.0",
     "@fontsource/montserrat": "^5.3.0",
     "@fontsource/nunito": "^5.3.0",
@@ -25,6 +29,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",
