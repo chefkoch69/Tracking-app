@@ -87,3 +87,13 @@ describe('Kopf – feinere Regionen', () => {
     expect(parseSpeech('leichtes Kopfweh an der Stirn').values['Kopf – wo?']).toEqual(['stirn-m']);
   });
 });
+
+describe('Kopf – von oben und hinten oben', () => {
+  it('versteht schräg oben und hinten oben', () => {
+    expect(parseSpeech('Kopfweh schräg hinten oben rechts').values['Kopf – wo?']).toEqual(['top-hr']);
+    expect(parseSpeech('Kopfweh oben hinten').values['Kopf – wo?']).toEqual(['top-hm']);
+    expect(parseSpeech('Kopfweh schräg oben links').values['Kopf – wo?']).toEqual(['top-l']);
+    expect(parseSpeech('Kopfweh am oberen Hinterkopf links').values['Kopf – wo?']).toEqual(['hinterkopf-ol']);
+    expect(parseSpeech('Kopfweh oben am Kopf').values['Kopf – wo?']).toEqual(['scheitel']);
+  });
+});

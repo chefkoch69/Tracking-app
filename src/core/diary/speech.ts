@@ -279,8 +279,15 @@ function headRegions(c: string): string[] {
   if (/auge/.test(c)) out.push(...sides('auge'));
   if (/wange|nebenhöhle|kieferhöhle/.test(c)) out.push(...sides('wange'));
   if (/kiefer(?!höhle)/.test(c)) out.push(...sides('kiefer'));
-  if (/scheitel|oben am kopf|oben auf dem kopf/.test(c)) out.push('scheitel');
-  if (/hinterkopf/.test(c)) out.push(...sides('hinterkopf'));
+  const top = /\boben\b|scheitel/.test(c);
+  const back = /hinten|hinterkopf/.test(c);
+  const one = (base: string) => (right && !left ? `${base}r` : left && !right ? `${base}l` : `${base}m`);
+  if (/obere[nrs]? hinterkopf|hinterkopf oben|oben am hinterkopf/.test(c)) out.push(...sides('hinterkopf-o').map((x) => x.replace('-o-', '-o')));
+  else if (top && back) out.push(one('top-h'));
+  else if (top && /vorne/.test(c)) out.push(one('top-v'));
+  else if (top && /seitlich|seite|schräg/.test(c) && (right || left)) out.push(right ? 'top-r' : 'top-l');
+  else if (/scheitel|oben am kopf|oben auf dem kopf|\boben\b/.test(c)) out.push('scheitel');
+  else if (/hinterkopf/.test(c)) out.push(...sides('hinterkopf'));
   if (/nacken/.test(c)) out.push(...sides('nacken'));
   if (!out.length && (right || left) && /seite|einseitig/.test(c)) out.push(right ? 'seite-r' : 'seite-l');
   return out;

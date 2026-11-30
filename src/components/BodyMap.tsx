@@ -78,20 +78,36 @@ const HEAD_FRONT: Shape[] = [
   { id: 'auge-l', el: r(68, 40, 22, 22, 0), label: [79, 51] },
 ];
 const HEAD_BACK: Shape[] = [
-  { id: 'scheitel', el: r(130, 6, 100, 34, 0), label: [180, 28] },
-  { id: 'hinterkopf-l', el: r(130, 40, 50, 92, 0), label: [160, 82] },
-  { id: 'hinterkopf-r', el: r(180, 40, 50, 92, 0), label: [200, 82] },
+  { id: 'hinterkopf-ol', el: r(130, 6, 50, 64, 0), label: [160, 46] },
+  { id: 'hinterkopf-or', el: r(180, 6, 50, 64, 0), label: [200, 46] },
+  { id: 'hinterkopf-l', el: r(130, 70, 50, 62, 0), label: [160, 94] },
+  { id: 'hinterkopf-r', el: r(180, 70, 50, 62, 0), label: [200, 94] },
+];
+// Von oben: Gesicht zeigt nach oben, links im Bild = deine linke Seite.
+const HEAD_TOP_CLIP = 'M120,182 C152,182 178,204 178,234 C178,264 152,286 120,286 C88,286 62,264 62,234 C62,204 88,182 120,182 Z';
+const HEAD_TOP: Shape[] = [
+  { id: 'top-vl', el: r(60, 180, 41, 35, 0), label: [90, 206] },
+  { id: 'top-vm', el: r(101, 180, 38, 35, 0), label: [120, 200] },
+  { id: 'top-vr', el: r(139, 180, 41, 35, 0), label: [150, 206] },
+  { id: 'top-l', el: r(60, 215, 41, 38, 0), label: [82, 234] },
+  { id: 'scheitel', el: r(101, 215, 38, 38, 0), label: [120, 234] },
+  { id: 'top-r', el: r(139, 215, 41, 38, 0), label: [158, 234] },
+  { id: 'top-hl', el: r(60, 253, 41, 35, 0), label: [90, 264] },
+  { id: 'top-hm', el: r(101, 253, 38, 35, 0), label: [120, 270] },
+  { id: 'top-hr', el: r(139, 253, 41, 35, 0), label: [150, 264] },
 ];
 const HEAD_TEXT: Record<string, string> = {
   'stirn-r': 'Stirn', 'stirn-m': 'Stirn', 'stirn-l': 'Stirn', 'schlaefe-r': 'Schl.', 'schlaefe-l': 'Schl.', 'auge-r': 'Auge', nasenwurzel: 'Nase',
   'auge-l': 'Auge', 'wange-r': 'Wange', 'wange-l': 'Wange', 'kiefer-r': 'Kiefer', 'kiefer-l': 'Kiefer', scheitel: 'Scheitel',
-  'hinterkopf-l': 'Hinter-', 'hinterkopf-r': 'Hinter-',
+  'hinterkopf-ol': 'oben', 'hinterkopf-or': 'oben', 'hinterkopf-l': 'unten', 'hinterkopf-r': 'unten',
+  'top-vl': 'vorne', 'top-vm': 'vorne', 'top-vr': 'vorne', 'top-l': 'seitl.', 'top-r': 'seitl.',
+  'top-hl': 'hinten', 'top-hm': 'hinten', 'top-hr': 'hinten',
 };
 
 export function BodyMapSvg({ kind, selected = [], intensity, color = 'var(--primary)', onToggle, size = 'normal' }: Props) {
   const regions = BODY_MAPS[kind].regions;
   const name = (id: string) => regions.find((x) => x.id === id)?.label ?? id;
-  const shapes = kind === 'abdomen' ? ABDOMEN : kind === 'head' ? [...HEAD_FRONT, ...HEAD_BACK] : BODY;
+  const shapes = kind === 'abdomen' ? ABDOMEN : kind === 'head' ? [...HEAD_FRONT, ...HEAD_BACK, ...HEAD_TOP] : BODY;
 
   const props = (id: string): ShapeProps => {
     const on = selected.includes(id);
@@ -130,15 +146,22 @@ export function BodyMapSvg({ kind, selected = [], intensity, color = 'var(--prim
           ))}
         </svg>
       ) : kind === 'head' ? (
-        <svg viewBox="0 0 240 162" role="group" aria-label="Kopf von vorne und von hinten">
+        <svg viewBox="0 0 240 300" role="group" aria-label="Kopf von vorne, von hinten und von oben">
           <defs>
             <clipPath id="head-front-clip"><path d={HEAD_FRONT_CLIP} /></clipPath>
             <clipPath id="head-back-clip"><path d={HEAD_BACK_CLIP} /></clipPath>
+            <clipPath id="head-top-clip"><path d={HEAD_TOP_CLIP} /></clipPath>
           </defs>
-          <g clipPath="url(#head-front-clip)">{body.filter((_, i) => i < HEAD_FRONT.length)}</g>
-          <g clipPath="url(#head-back-clip)">{body.filter((_, i) => i >= HEAD_FRONT.length)}</g>
+          <g clipPath="url(#head-front-clip)">{body.slice(0, HEAD_FRONT.length)}</g>
+          <g clipPath="url(#head-back-clip)">{body.slice(HEAD_FRONT.length, HEAD_FRONT.length + HEAD_BACK.length)}</g>
+          <g clipPath="url(#head-top-clip)">{body.slice(HEAD_FRONT.length + HEAD_BACK.length)}</g>
           <path d={HEAD_FRONT_CLIP} fill="none" className="outline" />
           <path d={HEAD_BACK_CLIP} fill="none" className="outline" />
+          <path d={HEAD_TOP_CLIP} fill="none" className="outline" />
+          {/* Nase (oben = vorne) und Ohren in der Ansicht von oben */}
+          <path d="M112,183 L120,172 L128,183" fill="none" className="outline" />
+          <ellipse cx={60} cy={234} rx={4} ry={9} className="outline" fill="none" />
+          <ellipse cx={180} cy={234} rx={4} ry={9} className="outline" fill="none" />
           <g>
             <rect x={160} y={124} width={20} height={24} rx={6} {...props('nacken-l')} />
             <title>{name('nacken-l')}</title>
@@ -147,20 +170,23 @@ export function BodyMapSvg({ kind, selected = [], intensity, color = 'var(--prim
             <rect x={180} y={124} width={20} height={24} rx={6} {...props('nacken-r')} />
             <title>{name('nacken-r')}</title>
           </g>
-          {[...HEAD_FRONT, ...HEAD_BACK].map((sh) => (
+          {[...HEAD_FRONT, ...HEAD_BACK, ...HEAD_TOP].map((sh) => (
             <text key={`t-${sh.id}`} x={sh.label![0]} y={sh.label![1]} textAnchor="middle" dominantBaseline="middle" pointerEvents="none" className={`head-label ${selected.includes(sh.id) ? 'on' : ''}`}>
               {HEAD_TEXT[sh.id]}
-              {sh.id.startsWith('hinterkopf') && <tspan x={sh.label![0]} dy="7">kopf</tspan>}
             </text>
           ))}
           <text x={14} y={20} textAnchor="middle" className="map-caption">re</text>
           <text x={106} y={20} textAnchor="middle" className="map-caption">li</text>
           <text x={134} y={20} textAnchor="middle" className="map-caption">li</text>
           <text x={226} y={20} textAnchor="middle" className="map-caption">re</text>
+          <text x={46} y={236} textAnchor="middle" className="map-caption">li</text>
+          <text x={194} y={236} textAnchor="middle" className="map-caption">re</text>
           <ellipse cx={14} cy={70} rx={5} ry={11} className="outline" fill="none" />
           <ellipse cx={106} cy={70} rx={5} ry={11} className="outline" fill="none" />
           <text x={60} y={150} textAnchor="middle" className="map-caption">vorne</text>
-          <text x={180} y={160} textAnchor="middle" className="map-caption">hinten</text>
+          <text x={180} y={162} textAnchor="middle" className="map-caption">hinten</text>
+          <text x={120} y={298} textAnchor="middle" className="map-caption">von oben</text>
+          <text x={212} y={138} textAnchor="start" className="head-label">Nacken</text>
         </svg>
       ) : (
         <svg viewBox="0 0 200 404" role="group" aria-label="Lokalisationsschema Körper">
