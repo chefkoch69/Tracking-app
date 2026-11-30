@@ -117,3 +117,9 @@ Anmeldung, Health-Schlüssel und Health-Eingang liegen im KV-Speicher.
 - Eine Web-App darf Apple Health nicht direkt lesen; ein iPhone-Kurzbefehl schickt die Werte.
 - Erinnerungen der App kommen nur, solange sie geöffnet ist – zuverlässig erinnert der Kalender.
 - Die Sprach-Auswertung versteht einfache Sätze; ungewöhnliche Formulierungen ggf. anders sagen.
+
+### Cloudflare-Vorschau für Branches
+
+Die bestehende Workers-Builds-Konfiguration verwendet `npm run build` und `npx wrangler preview`. Der Build erzeugt einen statischen Worker für die Branch-Vorschau. Dort bleiben Einträge im Browser. Die Vorschau hat keine D1-, KV- oder Cloud-Sync-Anbindung und eignet sich für synthetische Testdaten.
+
+`npm run build:worker` erzeugt den Login- und Sync-Worker für `mein-befinden`. `npm run deploy` baut diesen Worker vor der Veröffentlichung neu.
