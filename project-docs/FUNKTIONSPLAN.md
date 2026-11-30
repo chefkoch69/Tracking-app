@@ -178,9 +178,9 @@ Die Karte zeigt danach: „Stress (mittel), Kaffee (viel)“.
 | FB | Ist | Lücke | Priorität |
 |---|---|---|---|
 | FB-01 | Karten, Wochenleiste und Fenster sind da | — | — |
-| FB-02 | 5 Stufen mit Wörtern | **Tasten alle gleich orange**; 1–10, Gefühle und Notiz fehlen | **1** |
-| FB-03 | Liste und Suche mit etwa 100 Beschwerden, 0–3-Tasten | **Körper öffnet sich nicht automatisch**; Ablauf ist umständlicher als vorher | **1** |
-| FB-04 | 3D-/Flach-Körper im Tab Körper, Schritt-für-Schritt-Eintrag | nicht mit FB-03 verbunden; Figur ist einfach | **1** (Verbindung), 3 (Anatomie-Modell) |
+| FB-02 | 1–10 in Stufenfarbe, Gefühle, Notiz (Stufe 1, PR „FB-02/03“) | — | erledigt |
+| FB-03 | „＋ Beschwerde am Körper“ und Suche öffnen den Körper; Stärke 0–10 in Stufenfarbe; Tagesliste | Kurzweg-Tasten für bekannte Körper-Beschwerden | 2 |
+| FB-04 | 3D-/Flach-Körper, mit FB-03 verbunden | Figur ist einfach | 4 (Anatomie-Modell) |
 | FB-05 | Einflüsse als Liste | Stärke und Gruppen fehlen | 2 |
 | FB-06 | Schlaf-Feld | Qualität 1–5 und Stunden mit −/＋ fehlen | 2 |
 | FB-07 | vorhanden | Tasten in Stufenfarbe prüfen | 2 |

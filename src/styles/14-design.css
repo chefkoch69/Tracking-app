@@ -116,3 +116,28 @@ input[type="text"], input[type="search"], input[type="number"], textarea, select
 .seg { background: var(--ds-chip); border-radius: 999px; }
 .seg button { font: 600 0.9rem var(--ds-font); }
 .seg button.active { background: var(--ds-card); color: var(--ds-ink); }
+
+/* ---------- FB-02 Stimmung 1–10: Tasten immer in Stufenfarbe ---------- */
+.mood10 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
+.mood10-col { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.mood10-face { display: grid; place-items: center; height: 34px; }
+.sheet .mood10-btn { min-height: 58px; font-size: 1.5rem; }
+.sheet-sub { margin: 0.4rem 0 0; font: 700 0.95rem var(--ds-font); color: var(--ds-ink); }
+.sheet-sub small { font-weight: 500; }
+.chips.feelings { gap: 0.45rem; }
+.chips.feelings .chip { min-height: 40px; padding: 0 0.85rem; }
+
+/* ---------- FB-03 Beschwerden: Körper-Ablauf im Fenster ---------- */
+.sym-add { width: 100%; }
+.sym-body-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sym-body-list li { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 0; border-bottom: 1px solid var(--ds-line); font-weight: 600; }
+.sym-body-dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.sheet .body-flow { box-shadow: none; padding: 0; background: transparent; }
+.sheet .body-flow .body3d { height: min(48vh, 400px); }
+.bfl-score-nums { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
+.bfl-score-nums .sr-btn { min-height: 48px; background: var(--ds-key); border: 1.5px solid var(--ds-key-edge); border-radius: 12px; box-shadow: 0 3px 0 var(--ds-key-edge); color: var(--c); font: 700 1.2rem var(--ds-font); }
+.bfl-score-nums .sr-btn.on { background: var(--c); color: #fff; border-color: transparent; }
+
+/* ---------- Eintragen mit Uhrzeit (Morgen · Mittag · Abend) ---------- */
+.log-card { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.log-card-head h2 { margin: 0; font: 700 1.1rem var(--ds-font); }

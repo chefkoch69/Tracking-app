@@ -17,7 +17,7 @@ import { QuickCheck } from './QuickCheck';
 import { HelperCard } from './HelperCard';
 import { FieldsCard } from './FieldsCard';
 import { Onboarding } from './Onboarding';
-import { DayCards, Sheet } from './DayCards';
+import { DayCards } from './DayCards';
 import { DashboardCards } from './DashboardCards';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
@@ -33,7 +33,6 @@ export function TodayPage() {
   const { data, dispatch } = useStore();
   const now = useNow();
   const [day, setDay] = useState(() => diaryDay(new Date()));
-  const [logOpen, setLogOpen] = useState(false);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
@@ -136,6 +135,7 @@ export function TodayPage() {
         </section>
       )}
 
+      {isToday && mainTracker?.quick && <LogCard tracker={mainTracker} now={now} checks={dayCheckins(mainTracker, data.entries, today)} />}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
       {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
@@ -151,21 +151,6 @@ export function TodayPage() {
 
       <AppointmentHint now={now} />
 
-      {mainTracker?.quick && (
-        <div className="fab-row">
-          <button type="button" className="fab fab-alt" aria-label="Erzählen" onClick={() => navigate('/now/talk')}>
-            <Doodle name="mic" size={24} />
-          </button>
-          <button type="button" className="fab" aria-label="Eintrag mit Uhrzeit" onClick={() => setLogOpen(true)}>
-            ＋
-          </button>
-        </div>
-      )}
-      {logOpen && mainTracker?.quick && (
-        <Sheet title="Eintragen mit Uhrzeit" icon="calendar" onClose={() => setLogOpen(false)}>
-          <TodayLog tracker={mainTracker} now={now} />
-        </Sheet>
-      )}
     </div>
   );
 }
@@ -213,6 +198,23 @@ function DayClose({ day }: { day: string }) {
   );
 }
 
+
+/**
+ * Morgen · Mittag · Abend · zwischendurch (mit Uhrzeit) – immer offen oben auf „Heute“.
+ * Eingaben öffnen sich direkt in der Karte (nicht im Fenster), wie vor dem Umbau.
+ */
+function LogCard({ tracker, now, checks }: { tracker: Tracker; now: Date; checks: ReturnType<typeof dayCheckins> }) {
+  const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
+  return (
+    <section className="card log-card" aria-label="Eintragen mit Uhrzeit">
+      <header className="log-card-head">
+        <h2>Eintragen mit Uhrzeit</h2>
+        <small className="muted">Morgen {at(checks.morning)} · Mittag {at(checks.midday)} · Abend {at(checks.evening)}</small>
+      </header>
+      <TodayLog key={tracker.id} tracker={tracker} now={now} />
+    </section>
+  );
+}
 
 /** Woche im Band: je Tag ein Kreis, gefüllt nach erledigten Check-ins (0–3). */
 function WeekStrip({ now, selected, onPick }: { now: Date; selected: string; onPick: (d: string) => void }) {

@@ -28,11 +28,14 @@ export function BodyFlow({
   feature: initialFeature,
   onClose,
   onSaved,
+  at,
 }: {
   regions?: string[];
   feature?: string;
   onClose: () => void;
   onSaved?: (entry: Entry) => void;
+  /** Zeitpunkt des Eintrags (Standard: jetzt) – z. B. Mittag eines vergangenen Tages */
+  at?: string;
 }) {
   const { data, dispatch } = useStore();
   const features = allFeatures(data.bodyFeatures);
@@ -47,7 +50,7 @@ export function BodyFlow({
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
   const f = features.find((x) => x.id === feature);
 
-  const steps: StepKey[] = ['where', 'what', ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'why', 'with', 'note'];
+  const steps: StepKey[] = ['where', ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'why', 'with', 'note'];
   const [step, setStep] = useState<StepKey>(initialRegions.length ? (initialFeature ? (f?.graded === false ? 'why' : 'strength') : 'what') : 'where');
   const idx = Math.max(0, steps.indexOf(step));
   const go = (d: number) => setStep(steps[Math.min(steps.length - 1, Math.max(0, idx + d))]);
@@ -76,7 +79,7 @@ export function BodyFlow({
       if (note.trim()) o.note = note.trim();
       return o;
     });
-    const entry: Entry = { id: uid(), trackerId: t.id, timestamp: new Date().toISOString(), values: {}, body, ...(flare ? { flare: true } : {}) };
+    const entry: Entry = { id: uid(), trackerId: t.id, timestamp: at ?? new Date().toISOString(), values: {}, body, ...(flare ? { flare: true } : {}) };
     dispatch({ type: 'entry/save', entry });
     onSaved?.(entry);
     onClose();
@@ -157,7 +160,7 @@ export function BodyFlow({
           </div>
           <div className="bfl-score-nums">
             {Array.from({ length: 11 }, (_, n) => (
-              <button key={n} type="button" className={`chip small ${score === n ? 'active' : ''}`} onClick={() => setScore(n)}>
+              <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': n === 0 ? '#3bb5aa' : severityColor(n / 10) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
                 {n}
               </button>
             ))}
