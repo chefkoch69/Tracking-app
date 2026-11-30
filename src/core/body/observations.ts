@@ -75,11 +75,12 @@ export interface RegionStat {
 }
 
 /** Je Region: wie oft, wie stark, wann zuletzt – optional nach Merkmal und Zeitraum gefiltert. */
-export function regionStats(obs: Observation[], opts: { feature?: string; since?: Date } = {}): Record<string, RegionStat> {
+export function regionStats(obs: Observation[], opts: { feature?: string; since?: Date; until?: Date } = {}): Record<string, RegionStat> {
   const out: Record<string, RegionStat> = {};
   for (const o of obs) {
     if (opts.feature && o.feature !== opts.feature) continue;
     if (opts.since && new Date(o.timestamp) < opts.since) continue;
+    if (opts.until && new Date(o.timestamp) >= opts.until) continue;
     const s = (out[o.region] ??= { count: 0, max: 0, last: o.timestamp, features: [] });
     s.count++;
     s.max = Math.max(s.max, o.level ?? 1);

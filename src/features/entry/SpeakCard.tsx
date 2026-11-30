@@ -25,6 +25,7 @@ const POINTS: { key: string; icon: string; title: string; say: string; fields: s
   { key: 'food', icon: '🍽', title: 'Essen & Trinken', say: '„Zum Frühstück zwei Brote mit Käse gegessen und einen Kaffee getrunken.“', fields: ['Was gegessen?', 'Was getrunken?'] },
   { key: 'med', icon: '💊', title: 'Medikamente & Maßnahmen', say: '„Eine Buscopan genommen, Wärmflasche.“', fields: ['Medikamente', 'Maßnahmen'] },
   { key: 'evening', icon: '🌙', title: 'Abends', say: '„Handy um 11 weggelegt.“', fields: ['Handy weggelegt um'] },
+  { key: 'measure', icon: '❤️', title: 'Messwerte', say: '„Blutdruck 130 zu 85, Puls 70.“', fields: ['Blutdruck oben', 'Blutdruck unten', 'Puls', 'Körpertemperatur', 'Gewicht', 'Sauerstoff'] },
 ];
 
 /** Nur Werte übernehmen, die das Feld auch kennt (z. B. vorhandene Auswahl-Optionen). */
@@ -34,6 +35,8 @@ function fits(f: FieldDef, v: FieldValue): boolean {
   if (f.type === 'multiselect') return Array.isArray(v) && v.every((x) => (f.config.options ?? []).includes(x));
   if (f.type === 'time') return typeof v === 'string' && /^\d{2}:\d{2}$/.test(v);
   if (f.type === 'text' || f.type === 'bodymap') return !isEmptyValue(v);
+  if (f.type === 'measurement' || f.type === 'number')
+    return typeof v === 'number' && (f.config.min === undefined || v >= f.config.min) && (f.config.max === undefined || v <= f.config.max);
   return false;
 }
 
@@ -115,9 +118,13 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
       <section className="card speak-card">
         <div className="speak-top">
           {dict.available ? (
-            <button type="button" className={`speak-mic ${dict.listening ? 'on' : ''}`} onClick={() => (dict.listening ? dict.stop() : dict.start())}>
-              <span aria-hidden>{dict.listening ? '■' : '🎙'}</span>
-              {dict.listening ? 'Stopp' : text ? 'Weiter erzählen' : 'Erzählen starten'}
+            <button type="button" className={`speak-orb ${dict.listening ? 'on' : ''}`} onClick={() => (dict.listening ? dict.stop() : dict.start())} aria-label={dict.listening ? 'Stopp' : 'Erzählen starten'}>
+              <span className="orb-bars" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="orb-label">{dict.listening ? 'Tippen zum Stoppen' : text ? 'Weiter erzählen' : 'Antippen und erzählen'}</span>
             </button>
           ) : (
             <p className="speak-hint">

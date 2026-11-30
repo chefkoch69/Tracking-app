@@ -193,6 +193,8 @@ export interface HealthDay {
   sleepHours?: number;
   steps?: number;
   restingHr?: number;
+  /** Herzfrequenzvariabilität (ms, Tagesmittel) */
+  hrv?: number;
   /** Bewegung: aktive Energie (kcal) und Trainingsminuten. */
   activeKcal?: number;
   exerciseMin?: number;
@@ -234,6 +236,8 @@ export interface Experiment {
 export interface DayNote {
   mood?: number;
   note?: string;
+  /** Tag bewusst abgeschlossen („alles eingetragen“) */
+  closed?: boolean;
 }
 
 export interface AppData {

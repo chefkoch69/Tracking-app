@@ -1,3 +1,4 @@
+import { LabsCard, labFlag } from './LabsCard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SymptomTrendCard } from '../history/SymptomTrendCard';
 import { entriesOf } from '../../core/analysis/analytics';
@@ -38,6 +39,7 @@ export function DoctorReport() {
     .filter((h) => h.date >= from && h.date <= to && (demoIncluded || h.source !== 'demo'))
     .sort((a, b) => a.date.localeCompare(b.date));
   const summary = useMemo(() => symptomSummary(trackers, data.entries, from, to), [trackers, data.entries, from, to]);
+  const labsInRange = (data.labs ?? []).filter((l) => l.date >= from && l.date <= to).sort((a, b) => a.date.localeCompare(b.date));
   const insights = useMemo(() => {
     if (!showInsights) return [];
     const ranged = inRange(data.entries, from, to);
@@ -63,6 +65,10 @@ export function DoctorReport() {
       </section>
 
       <QuestionsCard />
+
+      <div className="no-print">
+        <LabsCard />
+      </div>
 
       <div className="card no-print report-controls">
         <div className="controls">
@@ -113,7 +119,7 @@ export function DoctorReport() {
           title={`Symptomtagebuch ${fmtDay(from)}–${fmtDay(to)}`}
           filename={`Arztbericht-${from}-bis-${to}`}
           sheet={sheet}
-          text={() => reportText(trackers, data.entries, showHealth ? data.health : undefined, from, to, data.profile)}
+          text={() => reportText(trackers, data.entries, showHealth ? data.health : undefined, from, to, data.profile, data.labs)}
         />
       </div>
 
@@ -122,7 +128,7 @@ export function DoctorReport() {
         to={to}
         hasEntries={trackers.some((t) => inRange(entriesOf(t, data.entries), from, to).length > 0)}
         prompt={() =>
-          doctorSummaryPrompt({ trackers, entries: data.entries, health: showHealth ? data.health : undefined, from, to, profile: data.profile, insights })
+          doctorSummaryPrompt({ trackers, entries: data.entries, labs: data.labs, health: showHealth ? data.health : undefined, from, to, profile: data.profile, insights })
         }
       />
 
@@ -184,6 +190,21 @@ export function DoctorReport() {
               </table>
             </div>
             <p className="muted small">„Tage mit Beschwerden“: Tage mit einem Wert über dem Skalenminimum, bezogen auf die Tage, an denen der Wert erfasst wurde.</p>
+          </section>
+        )}
+
+        {labsInRange.length > 0 && (
+          <section className="report-section">
+            <h3>Laborwerte</h3>
+            <ul className="report-insights">
+              {labsInRange.map((l) => (
+                <li key={l.id}>
+                  {parseDayKey(l.date).toLocaleDateString('de-DE')}: <b>{l.name}</b> {l.value.toLocaleString('de-DE')} {l.unit ?? ''}
+                  {l.low !== undefined || l.high !== undefined ? ` (Norm ${l.low ?? '…'}–${l.high ?? '…'})` : ''}
+                  {labFlag(l) ? ` – ${labFlag(l)}` : ''}
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

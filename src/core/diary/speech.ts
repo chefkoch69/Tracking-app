@@ -507,5 +507,27 @@ export function parseSpeech(input: string): SpeechResult {
   if (meds.length) values['Medikamente'] = join(meds);
   if (measures.length) values['Maßnahmen'] = join(measures);
   if (wake) events.add('aufgestanden');
+  Object.assign(values, parseMeasurements(input));
   return { values, wake, events: [...events], body: parseBodySpeech(input) };
+}
+
+/** Messwerte aus gesprochenem Text: „Blutdruck 130 zu 85“, „Fieber 38,2“, „Puls 72“, „wiege 74,5 Kilo“. */
+export function parseMeasurements(input: string): Record<string, number> {
+  const t = input.toLocaleLowerCase('de-DE');
+  const n = (x: string) => Number(x.replace(',', '.'));
+  const out: Record<string, number> = {};
+  const bp = t.match(/blutdruck\D{0,12}(\d{2,3})\s*(?:zu|\/|über|auf|:)\s*(\d{2,3})/);
+  if (bp) {
+    out['Blutdruck oben'] = n(bp[1]);
+    out['Blutdruck unten'] = n(bp[2]);
+  }
+  const temp = t.match(/(?:temperatur|fieber|grad)\D{0,12}(3[4-9](?:[,.]\d)?|4[0-2](?:[,.]\d)?)/) ?? t.match(/(3[5-9](?:[,.]\d)?|4[0-2](?:[,.]\d)?)\s*(?:grad|°)\s*(?:fieber|temperatur)/);
+  if (temp) out['Körpertemperatur'] = n(temp[1]);
+  const pulse = t.match(/puls\D{0,10}(\d{2,3})/);
+  if (pulse && !/ruhepuls/.test(t)) out['Puls'] = n(pulse[1]);
+  const weight = t.match(/(?:gewicht|wiege|gewogen)\D{0,12}(\d{2,3}(?:[,.]\d)?)/) ?? t.match(/(\d{2,3}(?:[,.]\d)?)\s*(?:kilo|kg)\b/);
+  if (weight && /gewicht|wiege|gewogen|kilo|kg/.test(t)) out['Gewicht'] = n(weight[1]);
+  const spo2 = t.match(/(?:sauerstoff|sättigung|spo2)\D{0,12}(\d{2,3})/);
+  if (spo2) out['Sauerstoff'] = n(spo2[1]);
+  return out;
 }

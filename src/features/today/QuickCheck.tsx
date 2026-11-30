@@ -9,6 +9,9 @@ import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { conditionMet, formatValue, isEmptyValue } from '../../core/fields/fieldTypes';
 import type { SavedNote } from './MomentCard';
+import { SearchOrCreate } from '../../components/SearchOrCreate';
+import { SYMPTOM_LIBRARY } from '../../core/diary/library';
+import { symptomField } from '../../core/fields/templates';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
 const TILE: Record<string, { icon: string; name: string; color: string }> = {
@@ -42,7 +45,18 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
   const { data, dispatch } = useStore();
   const today = diaryDay(new Date());
   const mood = data.days?.[today]?.mood;
-  const tiles = symptomFields(tracker).main.filter((f) => TILE[f.label]);
+  const [extras, setExtras] = useState<string[]>([]);
+  const [searching, setSearching] = useState(false);
+  const sf = symptomFields(tracker);
+  const tiles = [...sf.main.filter((f) => TILE[f.label]), ...sf.more.filter((f) => extras.includes(f.label))];
+  const tileOf = (f: FieldDef) => TILE[f.label] ?? { icon: SYMPTOM_LIBRARY.find((x) => x.label === f.label)?.icon ?? 'note', name: f.label, color: '#8f9bbf' };
+  const addSymptom = (label: string) => {
+    const exists = tracker.fields.find((f) => f.label.toLocaleLowerCase('de-DE') === label.toLocaleLowerCase('de-DE'));
+    if (!exists) dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: [...tracker.fields, { ...symptomField(label), group: 'Weitere Beschwerden' }] } });
+    const l = exists?.label ?? label;
+    if (!TILE[l]) setExtras((x) => (x.includes(l) ? x : [...x, l]));
+    setSearching(false);
+  };
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [details, setDetails] = useState<Record<string, FieldValue>>({});
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
@@ -63,7 +77,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
     for (const f of chosen) for (const d of detailsOf(tracker, f)) if (details[d.id] !== undefined && details[d.id] !== null && conditionMet(d, tracker.fields, { ...details, ...levels })) vals[d.id] = details[d.id];
     save(vals);
   };
-  const allGood = () => save(Object.fromEntries(tiles.map((f) => [f.id, 0])));
+  const allGood = () => save(Object.fromEntries(sf.main.filter((f) => TILE[f.label]).map((f) => [f.id, 0])));
   const tap = (f: FieldDef) => {
     const was = levels[f.id];
     setLevels((s) => {
@@ -106,7 +120,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
       <div className="qc-tiles">
         {tiles.map((f) => {
           const v = levels[f.id];
-          const t = TILE[f.label];
+          const t = tileOf(f);
           const step = v === undefined ? 0 : STEPS.indexOf(v) + 1;
           return (
             <button
@@ -130,6 +144,23 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
         })}
       </div>
 
+      {searching ? (
+        <div className="qc-search">
+          <SearchOrCreate
+            library={SYMPTOM_LIBRARY}
+            own={sf.more.map((f) => f.label)}
+            taken={tiles.map((f) => f.label)}
+            placeholder="Beschwerde suchen oder anlegen"
+            onPick={addSymptom}
+          />
+          <button type="button" className="btn ghost small" onClick={() => setSearching(false)}>Schließen</button>
+        </div>
+      ) : (
+        <button type="button" className="btn ghost small qc-more" onClick={() => setSearching(true)}>
+          ＋ Andere Beschwerde
+        </button>
+      )}
+
       {chosen.map((f) => {
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
         if (!ds.length) return null;
@@ -139,9 +170,9 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
           .map((d) => formatValue(d, details[d.id]))
           .join(' · ');
         return (
-          <div key={f.id} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': TILE[f.label].color } as React.CSSProperties}>
+          <div key={f.id} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
             <button type="button" className="qc-details-head" aria-expanded={open} onClick={() => setOpenId(open ? null : f.id)}>
-              <span className="qc-details-title">{TILE[f.label].name} – genauer</span>
+              <span className="qc-details-title">{tileOf(f).name} – genauer</span>
               {!open && <small className="qc-details-sum">{summary || 'antippen zum Ausfüllen'}</small>}
               <span className={`mc-chev ${open ? 'open' : ''}`} aria-hidden>›</span>
             </button>

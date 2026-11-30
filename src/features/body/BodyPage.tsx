@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BodyFigure } from '../../components/BodyFigure';
 import { Doodle } from '../../components/Doodle';
 import { allFeatures, featureLabel, levelName } from '../../core/body/features';
@@ -35,7 +35,16 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
   const obs = useMemo(() => observationsOf(data.trackers, data.entries), [data.trackers, data.entries]);
   const r = RANGES.find((x) => x.key === range)!;
   const since = r.days < 0 ? undefined : addDays(startOfDay(new Date()), -r.days);
-  const stats = regionStats(obs, { feature: filter, since });
+  // Zeitraffer: Woche für Woche über die letzten 12 Wochen
+  const [play, setPlay] = useState<number | null>(null);
+  const WEEKS = 12;
+  const weekStart = (i: number) => addDays(startOfDay(new Date()), -7 * (WEEKS - i));
+  useEffect(() => {
+    if (play === null) return;
+    const t = window.setTimeout(() => setPlay((p) => (p === null || p >= WEEKS - 1 ? null : p + 1)), 1100);
+    return () => window.clearTimeout(t);
+  }, [play]);
+  const stats = play !== null ? regionStats(obs, { feature: filter, since: weekStart(play), until: addDays(weekStart(play), 7) }) : regionStats(obs, { feature: filter, since });
   const fills = Object.fromEntries(
     Object.entries(stats).map(([id, s]) => [id, { color: filter ? features.find((f) => f.id === filter)?.color ?? severityColor(s.max / 3) : severityColor(s.max / 3), opacity: 0.35 + 0.6 * Math.min(1, s.max / 3) }]),
   );
@@ -113,6 +122,21 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
           ))}
         </div>
         <BodyFigure view={view} fills={fills} selected={region} onPick={setRegion} />
+        <div className="body-play">
+          {play !== null ? (
+            <>
+              <div className="bp-track" aria-hidden>
+                <i style={{ width: `${((play + 1) / WEEKS) * 100}%` }} />
+              </div>
+              <small>
+                Woche ab {weekStart(play).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}
+              </small>
+              <button type="button" className="btn ghost small" onClick={() => setPlay(null)}>■ Stopp</button>
+            </>
+          ) : (
+            <button type="button" className="btn ghost small" onClick={() => setPlay(0)}>▶ Zeitraffer: 12 Wochen</button>
+          )}
+        </div>
         <p className="muted small body-note">Farbig = im Zeitraum dokumentiert (je kräftiger, desto stärker). Weiß heißt nur „nichts eingetragen“, nicht „beschwerdefrei“.</p>
         {region === undefined && top.length > 0 && (
           <div className="body-top">

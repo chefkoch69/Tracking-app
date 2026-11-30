@@ -35,3 +35,15 @@ describe('Wirkungen', () => {
     expect(f.map((x) => x.id).sort()).toEqual(['h:sleep<6', 'w:pdrop']);
   });
 });
+
+import { HELPER_LIBRARY, SYMPTOM_LIBRARY, searchLibrary } from '../diary/library';
+describe('Suchen oder anlegen', () => {
+  it('findet über Anfang und Suchwörter', () => {
+    expect(searchLibrary('schwin', SYMPTOM_LIBRARY)[0].label).toBe('Schwindel');
+    expect(searchLibrary('reflux', SYMPTOM_LIBRARY)[0].label).toBe('Sodbrennen');
+    expect(searchLibrary('wärm', HELPER_LIBRARY)[0].label).toBe('Wärmflasche');
+  });
+  it('eigene Begriffe zuerst', () => {
+    expect(searchLibrary('', HELPER_LIBRARY, ['Ingwerwasser'])[0].label).toBe('Ingwerwasser');
+  });
+});

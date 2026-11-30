@@ -70,6 +70,7 @@ const KEYS = {
   sleepHours: ['sleephours', 'sleep', 'schlaf', 'schlafdauer', 'schlafstunden'],
   steps: ['steps', 'schritte'],
   restingHr: ['restinghr', 'restingheartrate', 'ruhepuls', 'hr'],
+  hrv: ['hrv', 'heartratevariability', 'herzfrequenzvariabilität', 'herzfrequenzvariabilitaet'],
   activeKcal: ['activekcal', 'activeenergy', 'aktiveenergie', 'aktivenergie', 'kcal', 'kalorien'],
   exerciseMin: ['exercisemin', 'exerciseminutes', 'exercise', 'trainingsminuten', 'training', 'bewegungsminuten', 'bewegung'],
   weight: ['weight', 'gewicht', 'körpergewicht', 'koerpergewicht', 'bodymass'],
@@ -93,6 +94,7 @@ function fromObject(o: Record<string, unknown>, today: string): HealthDay | null
     sleepHours,
     steps: toNum(pick(o, KEYS.steps)),
     restingHr: toNum(pick(o, KEYS.restingHr)),
+    hrv: toNum(pick(o, KEYS.hrv)),
     activeKcal: toNum(pick(o, KEYS.activeKcal)),
     exerciseMin: toNum(pick(o, KEYS.exerciseMin)),
     weight: toNum(pick(o, KEYS.weight)),
@@ -103,7 +105,7 @@ function fromObject(o: Record<string, unknown>, today: string): HealthDay | null
   if (day.bodyFat !== undefined && day.bodyFat > 0 && day.bodyFat < 1) day.bodyFat = Math.round(day.bodyFat * 1000) / 10;
   if (day.activeKcal !== undefined) day.activeKcal = Math.round(day.activeKcal);
   if (day.exerciseMin !== undefined) day.exerciseMin = Math.round(day.exerciseMin);
-  const has = [day.wake, day.sleepStart, day.sleepHours, day.steps, day.restingHr, day.activeKcal, day.exerciseMin, day.weight, day.bodyFat].some((x) => x !== undefined);
+  const has = [day.wake, day.sleepStart, day.sleepHours, day.steps, day.restingHr, day.hrv, day.activeKcal, day.exerciseMin, day.weight, day.bodyFat].some((x) => x !== undefined);
   if (!has) return null;
   for (const k of Object.keys(day) as (keyof HealthDay)[]) if (day[k] === undefined) delete day[k];
   return day;

@@ -51,7 +51,10 @@ const fiveStep = () =>
     { value: 2, label: 'mittel' },
     { value: 3, label: 'schwer' },
   ]);
-const symptom = (label: string) => makeField('scale', label, { ...fiveStep(), polarity: 'higher-worse' });
+/** Bristol-Stuhlformen-Skala */
+export const BRISTOL = ['1 – harte Kügelchen', '2 – hart, klumpig', '3 – rissig, geformt', '4 – glatt, weich', '5 – weiche Stücke', '6 – breiig', '7 – flüssig'];
+export const symptomField = (label: string) => makeField('scale', label, { ...fiveStep(), polarity: 'higher-worse' });
+const symptom = symptomField;
 
 export const TEMPLATES: TrackerTemplate[] = [
   {
@@ -72,6 +75,7 @@ export const TEMPLATES: TrackerTemplate[] = [
       const KA = 'Kälte';
       const NA = 'Nacht & Nase';
       const NB = 'Nasenbluten';
+      const ME = 'Messwerte';
       const fields: FieldDef[] = [
         g(EV, makeField('multiselect', 'Was ist passiert?', {
           options: ['aufgestanden', 'Mittags-Check', 'gegessen', 'getrunken', 'Medikament genommen', 'Toilette', 'Bewegung', 'Pause / hingelegt', 'geschlafen', 'Stress', 'schlafen gegangen'],
@@ -81,6 +85,7 @@ export const TEMPLATES: TrackerTemplate[] = [
         g(EV, makeField('select', 'Bezug zu Mahlzeiten', { options: ['vor der Mahlzeit (noch nichts gegessen)', 'während der Mahlzeit', 'nach der Mahlzeit', 'unabhängig'] })),
         g(EV, { ...makeField('text', 'Medikamente', { splitList: true }), description: 'Name und Dosis, z. B. Buscopan 10 mg' }),
         g(EV, { ...makeField('text', 'Maßnahmen', { splitList: true }), description: 'was du gegen Beschwerden gemacht hast – z. B. Wärmflasche, hingelegt, Spaziergang' }),
+        g(EV, { ...makeField('select', 'Hat es geholfen?', { options: ['ja, deutlich', 'etwas', 'nein', 'eher schlechter'] }), description: 'nach einer Maßnahme: hat sie geholfen?' }),
         g(SL, makeField('time', 'Wecker gestellt auf')),
         g(SL, makeField('select', 'Gleich aufgestanden?', { options: ['ja, sofort', 'nach Schlummern', 'blieb länger liegen'] })),
         g(SL, makeField('scale', 'Schlafqualität', {
@@ -122,6 +127,8 @@ export const TEMPLATES: TrackerTemplate[] = [
           ...makeField('scale', 'Stuhlgang', { ...withLevels(['kein', 'hart', 'geformt', 'weich', 'flüssig'].map((label, value) => ({ value, label }))), polarity: 'neutral' }),
           description: '0 = kein, 1 = hart, 2 = geformt, 3 = weich, 4 = flüssig',
         }),
+        g(BA, { ...makeField('select', 'Stuhl – Form (Bristol)', { options: BRISTOL }), description: 'genauer als „hart/weich“: 1–2 hart, 3–4 normal, 5–7 weich bis flüssig' }),
+        g(BA, makeField('multiselect', 'Stuhl – Auffälligkeiten', { options: ['Blut', 'Schleim', 'mit Schmerzen', 'sehr dringend', 'nicht ganz leer', 'Fettig / glänzend'] })),
         g(KO, symptom('Kopfschmerz')),
         g(KO, makeField('bodymap', 'Kopf – wo?', { bodyMap: 'head' })),
         g(KO, makeField('multiselect', 'Art der Kopfschmerzen', { options: ['drückend', 'pochend / pulsierend', 'stechend', 'ziehend', 'dumpf'] })),
@@ -140,6 +147,12 @@ export const TEMPLATES: TrackerTemplate[] = [
         g(KA, makeField('multiselect', 'Was machst du gerade?', { options: ['sitze (Zug, Büro, Sofa)', 'liege', 'stehe / warte', 'gehe / bewege mich', 'Sport', 'nach dem Essen', 'draußen', 'drinnen'] })),
         g(KA, makeField('multiselect', 'Was hast du an?', { options: ['Socken', 'Schuhe', 'lange Unterwäsche', 'Haube / Mütze', 'Handschuhe', 'Jacke', 'Pullover', 'dick angezogen'] })),
         g(KA, makeField('measurement', 'Raumtemperatur', { unit: '°C', step: 0.5, aggregation: 'avg' })),
+        g(ME, makeField('measurement', 'Blutdruck oben', { unit: 'mmHg', min: 50, max: 250, step: 1, aggregation: 'avg' })),
+        g(ME, makeField('measurement', 'Blutdruck unten', { unit: 'mmHg', min: 30, max: 160, step: 1, aggregation: 'avg' })),
+        g(ME, makeField('measurement', 'Puls', { unit: 'bpm', min: 30, max: 220, step: 1, aggregation: 'avg' })),
+        g(ME, makeField('measurement', 'Körpertemperatur', { unit: '°C', min: 34, max: 42, step: 0.1, aggregation: 'max' })),
+        g(ME, makeField('measurement', 'Gewicht', { unit: 'kg', min: 20, max: 300, step: 0.1, aggregation: 'avg' })),
+        g(ME, makeField('measurement', 'Sauerstoff', { unit: '%', min: 70, max: 100, step: 1, aggregation: 'min' })),
         g('Notiz', makeField('text', 'Notiz', { multiline: true })),
       ];
       // Details erscheinen erst, wenn die zugehörige Beschwerde angegeben ist.

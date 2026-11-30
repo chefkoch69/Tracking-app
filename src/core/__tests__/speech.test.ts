@@ -136,3 +136,19 @@ describe('Körper-Sprache: Umstände', () => {
     expect(r[0]).toMatchObject({ region: 'schulter-r', context: ['nach Sport'] });
   });
 });
+
+import { parseMeasurements } from '../diary/speech';
+describe('Messwerte per Sprache', () => {
+  it('erkennt Blutdruck, Fieber, Puls, Gewicht', () => {
+    expect(parseMeasurements('Blutdruck war 135 zu 85, Puls 72 und Fieber 38,2. Ich wiege 74,5 Kilo')).toEqual({
+      'Blutdruck oben': 135,
+      'Blutdruck unten': 85,
+      Puls: 72,
+      Körpertemperatur: 38.2,
+      Gewicht: 74.5,
+    });
+  });
+  it('nichts erfinden', () => {
+    expect(parseMeasurements('Mir ist kalt, 2 Grad draußen')).toEqual({});
+  });
+});

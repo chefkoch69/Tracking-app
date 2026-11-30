@@ -102,7 +102,7 @@ export function factorsOf(
       f.type !== 'bodymap' &&
       !(f.type === 'text' && !f.config.splitList) &&
       !((f.type === 'multiselect' || f.type === 'checkbox') && f.group && symptomGroups.has(f.group));
-    const fields = t.fields.filter(usable);
+    const fields = t.fields.filter((f) => usable(f) && f.label !== 'Hat es geholfen?');
     for (const e of entriesOf(t, entries)) {
       const k = entryDay(e.timestamp);
       for (const f of fields) {
@@ -134,6 +134,7 @@ export function factorsOf(
       if (h.steps >= 8000) add('h:steps>=8k', 'Viel gegangen (8000+ Schritte)', 'Schlaf & Bewegung', k);
       if (h.steps < 3000) add('h:steps<3k', 'Wenig Bewegung (unter 3000 Schritte)', 'Schlaf & Bewegung', k);
     }
+    if (h.hrv !== undefined && h.hrv < 30) add('h:hrv-low', 'Niedrige HRV (unter 30 ms)', 'Schlaf & Bewegung', k);
     if ((h.exerciseMin ?? 0) >= 20) add('h:sport', 'Training (20+ min)', 'Schlaf & Bewegung', k);
   }
   for (const [k, w] of Object.entries(weather)) {

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { SetupCard } from './SetupCard';
-import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import { askConfirm } from '../../components/confirm';
 import { addDays, dayKey, formatClock, entryDay, diaryDay, parseDayKey } from '../../core/model/dates';
 import { fmtLevel } from '../../core/fields/fieldTypes';
@@ -15,6 +14,9 @@ import { appointmentLabel, dayRhythm, daysUntil, questionList } from '../../core
 import { experimentDay } from '../../core/diary/experiments';
 import { MomentCard, type SavedNote } from './MomentCard';
 import { QuickCheck } from './QuickCheck';
+import { HelperCard } from './HelperCard';
+import { FieldsCard } from './FieldsCard';
+import { Onboarding } from './Onboarding';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
 import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
@@ -22,6 +24,7 @@ import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
 import { navigate } from '../../app/router';
 import { EntryRow } from '../../components/EntryRow';
+import { WeekReviewCard } from '../history/WeekReviewCard';
 
 
 export function TodayPage() {
@@ -30,22 +33,7 @@ export function TodayPage() {
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
 
-  if (!data.trackers.length) {
-    return (
-      <div className="page">
-        <header className="page-head">
-          <h1>Dein Körper-Tagebuch</h1>
-          <p className="muted">Aufstehen, Essen, Beschwerden, Schlafen gehen – kurz antippen. Die App zeigt dir, was auffällt.</p>
-        </header>
-        <button
-          className="btn primary big"
-          onClick={() => dispatch({ type: 'tracker/save', tracker: trackerFromTemplate(TEMPLATES.find((t) => t.key === 'now')!) })}
-        >
-          💙 Tagebuch starten
-        </button>
-      </div>
-    );
-  }
+  if (!data.trackers.length) return <Onboarding />;
 
   // Haupt-Tracker: der Schnell-Check-in, sonst der mit den meisten Symptomen.
   const mainTracker =
@@ -110,6 +98,10 @@ export function TodayPage() {
 
       {mainTracker?.quick ? <TodayLog key={mainTracker.id} tracker={mainTracker} now={now} /> : mainTracker && <FollowUpCard tracker={mainTracker} />}
 
+      <DayClose now={now} />
+
+      {[0, 1].includes(now.getDay()) && <WeekReviewCard />}
+
       <Streak now={now} />
 
       <TodayTimeline trackers={active} now={now} main={mainTracker} />
@@ -148,6 +140,25 @@ function BandLine({ now }: { now: Date }) {
   );
 }
 
+/** „Tag abschließen“: ab dem Abend – heißt „heute ist alles eingetragen“. */
+function DayClose({ now }: { now: Date }) {
+  const { data, dispatch } = useStore();
+  const day = diaryDay(now);
+  const closed = !!data.days?.[day]?.closed;
+  if (!closed && now.getHours() < 18 && now.getHours() >= 4) return null;
+  return (
+    <section className={`card day-close ${closed ? 'done' : ''}`}>
+      <span>
+        <b>{closed ? 'Tag abgeschlossen' : 'Tag abschließen'}</b>
+        <small className="muted">{closed ? 'Danke! Was nicht eingetragen ist, gab es heute nicht.' : 'Heißt: Alles Wichtige von heute ist eingetragen. So weiß die Auswertung, dass fehlende Beschwerden wirklich „keine“ sind.'}</small>
+      </span>
+      <button type="button" className={`day-close-switch ${closed ? 'on' : ''}`} role="switch" aria-checked={closed} aria-label="Tag abschließen" onClick={() => dispatch({ type: 'day/update', date: day, patch: { closed: !closed } })}>
+        <i />
+      </button>
+    </section>
+  );
+}
+
 /** Woche im Band: je Tag ein Kreis, gefüllt nach erledigten Check-ins (0–3). */
 function WeekStrip({ now }: { now: Date }) {
   const { data } = useStore();
@@ -161,6 +172,7 @@ function WeekStrip({ now }: { now: Date }) {
         const done = t ? Object.keys(dayCheckins(t, data.entries, k)).length : 0;
         const d = parseDayKey(k);
         const flare = data.entries.some((e) => e.flare && entryDay(e.timestamp) === k);
+        const closed = !!data.days?.[k]?.closed;
         return (
           <button
             key={k}
@@ -173,6 +185,7 @@ function WeekStrip({ now }: { now: Date }) {
             <span className="ws-ring" style={{ '--p': `${(done / 3) * 100}%` } as React.CSSProperties}>
               {d.getDate()}
               {flare && <i className="ws-flare" />}
+              {closed && <i className="ws-closed">✓</i>}
             </span>
           </button>
         );
@@ -181,7 +194,7 @@ function WeekStrip({ now }: { now: Date }) {
   );
 }
 
-type Extra = 'symptom' | 'meal' | 'med';
+type Extra = 'symptom' | 'meal' | 'med' | 'help' | 'toilet' | 'measure';
 type Tab = CheckinKey | Extra;
 
 /**
@@ -221,6 +234,9 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
     { key: 'symptom', icon: 'head', label: 'Beschwerde', color: '#E06A78' },
     { key: 'meal', icon: 'plate', label: 'Essen', color: '#E8835F' },
     { key: 'med', icon: 'pill', label: 'Medizin', color: '#5E9FD8' },
+    { key: 'help', icon: 'sprout', label: 'Was hilft', color: '#4FAF92' },
+    { key: 'toilet', icon: 'toilet', label: 'Toilette', color: '#B98D6A' },
+    { key: 'measure', icon: 'heart', label: 'Messen', color: '#C95A66' },
   ];
   const isMain = tab === 'morning' || tab === 'midday' || tab === 'evening';
   const doneEntry = isMain ? checks[tab as CheckinKey] : undefined;
@@ -269,6 +285,21 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
     body = <QuickCheck key="midday" tracker={tracker} momentKey="midday" onSaved={onSaved} />;
   } else if (tab === 'symptom') {
     body = <QuickCheck key="symptom" tracker={tracker} onSaved={onSaved} />;
+  } else if (tab === 'help') {
+    body = <HelperCard tracker={tracker} onSaved={onSaved} />;
+  } else if (tab === 'toilet') {
+    body = (
+      <FieldsCard
+        key="toilet"
+        tracker={tracker}
+        event="Toilette"
+        labels={['Stuhl – Form (Bristol)', 'Stuhl – Auffälligkeiten']}
+        hint="Bristol: 1–2 hart · 3–4 normal · 5–7 weich bis flüssig. Leer lassen geht auch – dann zählt nur „war auf der Toilette“."
+        onSaved={onSaved}
+      />
+    );
+  } else if (tab === 'measure') {
+    body = <FieldsCard key="measure" tracker={tracker} labels={['Blutdruck oben', 'Blutdruck unten', 'Puls', 'Körpertemperatur', 'Gewicht', 'Sauerstoff']} hint="Nur ausfüllen, was du gerade gemessen hast." onSaved={onSaved} />;
   } else {
     body = (
       <>

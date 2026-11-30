@@ -5,7 +5,7 @@ import { featureLabel } from '../body/features';
 import { addDays, dayKey, formatClock, parseDayKey, entryDay } from '../model/dates';
 import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isEmptyValue, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { questionList } from '../diary/feedback';
-import type { Entry, FieldDef, HealthDay, Profile, Tracker } from '../model/types';
+import type { Entry, FieldDef, HealthDay, LabValue, Profile, Tracker } from '../model/types';
 
 /**
  * Berichtslogik (ohne UI): Spalten für die Tabellen im Papier-Stil,
@@ -201,6 +201,7 @@ export function reportText(
   from: string,
   to: string,
   profile?: Profile,
+  labs: LabValue[] = [],
 ): string {
   const d = (k: string) => parseDayKey(k).toLocaleDateString('de-DE');
   const lines: string[] = [];
@@ -227,6 +228,15 @@ export function reportText(
     }
     lines.push('');
   }
+  const labsIn = labs.filter((l) => l.date >= from && l.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  if (labsIn.length) {
+    lines.push('LABORWERTE');
+    for (const l of labsIn) {
+      const flag = l.high !== undefined && l.value > l.high ? ' – erhöht' : l.low !== undefined && l.value < l.low ? ' – erniedrigt' : '';
+      lines.push(`- ${d(l.date)}: ${l.name} ${l.value}${l.unit ? ' ' + l.unit : ''}${l.low !== undefined || l.high !== undefined ? ` (Norm ${l.low ?? '…'}–${l.high ?? '…'})` : ''}${flag}`);
+    }
+    lines.push('');
+  }
   const flares = inRange(allEntries, from, to).filter((e) => e.flare);
   if (flares.length) {
     lines.push(`SCHÜBE: ${flares.length} im Zeitraum (${flares.map((e) => new Date(e.timestamp).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })).join(', ')})`);
@@ -243,6 +253,8 @@ export function reportText(
         h.wake && `aufgestanden ${h.wake}`,
         h.sleepHours !== undefined && `${fmtLevel(h.sleepHours)} h Schlaf`,
         h.steps !== undefined && `${h.steps} Schritte`,
+        h.restingHr !== undefined && `Ruhepuls ${h.restingHr}`,
+        h.hrv !== undefined && `HRV ${h.hrv} ms`,
         h.exerciseMin !== undefined && `${h.exerciseMin} min Training`,
         h.activeKcal !== undefined && `${h.activeKcal} kcal aktiv`,
         h.weight !== undefined && `${fmtLevel(h.weight)} kg`,

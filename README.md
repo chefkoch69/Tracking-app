@@ -75,6 +75,15 @@ Regeln:
 - Dateien: `core/body/{regions,features,observations,speech}.ts`, `components/BodyFigure.tsx`, `features/body/BodyPage.tsx`.
 - Offen: optionale KI-Auswertung (braucht API-Schlüssel), Gewohnheiten per Sprache, Langzeit-Diagramme je Stelle, Fotos.
 
+## Wirkungen, Wetter, Was hilft (seit Nov. 2026)
+
+- **Design** `styles/10-soft.css`: Farbband oben (Verlauf mit Wolken), helle Fläche, weiße Karten, Pillen-Knöpfe; Handschrift und Doodles bleiben. Wochenleiste im Band (Check-ins je Tag, Schub-Punkt, ✓ = Tag abgeschlossen).
+- **Körper Schritt für Schritt** (`features/body/BodyFlow.tsx`): Wo → Was → Stärke 0–10 → Schmerzart → Wann/Auslöser → Begleitbeschwerden → Notiz + „Schub“. Figur mit Silhouette, vorne/hinten/rechts/links, Gelenke als Ringe. Zeitraffer über 12 Wochen.
+- **Wirkungen** (`core/analysis/impacts.ts`, `#/wirkungen`): Tage mit vs. ohne Faktor, selber/nächster Tag, % der Skala, Anzahl Tage, „noch unsicher“ unter 5 Tagen. Liste und Raster. Faktoren: Essen (+Gruppen), Medikamente, Maßnahmen, Auswahlfelder, Schlaf/Schritte/HRV, Wetter.
+- **Wetter** (`platform/weather.ts`): Open-Meteo, Ort auf 0,1° gerundet, höchstens alle 6 h; Luftdruck-Änderung zum Vortag.
+- **Suchen oder anlegen** (`core/diary/library.ts`, `components/SearchOrCreate.tsx`): Beschwerden (neue Felder werden im Tagebuch angelegt) und Maßnahmen „Was hilft“ inkl. „Hat es geholfen?“.
+- **Weitere Felder**: Stuhl nach Bristol + Auffälligkeiten, Messwerte (Blutdruck, Puls, Temperatur, Gewicht, Sauerstoff – auch per Sprache), HRV aus Health (`V|…`-Zeilen), „Tag abschließen“, Laborwerte (`LabsCard`, im Arztbericht), Einrichtung in 3 Schritten für neue Nutzer.
+
 ## Entwickeln
 
 ```bash

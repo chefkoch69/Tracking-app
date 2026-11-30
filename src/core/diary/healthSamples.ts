@@ -8,6 +8,7 @@ import type { HealthDay } from '../model/types';
  *   S|<Beginn>|<Ende>|<Wert>|<Quelle>    Schlafanalyse (Wert z. B. Core, Deep, REM, Asleep, In Bed, Awake)
  *   T|<Beginn>|<Ende>|<Anzahl>|<Quelle>  Schritte
  *   H|<Beginn>|<Ende>|<Puls>|<Quelle>    Herzfrequenz (optional)
+ *   V|<Beginn>|<Ende>|<ms>|<Quelle>      Herzfrequenzvariabilität (optional)
  *
  * Daraus wird je Nacht Einschlafen, Aufwachen und Schlafdauer, je Tag die Schritte und ein
  * Ruhepuls. Bei mehreren Quellen (iPhone + Armband) zählt je Tag die Quelle mit den meisten Daten,
@@ -142,5 +143,15 @@ export function parseHealthSamples(text: string): HealthDay[] {
   }
   for (const [k, list] of hr) day(k).restingHr = [...list].sort((a, b) => a - b)[Math.floor(list.length * 0.1)];
 
-  return [...days.values()].filter((d) => d.wake || d.steps !== undefined || d.restingHr !== undefined).sort((a, b) => a.date.localeCompare(b.date));
+  // --- HRV: Mittel je Tag
+  const hrv = new Map<string, number[]>();
+  for (const x of samples.filter((s) => s.kind === 'V')) {
+    const v = num(x.value);
+    if (v === null || v <= 0 || v > 400) continue;
+    const k = dayKey(x.start);
+    hrv.set(k, [...(hrv.get(k) ?? []), v]);
+  }
+  for (const [k, list] of hrv) day(k).hrv = Math.round(list.reduce((a, b) => a + b, 0) / list.length);
+
+  return [...days.values()].filter((d) => d.wake || d.steps !== undefined || d.restingHr !== undefined || d.hrv !== undefined).sort((a, b) => a.date.localeCompare(b.date));
 }

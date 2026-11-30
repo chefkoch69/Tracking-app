@@ -175,6 +175,10 @@ export function HealthSettings() {
               kombinieren.
             </li>
             <li>
+              Optional genauso: <b>Herzfrequenzvariabilität</b> <i>(Heart Rate Variability)</i> mit <code>V|Startdatum|Enddatum|Wert|Quelle</code> und{' '}
+              <b>Herzfrequenz</b> <i>(Heart Rate)</i> mit <code>H|Startdatum|Enddatum|Wert|Quelle</code>.
+            </li>
+            <li>
               Aktion <b>Inhalte von URL abrufen</b> <i>(Get Contents of URL)</i>: die <b>Health-Adresse</b> einsetzen → Methode <b>POST</b>
               → Anfragetext <b>Datei</b> <i>(File)</i> → beide kombinierten Texte.
             </li>

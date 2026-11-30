@@ -2,7 +2,7 @@ import { parseDayKey } from '../model/dates';
 import { questionList } from '../diary/feedback';
 import type { Insight } from './insights';
 import { reportText } from './report';
-import type { Entry, HealthDay, Profile, Tracker } from '../model/types';
+import type { Entry, HealthDay, LabValue, Profile, Tracker } from '../model/types';
 
 /**
  * Arztzettel: Claude fasst einen Zeitraum des Tagebuchs auf einer Seite zusammen.
@@ -12,16 +12,17 @@ import type { Entry, HealthDay, Profile, Tracker } from '../model/types';
 export function doctorSummaryPrompt(args: {
   trackers: Tracker[];
   entries: Entry[];
+  labs?: LabValue[];
   health?: Record<string, HealthDay>;
   from: string;
   to: string;
   profile?: Profile;
   insights: Insight[];
 }): string {
-  const { trackers, entries, health, from, to, profile, insights } = args;
+  const { trackers, entries, health, from, to, profile, insights, labs } = args;
   const d = (k: string) => parseDayKey(k).toLocaleDateString('de-DE');
   // Ohne bisherige Zusammenfassung, damit Claude nicht die eigene alte Fassung abschreibt.
-  const data = reportText(trackers, entries, health, from, to, { ...profile, summary: undefined });
+  const data = reportText(trackers, entries, health, from, to, { ...profile, summary: undefined }, labs);
   const questions = questionList(profile?.questions);
   const obs = insights.map((i) => `- ${i.title} (${i.detail})`).join('\n');
   return [
