@@ -161,3 +161,34 @@ test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden',
   await expect(history).toContainText('im Sitzen bei Büroarbeit');
   await expect(history).toContainText('Kalte Hände, Kalte Füße, Mir ist allgemein kalt, Kribbeln in der Hand');
 });
+
+test('Knochenebene wird erst auf Wunsch geladen und lässt eine Kniescheibe auswählen', async ({ page }) => {
+  let atlasRequests = 0;
+  page.on('request', (request) => { if (/skeleton-bodyparts3d.*\.glb/.test(request.url())) atlasRequests++; });
+  await page.goto('/#/body');
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  expect(atlasRequests).toBe(0);
+  await page.getByRole('button', { name: 'Knochen & Gelenke' }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'skeleton');
+  expect(atlasRequests).toBe(1);
+
+  const canvas = figure.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
+  camera.updateMatrixWorld();
+  // Mittelpunkt der kalibrierten linken Kniescheibe im ausgelieferten Atlas.
+  const point = new Vector3(0.088, 0.4436, -0.005).project(camera);
+  await page.touchscreen.tap(box.x + (point.x + 1) * box.width / 2, box.y + (1 - point.y) * box.height / 2);
+  await expect(page.locator('.body-selection')).toHaveText('Knie links');
+  await page.getByRole('button', { name: 'Wirbelsäule', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Wirbelsäule', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Oberfläche' }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'surface');
+  await page.getByRole('button', { name: 'Knochen & Gelenke' }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'skeleton');
+  expect(atlasRequests).toBe(1);
+});

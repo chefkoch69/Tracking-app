@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import skeletonUrl from '../assets/skeleton-bodyparts3d.glb?url';
+import { skeletonRegion } from '../core/body/skeletonRegions';
 import bodyModelUrl from '../assets/body-makehuman.glb?url';
 import type { BodyView } from '../core/body/regions';
 import { FOOT_DETAILS, regionName } from '../core/body/regions';
@@ -109,12 +112,14 @@ export interface Body3DProps {
   view?: BodyView;
 }
 
-type Closeup = 'legs' | 'left-foot' | 'right-foot';
+type Closeup = 'legs' | 'left-foot' | 'right-foot' | 'spine';
 
 export default function Body3D({ fills = {}, selected, onPick, view = 'front' }: Body3DProps) {
+  const [layer, setLayer] = useState<'surface' | 'skeleton'>('surface');
+  const [skeletonStatus, setSkeletonStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [closeup, setCloseup] = useState<Closeup | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void } | null>(null);
+  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void; setLayer: (layer: 'surface' | 'skeleton') => void } | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
 
@@ -156,6 +161,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     const skin = new THREE.MeshPhysicalMaterial({ color: 0xb2bed0, roughness: 0.72, metalness: 0 });
     let body: THREE.Object3D = buildFigure(skin);
     let anchors = ANCHORS;
+    let activeLayer: 'surface' | 'skeleton' = 'surface';
+    let skeleton: THREE.Object3D | undefined;
+    let skeletonLoading = false;
+    let highlighted: THREE.Mesh | undefined;
+    const highlight = new THREE.MeshStandardMaterial({ color: 0xe9a04e, roughness: 0.65 });
     const root = new THREE.Group();
     root.add(body);
     scene.add(root);
@@ -253,11 +263,65 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       });
       body = model;
       root.add(body);
+      body.visible = activeLayer === 'surface' || !skeleton;
       setMarkers(currentFills, currentSelection);
       el.dataset.model = 'makehuman';
     }, undefined, () => {
       if (!disposed) el.dataset.model = 'fallback';
     });
+
+    const refreshLayer = () => {
+      body.visible = activeLayer === 'surface' || !skeleton;
+      markers.visible = body.visible;
+      if (skeleton) skeleton.visible = activeLayer === 'skeleton';
+      el.dataset.layer = skeleton?.visible ? 'skeleton' : 'surface';
+      invalidate();
+    };
+
+    const setModelLayer = (next: 'surface' | 'skeleton') => {
+      activeLayer = next;
+      refreshLayer();
+      if (next !== 'skeleton' || skeleton || skeletonLoading) return;
+      skeletonLoading = true;
+      setSkeletonStatus('loading');
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(skeletonUrl, ({ scene: model }) => {
+        if (disposed) {
+          disposeSkeleton(model);
+          return;
+        }
+        const bounds = new THREE.Box3().setFromObject(model);
+        const mid = bounds.getCenter(new THREE.Vector3());
+        const scale = 1.73 / (bounds.max.y - bounds.min.y);
+        model.scale.setScalar(scale);
+        model.position.set(-mid.x * scale, -bounds.min.y * scale, -mid.z * scale);
+        model.traverse((object) => {
+          if (object instanceof THREE.Mesh) object.userData.atlasMaterial = object.material;
+        });
+        skeleton = model;
+        root.add(model);
+        skeletonLoading = false;
+        setSkeletonStatus('ready');
+        refreshLayer();
+      }, undefined, () => {
+        if (disposed) return;
+        skeletonLoading = false;
+        activeLayer = 'surface';
+        setSkeletonStatus('error');
+        setLayer('surface');
+        refreshLayer();
+      });
+    };
+
+    function disposeSkeleton(model: THREE.Object3D) {
+      const materials = new Set<THREE.Material>();
+      model.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const material = object.userData.atlasMaterial ?? object.material;
+        for (const item of Array.isArray(material) ? material : [material]) materials.add(item);
+      });
+      materials.forEach((material) => material.dispose());
+    }
 
     let angle = 0;
     let goal = 0;
@@ -296,7 +360,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2),
         camera,
       );
-      return raycaster.intersectObject(body, true)[0];
+      return raycaster.intersectObject(skeleton?.visible ? skeleton : body, true)[0];
     };
     const focusAt = (x: number, y: number) => {
       const hit = hitBody(x, y);
@@ -318,6 +382,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     api.current = {
       setMarkers,
       turnTo,
+      setLayer: setModelLayer,
       zoom(direction) {
         const selectedAnchor = anchors[currentSelection.at(-1) ?? ''];
         if (dist === FAR && direction > 0) {
@@ -331,12 +396,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         invalidate();
       },
       closeup(area) {
-        const legs = area === 'legs';
-        focus.set(legs ? 0 : area === 'left-foot' ? 0.23 : -0.23, legs ? 0.47 : 0.105, legs ? 0.02 : 0.085);
+        const foot = area === 'left-foot' || area === 'right-foot';
+        const spine = area === 'spine';
+        const footX = skeleton?.visible ? 0.09 : 0.23;
+        if (foot) focus.set(area === 'left-foot' ? footX : -footX, 0.105, skeleton?.visible ? 0.015 : 0.085);
+        else focus.set(0, spine ? 1.22 : 0.47, spine ? -0.05 : 0.02);
         pan.set(0, 0, 0);
-        pitch = legs ? 0 : 0.52;
+        pitch = foot ? 0.52 : 0;
         fixedFocus = true;
-        zoomTo(legs ? 2.05 : 0.68);
+        zoomTo(foot ? 0.68 : spine ? 1.48 : 2.05);
         invalidate();
       },
       tilt(direction) {
@@ -403,6 +471,17 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       if (!hit) return;
       const local = root.worldToLocal(hit.point.clone());
       const eye: V3 = [-Math.sin(angle), Math.sin(pitch), Math.cos(angle)];
+      if (skeleton?.visible && hit.object instanceof THREE.Mesh) {
+        const name = hit.object.userData.structureId ?? hit.object.parent?.userData.structureId ?? hit.object.name;
+        const atlasRegion = typeof name === 'string' ? skeletonRegion(name, local.x < 0, eye[2] < 0) : undefined;
+        if (!atlasRegion) return;
+        if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
+        highlighted = hit.object;
+        highlighted.material = highlight;
+        pickRef.current(atlasRegion);
+        invalidate();
+        return;
+      }
       const region = pickBodyRegion(anchors, local.toArray(), eye, anchors !== ANCHORS && dist <= 0.95);
       if (region) pickRef.current(region);
     };
@@ -455,6 +534,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       cancelAnimationFrame(raf);
       ro.disconnect();
       api.current = null;
+      if (skeleton) {
+        root.remove(skeleton);
+        disposeSkeleton(skeleton);
+      }
+      highlight.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       scene.traverse((o) => {
@@ -476,6 +560,13 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     api.current?.turnTo(VIEW_ANGLE[view]);
   }, [view]);
 
+  const selectLayer = (value: 'surface' | 'skeleton') => {
+    setLayer(value);
+    setCloseup(null);
+    api.current?.reset();
+    api.current?.setLayer(value);
+  };
+
   const footSide = closeup === 'left-foot' ? 'l' : closeup === 'right-foot' ? 'r' : undefined;
   const chooseCloseup = (area: Closeup) => {
     setCloseup(area);
@@ -483,9 +574,21 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
   };
   return (
     <div className="body3d-panel">
+      <div className="body3d-controls" role="group" aria-label="Anatomie-Ebene">
+        <button type="button" className="body3d-control" aria-pressed={layer === 'surface'} onClick={() => selectLayer('surface')}>Oberfläche</button>
+        <button type="button" className="body3d-control" aria-pressed={layer === 'skeleton'} onClick={() => selectLayer('skeleton')}>Knochen &amp; Gelenke</button>
+      </div>
+      {layer === 'skeleton' && skeletonStatus === 'loading' && <p role="status">Knochenmodell wird geladen …</p>}
+      {skeletonStatus === 'error' && <p role="status">Das Knochenmodell konnte nicht geladen werden. Die Oberfläche bleibt verfügbar.</p>}
       <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+      {layer === 'skeleton' && skeletonStatus === 'ready' && (
+        <p className="body3d-gesture">Anatomische Orientierung · <a href="./skeleton-attribution.html" target="_blank" rel="noreferrer">BodyParts3D · Lizenz</a></p>
+      )}
       <p className="body3d-gesture">Mit einem Finger frei drehen · mit zwei Fingern zoomen und verschieben</p>
       <div className="body3d-controls" role="group" aria-label="Ausschnitt der 3D-Figur">
+        {layer === 'skeleton' && skeletonStatus === 'ready' && (
+          <button type="button" className="body3d-control" aria-pressed={closeup === 'spine'} onClick={() => chooseCloseup('spine')}>Wirbelsäule</button>
+        )}
         <button type="button" className="body3d-control" aria-pressed={closeup === 'legs'} onClick={() => chooseCloseup('legs')}>Beine</button>
         <button type="button" className="body3d-control" aria-pressed={closeup === 'left-foot'} onClick={() => chooseCloseup('left-foot')}>Linker Fuß</button>
         <button type="button" className="body3d-control" aria-pressed={closeup === 'right-foot'} onClick={() => chooseCloseup('right-foot')}>Rechter Fuß</button>
