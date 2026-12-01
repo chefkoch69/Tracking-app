@@ -239,8 +239,12 @@ export interface Profile {
   birthdate?: string;
   /** Nächster Arzttermin (YYYY-MM-DD). */
   appointment?: string;
+  /** Bei wem der Termin ist, z. B. „Hausarzt“ oder „Dr. Muster, Orthopädie“. */
+  appointmentWith?: string;
   /** Fragen für den Termin, eine pro Zeile. */
   questions?: string;
+  /** Beim Termin abgehakte Fragen (Text der Frage). */
+  questionsDone?: string[];
   /** Arztzettel (von Claude erstellt, selbst bearbeitet) und für welchen Zeitraum. */
   summary?: string;
   summaryFrom?: string;

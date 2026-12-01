@@ -4,6 +4,7 @@ import { onePage } from '../../core/analysis/onePage';
 import { MOODS } from '../../core/diary/feedback';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
+import { historyStatusLabel, historyTypeLabel, periodText, sourceText } from '../../core/body/history';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { labResultText, rangeText, labStatus } from '../../core/labs/labs';
 import { parseDayKey } from '../../core/model/dates';
@@ -17,7 +18,7 @@ const fmtDay = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 
  * C1 – „Auf einen Blick“: der Arztbericht auf einer Seite.
  * Verlauf, häufigste Beschwerden, Körperstellen, Medikamente, auffällige Laborwerte.
  */
-export function OnePageSummary({ trackers, from, to }: { trackers: Tracker[]; from: string; to: string }) {
+export function OnePageSummary({ trackers, from, to, showHistory = true }: { trackers: Tracker[]; from: string; to: string; showHistory?: boolean }) {
   const { data } = useStore();
   const p = useMemo(() => onePage(data, trackers, from, to), [data, trackers, from, to]);
   const n = p.curves.days.length;
@@ -49,6 +50,7 @@ export function OnePageSummary({ trackers, from, to }: { trackers: Tracker[]; fr
             <thead>
               <tr>
                 <th>Beschwerde</th>
+                <th>zuerst</th>
                 <th>an Tagen</th>
                 <th>meist</th>
                 <th>stärkste</th>
@@ -59,6 +61,7 @@ export function OnePageSummary({ trackers, from, to }: { trackers: Tracker[]; fr
               {p.complaints.map((c) => (
                 <tr key={c.label}>
                   <th>{c.label}</th>
+                  <td>{c.first ? fmtDay(c.first) : '–'}</td>
                   <td>
                     {c.daysWith} von {c.daysTracked}
                   </td>
@@ -83,6 +86,8 @@ export function OnePageSummary({ trackers, from, to }: { trackers: Tracker[]; fr
                 <li key={`${s.region}|${s.feature}`}>
                   <b>{regionName(s.region)}</b> – {featureLabel(s.feature, data.bodyFeatures)} · {s.days} {s.days === 1 ? 'Tag' : 'Tage'}
                   {s.max !== undefined ? `, bis ${LEVEL_WORD(s.max)}` : ''}
+                  {s.since ? ` · ${s.since}` : ''}
+                  {s.details.length ? <small className="op-detail">{s.details.join(' · ')}</small> : null}
                 </li>
               ))}
             </ul>
@@ -114,6 +119,20 @@ export function OnePageSummary({ trackers, from, to }: { trackers: Tracker[]; fr
               <li key={l.id}>
                 {fmtDay(l.date)}: <b>{l.name}</b> {labResultText(l)} – {labStatus(l)}
                 {rangeText(l.low, l.high) ? ` (Referenz des Labors ${rangeText(l.low, l.high)})` : ''}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {showHistory && p.history.length > 0 && (
+        <section className="report-section">
+          <h3>Vorgeschichte</h3>
+          <ul className="op-list">
+            {p.history.map((h) => (
+              <li key={h.id}>
+                {periodText(h)}: <b>{h.title}</b>
+                {h.regions?.length ? ` (${h.regions.map(regionName).join(', ')})` : ''} · {historyTypeLabel(h.type)}, {historyStatusLabel(h.status)} · <i>{sourceText(h)}</i>
               </li>
             ))}
           </ul>

@@ -185,3 +185,55 @@ test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Au
   await flow.getByRole('button', { name: 'Überspringen' }).click();
   await expect(page.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: /wie zuletzt: seit gestern/ })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhaken, Vorgeschichte im Bericht', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('byot:data')!);
+    const t = data.trackers[0];
+    const head = t.fields.find((f: { label: string }) => f.label === 'Kopfschmerz').id;
+    const day = (o: number) => { const x = new Date(); x.setDate(x.getDate() - o); x.setHours(12, 0, 0, 0); return x; };
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    for (let o = 0; o < 6; o++) data.entries.push({ id: `a${o}`, trackerId: t.id, timestamp: day(o).toISOString(), values: { [head]: 2 } });
+    data.entries.push({ id: 'n1', trackerId: t.id, timestamp: day(1).toISOString(), values: {}, body: [{ region: 'nacken', feature: 'schmerz', score: 6, onset: { date: key(day(3)), mode: 'sudden' }, worse: ['Bewegung'] }] });
+    data.history = [{ id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' }];
+    data.profile = { ...(data.profile ?? {}), questions: 'Kann das vom Nacken kommen?' };
+    localStorage.setItem('byot:data', JSON.stringify(data));
+  });
+  await page.reload();
+  await page.locator('nav.tabbar').getByRole('link', { name: 'Arzt' }).click();
+
+  // Termin eintragen → Countdown
+  const appt = page.getByRole('region', { name: 'Termin' });
+  const inTen = new Date(); inTen.setDate(inTen.getDate() + 10);
+  const iso = `${inTen.getFullYear()}-${String(inTen.getMonth() + 1).padStart(2, '0')}-${String(inTen.getDate()).padStart(2, '0')}`;
+  await appt.getByLabel('Termin').fill(iso);
+  await expect(appt).toContainText('in 10 Tagen');
+  await appt.getByRole('textbox', { name: 'Bei wem' }).fill('Hausarzt');
+
+  const talk = page.getByRole('region', { name: 'Was ich sagen will' });
+  await expect(talk.getByRole('listitem').filter({ hasText: 'Kopfschmerz' })).toContainText('an 6 von 6 Tagen');
+  await expect(talk.locator('.doc-points li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('plötzlich');
+  await expect(talk.locator('.doc-points li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('schlimmer bei Bewegung');
+
+  // Frage hinzufügen und abhaken → abgehakte Fragen stehen nicht im Bericht
+  await talk.getByRole('textbox', { name: 'Neue Frage' }).fill('Brauche ich Physiotherapie?');
+  await talk.getByRole('textbox', { name: 'Neue Frage' }).press('Enter');
+  const report = page.locator('article.report');
+  await expect(report.locator('.report-questions li')).toHaveCount(2);
+  await talk.getByRole('checkbox', { name: 'Kann das vom Nacken kommen?' }).check();
+  await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
+
+  // Vorgeschichte im Bericht, abschaltbar
+  await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toBeVisible();
+  await expect(report).toContainText('eigene Angabe · nicht bestätigt');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/arzt.png`, fullPage: true });
+  await page.getByText('Inhalt anpassen').click();
+  await page.getByRole('checkbox', { name: 'Vorgeschichte' }).uncheck();
+  await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toHaveCount(0);
+
+  // bleibt nach Neuladen
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Termin' })).toContainText('in 10 Tagen');
+  await expect(page.getByRole('region', { name: 'Termin' }).getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
+});
