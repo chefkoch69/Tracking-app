@@ -3,6 +3,21 @@ const wrist = /^(scaphoid|lunate|triquetral|pisiform|trapezium|trapezoid|capitat
 
 /** Ordnet Atlasstrukturen denselben Beobachtungs-IDs wie die Oberfläche zu. */
 export function skeletonRegion(bone: string, right: boolean, back: boolean): string | undefined {
+  bone = bone.toLowerCase();
+  // Écorché keeps the anatomical structure names from the original atlas.
+  const atlasSide = /\b(left|right)\b/.exec(bone)?.[1];
+  right = atlasSide ? atlasSide === 'right' : right;
+  const atlasName = bone.replace(/^(?:left|right) /, '');
+  const thoracicName = /^([a-z]+) thoracic vertebra$/.exec(atlasName.replace(/^intervertebral disk of /, ''));
+  if (thoracicName) {
+    const number = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'].indexOf(thoracicName[1]) + 1;
+    return `ruecken-${number <= 4 ? 'oben' : number <= 9 ? 'mitte' : 'unten'}-${right ? 'r' : 'l'}`;
+  }
+  const atlasToe = /\b(big|second|third|fourth|little) toe\b/.exec(atlasName);
+  if (atlasToe) return `zeh-${toeNumbers[atlasToe[1]]}-${right ? 'r' : 'l'}`;
+  if (/^(atlas|axis|intervertebral disk of axis)$/.test(atlasName)) return back ? 'nacken' : 'hals';
+  if (/lumbar vertebra/.test(atlasName)) return `ruecken-unten-${right ? 'r' : 'l'}`;
+  bone = bone.replaceAll(' ', '-');
   const name = bone.replace(/^(left|right)-/, '');
   const side = bone.startsWith('right-') ? 'r' : bone.startsWith('left-') ? 'l' : right ? 'r' : 'l';
   const region = (key: string) => `${key}-${side}`;

@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import skeletonUrl from '../assets/skeleton-bodyparts3d.glb?url';
+import skeletonUrl from '../assets/skeleton-ecorche.glb?url';
 import muscleUrl from '../assets/muscles-ecorche.glb?url';
 import { skeletonRegion } from '../core/body/skeletonRegions';
-import bodyModelUrl from '../assets/body-makehuman.glb?url';
+import bodyModelUrl from '../assets/body-aligned.glb?url';
 import type { BodyView } from '../core/body/regions';
 import { FOOT_DETAILS, regionName } from '../core/body/regions';
 import { ANCHORS, meshAnchors, type V3 } from '../core/body/anchors3d';
@@ -17,13 +17,16 @@ import { isBodyRegionVisible, pickBodyRegion } from '../core/body/pickRegion';
  * leuchtende Punkte. Die Figur schaut nach vorne (+z); ihre rechte Seite liegt bei x < 0.
  */
 
-type Layer = 'surface' | 'skeleton' | 'muscles';
-type AtlasLayer = Exclude<Layer, 'surface'>;
-type AtlasStatus = 'idle' | 'loading' | 'ready' | 'error';
+type AtlasLayer = 'skeleton' | 'muscles';
+type Layer = 'surface' | AtlasLayer | 'combined';
+type AtlasStatus = 'loading' | 'ready' | 'error';
 
-const atlas = {
-  skeleton: { url: skeletonUrl, name: 'Knochenmodell', credit: 'BodyParts3D · Lizenz', attribution: './skeleton-attribution.html' },
-  muscles: { url: muscleUrl, name: 'Muskelmodell', credit: 'Écorché · Lizenz', attribution: './muscles-attribution.html' },
+const atlas = { skeleton: skeletonUrl, muscles: muscleUrl };
+const layers: Record<Layer, AtlasLayer[]> = {
+  surface: [],
+  skeleton: ['skeleton'],
+  muscles: ['muscles'],
+  combined: ['skeleton', 'muscles'],
 };
 
 function markersOnMesh(model: THREE.Object3D): Record<string, V3> {
@@ -128,6 +131,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
   const [layer, setLayer] = useState<Layer>('surface');
   const [status, setStatus] = useState<Partial<Record<AtlasLayer, AtlasStatus>>>({});
   const [failedLayer, setFailedLayer] = useState<AtlasLayer>();
+  const pending = layers[layer].some((part) => status[part] !== 'ready');
   const [closeup, setCloseup] = useState<Closeup | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void; setLayer: (layer: Layer) => void } | null>(null);
@@ -175,7 +179,10 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     let activeLayer: Layer = 'surface';
     const models: Partial<Record<AtlasLayer, THREE.Object3D>> = {};
     const loading = new Set<AtlasLayer>();
-    const activeModel = () => activeLayer === 'surface' ? undefined : models[activeLayer];
+    const activeModels = () => layers[activeLayer].flatMap((part) => {
+      const model = models[part];
+      return model ? [model] : [];
+    });
     let highlighted: THREE.Mesh | undefined;
     const highlight = new THREE.MeshStandardMaterial({ color: 0xe9a04e, roughness: 0.65 });
     const root = new THREE.Group();
@@ -252,7 +259,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     };
 
     let disposed = false;
-    new GLTFLoader().load(bodyModelUrl, ({ scene: model }) => {
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(bodyModelUrl, ({ scene: model }) => {
       if (disposed) {
         model.traverse((object) => {
           if (object instanceof THREE.Mesh) {
@@ -262,6 +269,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         });
         return;
       }
+      // BodyParts3D 4.0 export origins differ by 21.4 mm along the front axis.
+      model.position.z = 0.0214;
       anchors = markersOnMesh(model);
       model.traverse((object) => {
         if (object instanceof THREE.Mesh) {
@@ -275,43 +284,35 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       });
       body = model;
       root.add(body);
-      body.visible = !activeModel();
+      body.visible = activeModels().length === 0;
       setMarkers(currentFills, currentSelection);
-      el.dataset.model = 'makehuman';
+      el.dataset.model = 'aligned';
     }, undefined, () => {
       if (!disposed) el.dataset.model = 'fallback';
     });
 
     const refreshLayer = () => {
-      body.visible = !activeModel();
+      const visibleModels = activeModels();
+      body.visible = visibleModels.length === 0;
       markers.visible = body.visible;
-      for (const model of Object.values(models)) model.visible = model === activeModel();
-      el.dataset.layer = activeModel() ? activeLayer : 'surface';
+      for (const model of Object.values(models)) model.visible = visibleModels.includes(model);
+      el.dataset.layer = visibleModels.length === layers[activeLayer].length ? activeLayer : 'surface';
       invalidate();
     };
 
-    const setModelLayer = (next: Layer) => {
-      activeLayer = next;
-      refreshLayer();
-      setFailedLayer(undefined);
-      if (next === 'surface' || models[next] || loading.has(next)) return;
+    const loadModel = (next: AtlasLayer) => {
+      if (models[next] || loading.has(next)) return;
       loading.add(next);
       setStatus((previous) => ({ ...previous, [next]: 'loading' }));
-      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(atlas[next].url, ({ scene: model }) => {
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(atlas[next], ({ scene: model }) => {
         if (disposed) {
           disposeAtlas(model);
           return;
         }
-        // The Écorché export is already in metres with soles at y = 0.
-        if (next === 'skeleton') {
-          const bounds = new THREE.Box3().setFromObject(model);
-          const mid = bounds.getCenter(new THREE.Vector3());
-          const scale = 1.73 / (bounds.max.y - bounds.min.y);
-          model.scale.setScalar(scale);
-          model.position.set(-mid.x * scale, -bounds.min.y * scale, -mid.z * scale);
-        }
         model.traverse((object) => {
-          if (object instanceof THREE.Mesh) object.userData.atlasMaterial = object.material;
+          if (!(object instanceof THREE.Mesh)) return;
+          object.userData.atlasMaterial = object.material;
+          object.userData.atlasLayer = next;
         });
         models[next] = model;
         root.add(model);
@@ -322,13 +323,20 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         if (disposed) return;
         loading.delete(next);
         setStatus((previous) => ({ ...previous, [next]: 'error' }));
-        if (activeLayer === next) {
+        if (layers[activeLayer].includes(next)) {
           activeLayer = 'surface';
           setFailedLayer(next);
           setLayer('surface');
         }
         refreshLayer();
       });
+    };
+
+    const setModelLayer = (next: Layer) => {
+      activeLayer = next;
+      setFailedLayer(undefined);
+      layers[next].forEach(loadModel);
+      refreshLayer();
     };
 
     function disposeAtlas(model: THREE.Object3D) {
@@ -389,7 +397,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     };
     const hitBody = (x: number, y: number) => {
       raycaster.setFromCamera(screenPoint(x, y), camera);
-      return raycaster.intersectObject(activeModel() ?? body, true)[0];
+      const visibleModels = activeModels();
+      return raycaster.intersectObjects(visibleModels.length ? visibleModels : [body], true)[0];
     };
     const zoomAnchor = (x: number, y: number) => {
       updateCamera();
@@ -445,8 +454,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       closeup(area) {
         const foot = area === 'left-foot' || area === 'right-foot';
         const spine = area === 'spine';
-        const footX = activeModel() ? 0.09 : 0.23;
-        if (foot) focus.set(area === 'left-foot' ? footX : -footX, 0.105, activeModel() ? 0.015 : 0.085);
+        const footX = 0.11;
+        if (foot) focus.set(area === 'left-foot' ? footX : -footX, 0.075, 0.07);
         else focus.set(0, spine ? 1.22 : 0.47, spine ? -0.05 : 0.02);
         pan.set(0, 0, 0);
         pitch = foot ? 0.52 : 0;
@@ -511,13 +520,12 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       if (!hit) return;
       const local = root.worldToLocal(hit.point.clone());
       const eye: V3 = [-Math.sin(angle), Math.sin(pitch), Math.cos(angle)];
-      const atlasModel = activeModel();
-      const name = hit.object.userData.structureId ?? hit.object.parent?.userData.structureId ?? hit.object.name;
-      const region = atlasModel && activeLayer === 'skeleton'
-        ? skeletonRegion(name, local.x < 0, eye[2] < 0)
-        : pickBodyRegion(atlasModel ? ANCHORS : anchors, local.toArray(), eye, !atlasModel && anchors !== ANCHORS && dist <= 0.95);
+      const part = hit.object.userData.atlasLayer;
+      const name = hit.object.userData.name ?? hit.object.name;
+      const boneRegion = part === 'skeleton' ? skeletonRegion(name, local.x < 0, eye[2] < 0) : undefined;
+      const region = boneRegion ?? pickBodyRegion(part ? meshAnchors : anchors, local.toArray(), eye, anchors !== ANCHORS && dist <= 0.95);
       if (!region) return;
-      if (atlasModel && hit.object instanceof THREE.Mesh) {
+      if (part && hit.object instanceof THREE.Mesh) {
         if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
         highlighted = hit.object;
         highlighted.material = highlight;
@@ -598,8 +606,6 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
 
   const selectLayer = (value: Layer) => {
     setLayer(value);
-    setCloseup(null);
-    api.current?.reset();
     api.current?.setLayer(value);
   };
 
@@ -614,16 +620,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         <button type="button" className="body3d-control" aria-pressed={layer === 'surface'} onClick={() => selectLayer('surface')}>Oberfläche</button>
         <button type="button" className="body3d-control" aria-pressed={layer === 'skeleton'} onClick={() => selectLayer('skeleton')}>Knochen &amp; Gelenke</button>
         <button type="button" className="body3d-control" aria-pressed={layer === 'muscles'} onClick={() => selectLayer('muscles')}>Muskeln</button>
+        <button type="button" className="body3d-control" aria-pressed={layer === 'combined'} onClick={() => selectLayer('combined')}>Muskeln + Knochen</button>
       </div>
-      {layer !== 'surface' && status[layer] === 'loading' && <p role="status">{atlas[layer].name} wird geladen …</p>}
-      {failedLayer && <p role="status">Das {atlas[failedLayer].name} konnte nicht geladen werden.</p>}
       <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
-      {layer !== 'surface' && status[layer] === 'ready' && (
-        <p className="body3d-gesture">Anatomische Orientierung · <a href={atlas[layer].attribution} target="_blank" rel="noreferrer">{atlas[layer].credit}</a></p>
-      )}
+      {pending && <p role="status">Anatomiemodell wird geladen …</p>}
+      {failedLayer && <p role="status">{failedLayer === 'skeleton' ? 'Das Knochenmodell' : 'Das Muskelmodell'} konnte nicht geladen werden.</p>}
+      <p className="body3d-gesture"><a href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a></p>
       <p className="body3d-gesture">Mit einem Finger frei drehen · mit zwei Fingern zoomen und verschieben</p>
       <div className="body3d-controls" role="group" aria-label="Ausschnitt der 3D-Figur">
-        {layer === 'skeleton' && status.skeleton === 'ready' && (
+        {layers[layer].includes('skeleton') && status.skeleton === 'ready' && (
           <button type="button" className="body3d-control" aria-pressed={closeup === 'spine'} onClick={() => chooseCloseup('spine')}>Wirbelsäule</button>
         )}
         <button type="button" className="body3d-control" aria-pressed={closeup === 'legs'} onClick={() => chooseCloseup('legs')}>Beine</button>

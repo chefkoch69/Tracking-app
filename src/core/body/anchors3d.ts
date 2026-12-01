@@ -47,62 +47,36 @@ export const ANCHORS: Record<string, V3> = (() => {
   return a;
 })();
 
-// Landmarks in the source mesh coordinates, converted to the GLB scale and origin.
+// Calibrated to the shared BodyParts3D pose, in metres.
 export const meshAnchors: Record<string, V3> = (() => {
-  const scale = 1.73 / (8.4912 + 8.1683);
-  const position = (x: number, y: number, z: number): V3 => [x * scale, (y + 8.1683) * scale, z * scale];
-  const anchors: Record<string, V3> = {
-    kopf: position(0, 7.5, 1.42),
-    hals: position(0, 5.95, 0.72),
-    nacken: position(0, 5.95, -0.5),
-    oberbauch: position(0, 3.0, 1.22),
-    unterbauch: position(0, 1.35, 1.2),
-    kreuzbein: position(0, 1.0, -0.78),
-  };
+  const anchors = { ...ANCHORS };
   const pair = (key: string, x: number, y: number, z: number) => {
-    anchors[`${key}-l`] = position(x, y, z);
-    anchors[`${key}-r`] = position(-x, y, z);
+    anchors[`${key}-l`] = [x, y, z];
+    anchors[`${key}-r`] = [-x, y, z];
   };
-  pair('schulter', 1.96, 5.23, 0.32);
-  pair('brust', 0.79, 4.63, 1.26);
-  pair('bauchseite', 1.4, 2.48, 0.22);
-  pair('ruecken-oben', 0.79, 4.75, -0.55);
-  pair('ruecken-mitte', 0.7, 3.43, -0.49);
-  pair('ruecken-unten', 0.67, 2.31, -0.45);
-  pair('gesaess', 0.97, 0.08, -0.92);
-  pair('huefte', 1.7, 0.82, 0.21);
-  pair('leiste', 0.72, 0.1, 1.07);
-  pair('oberarm', 2.56, 4.4, 0.43);
-  pair('ellenbogen', 3.13, 3.49, -0.28);
-  pair('unterarm', 3.72, 2.93, 0.9);
-  pair('handgelenk', 4.19, 2.49, 1.65);
-  pair('hand', 4.49, 2.12, 1.98);
-  pair('finger', 4.6, 1.65, 2.37);
-  pair('oberschenkel', 1.38, -1.68, 1.12);
-  pair('knie', 1.59, -3.69, 0.88);
-  pair('kniekehle', 1.59, -3.69, -0.34);
-  pair('schienbein', 1.89, -5.7, 0.53);
-  pair('wade', 1.89, -5.5, -0.66);
-  pair('knoechel', 2.27, -7.45, 0.17);
-  pair('fuss', 2.16, -7.92, 1.55);
-  pair('zehen', 2.14, -8.00, 1.91);
-  pair('ferse', 2.24, -8.02, -0.25);
-  pair('fusssohle', 2.24, -8.16, 1.1);
-  // Positionen in GLB-Einheiten, an der Oberfläche des linken Fußes kalibriert.
-  const feet: Record<string, V3> = {
-    achillessehne: [0.231, 0.097, -0.035],
-    innenknoechel: [0.203, 0.090, 0.020],
-    aussenknoechel: [0.261, 0.087, 0.009],
-    fussballen: [0.222, 0.007, 0.151],
-    'zeh-1': [0.1997, 0.0145, 0.1985],
-    'zeh-2': [0.2240, 0.0155, 0.1982],
-    'zeh-3': [0.2403, 0.0174, 0.1891],
-    'zeh-4': [0.2519, 0.0149, 0.1734],
-    'zeh-5': [0.2698, 0.0129, 0.1622],
-  };
-  for (const [id, [x, y, z]] of Object.entries(feet)) {
-    anchors[`${id}-l`] = [x, y, z];
-    anchors[`${id}-r`] = [-x, y, z];
-  }
+  pair('oberarm', 0.195, 1.24, 0.03);
+  pair('ellenbogen', 0.225, 1.115, -0.02);
+  pair('unterarm', 0.24, 0.99, 0.04);
+  pair('handgelenk', 0.245, 0.88, 0.065);
+  pair('hand', 0.263, 0.84, 0.06);
+  pair('finger', 0.28, 0.78, 0.06);
+  pair('knie', 0.081, 0.459, 0.061);
+  pair('kniekehle', 0.081, 0.454, -0.055);
+  pair('schienbein', 0.077, 0.28, 0.034);
+  pair('wade', 0.082, 0.27, -0.069);
+  pair('knoechel', 0.073, 0.07, 0.016);
+  pair('fuss', 0.099, 0.031, 0.104);
+  pair('zehen', 0.134, 0.017, 0.158);
+  pair('ferse', 0.073, 0.032, -0.055);
+  pair('fusssohle', 0.098, 0.002, 0.077);
+  pair('achillessehne', 0.071, 0.083, -0.045);
+  pair('innenknoechel', 0.047, 0.071, 0.016);
+  pair('aussenknoechel', 0.102, 0.069, 0.011);
+  pair('fussballen', 0.112, 0.005, 0.111);
+  pair('zeh-1', 0.114, 0.017, 0.162);
+  pair('zeh-2', 0.138, 0.017, 0.159);
+  pair('zeh-3', 0.150, 0.015, 0.148);
+  pair('zeh-4', 0.160, 0.014, 0.133);
+  pair('zeh-5', 0.165, 0.014, 0.115);
   return anchors;
 })();

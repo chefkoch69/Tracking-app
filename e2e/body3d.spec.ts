@@ -13,7 +13,7 @@ test.use({
 test('3D-Modell lädt und unterscheidet rechts, links und die Rückseite', async ({ page }) => {
   await page.goto('/#/body');
   const figure = page.locator('.body3d');
-  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
   const canvas = figure.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
@@ -54,7 +54,7 @@ test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle',
   for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
   await start.click();
   await page.getByRole('link', { name: 'Körper', exact: true }).click();
-  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'makehuman');
+  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'aligned');
 
   await page.getByRole('button', { name: 'Beine', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Beine', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -63,7 +63,7 @@ test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle',
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
   const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
-  const target = new Vector3(0.23, 0.105, 0.085);
+  const target = new Vector3(0.11, 0.075, 0.07);
   camera.position.copy(target).add(new Vector3(0, Math.sin(0.52) * 0.68 + 0.05, Math.cos(0.52) * 0.68));
   camera.lookAt(target);
   camera.updateMatrixWorld();
@@ -92,7 +92,7 @@ test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle',
 
 test('Ein Finger dreht die Figur diagonal und von unten', async ({ page }) => {
   await page.goto('/#/body');
-  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'makehuman');
+  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'aligned');
   const canvas = page.locator('.body3d canvas');
   const session = await page.context().newCDPSession(page);
 
@@ -164,10 +164,10 @@ test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden',
 
 test('Knochenebene wird erst auf Wunsch geladen und lässt eine Kniescheibe auswählen', async ({ page }) => {
   let atlasRequests = 0;
-  page.on('request', (request) => { if (/skeleton-bodyparts3d.*\.glb/.test(request.url())) atlasRequests++; });
+  page.on('request', (request) => { if (/skeleton-ecorche.*\.glb/.test(request.url())) atlasRequests++; });
   await page.goto('/#/body');
   const figure = page.locator('.body3d');
-  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
   expect(atlasRequests).toBe(0);
   await page.getByRole('button', { name: 'Knochen & Gelenke' }).click();
   await expect(figure).toHaveAttribute('data-layer', 'skeleton');
@@ -181,7 +181,7 @@ test('Knochenebene wird erst auf Wunsch geladen und lässt eine Kniescheibe ausw
   camera.lookAt(0, 0.865, 0);
   camera.updateMatrixWorld();
   // Mittelpunkt der kalibrierten linken Kniescheibe im ausgelieferten Atlas.
-  const point = new Vector3(0.088, 0.4436, -0.005).project(camera);
+  const point = new Vector3(0.0814, 0.4593, 0.0325).project(camera);
   await page.touchscreen.tap(box.x + (point.x + 1) * box.width / 2, box.y + (1 - point.y) * box.height / 2);
   await expect(page.locator('.body-selection')).toHaveText('Knie links');
   await page.getByRole('button', { name: 'Wirbelsäule', exact: true }).click();
@@ -196,7 +196,7 @@ test('Knochenebene wird erst auf Wunsch geladen und lässt eine Kniescheibe ausw
 test('Mehrfacher Mausradzoom hält das Knie unter dem Zeiger', async ({ page }) => {
   await page.goto('/#/body');
   const figure = page.locator('.body3d');
-  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
   const canvas = figure.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
@@ -216,7 +216,7 @@ test('Mehrfacher Mausradzoom hält das Knie unter dem Zeiger', async ({ page }) 
 test('Zwei-Finger-Zoom verschiebt das Knie mit den Fingern', async ({ page }) => {
   await page.goto('/#/body');
   const figure = page.locator('.body3d');
-  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
   const canvas = figure.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
@@ -240,11 +240,11 @@ test('Muskelansicht lädt separat und bleibt beim Wechsel im Speicher', async ({
   page.on('request', (request) => { if (/muscles-ecorche.*\.glb/.test(request.url())) muscleRequests++; });
   await page.goto('/#/body');
   const figure = page.locator('.body3d');
-  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
   expect(muscleRequests).toBe(0);
   await page.getByRole('button', { name: 'Muskeln', exact: true }).click();
   await expect(figure).toHaveAttribute('data-layer', 'muscles');
-  await expect(page.getByRole('link', { name: 'Écorché · Lizenz', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '3D-Modelle · Lizenzen', exact: true })).toBeVisible();
   expect(muscleRequests).toBe(1);
   const canvas = figure.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
@@ -262,4 +262,40 @@ test('Muskelansicht lädt separat und bleibt beim Wechsel im Speicher', async ({
   await page.getByRole('button', { name: 'Muskeln', exact: true }).click();
   await expect(figure).toHaveAttribute('data-layer', 'muscles');
   expect(muscleRequests).toBe(1);
+});
+
+test('Gemeinsame Anatomie erhält die Fuß-Nahaufnahme beim Ebenenwechsel', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (/(?:skeleton|muscles)-ecorche.*\.glb/.test(request.url())) requests.push(request.url());
+  });
+  await page.goto('/#/body');
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
+  await page.getByRole('button', { name: 'Linker Fuß', exact: true }).click();
+  await page.getByRole('button', { name: 'Muskeln + Knochen', exact: true }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'combined');
+  expect(requests).toHaveLength(2);
+  await expect(page.getByRole('button', { name: 'Linker Fuß', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  const canvas = figure.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  const target = new Vector3(0.11, 0.075, 0.07);
+  camera.position.copy(target).add(new Vector3(0, Math.sin(0.52) * 0.68 + 0.05, Math.cos(0.52) * 0.68));
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  const toe = new Vector3(0.1138, 0.0135, 0.144).project(camera);
+  await canvas.evaluate((el, y) => {
+    const rect = el.getBoundingClientRect();
+    window.scrollBy(0, rect.top + y * rect.height - window.innerHeight / 2);
+  }, (1 - toe.y) / 2);
+  const current = (await canvas.boundingBox())!;
+  await page.touchscreen.tap(current.x + (1 + toe.x) * current.width / 2, current.y + (1 - toe.y) * current.height / 2);
+  await expect(page.locator('.body-selection')).toHaveText('Großer Zeh links');
+
+  await page.getByRole('button', { name: 'Oberfläche', exact: true }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'surface');
+  await expect(page.getByRole('button', { name: 'Linker Fuß', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
