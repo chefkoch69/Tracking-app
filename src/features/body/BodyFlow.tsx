@@ -2,14 +2,16 @@ import { useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { COMPANIONS, CONTEXTS, QUALITIES, TRIGGERS, allFeatures } from '../../core/body/features';
-import { levelFromScore, regionName, viewsOf, type BodyView } from '../../core/body/regions';
+import { isBelly, levelFromScore, regionName, viewsOf, type BodyView } from '../../core/body/regions';
+import { BodyMapSvg } from '../../components/BodyMap';
+import { BODY_MAPS } from '../../core/fields/bodyMaps';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import { uid } from '../../core/model/id';
 import type { BodyObservation, Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { severityColor } from '../../components/fieldInputs';
 
-type StepKey = 'where' | 'what' | 'strength' | 'quality' | 'why' | 'with' | 'note';
+type StepKey = 'where' | 'zone' | 'what' | 'strength' | 'quality' | 'why' | 'with' | 'note';
 const VIEWS: { key: BodyView; label: string }[] = [
   { key: 'front', label: 'Vorne' },
   { key: 'back', label: 'Hinten' },
@@ -89,11 +91,13 @@ export function BodyFlow({
   const [withDraft, setWithDraft] = useState('');
   const [note, setNote] = useState('');
   const [flare, setFlare] = useState(false);
+  const [zones, setZones] = useState<string[]>([]);
+  const belly = regions.some(isBelly);
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
   const f = features.find((x) => x.id === feature);
 
-  const steps: StepKey[] = ['where', ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'why', 'with', 'note'];
-  const [step, setStep] = useState<StepKey>(initialRegions.length ? (initialFeature ? (f?.graded === false ? 'why' : 'strength') : 'what') : 'where');
+  const steps: StepKey[] = ['where', ...(belly ? (['zone'] as StepKey[]) : []), ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'why', 'with', 'note'];
+  const [step, setStep] = useState<StepKey>(initialRegions.some(isBelly) ? 'zone' : initialRegions.length ? (initialFeature ? (f?.graded === false ? 'why' : 'strength') : 'what') : 'where');
   const idx = Math.max(0, steps.indexOf(step));
   const go = (d: number) => setStep(steps[Math.min(steps.length - 1, Math.max(0, idx + d))]);
   const canSave = regions.length > 0 && !!feature;
@@ -121,6 +125,7 @@ export function BodyFlow({
       if (context.length) o.context = context;
       if (companions.length) o.with = companions;
       if (note.trim()) o.note = note.trim();
+      if (isBelly(region) && zones.length) o.zones = [...zones].sort();
       return o;
     });
     const entry: Entry = { id: uid(), trackerId: t.id, timestamp: at ?? new Date().toISOString(), values: {}, body, ...(flare ? { flare: true } : {}) };
@@ -131,6 +136,7 @@ export function BodyFlow({
 
   const TITLE: Record<StepKey, string> = {
     where: 'Wo genau?',
+    zone: 'Wo im Bauch?',
     what: 'Was ist dort?',
     strength: 'Wie stark?',
     quality: 'Wie fühlt es sich an?',
@@ -169,6 +175,20 @@ export function BodyFlow({
           <BodyViewer view={view} selected={regions} onPick={(r) => toggle(regions, setRegions, r)} />
           <p className="muted small center">{regions.length ? `Gewählt: ${regions.map(regionName).join(', ')}` : 'Tippe auf die Stelle – auch mehrere.'}</p>
         </>
+      )}
+
+      {step === 'zone' && (
+        <div className="bfl-zone">
+          <p className="muted small center">Wie auf dem Arztbogen: Blick von vorne, deine rechte Seite ist links im Bild. Tippe ein oder mehrere Felder an.</p>
+          <BodyMapSvg kind="abdomen" selected={zones} color="#E8835F" onToggle={(z) => toggle(zones, setZones, z)} />
+          <ul className="bfl-zone-legend">
+            {BODY_MAPS.abdomen.regions.map((r) => (
+              <li key={r.id} className={zones.includes(r.id) ? 'on' : ''}>
+                <b>{r.short}</b> {r.label}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {step === 'what' && (
@@ -267,7 +287,7 @@ export function BodyFlow({
               <button type="button" className="btn ghost" onClick={save}>Speichern</button>
             )}
             <button type="button" className="btn primary" disabled={!canNext} onClick={() => go(1)}>
-              {step === 'where' || step === 'what' || (step === 'strength' && score !== undefined) || (step === 'quality' && quality.length) || (step === 'why' && (why.length || whyDraft.trim())) || (step === 'with' && (withs.length || withDraft.trim())) ? 'Weiter' : 'Überspringen'}
+              {step === 'where' || step === 'what' || (step === 'zone' && zones.length) || (step === 'strength' && score !== undefined) || (step === 'quality' && quality.length) || (step === 'why' && (why.length || whyDraft.trim())) || (step === 'with' && (withs.length || withDraft.trim())) ? 'Weiter' : 'Überspringen'}
             </button>
           </span>
         )}

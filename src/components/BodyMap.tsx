@@ -87,7 +87,21 @@ export function BodyMapSvg({ kind, selected = [], intensity, color = 'var(--prim
   };
 
   const body = shapes.map((s) => (
-    <g key={s.id}>
+    <g
+      key={s.id}
+      {...(onToggle && {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': name(s.id),
+        'aria-pressed': selected.includes(s.id),
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggle(s.id);
+          }
+        },
+      })}
+    >
       {s.el(props(s.id))}
       <title>{name(s.id)}</title>
     </g>
