@@ -1,0 +1,341 @@
+import { useMemo, useState } from 'react';
+import { BodyViewer } from '../../components/BodyViewer';
+import { askConfirm } from '../../components/confirm';
+import {
+  endBeforeStart,
+  fuzzyDate,
+  fuzzyParts,
+  historyByRegion,
+  historyStatusLabel,
+  historyTimeline,
+  historyTypeLabel,
+  HISTORY_SOURCES,
+  HISTORY_STATUS,
+  HISTORY_TYPES,
+  periodText,
+  sourceText,
+} from '../../core/body/history';
+import { labReports } from '../../core/labs/labs';
+import { REGIONS, regionName, viewsOf, type BodyView } from '../../core/body/regions';
+import { uid } from '../../core/model/id';
+import type { FuzzyDate, HistoryEvent } from '../../core/model/types';
+import { useStore } from '../../state/store';
+import { Sheet } from '../today/DayCards';
+
+/** Eigene Farbe für frühere Ereignisse – deutlich anders als die Stärke-Farben von „Jetzt“. */
+export const HISTORY_COLOR = '#a78bfa';
+
+/**
+ * K1b – Körper › Vorgeschichte: frühere Verletzungen, Operationen, Erkrankungen …
+ * Oben der Körper mit Markierungen, darunter die Zeitachse (auch Ereignisse ohne Körperstelle).
+ */
+export function HistoryTab() {
+  const { data } = useStore();
+  const events = data.history ?? [];
+  const [view, setView] = useState<BodyView>('front');
+  const [region, setRegion] = useState<string | undefined>();
+  const [editing, setEditing] = useState<HistoryEvent | 'new' | null>(null);
+  const byRegion = useMemo(() => historyByRegion(events), [events]);
+  const fills = Object.fromEntries(Object.keys(byRegion).map((id) => [id, { color: HISTORY_COLOR, opacity: 0.85 }]));
+  const shown = region ? byRegion[region] ?? [] : events;
+  const timeline = useMemo(() => historyTimeline(shown), [shown]);
+
+  return (
+    <div className="hist-tab">
+      <section className="card body-card">
+        <div className="body-controls">
+          <ViewSeg view={view} onChange={setView} />
+        </div>
+        <div className="body-stage">
+          <BodyViewer
+            view={view}
+            fills={fills}
+            selected={region}
+            onPick={(id) => {
+              setRegion(region === id ? undefined : id);
+              setView((v) => (viewsOf(id).includes(v) ? v : viewsOf(id)[0]));
+            }}
+          />
+          <p className="body-selection" aria-live="polite">
+            {region ? `${regionName(region)} · ${(byRegion[region] ?? []).length} ${(byRegion[region] ?? []).length === 1 ? 'Ereignis' : 'Ereignisse'}` : 'Violett = frühere Ereignisse. Stelle antippen zum Filtern.'}
+          </p>
+          {region && (
+            <button type="button" className="btn ghost small" onClick={() => setRegion(undefined)}>
+              Alle Ereignisse zeigen
+            </button>
+          )}
+        </div>
+      </section>
+
+      <button type="button" className="btn primary big body-add" onClick={() => setEditing('new')}>
+        ＋ Ereignis hinzufügen
+      </button>
+
+      <section className="card hist-timeline" aria-label="Zeitachse">
+        <h2>Zeitachse</h2>
+        {timeline.length === 0 ? (
+          <p className="muted">
+            {region
+              ? 'An dieser Stelle ist noch nichts eingetragen.'
+              : 'Hier erscheinen frühere Verletzungen, Operationen und Erkrankungen – z. B. „ca. 2018 Schlüsselbein gebrochen“. Ein ungefähres Jahr reicht.'}
+          </p>
+        ) : (
+          timeline.map((y) => (
+            <div key={y.year} className="hist-year">
+              <h3>{y.year}</h3>
+              <ul>
+                {y.events.map((e) => (
+                  <li key={e.id}>
+                    <button type="button" className="hist-item" onClick={() => setEditing(e)}>
+                      <span className="hist-icon" aria-hidden>{HISTORY_TYPES.find((t) => t.id === e.type)?.icon}</span>
+                      <span className="hist-main">
+                        <b>{e.title}</b>
+                        <small>
+                          {periodText(e)} · {historyTypeLabel(e.type)}
+                          {e.regions?.length ? ` · ${e.regions.map(regionName).join(', ')}` : ' · ohne Körperstelle'}
+                          {` · ${historyStatusLabel(e.status)}`}
+                        </small>
+                        <span className={`hist-source ${e.verified ? 'ok' : ''}`}>{sourceText(e)}</span>
+                        {e.labIds?.length ? <small className="muted">{e.labIds.length} Laborwerte verknüpft</small> : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        )}
+      </section>
+      <p className="muted small body-note">Eigene Angaben, ärztlich bestätigte Befunde und Dokumente sind an jedem Ereignis gekennzeichnet. Die App deutet nichts.</p>
+
+      {editing && <HistoryForm event={editing === 'new' ? undefined : editing} presetRegion={editing === 'new' ? region : undefined} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+export function ViewSeg({ view, onChange }: { view: BodyView; onChange: (v: BodyView) => void }) {
+  const opts: [BodyView, string][] = [
+    ['front', 'Vorne'],
+    ['back', 'Hinten'],
+    ['right', 'Rechts'],
+    ['left', 'Links'],
+  ];
+  return (
+    <div className="seg small" role="tablist" aria-label="Ansicht">
+      {opts.map(([v, label]) => (
+        <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => onChange(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+/** Datum mit Genauigkeit: Jahr Pflicht, Monat und Tag optional, „ungefähr“ als Haken. */
+function FuzzyInput({ label, value, onChange, optional }: { label: string; value?: FuzzyDate; onChange: (d: FuzzyDate | undefined) => void; optional?: boolean }) {
+  const p = value ? fuzzyParts(value) : undefined;
+  const [year, setYear] = useState(p ? String(p.year) : '');
+  const [month, setMonth] = useState(p?.month ? String(p.month) : '');
+  const [day, setDay] = useState(p?.day ? String(p.day) : '');
+  const [approx, setApprox] = useState(!!value?.approx);
+  const emit = (y: string, m: string, d: string, a: boolean) => onChange(fuzzyDate(Number(y), Number(m) || undefined, Number(d) || undefined, a) ?? undefined);
+  const id = label.replace(/\W+/g, '-').toLowerCase();
+  return (
+    <fieldset className="hist-date">
+      <legend>
+        {label} {optional && <small className="muted">(optional)</small>}
+      </legend>
+      <div className="hist-date-row">
+        <label>
+          <span>Jahr</span>
+          <input id={`${id}-jahr`} inputMode="numeric" maxLength={4} placeholder="2018" value={year} onChange={(e) => { setYear(e.target.value); emit(e.target.value, month, day, approx); }} />
+        </label>
+        <label>
+          <span>Monat</span>
+          <select value={month} onChange={(e) => { setMonth(e.target.value); emit(year, e.target.value, e.target.value ? day : '', approx); if (!e.target.value) setDay(''); }}>
+            <option value="">–</option>
+            {MONTHS.map((m, i) => (
+              <option key={m} value={i + 1}>{m}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Tag</span>
+          <input inputMode="numeric" maxLength={2} placeholder="–" disabled={!month} value={day} onChange={(e) => { setDay(e.target.value); emit(year, month, e.target.value, approx); }} />
+        </label>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={approx} onChange={(e) => { setApprox(e.target.checked); emit(year, month, day, e.target.checked); }} /> ungefähr („ca.“)
+      </label>
+    </fieldset>
+  );
+}
+
+const sortedRegions = [...REGIONS].sort((a, b) => a.group.localeCompare(b.group, 'de') || a.label.localeCompare(b.label, 'de'));
+const GROUPS = [...new Set(sortedRegions.map((r) => r.group))];
+
+/** Ereignis anlegen oder bearbeiten: Art → Titel → Stelle → Wann → Status → Quelle → Befunde → Notiz. */
+export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryEvent; presetRegion?: string; onClose: () => void }) {
+  const { data, dispatch } = useStore();
+  const [type, setType] = useState<HistoryEvent['type']>(event?.type ?? 'injury');
+  const [title, setTitle] = useState(event?.title ?? '');
+  const [regions, setRegions] = useState<string[]>(event?.regions ?? (presetRegion ? [presetRegion] : []));
+  const [start, setStart] = useState<FuzzyDate | undefined>(event?.start);
+  const [end, setEnd] = useState<FuzzyDate | undefined>(event?.end);
+  const [status, setStatus] = useState<HistoryEvent['status']>(event?.status ?? 'healed');
+  const [source, setSource] = useState<HistoryEvent['source']>(event?.source ?? 'patient');
+  const [verified, setVerified] = useState(event?.verified ?? false);
+  const [note, setNote] = useState(event?.note ?? '');
+  const [labIds, setLabIds] = useState<string[]>(event?.labIds ?? []);
+  const reports = useMemo(() => labReports(data.labs ?? []), [data.labs]);
+  const badEnd = !!start && endBeforeStart(start, end);
+  const ready = !!title.trim() && !!start && !badEnd;
+
+  const save = () => {
+    if (!ready || !start) return;
+    const now = new Date().toISOString();
+    dispatch({
+      type: 'history/save',
+      event: {
+        id: event?.id ?? uid(),
+        type,
+        title: title.trim(),
+        ...(regions.length ? { regions } : {}),
+        start,
+        ...(end ? { end } : {}),
+        status,
+        source,
+        verified,
+        ...(note.trim() ? { note: note.trim() } : {}),
+        ...(event?.docIds?.length ? { docIds: event.docIds } : {}),
+        ...(labIds.length ? { labIds } : {}),
+        createdAt: event?.createdAt ?? now,
+        updatedAt: now,
+      },
+    });
+    onClose();
+  };
+
+  return (
+    <Sheet title={event ? 'Ereignis bearbeiten' : 'Früheres Ereignis'} icon="body" onClose={onClose} hideFoot>
+      <div className="hist-form">
+        <fieldset>
+          <legend>Was war es?</legend>
+          <div className="chips">
+            {HISTORY_TYPES.map((t) => (
+              <button key={t.id} type="button" className={`chip ${type === t.id ? 'active' : ''}`} aria-pressed={type === t.id} onClick={() => setType(t.id)}>
+                {t.icon} {t.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <label className="hist-field">
+          <span>Kurz beschrieben</span>
+          <input value={title} placeholder="z. B. Schlüsselbein gebrochen" onChange={(e) => setTitle(e.target.value)} />
+        </label>
+
+        <fieldset>
+          <legend>Wo am Körper? <small className="muted">(optional)</small></legend>
+          {regions.length > 0 && (
+            <div className="chips">
+              {regions.map((r) => (
+                <span key={r} className="chip small active">
+                  {regionName(r)}
+                  <button type="button" className="chip-x" aria-label={`${regionName(r)} entfernen`} onClick={() => setRegions(regions.filter((x) => x !== r))}>✕</button>
+                </span>
+              ))}
+            </div>
+          )}
+          <select
+            aria-label="Körperstelle hinzufügen"
+            value=""
+            onChange={(e) => e.target.value && !regions.includes(e.target.value) && setRegions([...regions, e.target.value])}
+          >
+            <option value="">{regions.length ? '＋ weitere Stelle' : 'keine Stelle (z. B. Erkrankung)'}</option>
+            {GROUPS.map((g) => (
+              <optgroup key={g} label={g}>
+                {sortedRegions.filter((r) => r.group === g).map((r) => (
+                  <option key={r.id} value={r.id}>{r.label}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <small className="muted">Schlüsselbein und Schulterblatt gehören zur Stelle „Schulter“.</small>
+        </fieldset>
+
+        <FuzzyInput label="Wann?" value={start} onChange={setStart} />
+        <FuzzyInput label="Bis wann?" value={end} onChange={setEnd} optional />
+        {badEnd && <p className="warn small">Das Ende liegt vor dem Beginn.</p>}
+
+        <fieldset>
+          <legend>Stand heute</legend>
+          <div className="chips">
+            {HISTORY_STATUS.map((s) => (
+              <button key={s.id} type="button" className={`chip ${status === s.id ? 'active' : ''}`} aria-pressed={status === s.id} onClick={() => setStatus(s.id)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Woher stammt die Angabe?</legend>
+          <div className="chips">
+            {HISTORY_SOURCES.map((s) => (
+              <button key={s.id} type="button" className={`chip ${source === s.id ? 'active' : ''}`} aria-pressed={source === s.id} onClick={() => setSource(s.id)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} /> ärztlich bestätigt (z. B. Röntgen, Arztbrief)
+          </label>
+        </fieldset>
+
+        {reports.length > 0 && (
+          <fieldset>
+            <legend>Befunde verknüpfen <small className="muted">(optional)</small></legend>
+            {reports.map((r) => {
+              const ids = r.values.map((v) => v.id);
+              const on = ids.every((id) => labIds.includes(id));
+              return (
+                <label key={r.id} className="check">
+                  <input type="checkbox" checked={on} onChange={() => setLabIds(on ? labIds.filter((id) => !ids.includes(id)) : [...new Set([...labIds, ...ids])])} />
+                  {new Date(r.date).toLocaleDateString('de-DE')} {r.lab ? `· ${r.lab}` : ''} · {r.values.length} Werte
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+
+        <label className="hist-field">
+          <span>Notiz <small className="muted">(optional)</small></span>
+          <textarea rows={2} value={note} placeholder="z. B. konservativ behandelt, Rucksackverband" onChange={(e) => setNote(e.target.value)} />
+        </label>
+
+        <p className="muted small">Fotos und PDFs (MRT, Arztbriefe) kommen im nächsten Schritt dazu.</p>
+
+        <button type="button" className="btn primary big" disabled={!ready} onClick={save}>
+          {ready ? 'Speichern' : !title.trim() ? 'Kurz beschreiben' : !start ? 'Jahr angeben' : 'Datum prüfen'}
+        </button>
+        {event && (
+          <button
+            type="button"
+            className="btn ghost danger"
+            onClick={async () => {
+              if (await askConfirm(`„${event.title}“ aus der Vorgeschichte löschen?`, { okLabel: 'Löschen', danger: true })) {
+                dispatch({ type: 'history/delete', id: event.id });
+                onClose();
+              }
+            }}
+          >
+            Ereignis löschen
+          </button>
+        )}
+      </div>
+    </Sheet>
+  );
+}

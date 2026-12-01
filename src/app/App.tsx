@@ -69,7 +69,7 @@ export function App() {
         page = <ExperimentsPage />;
         break;
       case 'body':
-        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}`} region={route.region} feature={route.feature} />;
+        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}|${route.past ? 'v' : ''}`} region={route.region} feature={route.feature} past={route.past} />;
         break;
       case 'doctor':
         page = <DoctorReport />;

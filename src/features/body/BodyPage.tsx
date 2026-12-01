@@ -5,6 +5,7 @@ import { allFeatures, featureLabel, levelName } from '../../core/body/features';
 import { observationsOf, regionStats } from '../../core/body/observations';
 import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyFlow } from './BodyFlow';
+import { HistoryTab, ViewSeg } from './HistoryTab';
 import { addDays, formatClock, startOfDay } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
@@ -12,19 +13,25 @@ import { severityColor } from '../../components/fieldInputs';
 
 const RANGES = [
   { key: 'heute', label: 'Heute', days: 0 },
-  { key: '7', label: '7 Tage', days: 7 },
-  { key: '30', label: '30 Tage', days: 30 },
-  { key: '180', label: '6 Monate', days: 180 },
+  { key: '7', label: '7 T', days: 7 },
+  { key: '30', label: '30 T', days: 30 },
+  { key: '180', label: '6 Mon.', days: 180 },
   { key: 'alle', label: 'Alles', days: -1 },
 ];
 
 /**
- * Körperkarte: Figur von vorne/hinten. Farbige Stellen = dort wurde im gewählten Zeitraum etwas
+ * K1a – Körper › Jetzt | Vorgeschichte.
+ * Jetzt: Figur von vorne/hinten. Farbige Stellen = dort wurde im gewählten Zeitraum etwas
  * dokumentiert (Farbe = stärkste Stufe). Antippen öffnet die Stelle: neu eintragen, Favoriten,
  * Verlauf. Enthält auch, was im Tagebuch steht (kalte Zehen, Kopf, Bauch).
  */
-export function BodyPage({ region: initialRegion, feature: initialFeature }: { region?: string; feature?: string }) {
+export function BodyPage({ region: initialRegion, feature: initialFeature, past }: { region?: string; feature?: string; past?: boolean }) {
   const { data } = useStore();
+  const [mode, setMode] = useState<'now' | 'past'>(past ? 'past' : 'now');
+  const switchMode = (m: 'now' | 'past') => {
+    setMode(m);
+    window.history.replaceState(null, '', m === 'past' ? '#/body?v=vorgeschichte' : '#/body');
+  };
   const [view, setView] = useState<BodyView>(() => (initialRegion ? viewsOf(initialRegion)[0] : 'front'));
   const [filter, setFilter] = useState<string | undefined>();
   const [range, setRange] = useState('30');
@@ -52,16 +59,24 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
   const fills = Object.fromEntries(
     Object.entries(stats).map(([id, s]) => [id, { color: filter ? features.find((f) => f.id === filter)?.color ?? severityColor(s.max / 3) : severityColor(s.max / 3), opacity: 0.35 + 0.6 * Math.min(1, s.max / 3) }]),
   );
-  const top = Object.entries(stats).sort((a, b) => b[1].count - a[1].count).slice(0, 8);
+  const top = Object.entries(stats).sort((a, b) => b[1].count - a[1].count).slice(0, 5);
   const favs = data.bodyFavorites ?? [];
+
+  const total = Object.values(stats).reduce((n, s) => n + s.count, 0);
 
   return (
     <div className="page body-page">
-      <header className="page-head">
+      <header className="page-head body-head">
         <h1>Körper</h1>
+        <div className="seg small" role="tablist" aria-label="Körper-Ansicht">
+          <button role="tab" aria-selected={mode === 'now'} className={mode === 'now' ? 'active' : ''} onClick={() => switchMode('now')}>Jetzt</button>
+          <button role="tab" aria-selected={mode === 'past'} className={mode === 'past' ? 'active' : ''} onClick={() => switchMode('past')}>Vorgeschichte</button>
+        </div>
       </header>
 
-      {flow ? (
+      {mode === 'past' ? (
+        <HistoryTab />
+      ) : flow ? (
         <BodyFlow
           regions={flow.regions}
           feature={flow.feature}
@@ -74,97 +89,97 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
           }}
         />
       ) : (
-        <button type="button" className="btn primary big body-add" onClick={() => setFlow({ regions: region ? [region] : [] })}>
-          ＋ Beschwerde eintragen
-        </button>
-      )}
-      {savedAt && !flow && (
-        <p className="info small">
-          <Doodle name="check" size={18} /> Gespeichert um {savedAt}.
-        </p>
-      )}
-
-      {favs.length > 0 && (
-        <section className="body-favs" aria-label="Favoriten">
-          {favs.map((f) => (
-            <button
-              key={`${f.region}|${f.feature}`}
-              type="button"
-              className="cp-chip fav"
-              onClick={() => {
-                setFlow({ regions: [f.region], feature: f.feature });
-                setView(viewsOf(f.region).includes(view) ? view : viewsOf(f.region)[0]);
-              }}
-            >
-              ★ {regionName(f.region)} · {featureLabel(f.feature, data.bodyFeatures)}
-            </button>
-          ))}
-        </section>
-      )}
-
-      {!flow && (
-      <section className="card body-card">
-        <div className="body-controls">
-          <div className="seg small" role="tablist" aria-label="Ansicht">
-            <button role="tab" aria-selected={view === 'front'} className={view === 'front' ? 'active' : ''} onClick={() => setView('front')}>Vorne</button>
-            <button role="tab" aria-selected={view === 'back'} className={view === 'back' ? 'active' : ''} onClick={() => setView('back')}>Hinten</button>
-            <button role="tab" aria-selected={view === 'right'} className={view === 'right' ? 'active' : ''} onClick={() => setView('right')}>Rechts</button>
-            <button role="tab" aria-selected={view === 'left'} className={view === 'left' ? 'active' : ''} onClick={() => setView('left')}>Links</button>
-          </div>
-          <select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Zeitraum">
-            {RANGES.map((x) => (
-              <option key={x.key} value={x.key}>{x.label}</option>
-            ))}
-          </select>
-        </div>
-        <div className="body-stage">
-          <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} />
-          <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Körperstelle auswählen'}</p>
-          {region && (
-            <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>
-              Beschwerde hier eintragen
-            </button>
-          )}
-        </div>
-        <label className="body-filter">
-          <span>Beschwerdeart</span>
-          <select value={filter ?? ''} onChange={(e) => setFilter(e.target.value || undefined)}>
-            <option value="">Alle Beschwerden</option>
-            {features.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-          </select>
-        </label>
-        <div className="body-play">
-          {play !== null ? (
-            <>
-              <div className="bp-track" aria-hidden>
-                <i style={{ width: `${((play + 1) / WEEKS) * 100}%` }} />
-              </div>
-              <small>
-                Woche ab {weekStart(play).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}
-              </small>
-              <button type="button" className="btn ghost small" onClick={() => setPlay(null)}>■ Stopp</button>
-            </>
-          ) : (
-            <button type="button" className="btn ghost small" onClick={() => setPlay(0)}>▶ Zeitraffer: 12 Wochen</button>
-          )}
-        </div>
-        <p className="muted small body-note">Farbige Bereiche zeigen dokumentierte Beschwerden. Je kräftiger die Farbe, desto stärker die höchste erfasste Intensität.</p>
-        {region === undefined && top.length > 0 && (
-          <div className="body-top">
-            <small className="muted">Am häufigsten:</small>
-            <div className="chips">
-              {top.map(([id, s]) => (
-                <button key={id} type="button" className="chip small" onClick={() => pickRegion(id)}>
-                  {regionName(id)} · {s.count}×
+        <>
+          <section className="card body-card">
+            <div className="body-controls">
+              <ViewSeg view={view} onChange={setView} />
+            </div>
+            <div className="body-stage">
+              <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} />
+              <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Stelle antippen'}</p>
+            </div>
+            <div className="chips body-range" role="group" aria-label="Zeitraum">
+              {RANGES.map((x) => (
+                <button key={x.key} type="button" className={`chip small ${range === x.key ? 'active' : ''}`} aria-pressed={range === x.key} onClick={() => { setPlay(null); setRange(x.key); }}>
+                  {x.label}
                 </button>
               ))}
             </div>
-          </div>
-        )}
-      </section>
-      )}
+            <div className="body-tools">
+              <label className="body-filter">
+                <span>Art</span>
+                <select value={filter ?? ''} onChange={(e) => setFilter(e.target.value || undefined)}>
+                  <option value="">Alle Beschwerden</option>
+                  {features.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                </select>
+              </label>
+              <div className="body-play">
+                {play !== null ? (
+                  <>
+                    <div className="bp-track" aria-hidden>
+                      <i style={{ width: `${((play + 1) / WEEKS) * 100}%` }} />
+                    </div>
+                    <small>Woche ab {weekStart(play).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}</small>
+                    <button type="button" className="btn ghost small" onClick={() => setPlay(null)}>■ Stopp</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn ghost small" onClick={() => setPlay(0)}>▶ Zeitraffer 12 Wochen</button>
+                )}
+              </div>
+            </div>
+          </section>
 
-      {region && !flow && <RegionPanel key={region} region={region} onChange={pickRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
+          {region && <RegionPanel key={region} region={region} onChange={pickRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
+
+          <button type="button" className="btn primary big body-add" onClick={() => setFlow({ regions: region ? [region] : [] })}>
+            ＋ Beschwerde eintragen
+          </button>
+          {savedAt && (
+            <p className="info small">
+              <Doodle name="check" size={18} /> Gespeichert um {savedAt}.
+            </p>
+          )}
+
+          {favs.length > 0 && (
+            <section className="body-favs" aria-label="Favoriten">
+              {favs.map((f) => (
+                <button
+                  key={`${f.region}|${f.feature}`}
+                  type="button"
+                  className="cp-chip fav"
+                  onClick={() => {
+                    setFlow({ regions: [f.region], feature: f.feature });
+                    setView(viewsOf(f.region).includes(view) ? view : viewsOf(f.region)[0]);
+                  }}
+                >
+                  ★ {regionName(f.region)} · {featureLabel(f.feature, data.bodyFeatures)}
+                </button>
+              ))}
+            </section>
+          )}
+
+          <section className="card body-top" aria-label="Häufigste Stellen">
+            <h2>Häufigste Stellen <small className="muted">· {r.label}</small></h2>
+            {top.length ? (
+              <ol className="body-top-list">
+                {top.map(([id, s]) => (
+                  <li key={id}>
+                    <button type="button" className="body-top-row" onClick={() => pickRegion(id)}>
+                      <i style={{ background: severityColor(s.max / 3) }} aria-hidden />
+                      <span>{regionName(id)}</span>
+                      <b>{s.count}×</b>
+                      <span className="bar" aria-hidden><span style={{ width: `${Math.round((s.count / Math.max(1, top[0][1].count)) * 100)}%` }} /></span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted">Im Zeitraum „{r.label}“ ist keine Körperstelle eingetragen. Tippe auf eine Stelle oder auf „Beschwerde eintragen“.</p>
+            )}
+            {total > 0 && <p className="muted small body-note">Farbe = stärkste eingetragene Stufe an der Stelle.</p>}
+          </section>
+        </>
+      )}
     </div>
   );
 }
