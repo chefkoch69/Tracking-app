@@ -215,3 +215,7 @@
 .tw-top { margin: 0.2rem 0 0.8rem; }
 .tw-tile > b { font-size: 0.8rem; }
 .page.today { row-gap: 10px !important; }
+
+/* Tab-Leiste: so viele gleich breite Spalten wie Reiter (vorher 5 Spalten für 4 Reiter) */
+.tabbar { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.body3d-error { margin: 0.5rem 0; padding: 0.6rem 0.8rem; border-radius: 12px; background: color-mix(in srgb, #E06A78 18%, var(--surface)); font-size: 0.9rem; }

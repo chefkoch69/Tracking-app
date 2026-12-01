@@ -415,3 +415,13 @@ test('Drucken im Nacht-Design: schwarze Schrift auf weißem Papier', async ({ pa
   expect(color).toBe('rgb(0, 0, 0)');
   expect(bg).toBe('rgb(255, 255, 255)');
 });
+
+test('Tab-Leiste: alle Reiter gleich breit über die ganze Breite', async ({ page }) => {
+  await startDiary(page);
+  const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link');
+  const n = await tabs.count();
+  const widths = await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  const right = await tabs.nth(n - 1).evaluate((e) => e.getBoundingClientRect().right);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
+  expect(right).toBeGreaterThan(390 - 20);
+});

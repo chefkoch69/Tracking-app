@@ -4,7 +4,8 @@ import type { BodyView } from '../core/body/regions';
 
 const Body3D = lazy(() => import('./Body3D'));
 
-const KEY = 'byot:body-mode';
+// v2: einmalig wieder mit 3D starten (früher gewähltes „Flach“ zeigte die alte Figur)
+const KEY = 'byot:body-mode-v2';
 const supports3D = () => {
   try {
     const c = document.createElement('canvas');

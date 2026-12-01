@@ -131,6 +131,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
   const [layer, setLayer] = useState<Layer>('surface');
   const [status, setStatus] = useState<Partial<Record<AtlasLayer, AtlasStatus>>>({});
   const [failedLayer, setFailedLayer] = useState<AtlasLayer>();
+  /** Grund, falls die 3D-Oberfläche nicht lädt – sichtbar statt stiller Rückfall auf die alte Figur */
+  const [surfaceError, setSurfaceError] = useState<string>();
   const pending = layers[layer].some((part) => status[part] !== 'ready');
   const [closeup, setCloseup] = useState<Closeup | null>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -289,8 +291,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       body.visible = activeModels().length === 0;
       setMarkers(currentFills, currentSelection);
       el.dataset.model = 'aligned';
-    }, undefined, () => {
-      if (!disposed) el.dataset.model = 'fallback';
+    }, undefined, (err) => {
+      if (disposed) return;
+      el.dataset.model = 'fallback';
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      setSurfaceError(msg.slice(0, 160) || 'unbekannter Fehler');
     });
 
     const refreshLayer = () => {
@@ -656,6 +661,12 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       </div>
       <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
       {pending && <p role="status">Anatomiemodell wird geladen …</p>}
+      {surfaceError && (
+        <p role="alert" className="body3d-error">
+          Das 3D-Modell konnte auf diesem Gerät nicht geladen werden – du siehst die einfache Ersatzfigur. Grund: {surfaceError}.{' '}
+          <button type="button" className="btn small" onClick={() => window.location.reload()}>Neu laden</button>
+        </p>
+      )}
       {failedLayer && <p role="status">{failedLayer === 'skeleton' ? 'Das Knochenmodell' : 'Das Muskelmodell'} konnte nicht geladen werden.</p>}
       <p className="body3d-gesture"><a href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a></p>
       <p className="body3d-gesture">Mit einem Finger frei drehen · mit zwei Fingern zoomen und verschieben</p>
