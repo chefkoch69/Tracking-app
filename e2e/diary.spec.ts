@@ -151,7 +151,7 @@ test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag
   await startDiary(page);
   await page.getByRole('button', { name: 'Tag davor' }).click();
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
-  await expect(log.getByRole('heading', { name: /^Nachtragen für/ })).toBeVisible();
+  await expect(log.getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
   await log.getByRole('tab', { name: /Mittag/ }).click();
   await log.getByRole('radio', { name: /^eher schlecht$/ }).click();
   await log.getByRole('button', { name: 'müde', exact: true }).click();

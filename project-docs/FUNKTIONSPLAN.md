@@ -53,6 +53,32 @@ Ein Tagebuch für Körper und Befinden bei chronischen oder wiederkehrenden Besc
 
 ---
 
+## 2a. Aufbau der Tagebuchseite „Heute“ (Vorschlag 01.12., wartet auf Freigabe)
+
+**Problem heute:** Auf „Heute“ gibt es zwei Eingabewege nebeneinander. Oben stehen Morgen, Mittag und Abend mit Zwischendurch, unten die Tageskarten (Stimmung, Beschwerden, Schlaf …). Dieselbe Sache lässt sich an zwei Stellen eintragen. Das verstößt gegen „Ein Weg pro Aufgabe“ und wirkt unübersichtlich.
+
+**Vorschlag: eine Seite wie ein Tagebuch, von oben nach unten**
+
+| Teil | Inhalt | Zweck |
+|---|---|---|
+| 1. Kopf | Datum, Woche, ‹ › | welcher Tag |
+| 2. **Eintragen** (eine Karte) | Morgen · Mittag · Abend, Zwischendurch (Beschwerde, Essen, Medizin, Was hilft, Toilette, Messen, Erzählen) | **der einzige Eingabeweg** |
+| 3. **Mein Tag** (Tagebuchseite) | alles des Tages **in zeitlicher Reihenfolge**, z. B. „08:10 Aufgestanden · 6,5 h geschlafen“, „13:00 Stimmung okay · müde · Kopf 2“, „18:30 Essen: Nudeln“. Darunter die Tageswerte als kurze Zeilen: Stimmung, Schlaf, Energie, Einflüsse, Notiz | lesen, Antippen = im Fenster ändern |
+| 4. Tag abschließen | Schalter, Hinweis auf Offenes | Abschluss |
+
+- Die bisherigen Tageskarten werden zu den Zeilen in „Mein Tag“. Sie zeigen den Stand und öffnen beim Antippen dasselbe Fenster wie heute. Es gibt keine zweite Eingabe mehr.
+- Am Vortag ist alles gleich, nur heißt es „Nachtragen“ (FB-01).
+- „Verlauf“ zeigt dieselbe Tagebuchseite für jeden Tag.
+
+## 2b. Befunde (Laborwerte) auswerten (Vorschlag 01.12.)
+
+- **Ein Befund = ein Termin:** Datum, Praxis oder Labor, dazu mehrere Werte in **einer** Liste eintragen statt einzeln. Referenzbereich und Einheit werden vom Befund übernommen.
+- **Ampel je Wert:** unter, im oder über dem Referenzbereich. Dazu der Abstand in Prozent.
+- **Verlauf je Wert** über alle Befunde (z. B. Ferritin 2024 → 2026) als kleine Grafik.
+- Auffällige Werte stehen im **Arztbericht** mit Fragen für den Termin.
+- Später: Befunde neben Beschwerden zeigen, aber **nie als Ursache oder Diagnose** (D-009).
+- **Datenschutz:** Befunde stehen nur in der App und in der eigenen Cloudflare-Datenbank, nie in GitHub, in Tests oder in Screenshots.
+
 ## 3. Schrittketten (Abläufe)
 
 Schreibweise: **S** = Schritt, **→** = Übergang, *Bedingung* in Kursiv.
