@@ -253,3 +253,11 @@ test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Fu
     await expect(rows, `${name} speichert`).toHaveCount(++n);
   }
 });
+
+test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung 01.12.)', async ({ page }) => {
+  await startDiary(page);
+  const bar = page.locator('nav.tabbar');
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Einstellungen']);
+  await page.goto('/#/trends');
+  await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
+});

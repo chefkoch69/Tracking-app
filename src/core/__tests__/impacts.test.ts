@@ -30,6 +30,18 @@ describe('Wirkungen', () => {
     expect(list.find((i) => i.factor.label === 'Brot')).toBeUndefined();
   });
 
+  it('Tage mit Eintrag, aber ohne Bauchschmerz zählen als 0; Tage ganz ohne Eintrag bleiben Lücken', () => {
+    const es: Entry[] = [1, 2, 3].map((d) => ({ id: `b${d}`, trackerId: t.id, timestamp: new Date(2026, 10, d, 12).toISOString(), values: { [belly.id]: 2 } }));
+    // 4.11.: nur Essen eingetragen → Bauch 0; 5.11.: nichts eingetragen → unbekannt
+    es.push({ id: 'f4', trackerId: t.id, timestamp: new Date(2026, 10, 4, 12).toISOString(), values: { [food.id]: 'Brot' } });
+    const o = outcomesOf([t], es).find((x) => x.label === 'Bauchschmerz')!;
+    expect(o.byDay.get('2026-11-04')).toBe(0);
+    expect(o.byDay.has('2026-11-05')).toBe(false);
+    // Tageswerte (z. B. nur Stimmung) machen einen Tag ebenfalls zu einem eingetragenen Tag
+    const o2 = outcomesOf([t], es, { '2026-11-06': { mood: 4 } as never }).find((x) => x.label === 'Bauchschmerz')!;
+    expect(o2.byDay.get('2026-11-06')).toBe(0);
+  });
+
   it('Wetter- und Schlaf-Faktoren werden erkannt', () => {
     const f = factorsOf([t], [], { '2026-11-02': { date: '2026-11-02', sleepHours: 5, source: 'health' } }, { '2026-11-02': { pressureDelta: -6 } });
     expect(f.map((x) => x.id).sort()).toEqual(['h:sleep<6', 'w:pdrop']);

@@ -17,7 +17,7 @@ Ein Tagebuch für chronische Beschwerden hat genau eine Aufgabe: **Wie ging es m
 | 3 | **Ereignisse mit Uhrzeit**: Beschwerde, Essen, Medizin, Toilette, Messwert | Zusammenhänge entstehen aus der zeitlichen Reihenfolge. | Zwischendurch ✅ |
 | 4 | **Die Tagebuchseite**: alles vom Tag, in Reihenfolge | Erinnern und Korrigieren. | Heute → Mein Tag |
 | 5 | **Zurückblättern**: Tage als Liste oder Kalender, auf einen Blick farbig | „Wie war die letzte Woche?“ | Verlauf (E2) |
-| 6 | **Wenige klare Kurven**: Befinden, Beschwerden, Schlaf | Entwicklung über Wochen sehen. | Trends (E3) |
+| 6 | **Wenige klare Kurven**: Befinden, Beschwerden, Schlaf | Entwicklung über Wochen sehen. | im Verlauf (E2); der Reiter „Trends“ ist entfernt |
 | 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Einstellungen → Arzt (später) |
 
 Dazu kommt das Unsichtbare: **Daten sind sicher** (Sync, Sicherung, Wiederherstellung) – das ist fertig und geprüft.
@@ -31,9 +31,8 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 | Tab | Was drauf ist | Bewertung |
 |---|---|---|
 | **Heute** | Wochenleiste · Karte „Eintragen“ (Morgen/Mittag/Abend, 6 Zwischendurch-Tasten, Stimmung, Beschwerde-Kacheln) · „Mein Tag“ (Ablauf + **Tageswerte** zum Bearbeiten) · „Tag abschließen“ | 🟡 Stimmung und Beschwerden lassen sich **zweimal** auf derselben Seite eintragen (oben und in den Tageswerten). Skalen sehen überall anders aus. |
-| **Verlauf** | Link „Wirkungen“ · Reiter Tage / Monat / Was auffällt · Filter | 🟡 Dreifach-Reiter, „Was auffällt“ gehört zu Trends. Tage nicht auf einen Blick farbig. |
+| **Verlauf** | Link „Wirkungen“ · Reiter Tage / Monat / Was auffällt · Filter | 🟡 Dreifach-Reiter, Tage nicht auf einen Blick farbig → E2 |
 | **Körper** | Beschwerde eintragen · Figur 3D/flach · Wärmekarte · Zeitraffer | 🟡 funktioniert, 3D-Figur einfach → Codex (#27) |
-| **Trends** | 7/30/90 Tage · Kurven je Wert · Wirkungen · Ausprobieren | 🟡 zu viel Baukasten, mit wenigen Daten leer |
 | **Einstellungen** | Felder · Erinnerungen · Aufstehzeit & Armband · Befunde · Arzttermin & Bericht · Daten & Sicherung | ✅ geordnet |
 
 **Verborgene zweite Eingabewege** (das ist die Hauptursache für das Durcheinander):
@@ -61,22 +60,22 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 | A4 | Stimmung 1–10 mit Gefühlen | 🟡 an drei Stellen | **E1** |
 | A5 | Beschwerde am Körper | 🟡 | Codex #27 |
 | A6 | Schlaf, Energie, Einflüsse, Messwerte | ✅ | behalten |
-| A7 | Tag abschließen | 🟡 sagt nicht, was fehlt | nach E3 |
+| A7 | Tag abschließen | 🟡 sagt nicht, was fehlt | nach E2 |
 | A8 | Erzählen | ❔ | prüfen in E1 |
 
 ### B. Verstehen
 | # | Funktion | Stand | Entscheidung |
 |---|---|---|---|
 | B1 | Verlauf | 🟡 | **E2** |
-| B2 | Trends | ❌ leer/aussagelos | **E3** |
-| B3 | Wirkungen | 🟡 braucht viele Tage | in Trends, nicht ausbauen |
+| B2 | Trends | ❌ leer/aussagelos | **entfernt** (Eigentümer 01.12.: „keine halben Sachen“); Kurven kommen in E2 in den Verlauf |
+| B3 | Wirkungen | 🟡 braucht viele Tage; Beschwerden zählen an eingetragenen Tagen ohne Wert jetzt als 0 | im Verlauf, nicht ausbauen |
 | B4 | Ausprobieren | ❔ kaum genutzt | 🧊 |
 | B5 | Körper-Wärmekarte, Zeitraffer | 🟡 | mit A5 |
 
 ### C. Arzt
 | # | Funktion | Stand | Entscheidung |
 |---|---|---|---|
-| C1 | Arztbericht | 🟡 sehr lang | 🧊 bis E3, dann kürzen |
+| C1 | Arztbericht | 🟡 sehr lang | 🧊 bis E2, dann kürzen |
 | C2 | Arztzettel mit Claude | ❌ geht nur in der claude.ai-Vorschau | **Streichen vorgeschlagen** (wartet auf Zustimmung) |
 | C3 | Befunde | ✅ Seite da; Werte kommen über die Befund-Datei | Eigentümer liest die Datei einmal ein |
 
@@ -89,7 +88,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | D2 | Sicherung als Datei | ✅ sichert vor dem Ersetzen | behalten |
 | D3 | Apple Health, Zepp | ❔ | prüfen, wenn genutzt |
 | D4 | Wetter | ✅ | behalten |
-| D5 | Erinnerungen (Push) | ❔ | prüfen nach E3 |
+| D5 | Erinnerungen (Push) | ❔ | prüfen nach E2 |
 | D6 | Eigene Felder und Tracker | 🟡 mächtig, kompliziert | 🧊 |
 
 ---
@@ -99,10 +98,9 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | Schritt | Was | Fertig, wenn … |
 |---|---|---|
 | **E1** | **Ein Skala-System und ein Ort fürs Befinden.** Eine gemeinsame Skala-Taste für alle Bewertungen: 5 gleich große Tasten, Farben rot → grün (bei Beschwerden: keine = grün, sehr stark = rot), Gesichter nur bei Befinden/Stimmung. Gespeicherte Werte bleiben gleich (Stimmung 1–10, Beschwerden 0–3, Energie 1–5), nur die Anzeige wird einheitlich. Tageswerte in „Mein Tag“ nur noch anzeigen; „Ändern“ öffnet denselben Eintrag. Eintragen-Seite nutzt dieselben Begriffe wie Heute. | Auf „Heute“ sieht jede Bewertung gleich aus; Stimmung und Beschwerden gibt es nur noch an einer Eingabestelle; Browser-Test prüft das. |
-| **E2** | **Verlauf neu.** Liste der Tagebuchseiten, je Tag ein Farbstreifen fürs Befinden, die Beschwerden als Symbole, antippen öffnet „Mein Tag“ des Tages. Monat als farbiger Kalender. „Was auffällt“ wandert zu Trends. | Eine Woche zurück ist mit einem Blick erkennbar. |
-| **E3** | **Trends vereinfachen.** Drei feste Kurven (Befinden, Beschwerden, Schlaf), darunter Wirkungen. Bei zu wenig Daten ein klarer Hinweis, wie viele Tage noch fehlen. | Ab 7 Tagen sinnvoll, nie leer ohne Erklärung. |
+| **E2** | **Verlauf neu.** Liste der Tagebuchseiten, je Tag ein Farbstreifen fürs Befinden, die Beschwerden als Symbole, antippen öffnet „Mein Tag“ des Tages. Monat als farbiger Kalender. Darüber drei feste Kurven (Befinden, Beschwerden, Schlaf); bei zu wenig Daten ein Hinweis, wie viele Tage fehlen. | Eine Woche zurück ist mit einem Blick erkennbar. |
 | A5 | 3D-Körper | Codex, #27 |
-| C1 | Arztbericht kürzen (1 Seite) | nach E3 |
+| C1 | Arztbericht kürzen (1 Seite) | nach E2 |
 
 ---
 
@@ -126,20 +124,20 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 13. *Wo braucht es Gesichter?* – Nur wo es ums Befinden geht (Stimmung, Tag insgesamt). Bei Beschwerden Punkte/Stärke, sonst wirkt es kindlich.
 14. *Was ist mit Uhrzeit?* – Jedes Ereignis hat eine Uhrzeit, rückwirkende Einträge landen am richtigen Tag (✅ #37).
 15. *Kann man einen vergessenen Tag nachtragen?* – Ja, Wochenleiste antippen (✅).
-16. *Was passiert bei „Keine Beschwerden“?* – Wird als bewusste Null gespeichert; das ist wichtig für Auswertungen.
+16. *Was passiert, wenn eine Beschwerde an einem Tag fehlt?* – Hat man an dem Tag irgendetwas eingetragen, zählt sie als 0 (keine Beschwerde). Nur Tage ganz ohne Eintrag bleiben Lücken, denn dort weiß die App nichts.
 17. *Ist „Erzählen“ nötig?* – Als Alternative ja; ob die Erkennung zuverlässig ist, wird in E1 geprüft.
-18. *Braucht es „Tag abschließen“?* – Nur wenn es sagt, was fehlt. Sonst ist es ein überflüssiger Schalter. Nach E3.
+18. *Braucht es „Tag abschließen“?* – Nur wenn es sagt, was fehlt. Sonst ist es ein überflüssiger Schalter. Nach E2.
 
 **Tagebuchseite und Rückblick**
 19. *Was ist „Mein Tag“?* – Die Tagebuchseite: alle Einträge in Zeitfolge plus Zusammenfassung.
 20. *Soll man dort eintragen?* – Nein, nur lesen und gezielt ändern. Eintragen passiert oben.
 21. *Was soll der Verlauf zeigen?* – Tage untereinander, jeder mit Befindens-Farbe und Beschwerden – wie ein Tagebuch zum Blättern.
 22. *Braucht es einen Monatskalender?* – Ja, farbig; schnellster Überblick über schlechte Phasen.
-23. *Wohin mit „Was auffällt“?* – Zu Trends, da es Auswertung ist.
-24. *Wohin mit dem Link „Wirkungen“ im Verlauf?* – Weg, Wirkungen liegen unter Trends.
+23. *Wohin mit „Was auffällt“?* – Bleibt im Verlauf, wird in E2 Teil der Kurven.
+24. *Wo sind die Wirkungen?* – Im Verlauf, oben verlinkt.
 
 **Auswerten**
-25. *Warum ist Trends leer?* – Es braucht Daten mehrerer Tage und zeigt einen Baukasten statt fester Kurven.
+25. *Was ist mit Trends?* – Der Reiter war leer und ohne klare Idee, er ist entfernt. Die wichtigen Kurven kommen in den Verlauf.
 26. *Welche Kurven braucht es?* – Befinden, Beschwerden (Summe/Stärkste), Schlaf. Mehr nur auf Wunsch.
 27. *Ab wann sind Wirkungen sinnvoll?* – Mit etwa 3–4 Wochen Daten; vorher klar sagen „noch X Tage“.
 28. *Wie werden Zusammenhänge formuliert?* – Als Beobachtung mit Fallzahl („an 6 von 9 Tagen“), nie als Ursache (D-009).
@@ -148,7 +146,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 
 **Arzt und Befunde**
 31. *Was braucht der Arzt?* – Eine Seite: Zeitraum, Verlauf Befinden/Beschwerden, häufigste Beschwerden mit Stelle, Medikamente, eigene Fragen, auffällige Laborwerte.
-32. *Ist der jetzige Bericht gut?* – Zu lang. Kürzen nach E3.
+32. *Ist der jetzige Bericht gut?* – Zu lang. Kürzen nach E2.
 33. *Braucht es den „Arztzettel mit Claude“?* – Nein, er funktioniert in der echten App nicht. Streichen vorgeschlagen.
 34. *Wie kommen Befunde in die App?* – Über die Befund-Datei (D-013); einlesen ergänzt, ersetzt nie.
 35. *Welche Grenzwerte gelten?* – Die des Labors; weitere Bereiche nur mit Quelle (D-012).
@@ -182,7 +180,9 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | Zu viel Leerraum beim Eintragen | ✅ #41 |
 | Abend-Gesichter grau | ✅ #41 |
 | Kein einheitliches System | E1 |
+| Band oben immer noch milchig | ✅ #42: Band kräftig ohne Schleier, Wochentage als klare Felder, Wolken auch im Verlauf weg |
+| Beschwerde nicht eingetragen = 0 | ✅ #42: an Tagen mit Eintrag zählt eine fehlende Beschwerde als 0 (Wirkungen, Beschwerde-Verlauf); Tage ganz ohne Eintrag bleiben Lücken |
 | Verlauf bringt wenig | E2 |
-| Trends funktioniert nicht | E3 |
+| Trends sinnlos | ✅ #42: Reiter entfernt; Wirkungen über Verlauf erreichbar |
 | Befunde nicht drin | Datei einlesen (Einstellungen → Befunde → „Befund-Datei einlesen“) |
-| Arzttermin & Bericht unfertig | eingefroren bis E3 |
+| Arzttermin & Bericht unfertig | eingefroren bis E2 |

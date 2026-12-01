@@ -155,7 +155,7 @@ export function Onboarding() {
 
       {step === 4 && (
         <section className="card ob-card">
-          <p className="muted small">Nach ein paar Wochen siehst du unter „Trends“ so etwas – <b>hier nur ein Beispiel</b>, nicht deine Daten:</p>
+          <p className="muted small">Nach ein paar Wochen siehst du unter „Verlauf → Wirkungen“ so etwas – <b>hier nur ein Beispiel</b>, nicht deine Daten:</p>
           <p className="ob-ex-title">Wirkung auf deine Beschwerden am nächsten Tag</p>
           <ul className="imp-list">
             {EXAMPLE.map((e) => (

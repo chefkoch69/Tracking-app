@@ -1,7 +1,7 @@
 import { fieldSpec, polarityOf } from '../fields/fieldTypes';
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { DayNote, Entry, FieldDef, HealthDay, Tracker } from '../model/types';
-import { entriesOf } from './analytics';
+import { entriesOf, trackedDays, withQuietDays } from './analytics';
 import { foodGroupsOfList, isFoodField } from './foodGroups';
 
 /**
@@ -61,6 +61,7 @@ export function outcomesOf(trackers: Tracker[], entries: Entry[], days: Record<s
   if (mood.size) out.push({ id: 'mood', label: 'Stimmung', higherBetter: true, range: 4, byDay: mood });
   for (const t of trackers.filter((x) => !x.archived && !x.demo)) {
     const es = entriesOf(t, entries);
+    const tracked = trackedDays(es, days);
     for (const f of t.fields) {
       if (f.type !== 'scale' || f.showIf || f.hidden) continue;
       const pol = polarityOf(f);
@@ -74,7 +75,9 @@ export function outcomesOf(trackers: Tracker[], entries: Entry[], days: Record<s
       }
       if (byDay.size < 3) continue;
       const range = (f.config.max ?? 3) - (f.config.min ?? 0) || 3;
-      out.push({ id: `${t.id}:${f.id}`, label: f.label, higherBetter: pol !== 'higher-worse', range, byDay });
+      // Beschwerden: an eingetragenen Tagen ohne Wert = keine Beschwerde (0), sonst fehlen die guten Tage in der Statistik.
+      const filled = pol === 'higher-worse' ? withQuietDays(byDay, tracked, f.config.min ?? 0) : byDay;
+      out.push({ id: `${t.id}:${f.id}`, label: f.label, higherBetter: pol !== 'higher-worse', range, byDay: filled });
     }
   }
   return out;

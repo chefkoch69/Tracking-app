@@ -120,3 +120,16 @@
 .mood-btn .doodle { color: var(--cat, currentColor); }
 .mood-btn.on { background: color-mix(in srgb, var(--cat) 22%, var(--soft-card, #fff)); border-color: var(--cat); }
 .mood-btn small { color: color-mix(in srgb, var(--cat) 70%, var(--soft-ink, #1f2b4d)); }
+
+/* ---------- Rückmeldung 01.12. (2): Band ganz ohne Milchschleier ---------- */
+/* kräftiges, fast einfarbiges Band statt Verlauf ins Hellblaue; keine Wolken mehr (auch Verlauf/Ausprobieren) */
+.page > .page-head, .page.today > .today-head, .page > .hero-band {
+  background: linear-gradient(180deg, var(--band-1), color-mix(in srgb, var(--band-1) 82%, var(--band-2))) !important;
+}
+.page > .hero-band::before, .page > .hero-band::after, .page.today > .today-head::before, .page.today > .today-head::after { display: none !important; }
+/* Wochenleiste: keine durchscheinend-weißen Kacheln, sondern klare dunklere Felder */
+.page.today .ws-ring { background: rgba(10, 20, 60, 0.22) !important; border: 0 !important; color: #fff !important; }
+.page.today .ws-day.today .ws-ring, .page.today .ws-day[aria-pressed="true"] .ws-ring { background: #fff !important; color: var(--band-1) !important; }
+.page.today .ws-day.future, .page.today .ws-day:disabled { opacity: 1 !important; }
+.page.today .ws-day.future .ws-ring, .page.today .ws-day:disabled .ws-ring { background: transparent !important; color: rgba(255, 255, 255, 0.55) !important; }
+.page.today .ws-day.future small, .page.today .ws-day:disabled small { color: rgba(255, 255, 255, 0.55); }
