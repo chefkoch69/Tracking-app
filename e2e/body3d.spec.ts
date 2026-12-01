@@ -75,6 +75,8 @@ test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle',
   const current = (await canvas.boundingBox())!;
   await page.touchscreen.tap(current.x + (point.x + 1) * current.width / 2, current.y + (1 - point.y) * current.height / 2);
   await expect(page.locator('.body-selection')).toHaveText('Großer Zeh links');
+  // K3: Namensschild im 3D-Bild an der gewählten Stelle
+  await expect(page.locator('.body3d-label')).toHaveText('Großer Zeh links');
 
   await page.getByText('Genaue Stelle auswählen', { exact: true }).click();
   await page.getByRole('button', { name: 'Zweiter Zeh links', exact: true }).click();

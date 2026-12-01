@@ -43,12 +43,10 @@ export function HistoryTab() {
   return (
     <div className="hist-tab">
       <section className="card body-card">
-        <div className="body-controls">
-          <ViewSeg view={view} onChange={setView} />
-        </div>
         <div className="body-stage">
           <BodyViewer
             view={view}
+            onViewChange={setView}
             fills={fills}
             selected={region}
             onPick={(id) => {

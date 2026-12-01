@@ -26,6 +26,8 @@ export function BodyViewer(props: {
   fills?: Record<string, { color: string; opacity: number }>;
   selected?: string | string[];
   onPick?: (region: string) => void;
+  /** K3: Ansicht wählen (Knöpfe im 3D-Bild) */
+  onViewChange?: (view: BodyView) => void;
 }) {
   const [can3D] = useState(() => typeof document !== 'undefined' && supports3D());
   const [mode, setMode] = useState<'3d' | 'flat'>(() => {
@@ -47,15 +49,15 @@ export function BodyViewer(props: {
   };
   return (
     <div className="body-viewer" data-mode={mode}>
-      {can3D && (
+      {can3D && mode === 'flat' && (
         <div className="seg small bv-mode" role="tablist" aria-label="Darstellung">
-          <button role="tab" aria-selected={mode === '3d'} className={mode === '3d' ? 'active' : ''} onClick={() => pick('3d')}>3D</button>
-          <button role="tab" aria-selected={mode === 'flat'} className={mode === 'flat' ? 'active' : ''} onClick={() => pick('flat')}>Flach</button>
+          <button role="tab" aria-selected={false} onClick={() => pick('3d')}>3D</button>
+          <button role="tab" aria-selected className="active">Flach</button>
         </div>
       )}
       {mode === '3d' ? (
         <Suspense fallback={<div className="body3d loading" aria-busy="true" />}>
-          <Body3D view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} />
+          <Body3D view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} onView={props.onViewChange} onFlat={() => pick('flat')} />
         </Suspense>
       ) : (
         <BodyFigure view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} />
