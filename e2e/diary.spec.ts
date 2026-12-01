@@ -20,7 +20,7 @@ test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) =
 
   // E2: Verlauf → Tag antippen öffnet „Mein Tag“ dieses Tages
   await page.getByRole('link', { name: 'Verlauf' }).click();
-  await page.getByRole('region', { name: 'Tage' }).getByRole('button', { name: /Heute/ }).click();
+  await page.getByRole('region', { name: 'Tage', exact: true }).getByRole('button', { name: /Heute/ }).click();
   const myDay = page.locator('section.my-day');
   await myDay.getByRole('button', { name: /Stress – bearbeiten/ }).click();
   const stress = page.getByRole('checkbox', { name: 'Stress erlebt' });
@@ -334,7 +334,7 @@ test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf �
   for (const label of ['Befinden', 'Beschwerden', 'Schlaf']) await expect(curves.getByRole('img', { name: new RegExp(`^${label}:`) })).toBeVisible();
   await expect(curves).toContainText('Noch 6 Tage mit Einträgen');
   // Tageszeile: Befinden als Wort, Beschwerde mit Punkten (●●● = mittel)
-  const row = page.getByRole('region', { name: 'Tage' }).getByRole('button').first();
+  const row = page.getByRole('region', { name: 'Tage', exact: true }).getByRole('button').first();
   await expect(row).toContainText('eher schlecht');
   await expect(row.locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(3);
   await row.click();

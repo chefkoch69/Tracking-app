@@ -358,3 +358,27 @@
 .body-figure .bf-region circle.bf-hit { fill: transparent !important; stroke: none !important; }
 .body-figure .bf-region.on[data-spot] circle:not(.bf-hit) { fill: var(--n-teal); fill-opacity: 1; stroke: #eaf6f9; }
 .body-figure .bf-region.has[data-spot] circle:not(.bf-hit) { fill: var(--bf); fill-opacity: var(--bf-o); }
+
+/* ---------- V2: Verlauf ---------- */
+.history > .page-head.vl-head { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; padding-bottom: 0.9rem; text-align: left; }
+.history > .page-head.vl-head h1 { margin: 0; text-align: left; }
+.history > .page-head.vl-head .seg { background: var(--surface-2); }
+.history > .page-head.vl-head .seg button { color: var(--muted); min-height: 38px; padding-inline: 0.8rem; }
+.history > .page-head.vl-head .seg button.active { background: var(--n-teal); color: #04212a; }
+.vl-curves .vl-curve { margin-top: 0.7rem; }
+.vl-curves .curve-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.vl-curves .curve-head small { color: var(--muted); font-weight: 700; }
+.vl-complaints { margin: 0.35rem 0 0.2rem; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.vl-complaints .chip { flex-shrink: 0; min-height: 34px; }
+.trend-chart { width: 100%; min-height: 84px; touch-action: pan-y; }
+.trend-chart.loading { border-radius: 10px; background: var(--surface-2); }
+.trend-chart .u-over { cursor: crosshair; }
+.trend-chart .u-cursor-x { border-right: 1px dashed rgba(234, 246, 249, 0.45) !important; }
+.vl-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; min-height: 44px; margin-top: 0.4rem; padding: 0.4rem 0.6rem; border-radius: 12px; background: var(--surface-2); }
+.vl-readout span { flex: 1 1 12rem; color: var(--muted); font-size: 0.88rem; }
+.vl-notice-links { display: flex; justify-content: flex-end; margin-top: 0.3rem; }
+.vl-readout { display: grid; grid-template-columns: 1fr auto; }
+.vl-readout b { grid-column: 1; }
+.vl-readout span { grid-column: 1; }
+.vl-readout .btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.vl-readout .muted.small { grid-column: 1 / -1; }

@@ -33,6 +33,14 @@ describe('E2: drei feste Kurven', () => {
     expect(c.tracked).toBe(3);
   });
 
+  it('V2: Energie, Schritte und einzelne Beschwerden', () => {
+    const d2 = { ...data, days: { ...data.days, '2026-11-02': { date: '2026-11-02', energy: 3 } }, health: { '2026-11-02': { date: '2026-11-02', sleepHours: 7, steps: 8400, source: 'health' } } } as unknown as AppData;
+    const c2 = dailyCurves(d2, '2026-11-04', 4);
+    expect(c2.energy).toEqual([null, 3, null, null]);
+    expect(c2.steps).toEqual([null, 8400, null, null]);
+    expect(c2.complaints).toEqual([{ label: 'Bauchschmerz', values: [2, 0, 0, null], daysWith: 1 }]);
+  });
+
   it('Mittelwert ignoriert Lücken; Mindestzahl Tage ist festgelegt', () => {
     expect(curveAverage([2, null, 4])).toBe(3);
     expect(curveAverage([null])).toBeNull();

@@ -193,7 +193,7 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 | ✅ **N1** | 3 | **5 Reiter** (live, #56) Heute · Verlauf · Körper · Arzt · Mehr; „Mehr“ mit Befunden, Armband, Wirkungen, Ausprobieren, Einstellungen; alte Links leiten weiter | jede Seite aus 1.2 in ≤ 2 Tipps; Test je Reiter |
 | ✅ **L1** | (Wunsch) | **Mehr › Befunde** (live, #56): Vergleich zweier Befunde wie 2.5 | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
 | **S1** | – | Aussehen: 18 Stil-Dateien → `app.css`, ohne sichtbare Änderung | Bildvergleich aller Seiten vorher/nachher |
-| **V2** | 3 | **Verlauf** wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
+| ✅ **V2** | 3 | **Verlauf** wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
 | **R1-08 · R2-07 · R2-05 · R2-04** | 4 | Sicherheitsnetz: CI als Merge-Bedingung, feste Feld-Schlüssel, wöchentlicher Export nach außen, Health-Eingang härten | je eigener Test; **Tor G1**: Export und Wiederherstellung mit synthetischen Daten geprüft |
 
 Danach: **Tor G1** prüfen → Etappe 3 (HealthEvent, Arzt-Demonstrator, Native-Entscheidung) laut Masterplan.
@@ -218,7 +218,8 @@ Armband-Automatik (Zepp → Apple Health → Kurzbefehl) ist eine Infrastrukturf
 - **Rückmeldung 01.12. (Test):** Arzt-Reiter, 3D- und 2D-Figur, Verlauf gefallen nicht. Recherche zu freien Bausteinen siehe UEBERSICHT Abschnitt 9; daraus folgen A2 (Arzt), K2 (2D-Karte), K3 (3D), V2 (Verlauf mit uPlot).
 - **A2 Arzt** (Rückmeldung 01.12.: „Arzt-Reiter sehr schlecht“): Termin oben mit Countdown und „bei wem“; „Was ich sagen will“ (Beschwerden mit an wie vielen Tagen, zuerst am, Trend; Körperstellen mit seit wann und allen B2-Angaben; auffällige Befunde; Fragen als Liste zum Abhaken); Bericht 14/30/90 Tage mit Drucken/PDF, Teilen, Text; Einstellungen eingeklappt; Vorgeschichte im Bericht (abschaltbar).
 - **K2 2D-Figur:** flache Karte wie ein ärztlicher Schmerzbogen – vorne und hinten nebeneinander, Formen aus „body-muscles“ (Apache-2.0), 89 Flächen auf unsere stabilen Regionen abgebildet (`core/body/muscleMap.ts`), Tipp-Punkte für kleine Stellen. Der Umschalter Vorne/Hinten/Rechts/Links gilt nur noch für 3D.
-- **Nächste Schritte:** V2 Verlauf (uPlot) → K3 3D → K1c Dokumente (erst Erklärung an den Eigentümer, Masterplan 0.4) → S1 eine Stil-Datei → V2 Verlauf → Sicherheitsnetz.
+- **V2 Verlauf:** Kopf mit 7/30/90 Tagen; Kurven mit uPlot (MIT, eigener Lade-Teil) für Befinden, Beschwerden (stärkste oder einzeln), Schlaf, Energie, Schritte; Antippen zeigt den Tag in allen Kurven und „Tag öffnen“; „Was auffällt“ höchstens 3 mit Weg zu allen Wirkungen; Wochenrückblick montags oben; Tage/Monat wie bisher.
+- **Nächste Schritte:** K3 3D → K1c Dokumente → S1 eine Stil-Datei (erst Erklärung an den Eigentümer, Masterplan 0.4) → S1 eine Stil-Datei → V2 Verlauf → Sicherheitsnetz.
 - **Hinweis Regionen:** Schlüsselbein und Schulterblatt gehören zur Stelle „Schulter“ (wie bei den 3D-Knochen, `skeletonRegions.ts`). Eine eigene Region käme nur mit 2D-Form und 3D-Anker (D-017).
 - **Masterplan W1–W6**: Entscheidungen des Eigentümers offen (Vorschläge im Masterplan, Abschnitt 5).
 - **Befunde Mai + Nov 2026**: Datei liegt beim Eigentümer (nicht im Repository). Einlesen: Einstellungen → Befunde → Datei einlesen.
