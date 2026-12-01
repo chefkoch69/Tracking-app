@@ -73,7 +73,7 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
           <span className="tw-val">
             <strong>{o.sleepHours !== undefined ? fmtLevel(o.sleepHours) : '–'}</strong>
             {o.sleepHours !== undefined && <small> h</small>}
-            <Ring part={o.sleepHours === undefined ? undefined : o.sleepHours / 9} color="#2ee6d6" />
+            <Ring part={o.sleepHours === undefined ? undefined : o.sleepHours / 9} color="var(--primary)" />
           </span>
           <Delta v={o.sleepDelta} unit=" h" better="up" />
         </button>
@@ -83,7 +83,7 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
           <span className="tw-val">
             <strong>{o.energy ?? '–'}</strong>
             {o.energy !== undefined && <small>/5</small>}
-            <Ring part={o.energy === undefined ? undefined : o.energy / 5} color="#2ee6d6" />
+            <Ring part={o.energy === undefined ? undefined : o.energy / 5} color="var(--primary)" />
           </span>
           <Delta v={o.energyDelta} better="up" />
         </button>

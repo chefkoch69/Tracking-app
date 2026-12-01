@@ -1,0 +1,100 @@
+/* =========================================================
+   Grün-Weiß-Design (D-017, Wunsch des Eigentümers 01.12., „wie Strava“):
+   weiße Flächen, schwarze Schrift, Grün nur für das Wichtige
+   (Hauptknopf, aktiver Reiter, Auswahl, gute Werte). Klare Schrift, keine Handschrift.
+   <html data-theme="light"> schaltet das Nacht-Design (D-016) ab; diese Datei kommt zuletzt.
+   ========================================================= */
+:root[data-theme="light"] {
+  --g-green: #12a150;
+  --g-green-deep: #0b7a3b;
+  --g-green-soft: #e7f6ed;
+  --g-ink: #111111;
+  --g-muted: #5f6368;
+  --g-line: #e5e7e5;
+  --g-bg: #f4f5f4;
+
+  --bg: var(--g-bg);
+  --paper: var(--g-bg);
+  --surface: #ffffff;
+  --surface-2: #f6f7f6;
+  --surface-3: #eceeec;
+  --border: var(--g-line);
+  --outline: #cfd3cf;
+  --text: var(--g-ink);
+  --muted: var(--g-muted);
+  --primary: var(--g-green);
+  --primary-deep: var(--g-green-deep);
+  --accent: var(--g-green);
+  --forest: var(--g-green);
+  --forest-2: var(--g-green-deep);
+  --soft-bg: var(--g-bg);
+  --soft-card: #ffffff;
+  --soft-ink: var(--g-ink);
+  --soft-muted: var(--g-muted);
+  --soft-line: var(--g-line);
+  --soft-accent: var(--g-green);
+  --soft-accent-deep: var(--g-green-deep);
+  --soft-blue: var(--g-green);
+  --band-1: var(--g-bg);
+  --band-2: var(--g-bg);
+  --band-text: var(--g-ink);
+  --hero: var(--g-bg);
+  --calm-band: var(--surface-2);
+  --calm-band-text: var(--g-ink);
+  --calm-line: var(--g-line);
+  --cell-empty: #eceeec;
+  --pop: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --pop-sm: none;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --display: var(--font);
+  --hand: var(--font);
+  --n-teal: var(--g-green);
+  --n-line: var(--g-line);
+  color-scheme: light;
+}
+
+:root[data-theme="light"] body { background: var(--g-bg); color: var(--g-ink); }
+:root[data-theme="light"] body::before { background: var(--g-bg); }
+
+/* Kopf: kein farbiges Band, schwarze Schrift, kein gelber Strich */
+:root[data-theme="light"] :is(.page > .page-head, .page.today > .today-head, .page > .hero-band) {
+  background: transparent !important; box-shadow: none !important; border: 0 !important; color: var(--g-ink);
+}
+:root[data-theme="light"] .page > .page-head :is(h1, p, small, .muted, a) { color: var(--g-ink) !important; }
+:root[data-theme="light"] .page > .page-head :is(p, small, .muted) { color: var(--g-muted) !important; }
+:root[data-theme="light"] .page-head h1::after { display: none; }
+:root[data-theme="light"] .page > .page-head .btn,
+:root[data-theme="light"] .page.today .dn-btn { background: #fff; color: var(--g-ink); border: 1px solid var(--g-line); }
+:root[data-theme="light"] .hero-band :is(h1, p) { color: var(--g-ink) !important; }
+
+/* Karten: weiß, feine graue Linie, kaum Schatten */
+:root[data-theme="light"] :is(.card, .composer, .reminder-card, .sheet, .tw-tile, .tw-symptoms) {
+  background: #fff; border: 1px solid var(--g-line); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+/* Hauptknopf grün mit weißer Schrift, andere Knöpfe weiß */
+:root[data-theme="light"] .btn.primary { background: var(--g-green); color: #fff; border-color: var(--g-green); box-shadow: none; }
+:root[data-theme="light"] .btn.primary:hover { background: var(--g-green-deep); }
+:root[data-theme="light"] .btn:not(.primary) { background: #fff; color: var(--g-ink); border-color: var(--g-line); box-shadow: none; }
+
+/* Auswahl (Gefühle, Chips, Segmente): grün markiert */
+:root[data-theme="light"] :is(.chip.on, .chip.active, .seg button.active, .cp-chip.on) { background: var(--g-green-soft); color: var(--g-green-deep); border-color: var(--g-green); }
+
+/* Tab-Leiste: weiß, aktiv grün */
+:root[data-theme="light"] .tabbar { background: rgba(255, 255, 255, 0.96); border-top: 1px solid var(--g-line); backdrop-filter: blur(10px); }
+:root[data-theme="light"] .tabbar a { color: var(--g-muted); margin: 4px 2px; padding-inline: 2px; min-width: 0; font-size: 0.8rem; }
+:root[data-theme="light"] .tabbar a.active { color: var(--g-green); background: none; box-shadow: none; }
+:root[data-theme="light"] .tabbar a.active .tab-icon { background: var(--g-green-soft); }
+
+/* „Heute“: Kacheln und Liste in Grün statt Türkis */
+:root[data-theme="light"] .tw-tile > .doodle, :root[data-theme="light"] .tw-tile b { color: var(--g-ink); }
+:root[data-theme="light"] .tw-tile > .doodle { color: var(--g-green); }
+:root[data-theme="light"] .tw-ring-bg { stroke: #eceeec; }
+:root[data-theme="light"] .tw-delta.good { color: var(--g-green); }
+:root[data-theme="light"] .tw-delta.bad { color: #d9480f; }
+:root[data-theme="light"] .tw-seg i { background: #eceeec; }
+:root[data-theme="light"] .tw-count b { background: var(--g-green-soft); color: var(--g-green-deep); }
+:root[data-theme="light"] .tw-link { color: var(--g-green); }
+
+/* Woche/Tage: gewählter Tag grün */
+:root[data-theme="light"] .page.today .ws-day[aria-pressed="true"] .ws-ring { background: var(--g-green) !important; color: #fff !important; }

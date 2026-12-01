@@ -1,6 +1,8 @@
 # Verbindliches Design – „Mein Befinden“
 
-> **Seit 01.12. gilt das Nacht-Design (D-016).** Vorlage ist das Bild des Eigentümers: dunkles Blau
+> **Seit 01.12. (abends) gilt das Grün-Weiß-Design (D-017):** weiße Flächen (`#fff`, Hintergrund `#f4f5f4`), schwarze Schrift (`#111`), Grün `#12a150` nur für Hauptknopf, aktiven Reiter, Auswahl und gute Werte. Umsetzung `src/styles/20-gruen.css`. Das Nacht-Design unten gilt nicht mehr.
+>
+> **Vorher (D-016, ersetzt):** Nacht-Design. Vorlage ist das Bild des Eigentümers: dunkles Blau
 > (`#061421`), Karten als dunkles Glas (`#0d2234` → `#12293d`) mit feiner türkiser Kante, Akzent Türkis
 > (`#2ee6d6`), klare Schrift (Nunito) ohne Handschrift. Die App ist immer dunkel; nur Export und Druck
 > bleiben hell. Umsetzung: `src/styles/18-nacht.css` (kommt zuletzt).
