@@ -163,3 +163,23 @@ test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag
   await page.getByRole('button', { name: 'Zurück zu heute' }).click();
   await expect(page.locator('#dc-mood .dc-count')).toHaveCount(0);
 });
+
+test('Stimmungsänderungen im Verlauf erscheinen auch auf Heute', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 1, 12));
+  await startDiary(page);
+  await page.locator('#dc-mood .dc-head').click();
+  await page.getByRole('radio', { name: 'Stimmung 7 von 10' }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+
+  const history = () => page.goto('/#/data?d=2026-12-01');
+  const mood = () => page.getByRole('radiogroup', { name: 'Wie war der Tag?' });
+  await history();
+  await mood().getByRole('radio', { name: 'eher schlecht', exact: true }).click();
+  await page.getByRole('link', { name: 'Heute', exact: true }).click();
+  await expect(page.locator('#dc-mood .dc-count')).toHaveText('4');
+
+  await history();
+  await mood().getByRole('radio', { name: 'eher schlecht', exact: true }).click();
+  await page.getByRole('link', { name: 'Heute', exact: true }).click();
+  await expect(page.locator('#dc-mood .dc-count')).toHaveCount(0);
+});

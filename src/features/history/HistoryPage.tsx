@@ -15,6 +15,7 @@ import { SymptomTrendCard } from './SymptomTrendCard';
 import { EntryRow } from '../../components/EntryRow';
 import { Doodle } from '../../components/Doodle';
 import { MOOD_BLOB } from '../today/QuickCheck';
+import { moodPatch } from '../today/MoodFeelings';
 import { WeekReviewCard } from './WeekReviewCard';
 
 const DAYS = 14;
@@ -286,7 +287,7 @@ function DayPage({ day, trackers }: { day: string; trackers: Tracker[] }) {
               role="radio"
               aria-checked={s.mood === m.value}
               className={`mood-btn ${s.mood === m.value ? 'on' : ''}`}
-              onClick={() => dispatch({ type: 'day/update', date: day, patch: { mood: s.mood === m.value ? undefined : m.value } })}
+              onClick={() => dispatch({ type: 'day/update', date: day, patch: moodPatch(s.mood, m.value) })}
             >
               <Doodle name={`face${m.value}`} size={34} blob={s.mood === m.value ? MOOD_BLOB[m.value] : undefined} />
               <small>{m.label}</small>
