@@ -40,7 +40,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R2-11 | Datenmigrationen | 🟡 | `normalize()` liest alte Daten; **kein** versioniertes Migrationsgerüst |
 | R2-12 | IndexedDB evaluieren | ⬜ | localStorage-Grenze (~5 MB) beobachten |
 | R2-14 | Wiederherstellen in der App (Fassungen ansehen, zurückholen) | ⬜ | API vorhanden, Oberfläche fehlt |
-| R2-15 | Sicherung einlesen ohne Ersetzen (zusammenführen) | ⬜ | heute ersetzt „Sicherung einlesen“ alle Daten nach Rückfrage |
+| R2-15 | Sicherung einlesen ohne Ersetzen (zusammenführen) | 🟡 | ersetzt weiter nach Rückfrage, sichert aber vorher automatisch den jetzigen Stand als Datei; Zusammenführen offen |
 | R2-13 | Datenschutz, vollständiger Export | 🟡 | JSON-Sicherung, CSV je Tracker; Gesamt-Export aller Bereiche prüfen |
 
 ## Phase 3 – Oberfläche und Design
