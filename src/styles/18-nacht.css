@@ -459,3 +459,8 @@
 .anam-more[open] { padding-bottom: 0.6rem; }
 .composer .cp-titlebar { position: relative; padding-right: 48px; }
 .composer .cp-titlebar .fold-btn { position: absolute; right: 0; top: 0; }
+
+/* ---------- Morgen/Abend: ruhigere Abschnitts-Überschriften, genaue Angaben je Beschwerde ---------- */
+.mc-body .mc-group { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0.8rem 0 0.1rem; padding-top: 0.6rem; border-top: 1px solid var(--n-line-soft); }
+.cs-more { margin: 0.2rem 0 0.4rem; }
+.cs-more .add-more { text-align: left; }

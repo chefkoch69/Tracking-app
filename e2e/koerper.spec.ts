@@ -352,3 +352,24 @@ test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreibe
   await log.getByRole('button', { name: /^Übelkeit/ }).click();
   await expect(log.locator('.qc-details.open').getByRole('button', { name: /wie zuletzt: seit gestern/ })).toBeVisible();
 });
+
+test('B3 auch bei Morgen/Abend: Beschwerde genauer, wird gespeichert', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  // die feste Speichern-Leiste unten kann Knöpfe verdecken – vor dem Tippen in die Mitte holen
+  const tap = async (l: ReturnType<typeof page.locator>) => {
+    await l.waitFor();
+    await l.dispatchEvent('click');
+  };
+  await log.getByRole('tab', { name: /Abend/ }).click();
+  await tap(log.getByRole('button', { name: /Wie geht’s dir gerade\?/ }));
+  await tap(log.getByRole('radio', { name: /^Kopfschmerz: mittel/ }).first());
+  await tap(log.getByRole('button', { name: /Kopfschmerz genauer/ }));
+  await tap(log.getByRole('group', { name: 'Seit wann' }).getByRole('button', { name: 'heute' }));
+  await tap(log.getByRole('group', { name: 'Verlauf' }).getByRole('button', { name: 'dauerhaft da' }));
+  await expect(log.getByRole('button', { name: /seit heute · dauerhaft da/ })).toBeVisible();
+  await tap(log.locator('.mc-save').getByRole('button', { name: /Speichern|Eintragen/ }).first());
+  await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.length))).toBeGreaterThan(0);
+  const e = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1));
+  expect(Object.values(e.symptomDetails)[0]).toMatchObject({ pattern: 'constant' });
+});
