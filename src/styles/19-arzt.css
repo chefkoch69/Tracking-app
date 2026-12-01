@@ -22,3 +22,12 @@
   .one-page .op-table { font-size: 0.8rem; }
   .report-appendix { break-before: page; border-top: 0; margin-top: 0; }
 }
+
+/* B1: Lokalisationsschema Bauch im Körper-Ablauf */
+.bfl-zone { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
+.bfl-zone .bodymap { width: min(280px, 80vw); }
+.bfl-zone-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 1rem; font-size: 0.9rem; width: 100%; }
+.bfl-zone-legend li { color: var(--muted); }
+.bfl-zone-legend li.on { color: var(--text); font-weight: 700; }
+.bfl-zone-legend b { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; margin-right: 0.3em; border-radius: 50%; background: var(--surface-2); color: var(--text); }
+.bfl-zone-legend li.on b { background: #E8835F; color: #1a0d06; }
