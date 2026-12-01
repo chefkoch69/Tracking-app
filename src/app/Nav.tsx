@@ -3,7 +3,8 @@ import type { Route } from './router';
 
 /**
  * Hauptnavigation: oben als Leiste (breite Bildschirme), unten als Tab-Leiste (Handy).
- * Vier feste Ziele. Eingetragen wird direkt auf „Heute“; Unterseiten haben oben einen Zurück-Knopf.
+ * N1 – fünf feste Ziele: Heute · Verlauf · Körper · Arzt · Mehr (Bauplan 1.1).
+ * Eingetragen wird direkt auf „Heute“; Unterseiten haben oben einen Zurück-Knopf.
  */
 
 type Tab = { key: string; href: string; label: string; icon: React.ReactNode; match: Route['name'][] };
@@ -27,7 +28,7 @@ export const TABS: Tab[] = [
     key: 'data',
     href: '#/data',
     label: 'Verlauf',
-    match: ['data', 'impacts', 'try'],
+    match: ['data'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <path d="M4 19.5h16" />
@@ -48,14 +49,28 @@ export const TABS: Tab[] = [
     ),
   },
   {
-    key: 'more',
-    href: '#/settings',
-    label: 'Einstellungen',
-    match: ['settings', 'health', 'doctor', 'labs', 'tracker', 'edit', 'new'],
+    key: 'doctor',
+    href: '#/arzt',
+    label: 'Arzt',
+    match: ['doctor'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
+        <path d="M6 3.5H5a1.5 1.5 0 0 0-1.5 1.5v4a5 5 0 0 0 10 0V5A1.5 1.5 0 0 0 12 3.5h-1" />
+        <path d="M8.5 14v1.5a5 5 0 0 0 10 0v-2" />
+        <circle cx="18.5" cy="11.5" r="2" />
+      </svg>
+    ),
+  },
+  {
+    key: 'more',
+    href: '#/mehr',
+    label: 'Mehr',
+    match: ['settings', 'health', 'labs', 'tracker', 'edit', 'new', 'impacts', 'try'],
+    icon: (
+      <svg viewBox="0 0 24 24" {...stroke}>
+        <circle cx="5.5" cy="12" r="1.6" />
+        <circle cx="12" cy="12" r="1.6" />
+        <circle cx="18.5" cy="12" r="1.6" />
       </svg>
     ),
   },

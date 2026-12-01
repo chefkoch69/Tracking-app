@@ -69,7 +69,7 @@ export function EntryPage({ talk, moment, at }: { talk?: boolean; moment?: strin
         </section>
         <div className="card empty">
           <div className="empty-icon">💙</div>
-          <p>Richte „Mein Befinden“ ein. Alles lässt sich später unter „Einstellungen“ anpassen.</p>
+          <p>Richte „Mein Befinden“ ein. Alles lässt sich später unter „Mehr“ anpassen.</p>
           <button className="btn primary" onClick={() => dispatch({ type: 'tracker/save', tracker: trackerFromTemplate(tpl) })}>
             „Mein Befinden“ einrichten
           </button>

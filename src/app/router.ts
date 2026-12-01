@@ -33,6 +33,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'trends') return { name: 'data' };
   if (parts[0] === 'health') return { name: 'health', payload: params.get('data') ?? undefined };
   if (parts[0] === 'settings') return { name: 'settings', sub: parts[1] };
+  // N1: „Mehr“ ist die frühere Einstellungs-Seite; Unterseiten bleiben unter /settings/… erreichbar.
+  if (parts[0] === 'mehr') return parts[1] === 'befunde' ? { name: 'labs' } : { name: 'settings', sub: parts[1] };
   if (parts[0] === 't' && parts[1]) {
     if (parts[2] === 'edit') return { name: 'edit', id: parts[1] };
     if (parts[2] === 'entry') return { name: 'entry', id: parts[1], entryId: parts[3], date: params.get('d') ?? undefined };

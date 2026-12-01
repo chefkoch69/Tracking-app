@@ -98,3 +98,40 @@ test('Vorgeschichte: ungefähres Ereignis mit Stelle und eins ohne Stelle (Tor G
   await page.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(tl.getByRole('button')).toHaveCount(1);
 });
+
+test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page }) => {
+  await startDiary(page);
+  const bar = page.locator('nav.tabbar');
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Arzt', 'Mehr']);
+  // alle fünf gleich breit
+  const widths = await bar.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+
+  await bar.getByRole('link', { name: 'Arzt' }).click();
+  await expect(page.getByRole('heading', { name: 'Arzt', level: 1 })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Arzt' })).toHaveAttribute('aria-current', 'page');
+
+  await bar.getByRole('link', { name: 'Mehr' }).click();
+  await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/mehr.png`, fullPage: true });
+  for (const [row, heading] of [
+    ['Befunde', 'Befunde'],
+    ['Armband & Schlaf', null],
+    ['Wirkungen', 'Wirkungen'],
+    ['Ausprobieren', 'Ausprobieren'],
+    ['Erinnerungen', null],
+    ['Daten & Sicherung', 'Wo deine Daten liegen'],
+  ] as const) {
+    await page.goto('/#/mehr');
+    await page.getByRole('link', { name: new RegExp(`^${row}`) }).click();
+    if (heading) await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+    // Unterseite gehört zum Reiter „Mehr“
+    await expect(bar.getByRole('link', { name: 'Mehr' })).toHaveAttribute('aria-current', 'page');
+  }
+  await page.goto('/#/mehr');
+  await page.getByRole('link', { name: /^Vorgeschichte/ }).click();
+  await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveAttribute('aria-selected', 'true');
+  // alte Adressen funktionieren weiter
+  await page.goto('/#/settings');
+  await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
+});

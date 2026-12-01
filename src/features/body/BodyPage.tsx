@@ -97,6 +97,11 @@ export function BodyPage({ region: initialRegion, feature: initialFeature, past 
             <div className="body-stage">
               <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} />
               <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Stelle antippen'}</p>
+              {region && (
+                <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>
+                  Beschwerde hier eintragen
+                </button>
+              )}
             </div>
             <div className="chips body-range" role="group" aria-label="Zeitraum">
               {RANGES.map((x) => (

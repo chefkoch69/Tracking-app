@@ -261,7 +261,7 @@ test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Fu
 test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung 01.12.)', async ({ page }) => {
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
-  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Einstellungen']);
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Arzt', 'Mehr']);
   await page.goto('/#/trends');
   await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
 });
@@ -283,7 +283,7 @@ test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', as
 test('Arztbericht ohne „Arztzettel mit Claude“ (D-014)', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/arzt');
-  await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Arzt', level: 1 })).toBeVisible();
   await expect(page.getByText('Arztzettel mit Claude')).toHaveCount(0);
 });
 
