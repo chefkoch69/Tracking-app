@@ -290,16 +290,35 @@ export interface WeatherDay {
   humidity?: number;
 }
 
+/** Weiterer Normbereich zu einem Laborwert, z. B. aus einer Leitlinie oder eines anderen Landes – immer mit Quelle. */
+export interface LabTarget {
+  /** z. B. „Zielwert bei niedrigem Risiko“, „ESC/EAS-Leitlinie“, „Empfehlung Hausarzt“ */
+  label: string;
+  low?: number;
+  high?: number;
+  /** woher der Bereich stammt (Befund, Leitlinie, Land, Ärztin/Arzt) */
+  source?: string;
+}
+
 export interface LabValue {
   id: string;
   date: string;
   /** Labor oder Praxis des Befunds (optional) – Werte mit gleichem Datum und Labor bilden einen Befund */
   lab?: string;
   name: string;
-  value: number;
+  /** Kürzel auf dem Befund, z. B. „FER“ – hilft beim Zusammenführen gleicher Werte */
+  code?: string;
+  /** Material, z. B. „Serum“, „Stuhl“ */
+  material?: string;
+  /** Zahlenergebnis; fehlt bei Text-Ergebnissen */
+  value?: number;
+  /** Text-Ergebnis, z. B. „negativ“ */
+  text?: string;
   unit?: string;
-  /** Referenzbereich, z. B. 0–5 */
+  /** Referenzbereich des Labors (vom Befund) */
   low?: number;
   high?: number;
+  /** weitere Bereiche mit Quelle (Leitlinie, Land, Arzt) – die Labor-Referenz bleibt maßgeblich */
+  targets?: LabTarget[];
   note?: string;
 }

@@ -192,6 +192,23 @@ test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b,
   await expect(list).toContainText('↑ hoch (50 %)');
   await page.getByRole('tab', { name: 'Nach Befund' }).click();
   await expect(page.locator('.labs-report')).toHaveCount(2);
+  // Text-Ergebnis und eigener Tab
+  await page.getByRole('link', { name: 'Befunde' }).click();
+  await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
+  await sheet.getByLabel('Name 1').fill('Testerreger');
+  await sheet.getByLabel('Ergebnis 1').fill('negativ');
+  await sheet.getByRole('button', { name: '1 Wert speichern' }).click();
+  await page.getByRole('tab', { name: 'Nach Wert' }).click();
+  await expect(list).toContainText('negativ');
+  // weiterer Bereich mit Quelle
+  const headA = list.locator('.labs-row-head', { hasText: 'Testwert A' });
+  if ((await headA.getAttribute('aria-expanded')) !== 'true') await headA.click();
+  await list.getByRole('button', { name: /weiteren Bereich/ }).click();
+  await list.getByLabel('Bezeichnung des Bereichs').fill('Zielwert Test');
+  await list.getByLabel('Bereich bis').fill('3');
+  await list.getByLabel('Quelle').fill('synthetische Quelle');
+  await list.getByRole('button', { name: 'Bereich speichern' }).click();
+  await expect(list.locator('.labs-targets')).toContainText('Zielwert Test');
 });
 
 test('Heute als Tagebuchseite: Eintrag erscheint einmal unter „Mein Tag“ (Funktionsplan 2a)', async ({ page }) => {

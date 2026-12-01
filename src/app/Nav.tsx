@@ -60,10 +60,22 @@ export const TABS: Tab[] = [
     ),
   },
   {
+    key: 'labs',
+    href: '#/befunde',
+    label: 'Befunde',
+    match: ['labs'],
+    icon: (
+      <svg viewBox="0 0 24 24" {...stroke}>
+        <path d="M9 3h6M10 3v6.2L5.2 17.6A2.3 2.3 0 0 0 7.2 21h9.6a2.3 2.3 0 0 0 2-3.4L14 9.2V3" />
+        <path d="M7.4 14.5h9.2" />
+      </svg>
+    ),
+  },
+  {
     key: 'more',
     href: '#/settings',
-    label: 'Einstellungen',
-    match: ['settings', 'health', 'doctor', 'labs', 'tracker', 'edit', 'new'],
+    label: 'Mehr',
+    match: ['settings', 'health', 'doctor', 'tracker', 'edit', 'new'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <circle cx="12" cy="12" r="3" />

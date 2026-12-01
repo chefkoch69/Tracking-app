@@ -41,3 +41,21 @@
 .labs-grid-row input.bad { border-color: #E06A78; }
 .labs-range { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
 .labs-link-list { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+/* Tab-Leiste mit sechs Bereichen (Befunde als eigener Reiter) */
+@media (max-width: 760px) {
+  .tabbar { grid-template-columns: repeat(6, 1fr) !important; }
+  .tabbar .tab-icon { width: 44px; }
+  .tabbar a { font-size: 0.66rem; }
+}
+.labs-actions { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
+.labs-flagged h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+.labs-flagged ul { list-style: none; margin: 0 0 0.4rem; padding: 0; }
+.labs-flagged li { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--soft-line, #e6e8f0); }
+.labs-targets { margin-top: 0.7rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.labs-targets ul { list-style: none; margin: 0; padding: 0; }
+.labs-targets li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 24px; gap: 0.5rem; align-items: center; padding: 0.35rem 0; border-top: 1px dashed var(--soft-line, #e6e8f0); font-size: 0.9rem; }
+.labs-targets li:first-child { grid-template-columns: minmax(0, 1fr) auto auto; }
+.labs-tag { padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; color: #fff; background: var(--st); white-space: nowrap; }
+.labs-target-form { display: flex; flex-direction: column; gap: 0.4rem; }
+.labs-target-form input { min-height: 40px; }
+.labs-export { align-self: center; margin: 0 auto; display: block; }

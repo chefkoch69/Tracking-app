@@ -16,6 +16,8 @@ Größere Abwägungen mit Optionen liegen als eigene Datei in [`decisions/`](dec
 | D-009 | 30.11. | Zusammenhänge werden nie als Ursache oder Diagnose dargestellt | Sicherheit, Medizinprodukterecht | gilt |
 | D-010 | 30.11. | 3D-Figur mit three.js, nachgeladen; flache Figur bleibt als Rückfall | Ladezeit, Geräte ohne WebGL | gilt |
 | D-011 | 30.11. | Anatomie-Modell nur aus BodyParts3D (CC BY 4.0, mit Quellenangabe); Z-Anatomy (CC BY-SA) nur zum Vergleich | Lizenz | gilt (R4-02) |
+| D-012 | 01.12. | Befunde: maßgeblich ist der Referenzbereich **des Labors** (vom Befund). Weitere Bereiche (Leitlinie, Land, Arzt) werden je Wert **mit Quelle** ergänzt und getrennt bewertet; die App hinterlegt keine eigenen Grenzwerte ohne Quelle | Grenzwerte hängen von Methode, Labor und Land ab; falsche feste Werte wären gefährlicher als keine | gilt |
+| D-013 | 01.12. | Echte Befunde nie ins Repository: Einlesen über eine Befund-Datei (`mein-befinden/befunde`), die nur beim Eigentümer liegt; Einlesen ergänzt, ersetzt nie | Datenschutz, kein Datenverlust | gilt |
 
 ## Offene Abwägungen
 
