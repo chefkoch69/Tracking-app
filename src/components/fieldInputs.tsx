@@ -2,11 +2,12 @@ import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
 import { EntryDayContext } from './entryContext';
 import { BODY_MAPS } from '../core/fields/bodyMaps';
-import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, severity, withLevels } from '../core/fields/fieldTypes';
+import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, withLevels, polarityOf } from '../core/fields/fieldTypes';
 import { useDragReorder } from '../features/builder/useDragReorder';
 import { foodGroupsOfList, isFoodField } from '../core/analysis/foodGroups';
 import type { Aggregation, BodyMapKind, FieldConfig, FieldDef, FieldType, FieldValue, Polarity, ScaleLevel } from '../core/model/types';
 import { BodyMapSvg } from './BodyMap';
+import { LevelButtons } from './LevelButtons';
 
 /** Ampelfarbe für einen Schweregrad 0 (gut) … 1 (schlecht). */
 /** Stärke 0 … 1 → Salbei → Senf → Terrakotta (sanft statt Ampel). */
@@ -71,29 +72,15 @@ function NumberInput({ field, value, onChange, id }: InputProps) {
 }
 
 function ScaleInput({ field, value, onChange, id }: InputProps) {
-  const levels = scaleLevels(field.config);
   return (
-    <div className="scale" id={id} role="radiogroup" style={{ '--n': levels.length } as React.CSSProperties}>
-      {levels.map((l) => {
-        const sev = severity(field, l.value);
-        const style = sev !== null ? ({ '--step': severityColor(sev) } as React.CSSProperties) : undefined;
-        const on = value === l.value;
-        return (
-          <button
-            key={l.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            className={`scale-step ${on ? 'active' : ''} ${sev !== null ? 'graded' : ''} ${Number.isInteger(l.value) ? '' : 'half'}`}
-            style={style}
-            onClick={() => onChange(on ? null : l.value)}
-          >
-            <strong>{fmtLevel(l.value)}</strong>
-            {l.label && <small>{l.label}</small>}
-          </button>
-        );
-      })}
-    </div>
+    <LevelButtons
+      id={id}
+      label={field.label}
+      levels={scaleLevels(field.config)}
+      polarity={polarityOf(field)}
+      value={typeof value === 'number' ? value : undefined}
+      onChange={(v) => onChange(v ?? null)}
+    />
   );
 }
 
