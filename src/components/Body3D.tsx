@@ -161,11 +161,23 @@ export interface Body3DProps {
   onPick?: (region: string) => void;
   /** Ansicht zum Hindrehen (Knöpfe Vorne/Hinten/…) */
   view?: BodyView;
+  /** K3: Knöpfe Vorne/Hinten/Rechts/Links im Bild – meldet die gewählte Ansicht */
+  onView?: (view: BodyView) => void;
+  /** K3: Umschalter „Flach“ im Bild */
+  onFlat?: () => void;
 }
+
+const VIEW_TABS: [BodyView, string][] = [
+  ['front', 'Vorne'],
+  ['back', 'Hinten'],
+  ['right', 'Rechts'],
+  ['left', 'Links'],
+];
 
 type Closeup = 'legs' | 'left-foot' | 'right-foot' | 'spine';
 
-export default function Body3D({ fills = {}, selected, onPick, view = 'front' }: Body3DProps) {
+export default function Body3D({ fills = {}, selected, onPick, view = 'front', onView, onFlat }: Body3DProps) {
+  const labelRef = useRef<HTMLDivElement>(null);
   const [layer, setLayer] = useState<Layer>('surface');
   const [status, setStatus] = useState<Partial<Record<AtlasLayer, AtlasStatus>>>({});
   const [failedLayer, setFailedLayer] = useState<AtlasLayer>();
@@ -649,6 +661,18 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         marker.visible = isBodyRegionVisible(marker.userData.region, eye);
       }
       renderer.render(scene, camera);
+      // Namensschild an der gewählten Stelle – wandert beim Drehen mit
+      const lab = labelRef.current;
+      const last = currentSelection.at(-1);
+      const at = last ? anchors[last] : undefined;
+      if (lab) {
+        if (last && at && isBodyRegionVisible(last, eye)) {
+          const v = root.localToWorld(new THREE.Vector3(...at)).project(camera);
+          lab.style.transform = `translate(${((v.x + 1) / 2) * canvas.clientWidth}px, ${((1 - v.y) / 2) * canvas.clientHeight}px)`;
+          lab.textContent = regionName(last);
+          lab.hidden = false;
+        } else lab.hidden = true;
+      }
       if (turning) invalidate();
     }
     invalidate();
@@ -706,14 +730,39 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       </div>
       <div className="body3d-stage">
         <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+        <div className="body3d-label" ref={labelRef} hidden aria-hidden />
+        {onView && (
+          <div className="body3d-views" role="tablist" aria-label="Ansicht">
+            {VIEW_TABS.map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => {
+                  api.current?.turnTo(VIEW_ANGLE[v]);
+                  onView(v);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {onFlat && (
+          <div className="body3d-mode" role="tablist" aria-label="Darstellung">
+            <button type="button" role="tab" aria-selected>3D</button>
+            <button type="button" role="tab" aria-selected={false} onClick={onFlat}>Flach</button>
+          </div>
+        )}
         <p className="body3d-gesture body3d-hint" aria-hidden>Drehen mit einem Finger · Zoomen mit zwei</p>
         <div className="body3d-controls body3d-zoom" role="group" aria-label="Zoom der 3D-Figur">
           <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
           <button type="button" className="body3d-control" aria-label="Ganze Figur" onClick={() => { setCloseup(null); api.current?.reset(); }}>⤢</button>
           <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
         </div>
-        <a className="body3d-license" href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a>
       </div>
+      <a className="body3d-license" href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a>
       {pending && <p role="status">Anatomiemodell wird geladen …</p>}
       {surfaceError && (
         <p role="alert" className="body3d-error">

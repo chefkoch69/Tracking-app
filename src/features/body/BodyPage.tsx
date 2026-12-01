@@ -6,7 +6,7 @@ import { observationsOf, regionStats } from '../../core/body/observations';
 import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyFlow } from './BodyFlow';
 import { observationDetails } from '../../core/body/anamnesis';
-import { HistoryTab, ViewSeg } from './HistoryTab';
+import { HistoryTab } from './HistoryTab';
 import { addDays, formatClock, startOfDay } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
@@ -92,11 +92,8 @@ export function BodyPage({ region: initialRegion, feature: initialFeature, past 
       ) : (
         <>
           <section className="card body-card">
-            <div className="body-controls">
-              <ViewSeg view={view} onChange={setView} />
-            </div>
             <div className="body-stage">
-              <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} />
+              <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} onViewChange={setView} />
               <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Stelle antippen'}</p>
               {region && (
                 <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>

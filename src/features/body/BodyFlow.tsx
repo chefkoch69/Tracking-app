@@ -16,12 +16,6 @@ import { useStore } from '../../state/store';
 import { severityColor } from '../../components/fieldInputs';
 
 type StepKey = 'where' | 'zone' | 'what' | 'strength' | 'quality' | 'onset' | 'course' | 'factors' | 'with' | 'note';
-const VIEWS: { key: BodyView; label: string }[] = [
-  { key: 'front', label: 'Vorne' },
-  { key: 'back', label: 'Hinten' },
-  { key: 'right', label: 'Rechts' },
-  { key: 'left', label: 'Links' },
-];
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
 
 function withCustom(values: string[], draft: string): string[] {
@@ -201,14 +195,7 @@ export function BodyFlow({
 
       {step === 'where' && (
         <>
-          <div className="seg small bfl-views" role="tablist" aria-label="Ansicht">
-            {VIEWS.map((v) => (
-              <button key={v.key} role="tab" aria-selected={view === v.key} className={view === v.key ? 'active' : ''} onClick={() => setView(v.key)}>
-                {v.label}
-              </button>
-            ))}
-          </div>
-          <BodyViewer view={view} selected={regions} onPick={(r) => toggle(regions, setRegions, r)} />
+          <BodyViewer view={view} selected={regions} onPick={(r) => toggle(regions, setRegions, r)} onViewChange={setView} />
           <p className="muted small center">{regions.length ? `Gewählt: ${regions.map(regionName).join(', ')}` : 'Tippe auf die Stelle – auch mehrere.'}</p>
         </>
       )}
