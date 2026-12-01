@@ -43,7 +43,8 @@ e2e/            Playwright-Browsertests (mobile Ansicht)
 
 ## Daten
 
-- **Ein Dokument `AppData`** (Version 1) mit Trackern, Einträgen, Tagesnotizen (`days`), Gesundheitswerten (`health`), Wetter, Laborwerten, Experimenten und Körper-Favoriten.
+- **Ein Dokument `AppData`** (Version 1) mit Trackern, Einträgen, Tagesnotizen (`days`), Gesundheitswerten (`health`), Wetter, Laborwerten, Experimenten, Körper-Favoriten und der **Vorgeschichte** (`history`, K1b).
+- **Vorgeschichte:** `HistoryEvent { id, type, regions?, start: FuzzyDate, end?, status, source, verified, title, note?, docIds?, labIds?, createdAt, updatedAt }`. `FuzzyDate { date: 'YYYY' | 'YYYY-MM' | 'YYYY-MM-DD', precision, approx? }` – ungefähre Angaben bleiben ungefähr. Liegt im Meta-Dokument, Sync je ID wie `labs`; ungültige Einträge verwirft `cleanHistory()` beim Einlesen. Später Grundlage für `HealthEvent` (Masterplan 3a).
 - **Lokal:** localStorage, laden und reparieren über `normalize()`. Neue Felder sind immer optional. Alte Daten bleiben ohne Migration lesbar.
 - **Server:** D1-Tabellen `docs` (mit Revision, Löschmarke) und `doc_versions` (letzte Fassungen je Dokument). Dazu kommt die D1-Zeitreise (30 Tage). In KV liegen Anmeldung, Sitzungen, Health-Eingang und Push-Abos.
 - **Sync:** Bei Konflikten werden Einträge je ID und Tageswerte je Tag zusammengeführt (`syncMerge`). Nicht lösbare Konflikte landen in einer Sicherungsdatei.
@@ -55,6 +56,7 @@ e2e/            Playwright-Browsertests (mobile Ansicht)
 | Tracker, Eintrag, Feld | zufällige ID (`uid()`) | stabil |
 | Körperregion | sprechende ID, z. B. `knie-r` | stabil. **Nie umbenennen**, neue Unterregionen bekommen neue IDs. Abgesichert durch einen Test. |
 | Körpermerkmal | ID, z. B. `schmerz` | stabil |
+| Vorgeschichte-Ereignis | zufällige ID (`uid()`) | stabil; Körperstellen als Region-IDs |
 | Tagesnotiz | Datum `YYYY-MM-DD` | stabil |
 
 **Bekanntes Risiko (Label-Bindung):** Die Tageskarten finden einige Felder über ihren **sichtbaren Namen** (`byLabel('Schlafqualität')`, `'Was ist passiert?'` …). Ebenso sind Einfluss-Stärken (`DayNote.strength`) über den Text des Einflusses verknüpft. Benennt jemand ein Feld um, verliert die Karte die Verbindung. Die Daten selbst gehen dabei nicht verloren. Aufgabe **R2-07** stellt das auf feste Schlüssel (`FieldDef.key`) um.

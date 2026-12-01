@@ -187,11 +187,11 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 |---|---|---|---|
 | ✅ H2 | 1 | Heute aufräumen (ein Datum, Kacheln oben, Eintragen darunter) | live (#53) |
 | ⏳ #56 | – | Tab-Leiste gleich breit; 3D startet in 3D und zeigt Ladefehler | wartet auf Freigabe |
-| **K1a** | 2 | **Körper › Jetzt** wie 2.3 (3D sicher sichtbar, Stellen-Fenster, Zeitraum, häufigste Stellen) und Umschalter Jetzt/Vorgeschichte | Test: Stelle → Fenster → eintragen |
-| **K1b** | 2 | **Vorgeschichte**: Datenmodell `history` (mit Genauigkeit, Quelle, Verifikation), Zeitachse, Markierungen am Körper, Ereignis anlegen/bearbeiten | **Tor G1**: alte Verletzung mit ungefährem Datum erscheint in Zeitachse und Körper; Ereignis ohne Stelle nur in der Zeitachse; Quelle sichtbar; Unit- und Browser-Tests; Migrationstest |
+| ✅ **K1a** | 2 | **Körper › Jetzt** (gebaut, in #56) wie 2.3 (3D sicher sichtbar, Stellen-Fenster, Zeitraum, häufigste Stellen) und Umschalter Jetzt/Vorgeschichte | Test: Stelle → Fenster → eintragen |
+| ✅ **K1b** | 2 | **Vorgeschichte** (gebaut, in #56; Dokumente folgen mit K1c): Datenmodell `history` (mit Genauigkeit, Quelle, Verifikation), Zeitachse, Markierungen am Körper, Ereignis anlegen/bearbeiten | **Tor G1**: alte Verletzung mit ungefährem Datum erscheint in Zeitachse und Körper; Ereignis ohne Stelle nur in der Zeitachse; Quelle sichtbar; Unit- und Browser-Tests; Migrationstest |
 | **K1c** | 2 | **Dokumente** an Ereignissen (Foto/PDF), Befunde verknüpfen | nach Erklärung und Zustimmung; Datei nur nach Anmeldung abrufbar (Test) |
-| **N1** | 3 | **5 Reiter** Heute · Verlauf · Körper · Arzt · Mehr; „Mehr“ mit Befunden, Armband, Wirkungen, Ausprobieren, Einstellungen; alte Links leiten weiter | jede Seite aus 1.2 in ≤ 2 Tipps; Test je Reiter |
-| **L1** | (Wunsch) | **Mehr › Befunde**: Vergleich zweier Befunde wie 2.5 | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
+| ✅ **N1** | 3 | **5 Reiter** (gebaut, in #56) Heute · Verlauf · Körper · Arzt · Mehr; „Mehr“ mit Befunden, Armband, Wirkungen, Ausprobieren, Einstellungen; alte Links leiten weiter | jede Seite aus 1.2 in ≤ 2 Tipps; Test je Reiter |
+| ✅ **L1** | (Wunsch) | **Mehr › Befunde** (gebaut, in #56): Vergleich zweier Befunde wie 2.5 | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
 | **S1** | – | Aussehen: 18 Stil-Dateien → `app.css`, ohne sichtbare Änderung | Bildvergleich aller Seiten vorher/nachher |
 | **V2** | 3 | **Verlauf** wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
 | **R1-08 · R2-07 · R2-05 · R2-04** | 4 | Sicherheitsnetz: CI als Merge-Bedingung, feste Feld-Schlüssel, wöchentlicher Export nach außen, Health-Eingang härten | je eigener Test; **Tor G1**: Export und Wiederherstellung mit synthetischen Daten geprüft |
@@ -211,7 +211,11 @@ Armband-Automatik (Zepp → Apple Health → Kurzbefehl) ist eine Infrastrukturf
 
 ## 7. Offener Stand
 
-- **#56** (offen): Tab-Leiste gleich breit; 3D startet wieder in 3D und zeigt Ladefehler; MASTERPLAN und dieser Bauplan.
+- **#56** (offen, wartet auf „#56 freigeben“): Tab-Leiste gleich breit; 3D startet wieder in 3D und zeigt Ladefehler; MASTERPLAN und dieser Bauplan;
+  dazu auf Wunsch des Eigentümers („mach weiter“) **K1a** Körper › Jetzt, **K1b** Vorgeschichte, **L1** Befunde-Vergleich, **N1** fünf Reiter.
+  Tor G1 (Teil Vorgeschichte): ungefähres Ereignis erscheint in Zeitachse und am Körper, Ereignis ohne Stelle nur in der Zeitachse, Quelle sichtbar – Unit-, Migrations- und Browser-Tests grün.
+- **Nächste Schritte:** K1c Dokumente (erst Erklärung an den Eigentümer, Masterplan 0.4) → S1 eine Stil-Datei → V2 Verlauf → Sicherheitsnetz.
+- **Hinweis Regionen:** Schlüsselbein und Schulterblatt gehören zur Stelle „Schulter“ (wie bei den 3D-Knochen, `skeletonRegions.ts`). Eine eigene Region käme nur mit 2D-Form und 3D-Anker (D-017).
 - **Masterplan W1–W6**: Entscheidungen des Eigentümers offen (Vorschläge im Masterplan, Abschnitt 5).
 - **Befunde Mai + Nov 2026**: Datei liegt beim Eigentümer (nicht im Repository). Einlesen: Einstellungen → Befunde → Datei einlesen.
 - Eigentümer-Aufgaben: GitHub Pages abschalten · Cloudflare-Git-Verknüpfung „tracking-app“ trennen · alte PRs #16, #24, #45, #50 schließen.

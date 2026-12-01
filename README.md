@@ -6,14 +6,15 @@ Medikamente, Abendroutine – mit Auswertung, „Ausprobieren“-Liste und Arztb
 
 ## Bedienkonzept
 
-Vier Bereiche in der Tab-Leiste:
+Fünf Bereiche in der Tab-Leiste (D-018, Bauplan in `project-docs/NEUSTART.md`):
 
 | Tab | Zweck |
 | --- | --- |
-| **Heute** | Hier wird eingetragen – direkt auf der Seite, ohne Unterseiten. Oben der passende Moment (morgens „Aufgestanden“, abends „Schlafen gehen“), dann „Wie geht’s dir gerade?“ und Knöpfe für Essen, Medikament, Erzählen. Details zu einer Beschwerde klappen auf, sobald man sie angibt. |
-| **Verlauf** | Tage als Karten, Monatskalender, Tagesseite mit „Wie war der Tag?“, „Was auffällt“. |
-| **Ausprobieren** | Dinge testen (z. B. laktosefrei) – Vergleich der Beschwerden vorher/währenddessen. |
-| **Einstellungen** | Felder anpassen, Apple Health & Armband, Arztbericht, Daten & Sicherung. |
+| **Heute** | Hier wird eingetragen: oben Schlaf · Energie · Beschwerden als Kacheln, darunter Eintragen (Morgen · Mittag · Abend · Zwischendurch), die Beschwerden des Tages und „Mein Tag“. |
+| **Verlauf** | Kurven der letzten Wochen, Tage als Zeilen, Monatskalender; Tag antippen öffnet „Heute“ an diesem Tag. |
+| **Körper** | **Jetzt:** 3D-Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde eintragen. **Vorgeschichte:** frühere Verletzungen, Operationen, Erkrankungen mit ungefährem Datum und Quelle. |
+| **Arzt** | Termin, Fragen, Bericht auf einer Seite (Drucken/PDF). |
+| **Mehr** | Befunde (mit Vergleich), Vorgeschichte, Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung. |
 
 Unterseiten haben oben eine Leiste mit „‹ Zurück“.
 
