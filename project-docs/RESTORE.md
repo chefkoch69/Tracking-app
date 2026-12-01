@@ -55,3 +55,7 @@ Letzter Lauf: 01.12.2026, bestanden (alle 9 Schritte).
 - Veröffentlichen: `npm run deploy:staging`. Das braucht keine Freigabe, weil Staging nur synthetische Daten enthält.
 - Das Passwort ist ein eigenes Secret `PASSWORT` nur für Staging. Es steht nicht im Repo. Ändern: `npx wrangler secret put PASSWORT --env staging`.
 - Der Test `environments.test.js` stellt sicher, dass Staging nie Produktionsressourcen eingetragen hat.
+
+## Große Dateien (3D-Modelle)
+
+Seit #47 bettet der Worker große Binärdateien (`.glb`) nicht mehr ein. `npm run deploy` lädt sie mit `scripts/upload-static.mjs` in den KV-Speicher (`static:<pfad>`); die Dateinamen enthalten einen Hash, vorhandene werden übersprungen. Fehlt eine Datei im KV, liefert der Worker 404 und die App fällt auf die flache Figur zurück. Wiederherstellen: `npm run deploy` erneut ausführen.
