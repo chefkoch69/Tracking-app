@@ -1,4 +1,4 @@
-import type { LabValue } from '../model/types';
+import type { LabTarget, LabValue } from '../model/types';
 
 /**
  * Befunde (Funktionsplan 2b): Laborwerte einordnen, gruppieren und verfolgen.
@@ -7,8 +7,9 @@ import type { LabValue } from '../model/types';
 
 export type LabStatus = 'niedrig' | 'normal' | 'hoch' | 'ohne Referenz';
 
-/** Lage eines Werts zum Referenzbereich. */
+/** Lage eines Werts zum Referenzbereich (Labor-Referenz oder ein weiterer Bereich). */
 export function labStatus(l: Pick<LabValue, 'value' | 'low' | 'high'>): LabStatus {
+  if (l.value === undefined) return 'ohne Referenz';
   if (l.low === undefined && l.high === undefined) return 'ohne Referenz';
   if (l.low !== undefined && l.value < l.low) return 'niedrig';
   if (l.high !== undefined && l.value > l.high) return 'hoch';
@@ -18,6 +19,7 @@ export function labStatus(l: Pick<LabValue, 'value' | 'low' | 'high'>): LabStatu
 /** Abstand außerhalb des Bereichs in Prozent der überschrittenen Grenze (0, wenn im Bereich). */
 export function labDeviation(l: Pick<LabValue, 'value' | 'low' | 'high'>): number {
   const s = labStatus(l);
+  if (l.value === undefined) return 0;
   if (s === 'hoch' && l.high) return Math.round(((l.value - l.high) / Math.abs(l.high)) * 100);
   if (s === 'niedrig' && l.low) return Math.round(((l.low - l.value) / Math.abs(l.low)) * 100);
   return 0;
@@ -53,7 +55,7 @@ export function labSeries(labs: LabValue[]): LabSeries[] {
       values,
       last,
       status: labStatus(last),
-      trend: prev ? (last.value > prev.value ? 'steigt' : last.value < prev.value ? 'fällt' : 'gleich') : null,
+      trend: prev && last.value !== undefined && prev.value !== undefined ? (last.value > prev.value ? 'steigt' : last.value < prev.value ? 'fällt' : 'gleich') : null,
     });
   }
   const rank = (s: LabStatus) => (s === 'hoch' || s === 'niedrig' ? 0 : 1);
@@ -95,3 +97,94 @@ export function parseLabNumber(s: string): number | undefined {
   const n = Number(t);
   return Number.isFinite(n) ? n : undefined;
 }
+
+/** Einordnung gegenüber einem weiteren Bereich (Leitlinie, Land, Arzt). */
+export const targetStatus = (l: LabValue, t: LabTarget): LabStatus => labStatus({ value: l.value, low: t.low, high: t.high });
+
+/** Kurzer Text des Ergebnisses: Zahl mit Einheit oder Text-Ergebnis. */
+export function labResultText(l: LabValue): string {
+  if (l.value !== undefined) return `${l.value.toLocaleString('de-DE', { maximumFractionDigits: 3 })}${l.unit ? ` ${l.unit}` : ''}`;
+  return l.text ?? '–';
+}
+
+/** Referenzbereich als Text: „135–150“, „< 1,1“, „> 90“. */
+export function rangeText(low?: number, high?: number, unit?: string): string {
+  const f = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+  const u = unit ? ` ${unit}` : '';
+  if (low !== undefined && high !== undefined) return `${f(low)}–${f(high)}${u}`;
+  if (high !== undefined) return `< ${f(high)}${u}`;
+  if (low !== undefined) return `> ${f(low)}${u}`;
+  return '';
+}
+
+/** Dateiformat zum Weitergeben/Einlesen von Befunden (ohne Personendaten). */
+export const LABS_FILE_FORMAT = 'mein-befinden/befunde';
+export interface LabsFile {
+  format: typeof LABS_FILE_FORMAT;
+  version: 1;
+  labs: LabValue[];
+}
+
+/** Datei prüfen; wirft bei falschem Format. Fehlende IDs werden ergänzt. */
+export function readLabsFile(raw: unknown, makeId: () => string): LabValue[] {
+  const f = raw as Partial<LabsFile>;
+  if (!f || f.format !== LABS_FILE_FORMAT || !Array.isArray(f.labs)) throw new Error('Keine Befund-Datei von „Mein Befinden“.');
+  return f.labs
+    .filter((l) => l && typeof l.name === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(String(l.date)) && (typeof l.value === 'number' || typeof l.text === 'string'))
+    .map((l) => ({ ...l, id: typeof l.id === 'string' && l.id ? l.id : makeId(), name: l.name.trim() }));
+}
+
+/**
+ * Eingelesene Werte ergänzen – nie ersetzen. Doppelt (gleiches Datum, gleicher Wert-Name,
+ * gleiches Ergebnis) wird übersprungen, ebenso eine schon vorhandene ID.
+ */
+export function mergeLabs(existing: LabValue[], incoming: LabValue[]): { labs: LabValue[]; added: number; skipped: number } {
+  const sig = (l: LabValue) => `${l.date}|${labKey(l.name)}|${l.value ?? ''}|${(l.text ?? '').toLocaleLowerCase('de-DE')}`;
+  const ids = new Set(existing.map((l) => l.id));
+  const sigs = new Set(existing.map(sig));
+  const out = [...existing];
+  let added = 0;
+  let skipped = 0;
+  for (const l of incoming) {
+    if (ids.has(l.id) || sigs.has(sig(l))) {
+      skipped++;
+      continue;
+    }
+    out.push(l);
+    ids.add(l.id);
+    sigs.add(sig(l));
+    added++;
+  }
+  return { labs: out, added, skipped };
+}
+
+/** Häufige Laborwerte mit üblicher Einheit (Referenzbereich immer vom Befund übernehmen). */
+export const COMMON_LABS: { name: string; unit: string }[] = [
+  { name: 'CRP', unit: 'mg/l' },
+  { name: 'Hämoglobin', unit: 'g/dl' },
+  { name: 'Leukozyten', unit: 'G/l' },
+  { name: 'Thrombozyten', unit: 'G/l' },
+  { name: 'Ferritin', unit: 'µg/l' },
+  { name: 'Eisen', unit: 'µg/dl' },
+  { name: 'Transferrinsättigung', unit: '%' },
+  { name: 'Vitamin D (25-OH)', unit: 'ng/ml' },
+  { name: 'Vitamin B12', unit: 'pg/ml' },
+  { name: 'Folsäure', unit: 'ng/ml' },
+  { name: 'TSH', unit: 'µU/ml' },
+  { name: 'Calprotectin (Stuhl)', unit: 'µg/g' },
+  { name: 'Kreatinin', unit: 'mg/dl' },
+  { name: 'GPT (ALT)', unit: 'U/l' },
+  { name: 'GOT (AST)', unit: 'U/l' },
+  { name: 'Gamma-GT', unit: 'U/l' },
+  { name: 'Lipase', unit: 'U/l' },
+  { name: 'Glukose (nüchtern)', unit: 'mg/dl' },
+  { name: 'HbA1c', unit: '%' },
+  { name: 'Cholesterin', unit: 'mg/dl' },
+  { name: 'LDL-Cholesterin', unit: 'mg/dl' },
+  { name: 'HDL-Cholesterin', unit: 'mg/dl' },
+  { name: 'Triglyceride', unit: 'mg/dl' },
+  { name: 'Natrium', unit: 'mmol/l' },
+  { name: 'Kalium', unit: 'mmol/l' },
+  { name: 'Magnesium', unit: 'mmol/l' },
+  { name: 'Omega-3-Index', unit: '%' },
+];

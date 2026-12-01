@@ -1,5 +1,4 @@
-import { labFlag } from './LabsCard';
-import { labSeries } from '../../core/labs/labs';
+import { labResultText, labSeries, labStatus, rangeText } from '../../core/labs/labs';
 import { navigate } from '../../app/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SymptomTrendCard } from '../history/SymptomTrendCard';
@@ -201,9 +200,9 @@ export function DoctorReport() {
             <ul className="report-insights">
               {labsInRange.map((l) => (
                 <li key={l.id}>
-                  {parseDayKey(l.date).toLocaleDateString('de-DE')}: <b>{l.name}</b> {l.value.toLocaleString('de-DE')} {l.unit ?? ''}
-                  {l.low !== undefined || l.high !== undefined ? ` (Norm ${l.low ?? '…'}–${l.high ?? '…'})` : ''}
-                  {labFlag(l) ? ` – ${labFlag(l)}` : ''}
+                  {parseDayKey(l.date).toLocaleDateString('de-DE')}: <b>{l.name}</b> {labResultText(l)}
+                  {rangeText(l.low, l.high) ? ` (Norm ${rangeText(l.low, l.high)})` : ''}
+                  {['hoch', 'niedrig'].includes(labStatus(l)) ? ` – ${labStatus(l)}` : ''}
                 </li>
               ))}
             </ul>
@@ -488,7 +487,7 @@ function LabsLinkCard() {
         <ul className="labs-link-list">
           {flagged.map((s) => (
             <li key={s.key}>
-              <b>{s.name}</b> {s.last.value.toLocaleString('de-DE')} {s.last.unit ?? ''} – {s.status}
+              <b>{s.name}</b> {labResultText(s.last)} – {s.status}
             </li>
           ))}
         </ul>

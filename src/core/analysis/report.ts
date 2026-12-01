@@ -1,3 +1,4 @@
+import { labResultText, labStatus, rangeText } from '../labs/labs';
 import { aggregate, entriesOf } from './analytics';
 import { regionLabel } from '../fields/bodyMaps';
 import { regionName } from '../body/regions';
@@ -232,8 +233,10 @@ export function reportText(
   if (labsIn.length) {
     lines.push('LABORWERTE');
     for (const l of labsIn) {
-      const flag = l.high !== undefined && l.value > l.high ? ' – erhöht' : l.low !== undefined && l.value < l.low ? ' – erniedrigt' : '';
-      lines.push(`- ${d(l.date)}: ${l.name} ${l.value}${l.unit ? ' ' + l.unit : ''}${l.low !== undefined || l.high !== undefined ? ` (Norm ${l.low ?? '…'}–${l.high ?? '…'})` : ''}${flag}`);
+      const st = labStatus(l);
+      const flag = st === 'hoch' ? ' – erhöht' : st === 'niedrig' ? ' – erniedrigt' : '';
+      const ref = rangeText(l.low, l.high);
+      lines.push(`- ${d(l.date)}: ${l.name} ${labResultText(l)}${ref ? ` (Norm ${ref})` : ''}${flag}`);
     }
     lines.push('');
   }

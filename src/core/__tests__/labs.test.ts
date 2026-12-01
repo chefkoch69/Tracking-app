@@ -37,3 +37,32 @@ describe('Befunde (Funktionsplan 2b) – synthetische Werte', () => {
     expect(parseLabNumber('abc')).toBeUndefined();
   });
 });
+
+describe('Befunde: Text-Ergebnisse, weitere Bereiche, Einlesen ohne Ersetzen', () => {
+  it('Text-Ergebnis hat keine Ampel, wird aber angezeigt', async () => {
+    const { labResultText } = await import('../labs/labs');
+    const t: LabValue = { id: 't', date: '2026-01-01', name: 'Testerreger', text: 'negativ' };
+    expect(labStatus(t)).toBe('ohne Referenz');
+    expect(labResultText(t)).toBe('negativ');
+  });
+  it('bewertet gegen einen weiteren Bereich mit Quelle', async () => {
+    const { targetStatus, rangeText } = await import('../labs/labs');
+    const l = v('1', '2026-01-01', 'Testwert', 9, undefined, 12);
+    expect(labStatus(l)).toBe('normal');
+    expect(targetStatus(l, { label: 'strenger', low: 10, source: 'Test' })).toBe('niedrig');
+    expect(rangeText(undefined, 150, 'mg/dl')).toBe('< 150 mg/dl');
+    expect(rangeText(90, undefined)).toBe('> 90');
+  });
+  it('liest eine Befund-Datei und ergänzt ohne Doppelte', async () => {
+    const { readLabsFile, mergeLabs, LABS_FILE_FORMAT } = await import('../labs/labs');
+    expect(() => readLabsFile({ labs: [] }, () => 'x')).toThrow();
+    let n = 0;
+    const incoming = readLabsFile({ format: LABS_FILE_FORMAT, version: 1, labs: [{ date: '2026-01-01', name: 'A', value: 1 }, { date: '2026-01-01', name: 'B', text: 'negativ' }, { date: 'kaputt', name: 'C', value: 1 }] }, () => `n${n++}`);
+    expect(incoming).toHaveLength(2);
+    const existing = [v('e', '2026-01-01', 'a', 1)];
+    const r = mergeLabs(existing, incoming);
+    expect(r).toMatchObject({ added: 1, skipped: 1 });
+    expect(r.labs).toHaveLength(2);
+    expect(mergeLabs(r.labs, incoming).added).toBe(0);
+  });
+});
