@@ -168,6 +168,8 @@ export interface BodyObservation {
   quality?: string[];
   /** Was gleichzeitig da war, z. B. müde, übel, schwindelig. */
   with?: string[];
+  /** Bauch: Feld(er) im Lokalisationsschema 1–6 (1 Oberbauch Mitte … 6 Nabelregion), optional. */
+  zones?: string[];
 }
 
 /** Favorit: eine Körperstelle mit einem Merkmal (z. B. Füße · Kälte). */

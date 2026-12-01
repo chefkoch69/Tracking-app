@@ -341,3 +341,18 @@ test('Ein liegen gebliebener Finger dreht die Figur nach dem Zoom nicht', async 
   expect(await difference(before, zoomed)).toBeGreaterThan(1);
   expect(await difference(zoomed, after)).toBeLessThan(0.1);
 });
+
+test('B1: Bauch über die Körperkarte fragt das Lokalisationsschema 1–6 ab', async ({ page }) => {
+  await page.goto('/#/body?r=oberbauch&f=schmerz');
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  await expect(flow.getByRole('heading', { name: 'Wo im Bauch?' })).toBeVisible();
+  await flow.getByRole('button', { name: 'Oberbauch rechts' }).click();
+  await flow.getByRole('button', { name: 'Nabelregion' }).click();
+  await expect(flow.getByRole('button', { name: 'Oberbauch rechts' })).toHaveAttribute('aria-pressed', 'true');
+  await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await flow.getByRole('button', { name: '5', exact: true }).click();
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText(/Gespeichert um/)).toBeVisible();
+  const observation = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1).body[0]);
+  expect(observation).toMatchObject({ region: 'oberbauch', feature: 'schmerz', score: 5, zones: ['2', '6'] });
+});

@@ -91,3 +91,7 @@ export function levelFromScore(n: number): number | undefined {
   if (n <= 0) return undefined;
   return n <= 2 ? 0.5 : n <= 4 ? 1 : n <= 6 ? 2 : 3;
 }
+
+/** Bauch-Regionen der Körperkarte: dort fragt die App nach dem Lokalisationsschema 1–6. */
+export const BELLY_REGIONS = ['oberbauch', 'unterbauch', 'bauchseite-r', 'bauchseite-l'];
+export const isBelly = (region: string) => BELLY_REGIONS.includes(region);
