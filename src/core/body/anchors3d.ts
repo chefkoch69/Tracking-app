@@ -1,10 +1,8 @@
-/**
- * Ankerpunkte der 3D-Figur je Körperregion (Meter, y nach oben, Figur schaut nach +z,
- * ihre rechte Seite liegt bei x < 0). Tippen wählt den nächstgelegenen Anker.
- * Reine Daten – unabhängig von React und three.js.
- */
+import { FOOT_DETAILS } from './regions';
+
 export type V3 = [number, number, number];
 
+/** Ankerpunkte je Körperstelle – Tippen wählt den nächstgelegenen. */
 export const ANCHORS: Record<string, V3> = (() => {
   const a: Record<string, V3> = {
     kopf: [0, 1.63, 0.02],
@@ -43,5 +41,42 @@ export const ANCHORS: Record<string, V3> = (() => {
   pair('zehen', 0.1, 0.035, 0.16);
   pair('ferse', 0.1, 0.035, -0.045);
   pair('fusssohle', 0.1, 0.005, 0.05);
+  for (const [id, , parent] of FOOT_DETAILS) {
+    for (const side of ['r', 'l']) a[`${id}-${side}`] = a[`${parent}-${side}`];
+  }
   return a;
+})();
+
+// Calibrated to the shared BodyParts3D pose, in metres.
+export const meshAnchors: Record<string, V3> = (() => {
+  const anchors = { ...ANCHORS };
+  const pair = (key: string, x: number, y: number, z: number) => {
+    anchors[`${key}-l`] = [x, y, z];
+    anchors[`${key}-r`] = [-x, y, z];
+  };
+  pair('oberarm', 0.195, 1.24, 0.03);
+  pair('ellenbogen', 0.225, 1.115, -0.02);
+  pair('unterarm', 0.24, 0.99, 0.04);
+  pair('handgelenk', 0.245, 0.88, 0.065);
+  pair('hand', 0.263, 0.84, 0.06);
+  pair('finger', 0.28, 0.78, 0.06);
+  pair('knie', 0.081, 0.459, 0.061);
+  pair('kniekehle', 0.081, 0.454, -0.055);
+  pair('schienbein', 0.077, 0.28, 0.034);
+  pair('wade', 0.082, 0.27, -0.069);
+  pair('knoechel', 0.073, 0.07, 0.016);
+  pair('fuss', 0.099, 0.031, 0.104);
+  pair('zehen', 0.134, 0.017, 0.158);
+  pair('ferse', 0.073, 0.032, -0.055);
+  pair('fusssohle', 0.098, 0.002, 0.077);
+  pair('achillessehne', 0.071, 0.083, -0.045);
+  pair('innenknoechel', 0.047, 0.071, 0.016);
+  pair('aussenknoechel', 0.102, 0.069, 0.011);
+  pair('fussballen', 0.112, 0.005, 0.111);
+  pair('zeh-1', 0.114, 0.017, 0.162);
+  pair('zeh-2', 0.138, 0.017, 0.159);
+  pair('zeh-3', 0.150, 0.015, 0.148);
+  pair('zeh-4', 0.160, 0.014, 0.133);
+  pair('zeh-5', 0.165, 0.014, 0.115);
+  return anchors;
 })();

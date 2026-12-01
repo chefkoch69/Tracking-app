@@ -1,4 +1,4 @@
-// Cloudflare Worker für „Mein Befinden“: liefert die App aus (alle Dateien im Skript eingebettet),
+// Cloudflare Worker für „Mein Befinden“: liefert die App aus (3D-Modelle aus dem KV-Speicher, #47),
 // schützt sie mit einem Passwort (Geheimnis PASSWORT, im Cloudflare-Dashboard festgelegt) und
 // speichert die Tagebuch-Daten in einer D1-Datenbank; Anmeldung und Health-Eingang im KV-Speicher.
 // Veröffentlichen: npm run deploy – braucht ein Cloudflare-API-Token (Workers bearbeiten).

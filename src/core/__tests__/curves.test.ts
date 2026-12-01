@@ -39,3 +39,11 @@ describe('E2: drei feste Kurven', () => {
     expect(CURVE_MIN_DAYS).toBe(7);
   });
 });
+
+describe('Kurven: Stimmung nur als 1–10 gespeichert', () => {
+  it('rechnet moodScore in die 1–5-Kurve um', async () => {
+    const { dailyCurves } = await import('../analysis/curves');
+    const c = dailyCurves({ trackers: [], entries: [], days: { '2026-11-30': { moodScore: 7 } } } as never, '2026-11-30', 3);
+    expect(c.mood[2]).toBe(4);
+  });
+});

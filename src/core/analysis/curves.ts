@@ -1,3 +1,4 @@
+import { moodFromScore } from '../diary/mood';
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData } from '../model/types';
 import { polarityOf } from '../fields/fieldTypes';
@@ -39,11 +40,11 @@ export function dailyCurves(data: AppData, end: string, length = 30): Curves {
       if (typeof v === 'number') symMax.set(k, Math.max(symMax.get(k) ?? 0, v));
     }
   }
-  for (const [k, d] of Object.entries(data.days ?? {})) if (inRange.has(k) && (d.mood !== undefined || d.energy !== undefined || d.note)) tracked.add(k);
+  for (const [k, d] of Object.entries(data.days ?? {})) if (inRange.has(k) && (d.mood !== undefined || d.moodScore !== undefined || d.energy !== undefined || d.note)) tracked.add(k);
   const health = healthWithManual(data.health, data.days);
   return {
     days,
-    mood: days.map((k) => data.days?.[k]?.mood ?? null),
+    mood: days.map((k) => { const d = data.days?.[k]; return d?.mood ?? (typeof d?.moodScore === 'number' ? moodFromScore(d.moodScore) : null); }),
     symptoms: days.map((k) => (symMax.has(k) ? symMax.get(k)! : tracked.has(k) ? 0 : null)),
     sleep: days.map((k) => health[k]?.sleepHours ?? null),
     tracked: tracked.size,

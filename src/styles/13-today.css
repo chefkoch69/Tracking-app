@@ -35,11 +35,11 @@
 .sheet .composer { box-shadow: none; border: 0; }
 @keyframes sheetUp { from { transform: translateY(40px); opacity: 0.6; } }
 @keyframes sheetFade { from { opacity: 0; } }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .today .dc-icon { background: #262c42; border-color: #343b55; }
   :root:not([data-theme="light"]) .today .dc-plus { background: #1d2234; border-color: #343b55; }
   :root:not([data-theme="light"]) .sheet-x { background: #262c42; color: #c5cbe0; }
-}
+
 
 /* Skala-Knöpfe groß und farbig (wie 0–4 im Vorbild) */
 .sheet .scale-row, .sheet .energy-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.4rem; }

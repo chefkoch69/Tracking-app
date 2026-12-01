@@ -8,7 +8,9 @@ const KEY = 'byot:body-mode';
 const supports3D = () => {
   try {
     const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    const context = c.getContext('webgl2');
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    return context !== null;
   } catch {
     return false;
   }
@@ -24,7 +26,7 @@ export function BodyViewer(props: {
   selected?: string | string[];
   onPick?: (region: string) => void;
 }) {
-  const can3D = typeof document !== 'undefined' && supports3D();
+  const [can3D] = useState(() => typeof document !== 'undefined' && supports3D());
   const [mode, setMode] = useState<'3d' | 'flat'>(() => {
     try {
       const m = localStorage.getItem(KEY);
