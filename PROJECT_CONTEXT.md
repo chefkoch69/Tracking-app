@@ -10,7 +10,7 @@ Einstieg für Mitwirkende. Die gemeinsamen Arbeitsregeln stehen in [AGENTS.md](A
 | Welche Entscheidungen gelten? | [Entscheidungsregister](project-docs/DECISIONS.md) |
 | Wer arbeitet an welchem Teil? | [KI-Kanal](project-docs/AI_CHANNEL.md) |
 
-Die Projektdokumentation liegt unter `project-docs/`. Der bestehende GitHub-Pages-Befehl leert `docs/` für das Build-Ergebnis.
+Die Projektdokumentation liegt unter `project-docs/`. Es gibt nur noch eine App: die Cloudflare-Version (GitHub Pages und claude.ai-Vorschau wurden am 01.12. abgeschaltet).
 
 ## 1. Projektidee, Zielgruppe, Ziel
 
@@ -37,14 +37,14 @@ Die Projektdokumentation liegt unter `project-docs/`. Der bestehende GitHub-Page
 | Bereich | Technik |
 |---|---|
 | UI | React 19, TypeScript 5.8, Hash-Routing (eigener Mini-Router) |
-| Build | Vite 6 (Ziele: normal, `worker`, `artifact`, `pages`) |
+| Build | Vite 6 (Ziele: normal = lokal, `worker` = Cloudflare) |
 | Tests | Vitest 3, Playwright und Worker-Tests mit lokalem SQLite-Adapter |
 | Hosting | Cloudflare Worker (alle Assets ins Skript eingebettet), Wrangler 4.166.0 per `npx` |
 | Speicher Server | Cloudflare **D1** (SQLite, Tabellen `docs`, `doc_versions`) + **KV** `DATA` (Auth, Health-Eingang, Push-Abos) |
 | Speicher Client | `localStorage` (`byot:data`), Sync zum Worker |
 | Push | Web Push mit VAPID (der private Schlüssel ist nur ein Cloudflare-Secret), Cron alle 15 min |
 | Laufzeit-Abhängigkeiten | `react`, `react-dom`, `@zip.js/zip.js` (Zepp-ZIP, lazy geladen), `@fontsource/*` (Shantell Sans, Nunito; weitere Fonts sind installiert, aber ❓ evtl. ungenutzt) |
-| Externe Dienste | Open-Meteo (Wetter + Geokodierung, ohne Schlüssel); optional `window.claude` (nur in der claude.ai-Vorschau) |
+| Externe Dienste | Open-Meteo (Wetter + Geokodierung, ohne Schlüssel) |
 
 Kein Backend-Framework, keine UI-Bibliothek, keine Chart-Bibliothek: Diagramme sind eigene SVGs.
 
@@ -57,7 +57,6 @@ index.html, vite.config.ts, tsconfig.json, wrangler.jsonc
 scripts/
   worker-template.js   Cloudflare Worker: Auth, API, Cron/Push, Auslieferung der App
   build-worker.mjs     bettet dist-Build in dist-worker/worker.js ein
-  build-artifact.mjs   Einzeldatei-Build für claude.ai-Artefakte (Altlast/Alternative)
 src/
   main.tsx             Einstieg
   app/                 App.tsx (Seitenwahl, Unterseiten-Leiste), router.ts, Nav.tsx (Tab-Leiste)
@@ -141,7 +140,6 @@ src/
   - Zeitraum, Übersichtstabelle, Auffälligkeiten, Tagesprotokoll;
   - Körperbeobachtungen, Schübe, Laborwerte, Gesundheitsdaten;
   - Druck/Export;
-  - optional eine KI-Zusammenfassung, nur in der claude.ai-Laufzeit.
 - **Laborwerte** mit Normbereich und Markierung „hoch/niedrig“.
 
 **Automatische Daten**

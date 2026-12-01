@@ -207,7 +207,7 @@ export function BodyFlow({
           <label className="bfl-flare">
             <span>
               <b>Als Schub markieren</b>
-              <small className="muted">Schübe stehen hervorgehoben auf „Heute“ und im Arztzettel.</small>
+              <small className="muted">Schübe stehen hervorgehoben auf „Heute“ und im Arztbericht.</small>
             </span>
             <input type="checkbox" role="switch" checked={flare} onChange={(e) => setFlare(e.target.checked)} />
           </label>

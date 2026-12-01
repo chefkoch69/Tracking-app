@@ -107,13 +107,6 @@ export function SettingsPage({ sub }: { sub?: string }) {
               Gerät, damit die App auch ohne Netz startet.
             </p>
           </>
-        ) : online ? (
-          <p className="muted">
-            Deine Einträge liegen in einem privaten Speicher dieser Seite: Nur du kannst sie lesen und ändern, sie sind auf
-            all deinen Geräten gleich und bleiben, auch wenn der Browser-Speicher geleert wird. Wer die Seite geteilt
-            bekommt, sieht deine Daten nicht. Wenn du Claude im Chat darum bittest, kann Claude sie auslesen – z. B. für
-            einen Arztzettel.
-          </p>
         ) : (
           <p className="muted">
             Deine Einträge liegen nur hier auf diesem Gerät – nichts geht an einen Server. Sichere sie ab und zu als Datei
