@@ -2,6 +2,7 @@ import { useStore } from '../state/store';
 import { SyncBadge } from '../platform/cloudSync';
 import { EntryPage } from '../features/entry/EntryPage';
 import { DoctorReport } from '../features/doctor/DoctorReport';
+import { LabsPage } from '../features/labs/LabsPage';
 import { HealthImportPage } from '../features/settings/HealthPanel';
 import { ConfirmHost } from '../components/confirm';
 import { DoodleDefs } from '../components/Doodle';
@@ -74,6 +75,9 @@ export function App() {
       case 'doctor':
         page = <DoctorReport />;
         break;
+      case 'labs':
+        page = <LabsPage />;
+        break;
       case 'impacts':
         page = <ImpactsPage />;
         break;
@@ -138,6 +142,8 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
       return { title: 'Neuer Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'doctor':
       return { title: 'Arzttermin & Bericht', backLabel: 'Zurück', fallback: '/settings' };
+    case 'labs':
+      return { title: 'Befunde', backLabel: 'Zurück', fallback: '/settings' };
     case 'impacts':
       return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/trends' };
     case 'health':

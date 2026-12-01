@@ -293,6 +293,8 @@ export interface WeatherDay {
 export interface LabValue {
   id: string;
   date: string;
+  /** Labor oder Praxis des Befunds (optional) – Werte mit gleichem Datum und Labor bilden einen Befund */
+  lab?: string;
   name: string;
   value: number;
   unit?: string;

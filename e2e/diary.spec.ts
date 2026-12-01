@@ -164,6 +164,36 @@ test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag
   await expect(page.locator('#dc-mood .dc-count')).toHaveCount(0);
 });
 
+test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b, synthetische Werte)', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/befunde');
+  await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Befund eintragen' });
+  await sheet.getByLabel('Datum').fill('2025-03-01');
+  await sheet.getByLabel('Name 1').fill('Testwert A');
+  await sheet.getByLabel('Ergebnis 1').fill('7,5');
+  await sheet.getByLabel('Norm von 1').fill('1');
+  await sheet.getByLabel('Norm bis 1').fill('5');
+  await sheet.getByLabel('Name 2').fill('Testwert B');
+  await sheet.getByLabel('Ergebnis 2').fill('2');
+  await sheet.getByLabel('Norm von 2').fill('1');
+  await sheet.getByLabel('Norm bis 2').fill('3');
+  await sheet.getByRole('button', { name: '2 Werte speichern' }).click();
+  // zweiter Befund für den Verlauf
+  await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
+  await sheet.getByLabel('Name 1').fill('Testwert A');
+  await sheet.getByLabel('Ergebnis 1').fill('4');
+  await expect(sheet.getByLabel('Norm bis 1')).toHaveValue('5'); // vom letzten Befund übernommen
+  await sheet.getByRole('button', { name: '1 Wert speichern' }).click();
+  const list = page.getByRole('list', { name: 'Laborwerte' });
+  await expect(list.locator('.labs-row-item')).toHaveCount(2);
+  await list.getByRole('button', { name: /Testwert A/ }).click();
+  await expect(list.locator('.labs-spark')).toBeVisible();
+  await expect(list).toContainText('↑ hoch (50 %)');
+  await page.getByRole('tab', { name: 'Nach Befund' }).click();
+  await expect(page.locator('.labs-report')).toHaveCount(2);
+});
+
 test('Heute als Tagebuchseite: Eintrag erscheint einmal unter „Mein Tag“ (Funktionsplan 2a)', async ({ page }) => {
   await startDiary(page);
   const myDay = page.getByRole('region', { name: 'Mein Tag' });

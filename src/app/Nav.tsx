@@ -63,7 +63,7 @@ export const TABS: Tab[] = [
     key: 'more',
     href: '#/settings',
     label: 'Einstellungen',
-    match: ['settings', 'health', 'doctor', 'tracker', 'edit', 'new'],
+    match: ['settings', 'health', 'doctor', 'labs', 'tracker', 'edit', 'new'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <circle cx="12" cy="12" r="3" />
