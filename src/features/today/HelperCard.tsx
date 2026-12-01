@@ -5,6 +5,7 @@ import { uid } from '../../core/model/id';
 import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
+import { useEntryTime } from './entryDay';
 
 const HELPED = ['ja, deutlich', 'etwas', 'nein', 'eher schlechter'];
 const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
@@ -12,6 +13,7 @@ const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 /** Was hast du gemacht, damit es dir besser geht? – und hat es geholfen? Auswertung je Maßnahme. */
 export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s: SavedNote) => void }) {
   const { data, dispatch } = useStore();
+  const entryAt = useEntryTime();
   const field = tracker.fields.find((f) => f.label === 'Maßnahmen');
   const helpedField = tracker.fields.find((f) => f.label === 'Hat es geholfen?');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -48,7 +50,7 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
     const entry: Entry = {
       id: uid(),
       trackerId: tracker.id,
-      timestamp: new Date().toISOString(),
+      timestamp: entryAt('help').toISOString(),
       values: { [field.id]: chosen.join(', '), ...(helped && helpedField ? { [helpedField.id]: helped } : {}) },
     };
     dispatch({ type: 'entry/save', entry });

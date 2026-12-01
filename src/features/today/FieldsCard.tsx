@@ -6,10 +6,12 @@ import { uid } from '../../core/model/id';
 import type { Entry, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
+import { useEntryTime } from './entryDay';
 
 /** Kleines Formular für ein paar Felder (z. B. Toilette, Messwerte) – optional mit Ereignis. */
 export function FieldsCard({ tracker, labels, event, onSaved, hint }: { tracker: Tracker; labels: string[]; event?: string; onSaved: (s: SavedNote) => void; hint?: string }) {
   const { dispatch } = useStore();
+  const entryAt = useEntryTime();
   const fields = labels.map((l) => tracker.fields.find((f) => f.label === l)).filter((f): f is NonNullable<typeof f> => !!f);
   const [vals, setVals] = useState<Record<string, FieldValue>>({});
   const filled = Object.entries(vals).filter(([, v]) => !isEmptyValue(v) && v !== false);
@@ -19,7 +21,7 @@ export function FieldsCard({ tracker, labels, event, onSaved, hint }: { tracker:
     const values: Record<string, FieldValue> = Object.fromEntries(filled);
     const ev = tracker.fields.find((f) => f.label === 'Was ist passiert?');
     if (event && ev) values[ev.id] = [event];
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: new Date().toISOString(), values };
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt().toISOString(), values };
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: [], hint: null });
     setVals({});

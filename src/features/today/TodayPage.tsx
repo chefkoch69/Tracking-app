@@ -27,6 +27,7 @@ import { useDueTrackers, useNow } from '../../platform/reminders';
 import { navigate } from '../../app/router';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
+import { EntryDayProvider, useEntryTime } from './entryDay';
 
 
 export function TodayPage() {
@@ -135,7 +136,7 @@ export function TodayPage() {
         </section>
       )}
 
-      {isToday && mainTracker?.quick && <LogCard tracker={mainTracker} now={now} checks={dayCheckins(mainTracker, data.entries, today)} />}
+      {mainTracker?.quick && <LogCard key={`log-${day}`} tracker={mainTracker} now={now} day={day} isToday={isToday} checks={dayCheckins(mainTracker, data.entries, day)} />}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
       {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
@@ -203,15 +204,18 @@ function DayClose({ day }: { day: string }) {
  * Morgen · Mittag · Abend · zwischendurch (mit Uhrzeit) – immer offen oben auf „Heute“.
  * Eingaben öffnen sich direkt in der Karte (nicht im Fenster), wie vor dem Umbau.
  */
-function LogCard({ tracker, now, checks }: { tracker: Tracker; now: Date; checks: ReturnType<typeof dayCheckins> }) {
+function LogCard({ tracker, now, day, isToday, checks }: { tracker: Tracker; now: Date; day: string; isToday: boolean; checks: ReturnType<typeof dayCheckins> }) {
   const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
+  const dayName = parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <section className="card log-card" aria-label="Eintragen mit Uhrzeit">
       <header className="log-card-head">
-        <h2>Eintragen mit Uhrzeit</h2>
+        <h2>{isToday ? 'Eintragen mit Uhrzeit' : `Nachtragen für ${dayName}`}</h2>
         <small className="muted">Morgen {at(checks.morning)} · Mittag {at(checks.midday)} · Abend {at(checks.evening)}</small>
       </header>
-      <TodayLog key={tracker.id} tracker={tracker} now={now} />
+      <EntryDayProvider day={isToday ? null : day}>
+        <TodayLog key={tracker.id} tracker={tracker} now={now} day={day} isToday={isToday} />
+      </EntryDayProvider>
     </section>
   );
 }
@@ -261,12 +265,13 @@ type Tab = CheckinKey | Extra;
  * oben eine einzige Frage (ein Tipp reicht), darunter große Knöpfe für Essen, Medikament,
  * Morgen/Abend. Alles Weitere klappt nur auf, wenn man es antippt.
  */
-function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
+function TodayLog({ tracker, now, day, isToday }: { tracker: Tracker; now: Date; day: string; isToday: boolean }) {
   const { data, dispatch } = useStore();
   const h = now.getHours();
-  const today = diaryDay(now);
+  const today = day;
+  const entryAt = useEntryTime();
   const checks = dayCheckins(tracker, data.entries, today);
-  const [tab, setTab] = useState<Tab>(() => checkinForHour(h));
+  const [tab, setTab] = useState<Tab>(() => (isToday ? checkinForHour(h) : 'morning'));
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<SavedNote | null>(null);
   const [undone, setUndone] = useState(false);
@@ -317,7 +322,7 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
           }}
           onEdit={() => navigate(`/t/${tracker.id}/entry/${saved.entry.id}`)}
         />
-        <p className="muted small">{undone ? 'Nichts gespeichert.' : 'Steht jetzt unten unter „Bisher heute“ und im Verlauf.'}</p>
+        <p className="muted small">{undone ? 'Nichts gespeichert.' : isToday ? 'Steht jetzt unten unter „Bisher heute“ und im Verlauf.' : 'Steht jetzt bei diesem Tag und im Verlauf.'}</p>
         <button type="button" className="btn big" onClick={() => setSaved(null)}>
           Fertig
         </button>
@@ -329,7 +334,7 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
         <p className="cp-summary-head">
           <Doodle name="check" size={22} />
           <span>
-            {title} heute um <b>{at(doneEntry)}</b> eingetragen
+            {title} {isToday ? 'heute' : 'an diesem Tag'} um <b>{at(doneEntry)}</b> eingetragen
           </span>
         </p>
         <ul className="entry-list">
@@ -372,7 +377,7 @@ function TodayLog({ tracker, now }: { tracker: Tracker; now: Date }) {
                   type="button"
                   className="fav-chip"
                   onClick={() => {
-                    const entry = { id: uid(), trackerId: tracker.id, timestamp: new Date().toISOString(), values: favoriteValues(tracker, f) };
+                    const entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(tab).toISOString(), values: favoriteValues(tracker, f) };
                     dispatch({ type: 'entry/save', entry });
                     onSaved({ entry, changes: [], hint: null });
                   }}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { entriesOf } from '../../core/analysis/analytics';
-import { dayKey, formatClock, diaryDay } from '../../core/model/dates';
+import { dayKey, formatClock } from '../../core/model/dates';
 import { conditionMet, FIELD_TYPES, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
 import { entryFeedback, type ValueChange } from '../../core/diary/feedback';
 import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
@@ -10,6 +10,7 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { useStore } from '../../state/store';
 import { EntryDayContext } from '../../components/entryContext';
 import { CompactScale, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
+import { useEntryDay, useEntryTime } from './entryDay';
 
 export interface SavedNote {
   entry: Entry;
@@ -61,7 +62,8 @@ export function MomentCard({
   const [showOptional, setShowOptional] = useState(false);
   const [showExtra, setShowExtra] = useState(false);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
-  const today = diaryDay(new Date());
+  const today = useEntryDay();
+  const entryAt = useEntryTime();
 
   const last = (f: FieldDef): { v: FieldValue; t: Date } | null => {
     const limit = Date.now() - 24 * 3600 * 1000;
@@ -92,7 +94,7 @@ export function MomentCard({
   const save = () => {
     if (!filled.length || Object.keys(errors).length) return;
     const minutes = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
-    const ts = new Date(Date.now() - minutes * 60000);
+    const ts = entryAt(momentKey, minutes);
     const shown = new Set(visible.map((f) => f.id));
     // Beim Bearbeiten: alle Angaben stehen im Formular-Zustand; ausgeblendete Felder bleiben unverändert.
     const kept = editing ? Object.fromEntries(Object.entries(editing.values).filter(([id]) => !shown.has(id))) : {};

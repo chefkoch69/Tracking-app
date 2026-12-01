@@ -3,7 +3,6 @@ import { Doodle } from '../../components/Doodle';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings, moodPatch } from './MoodFeelings';
 import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
-import { diaryDay } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -13,6 +12,7 @@ import type { SavedNote } from './MomentCard';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
 import { symptomField } from '../../core/fields/templates';
+import { useEntryDay, useEntryTime } from './entryDay';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
 const TILE: Record<string, { icon: string; name: string; color: string }> = {
@@ -44,7 +44,8 @@ const next = (v: number | undefined) => {
  */
 export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; onSaved: (s: SavedNote) => void; momentKey?: MomentKey }) {
   const { data, dispatch } = useStore();
-  const today = diaryDay(new Date());
+  const today = useEntryDay();
+  const entryAt = useEntryTime();
   const mood = data.days?.[today]?.mood;
   const [extras, setExtras] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
@@ -67,7 +68,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
   const save = (raw: Record<string, FieldValue>) => {
     const m = momentKey ? momentByKey(momentKey) : undefined;
     const vals = m ? withEvent(tracker, m, raw) : raw;
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: new Date().toISOString(), values: vals };
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom').toISOString(), values: vals };
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: null });
     setLevels({});
