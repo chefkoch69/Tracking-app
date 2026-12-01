@@ -136,10 +136,13 @@ test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden',
   await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
   await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
 
-  await flow.getByRole('textbox', { name: 'Eigener Umstand oder Auslöser' }).fill('  im Sitzen bei Büroarbeit  ');
+  await flow.getByRole('textbox', { name: 'Anderer Anlass' }).fill('  im Sitzen bei Büroarbeit  ');
   await flow.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
   await expect(flow.getByRole('button', { name: 'im Sitzen bei Büroarbeit', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
+  // B2: Verlauf und schlimmer/besser überspringen
+  await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
+  await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
 
   for (const name of ['Kalte Hände', 'Kalte Füße', 'Mir ist allgemein kalt']) {
     await flow.getByRole('button', { name, exact: true }).click();

@@ -170,6 +170,29 @@ export interface BodyObservation {
   with?: string[];
   /** Bauch: Feld(er) im Lokalisationsschema 1–6 (1 Oberbauch Mitte … 6 Nabelregion), optional. */
   zones?: string[];
+  /** B2 (SOCRATES): seit wann und wie es angefangen hat */
+  onset?: Onset;
+  /** Verlauf: dauerhaft · kommt und geht · nur bei Belastung · nur in Ruhe */
+  pattern?: 'constant' | 'episodes' | 'load' | 'rest';
+  /** Dauer einer Episode, wenn es kommt und geht */
+  episode?: 'seconds' | 'minutes' | 'hours' | 'day';
+  /** Tageszeiten, zu denen es auftritt (morgens, tagsüber, abends, nachts) */
+  daytime?: string[];
+  /** Was es schlimmer macht / was es lindert */
+  worse?: string[];
+  better?: string[];
+  /** Wohin es ausstrahlt (Region-IDs) */
+  radiates?: string[];
+}
+
+/** Beginn einer Beschwerde – so genau wie bekannt; „ungefähr“ bleibt ungefähr. */
+export interface Onset {
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM, wenn bekannt */
+  time?: string;
+  approx?: boolean;
+  mode?: 'sudden' | 'gradual';
 }
 
 /** Favorit: eine Körperstelle mit einem Merkmal (z. B. Füße · Kälte). */

@@ -291,3 +291,13 @@
 .lc-row.further .lc-change > span, .lc-row.further .lc-change em { color: #ff9b8a; }
 .lc-row.not-comparable .lc-change em { color: #f5c46b; }
 @media print { .lc-v.out { color: #000; } .lc-row.closer .lc-change > span, .lc-row.further .lc-change > span { color: #000; } }
+
+/* ---------- B2: Beschwerde genau beschreiben ---------- */
+.bfl-block { display: grid; gap: 0.55rem; }
+.bfl-sub { font-size: 0.95rem; font-weight: 800; margin: 0.6rem 0 0; color: var(--text); }
+.bfl-hint { margin: 0; padding: 0.45rem 0.7rem; border-radius: 10px; background: rgba(46, 230, 214, 0.1); color: var(--n-teal); font-weight: 750; }
+.bfl-block .field { display: grid; gap: 0.25rem; font-weight: 700; }
+.bfl-block input[type="date"], .bfl-block input[type="time"], .bfl-block select { min-height: 44px; border-radius: 10px; border: 1px solid var(--n-line); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 0.6rem; width: 100%; box-sizing: border-box; color-scheme: dark; }
+.bfl-block .check { display: flex; align-items: center; gap: 0.5rem; min-height: 40px; }
+.bfl-block .check input { width: 22px; height: 22px; accent-color: var(--n-teal); }
+.bfl-block .chips .chip { min-height: 42px; }

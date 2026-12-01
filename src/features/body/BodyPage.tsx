@@ -5,6 +5,7 @@ import { allFeatures, featureLabel, levelName } from '../../core/body/features';
 import { observationsOf, regionStats } from '../../core/body/observations';
 import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyFlow } from './BodyFlow';
+import { observationDetails } from '../../core/body/anamnesis';
 import { HistoryTab, ViewSeg } from './HistoryTab';
 import { addDays, formatClock, startOfDay } from '../../core/model/dates';
 import { useStore } from '../../state/store';
@@ -256,10 +257,7 @@ function RegionPanel({ region, onChange, onClose, onAdd }: { region: string; onC
               <button type="button" className="linkish" onClick={() => navigate(`/t/${o.trackerId}/entry/${o.entryId}`)}>
                 <b>{new Date(o.timestamp).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })} {formatClock(new Date(o.timestamp))}</b> · {featureLabel(o.feature, data.bodyFeatures)}
                 {o.score !== undefined ? ` · ${o.score}/10` : o.level !== undefined ? ` · ${levelName(o.level)}` : ''}
-                {o.quality?.length ? ` · ${o.quality.join(', ')}` : ''}
-                {o.context?.length ? ` · ${o.context.join(', ')}` : ''}
-                {o.with?.length ? ` · dazu: ${o.with.join(', ')}` : ''}
-                {o.note ? ` · „${o.note}“` : ''}
+                {observationDetails(o, new Date(o.timestamp)).map((x) => ` · ${x}`).join('')}
                 {o.derived && <small className="muted"> (aus dem Tagebuch)</small>}
               </button>
             </li>
