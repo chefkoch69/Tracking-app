@@ -32,10 +32,11 @@ import { WeekReviewCard } from '../history/WeekReviewCard';
 import { EntryDayProvider, useEntryTime } from './entryDay';
 
 
-export function TodayPage() {
+export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
   const { data, dispatch } = useStore();
   const now = useNow();
-  const [day, setDay] = useState(() => diaryDay(new Date()));
+  // E2: aus dem Verlauf kommt man mit einem Tag (#/?d=…); Zukunft gibt es nicht
+  const [day, setDay] = useState(() => (initialDay && initialDay <= diaryDay(new Date()) ? initialDay : diaryDay(new Date())));
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
@@ -571,7 +572,6 @@ function DayStory({ trackers, main, day, isToday }: { trackers: Tracker[]; main:
           <EntryRow key={e.id} tracker={t} entry={e} showTracker={trackers.length > 1} />
         ))}
       </ul>
-      <button type="button" className="linkish my-day-all" onClick={() => navigate(`/data?d=${day}`)}>Ganzer Tag als Tabelle ›</button>
     </div>
   );
 }
@@ -594,7 +594,6 @@ function TodayTimeline({ trackers, now, main, day }: { trackers: Tracker[]; now:
     <section className="card timeline-card">
       <div className="section-head">
         <h2>{today === diaryDay(now) ? 'Bisher heute' : 'Einträge an diesem Tag'}</h2>
-        <button className="btn ghost small" onClick={() => navigate(`/data?d=${today}`)}>Ganzer Tag ›</button>
       </div>
       {rhythm && main && <DayRhythmChart rhythm={rhythm} onPick={(id) => navigate(`/t/${main.id}/entry/${id}`)} />}
       <ul className="entry-list">

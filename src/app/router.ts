@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
 export type Route =
-  | { name: 'dashboard' }
+  | { name: 'dashboard'; day?: string }
   | { name: 'new' }
   | { name: 'edit'; id: string }
   | { name: 'tracker'; id: string; view?: string }
   | { name: 'entry'; id: string; entryId?: string; date?: string }
-  | { name: 'data'; day?: string }
+  | { name: 'data' }
   | { name: 'now'; talk?: boolean; moment?: string; at?: string }
   | { name: 'try' }
   | { name: 'body'; region?: string; feature?: string }
@@ -21,7 +21,8 @@ export function parseRoute(hash: string): Route {
   const params = new URLSearchParams(query);
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'new') return { name: 'new' };
-  if (parts[0] === 'data') return { name: 'data', day: params.get('d') ?? undefined };
+  // E2: ein Tag aus dem Verlauf öffnet „Heute“ an diesem Tag (Mein Tag); alte Links /data?d= ebenso.
+  if (parts[0] === 'data') return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : { name: 'data' };
   if (parts[0] === 'now') return { name: 'now', talk: parts[1] === 'talk', moment: params.get('m') ?? undefined, at: params.get('at') ?? undefined };
   if (parts[0] === 'try') return { name: 'try' };
   if (parts[0] === 'body') return { name: 'body', region: params.get('r') ?? undefined, feature: params.get('f') ?? undefined };
@@ -37,7 +38,7 @@ export function parseRoute(hash: string): Route {
     if (parts[2] === 'entry') return { name: 'entry', id: parts[1], entryId: parts[3], date: params.get('d') ?? undefined };
     return { name: 'tracker', id: parts[1], view: parts[2] };
   }
-  return { name: 'dashboard' };
+  return { name: 'dashboard', day: /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') ?? '') ? params.get('d')! : undefined };
 }
 
 export function navigate(path: string) {

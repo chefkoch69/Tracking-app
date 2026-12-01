@@ -36,3 +36,35 @@
 /* Im Fenster von unten gibt es keine Tab-Leiste: die Knopfleiste des Körper-Ablaufs nicht um deren Höhe anheben
    (sonst verdeckte sie die Stärke-Tasten 6–10) */
 .sheet .bfl-actions { bottom: 0; }
+
+/* ---------- E2: Verlauf – drei feste Kurven und Tage als Zeilen ---------- */
+.curves { display: flex; flex-direction: column; gap: 0.55rem; }
+.curve-hint { margin: 0; padding: 0.55rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, #E9C35A 18%, var(--soft-card, #fff)); font-size: 0.88rem; }
+.curve { display: flex; flex-direction: column; gap: 0.15rem; }
+.curve-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.curve-head small { color: var(--soft-muted, #6b7390); font-weight: 700; }
+.curve-svg { width: 100%; height: 46px; display: block; border-radius: 10px; background: color-mix(in srgb, var(--soft-ink, #1f2b4d) 4%, transparent); }
+.curve-line { fill: none; stroke: color-mix(in srgb, var(--soft-ink, #1f2b4d) 35%, transparent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.curve-mid { stroke: color-mix(in srgb, var(--soft-ink, #1f2b4d) 10%, transparent); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.curve-axis { display: flex; justify-content: space-between; }
+
+.vl-list { display: flex; flex-direction: column; gap: 0; padding: 0.3rem 0.6rem; }
+.vl-day {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 0.6rem;
+  width: 100%; padding: 0.6rem 0.4rem 0.6rem 0.6rem; background: none; border: 0; border-top: 1px solid var(--soft-line, #e6e8f0);
+  border-left: 5px solid var(--mood, transparent); border-radius: 4px; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 56px;
+}
+.vl-day:first-child { border-top: 0; }
+.vl-day.has-mood { background: color-mix(in srgb, var(--mood) 7%, transparent); }
+.vl-face { display: grid; place-items: center; color: var(--mood, var(--soft-muted, #9aa2bb)); }
+.vl-face-empty { width: 24px; height: 24px; border-radius: 50%; border: 2px dashed var(--soft-line, #d6d9e4); }
+.vl-main { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.vl-top { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
+.vl-syms { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; font-size: 0.86rem; }
+.vl-sym { display: inline-flex; align-items: center; gap: 0.3rem; }
+.vl-sym .lv-dots { color: var(--lv); }
+.vl-sym .lv-dot { width: 6px; height: 6px; }
+.vl-sym.more { color: var(--soft-muted, #6b7390); }
+.vl-ok { font-size: 0.86rem; color: #3e9a80; font-weight: 700; }
+.vl-note { color: var(--soft-muted, #6b7390); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vl-chev { color: var(--soft-muted, #9aa2bb); font-size: 1.3rem; }

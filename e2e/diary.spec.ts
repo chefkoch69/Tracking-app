@@ -18,10 +18,11 @@ test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) =
   await expect(page.getByText(/Gespeichert/)).toBeVisible();
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
 
+  // E2: Verlauf → Tag antippen öffnet „Mein Tag“ dieses Tages
   await page.getByRole('link', { name: 'Verlauf' }).click();
-  await page.getByRole('button', { name: 'Stress', exact: true }).click();
-  const history = page.getByRole('region', { name: 'Stresseinträge' });
-  await history.getByRole('button', { name: /Stress – bearbeiten/ }).click();
+  await page.getByRole('region', { name: 'Tage' }).getByRole('button', { name: /Heute/ }).click();
+  const myDay = page.locator('section.my-day');
+  await myDay.getByRole('button', { name: /Stress – bearbeiten/ }).click();
   const stress = page.getByRole('checkbox', { name: 'Stress erlebt' });
   await expect(stress).toBeChecked();
   const events = page.getByRole('button', { name: /Ereignisse & Essen/ });
@@ -32,8 +33,6 @@ test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) =
   await stress.uncheck();
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(stress).toHaveCount(0);
-  await page.getByRole('button', { name: 'Stress', exact: true }).click();
-  await expect(history).toContainText('Du hast noch keinen Stress als Ereignis eingetragen.');
 });
 
 test('Tageskarten umsortieren und nach einem Neuladen beibehalten', async ({ page }) => {
@@ -305,6 +304,37 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
   await page.getByRole('tab', { name: /Abend/ }).click();
   await expect(page.getByRole('radiogroup', { name: 'Wie war der Tag?' }).locator('.lv-btn')).toHaveCount(5);
   await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toBeVisible();
+});
+
+test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf „Heute“', async ({ page }) => {
+  await startDiary(page);
+  // synthetisch: vor drei Tagen Stimmung „eher schlecht“ und eine Beschwerde
+  await page.evaluate(() => {
+    const key = 'byot:data';
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const d = new Date();
+    d.setDate(d.getDate() - 3);
+    d.setHours(12, 0, 0, 0);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const t = data.trackers[0];
+    const belly = t.fields.find((f: { label: string }) => f.label === 'Bauchschmerz');
+    data.entries.push({ id: 'e2-test', trackerId: t.id, timestamp: d.toISOString(), values: { [belly.id]: 2 } });
+    data.days = { ...(data.days ?? {}), [k]: { date: k, mood: 2, moodScore: 4 } };
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.goto('/#/data');
+  await page.reload();
+  const curves = page.getByRole('region', { name: 'Die letzten 30 Tage' });
+  for (const label of ['Befinden', 'Beschwerden', 'Schlaf']) await expect(curves.getByRole('img', { name: new RegExp(`^${label}:`) })).toBeVisible();
+  await expect(curves).toContainText('Noch 6 Tage mit Einträgen');
+  // Tageszeile: Befinden als Wort, Beschwerde mit Punkten (●●● = mittel)
+  const row = page.getByRole('region', { name: 'Tage' }).getByRole('button').first();
+  await expect(row).toContainText('eher schlecht');
+  await expect(row.locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(3);
+  await row.click();
+  // „Heute“ an diesem Tag: Nachtragen statt Eintragen
+  await expect(page.getByRole('region', { name: 'Eintragen mit Uhrzeit' }).getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
+  await expect(page.locator('#dc-mood')).toContainText('eher schlecht');
 });
 
 test('D-016: Heute zeigt Übersicht, Beschwerdeliste und führt zu den bestehenden Abläufen', async ({ page }) => {
