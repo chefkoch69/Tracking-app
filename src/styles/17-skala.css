@@ -31,3 +31,8 @@
 .lv-row.compact .lv-dot { width: 6px; height: 6px; }
 .lv-row.compact .lv-dots { gap: 2px; }
 .lv-row.compact .lv-dot.empty { width: 10px; height: 10px; }
+/* Fenster von unten: Tasten nicht hinter der festen Knopfleiste verschwinden lassen */
+.sheet, .sheet-body { scroll-padding-bottom: 110px; }
+/* Im Fenster von unten gibt es keine Tab-Leiste: die Knopfleiste des Körper-Ablaufs nicht um deren Höhe anheben
+   (sonst verdeckte sie die Stärke-Tasten 6–10) */
+.sheet .bfl-actions { bottom: 0; }

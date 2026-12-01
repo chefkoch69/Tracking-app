@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { onCompose } from './compose';
 import { Doodle } from '../../components/Doodle';
 import { SetupCard } from './SetupCard';
 import { askConfirm } from '../../components/confirm';
@@ -295,6 +296,16 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     setEditing(false);
     setSaved(null);
   };
+  // E1b: Karten aus „Mein Tag“ führen hierher (ein Ort zum Eintragen)
+  useEffect(
+    () =>
+      onCompose((want) => {
+        pick(want === 'mood' && !checks.midday ? 'midday' : 'symptom');
+        window.setTimeout(() => document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [checks.midday],
+  );
   const onSaved = (s: SavedNote) => {
     setSaved(s);
     setUndone(false);

@@ -64,7 +64,7 @@ export function EntryPage({ talk, moment, at }: { talk?: boolean; moment?: strin
         <section className="hero-band compact">
           <div className="hero-inner">
             <h1>Dein Körper-Tagebuch</h1>
-            <p className="hero-lead">Aufstehen, Essen, Beschwerden, Schlafen gehen – kurz antippen, fertig.</p>
+            <p className="hero-lead">Morgen, Mittag, Abend und Zwischendurch – wie auf „Heute“, nur mit anderer Uhrzeit.</p>
           </div>
         </section>
         <div className="card empty">
