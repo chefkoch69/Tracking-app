@@ -308,6 +308,8 @@ export interface AppData {
   labs?: LabValue[];
   /** Vorgeschichte: frühere Verletzungen, Operationen, Erkrankungen … (K1b). */
   history?: HistoryEvent[];
+  /** Dokumente (Fotos/PDF) – nur die Angaben; die Datei liegt im Online-Speicher (K1c). */
+  docs?: DocFile[];
 }
 
 export interface WeatherDay {
@@ -391,4 +393,19 @@ export interface HistoryEvent {
   labIds?: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+/** K1c: ein Dokument (Foto oder PDF). Die Datei liegt im Online-Speicher, hier nur die Angaben. */
+export interface DocFile {
+  /** ID der Datei im Online-Speicher (32 Hex-Zeichen) */
+  id: string;
+  name: string;
+  /** MIME-Typ, z. B. application/pdf, image/jpeg */
+  type: string;
+  size: number;
+  /** Art: Arztbrief · Befund · Bild (MRT/Röntgen) · Foto · Sonstiges */
+  kind: 'letter' | 'report' | 'imaging' | 'photo' | 'other';
+  /** Datum des Dokuments (YYYY-MM-DD), wenn bekannt */
+  date?: string;
+  addedAt: string;
 }

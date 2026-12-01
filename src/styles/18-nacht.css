@@ -416,3 +416,15 @@
 .body3d-license { position: static !important; display: block; text-align: right; margin-top: -0.3rem; }
 .body3d-label { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; white-space: nowrap; font-size: 0.82rem; font-weight: 800; color: #eaf6f9; background: rgba(6, 20, 33, 0.85); border: 1px solid var(--n-teal); border-radius: 999px; padding: 0.2rem 0.6rem; margin: -2.4rem 0 0 0; translate: -50% 0; box-shadow: 0 0 12px rgba(46, 230, 214, 0.35); }
 .body3d-label[hidden] { display: none; }
+
+/* ---------- K1c: Dokumente an Ereignissen ---------- */
+.hist-docs { display: grid; gap: 0.5rem; }
+.hist-doc { display: grid; grid-template-columns: 1fr auto auto; gap: 0.4rem; align-items: center; padding: 0.35rem 0.4rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--n-line-soft); }
+.hist-doc-open { display: flex; gap: 0.55rem; align-items: center; min-height: 44px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.hist-doc-open > span:last-child { display: grid; min-width: 0; }
+.hist-doc-open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-doc select { min-height: 40px; max-width: 8.5rem; font-size: 0.85rem; }
+.hist-doc-count { color: var(--n-teal); font-weight: 700; }
+.doc-viewer { display: grid; gap: 0.7rem; }
+.doc-img { width: 100%; border-radius: 12px; background: #000; }
+.doc-actions { display: grid; gap: 0.5rem; }

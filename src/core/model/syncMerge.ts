@@ -61,7 +61,7 @@ export function hashOf(x: unknown): string {
 }
 
 const MAP_KEYS = ['health', 'days', 'weather', 'reminders'] as const;
-const ID_ARRAYS = ['trackers', 'experiments', 'labs', 'bodyFeatures', 'bodyFavorites', 'history'] as const;
+const ID_ARRAYS = ['trackers', 'experiments', 'labs', 'bodyFeatures', 'bodyFavorites', 'history', 'docs'] as const;
 const idOf = (key: string, x: unknown): string => {
   const o = x as Record<string, unknown>;
   if (key === 'bodyFavorites') return `${o.region}|${o.feature}`;

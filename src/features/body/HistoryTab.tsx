@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { askConfirm } from '../../components/confirm';
 import {
@@ -18,7 +18,9 @@ import {
 import { labReports } from '../../core/labs/labs';
 import { REGIONS, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { uid } from '../../core/model/id';
-import type { FuzzyDate, HistoryEvent } from '../../core/model/types';
+import type { DocFile, FuzzyDate, HistoryEvent } from '../../core/model/types';
+import { DOC_ACCEPT, DOC_KINDS, docKindLabel, docsOf, sizeText } from '../../core/docs/documents';
+import { deleteDoc, fetchDoc, uploadDoc, UploadError } from '../../platform/files';
 import { useStore } from '../../state/store';
 import { Sheet } from '../today/DayCards';
 
@@ -95,6 +97,7 @@ export function HistoryTab() {
                         </small>
                         <span className={`hist-source ${e.verified ? 'ok' : ''}`}>{sourceText(e)}</span>
                         {e.labIds?.length ? <small className="muted">{e.labIds.length} Laborwerte verknüpft</small> : null}
+                        {e.docIds?.length ? <small className="hist-doc-count">📎 {e.docIds.length} {e.docIds.length === 1 ? 'Dokument' : 'Dokumente'}</small> : null}
                       </span>
                     </button>
                   </li>
@@ -188,6 +191,40 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
   const [note, setNote] = useState(event?.note ?? '');
   const [labIds, setLabIds] = useState<string[]>(event?.labIds ?? []);
   const reports = useMemo(() => labReports(data.labs ?? []), [data.labs]);
+  // K1c: Dokumente – neu hochgeladene werden beim Abbrechen wieder gelöscht, entfernte erst beim Speichern
+  const [docIds, setDocIds] = useState<string[]>(event?.docIds ?? []);
+  const [fresh, setFresh] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<DocFile | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const usedElsewhere = (id: string) => (data.history ?? []).some((h) => h.id !== event?.id && h.docIds?.includes(id));
+  const dropDoc = (id: string) => {
+    dispatch({ type: 'doc/delete', id });
+    void deleteDoc(id);
+  };
+  const cancel = () => {
+    for (const id of fresh) dropDoc(id);
+    onClose();
+  };
+  const addFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setBusy(true);
+    setDocError(null);
+    for (const f of Array.from(files)) {
+      try {
+        const up = await uploadDoc(f);
+        const d: DocFile = { ...up, ...(start?.precision === 'day' ? { date: start.date } : {}) };
+        dispatch({ type: 'doc/add', doc: d });
+        setDocIds((ids) => [...ids, d.id]);
+        setFresh((ids) => [...ids, d.id]);
+      } catch (e) {
+        setDocError(e instanceof UploadError ? e.message : 'Hochladen fehlgeschlagen.');
+      }
+    }
+    setBusy(false);
+    if (fileInput.current) fileInput.current.value = '';
+  };
   const badEnd = !!start && endBeforeStart(start, end);
   const ready = !!title.trim() && !!start && !badEnd;
 
@@ -207,17 +244,19 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
         source,
         verified,
         ...(note.trim() ? { note: note.trim() } : {}),
-        ...(event?.docIds?.length ? { docIds: event.docIds } : {}),
+        ...(docIds.length ? { docIds } : {}),
         ...(labIds.length ? { labIds } : {}),
         createdAt: event?.createdAt ?? now,
         updatedAt: now,
       },
     });
+    // vom Ereignis entfernte Dokumente löschen, wenn kein anderes Ereignis sie nutzt
+    for (const id of event?.docIds ?? []) if (!docIds.includes(id) && !usedElsewhere(id)) dropDoc(id);
     onClose();
   };
 
   return (
-    <Sheet title={event ? 'Ereignis bearbeiten' : 'Früheres Ereignis'} icon="body" onClose={onClose} hideFoot>
+    <Sheet title={event ? 'Ereignis bearbeiten' : 'Früheres Ereignis'} icon="body" onClose={cancel} hideFoot>
       <div className="hist-form">
         <fieldset>
           <legend>Was war es?</legend>
@@ -314,7 +353,32 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           <textarea rows={2} value={note} placeholder="z. B. konservativ behandelt, Rucksackverband" onChange={(e) => setNote(e.target.value)} />
         </label>
 
-        <p className="muted small">Fotos und PDFs (MRT, Arztbriefe) kommen im nächsten Schritt dazu.</p>
+        <fieldset className="hist-docs" aria-label="Dokumente">
+          <legend>Dokumente <small className="muted">(Arztbrief, Befund, MRT, Foto)</small></legend>
+          {docsOf(data.docs, docIds).map((d) => (
+            <div key={d.id} className="hist-doc">
+              <button type="button" className="hist-doc-open" onClick={() => setViewing(d)}>
+                <span aria-hidden>{d.type === 'application/pdf' ? '📄' : '🖼'}</span>
+                <span>
+                  <b>{d.name}</b>
+                  <small className="muted">{sizeText(d.size)}</small>
+                </span>
+              </button>
+              <select aria-label={`Art von ${d.name}`} value={d.kind} onChange={(e) => dispatch({ type: 'doc/add', doc: { ...d, kind: e.target.value as DocFile['kind'] } })}>
+                {DOC_KINDS.map((k) => (
+                  <option key={k.id} value={k.id}>{k.label}</option>
+                ))}
+              </select>
+              <button type="button" className="chip-x" aria-label={`${d.name} entfernen`} onClick={() => setDocIds(docIds.filter((x) => x !== d.id))}>✕</button>
+            </div>
+          ))}
+          <input ref={fileInput} type="file" accept={DOC_ACCEPT} multiple hidden aria-label="Datei wählen" onChange={(e) => void addFiles(e.target.files)} />
+          <button type="button" className="btn" disabled={busy} onClick={() => fileInput.current?.click()}>
+            {busy ? 'Wird hochgeladen …' : '＋ Foto oder PDF hinzufügen'}
+          </button>
+          {docError && <p className="warn small" role="alert">{docError}</p>}
+          <small className="muted">Bis 10 MB je Datei. Fotos werden verkleinert. Die Dateien liegen in deinem Online-Speicher und sind nur nach deiner Anmeldung abrufbar.</small>
+        </fieldset>
 
         <button type="button" className="btn primary big" disabled={!ready} onClick={save}>
           {ready ? 'Speichern' : !title.trim() ? 'Kurz beschreiben' : !start ? 'Jahr angeben' : 'Datum prüfen'}
@@ -324,14 +388,59 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
             type="button"
             className="btn ghost danger"
             onClick={async () => {
-              if (await askConfirm(`„${event.title}“ aus der Vorgeschichte löschen?`, { okLabel: 'Löschen', danger: true })) {
+              const n = docIds.length;
+              if (await askConfirm(`„${event.title}“ aus der Vorgeschichte löschen?${n ? ` Die ${n === 1 ? 'zugehörige Datei wird' : `${n} zugehörigen Dateien werden`} ebenfalls gelöscht.` : ''}`, { okLabel: 'Löschen', danger: true })) {
                 dispatch({ type: 'history/delete', id: event.id });
+                for (const id of new Set([...docIds, ...(event.docIds ?? [])])) if (!usedElsewhere(id)) dropDoc(id);
                 onClose();
               }
             }}
           >
             Ereignis löschen
           </button>
+        )}
+      </div>
+      {viewing && <DocViewer doc={viewing} onClose={() => setViewing(null)} />}
+    </Sheet>
+  );
+}
+
+/** Dokument ansehen: Bild direkt, PDF öffnen oder speichern. Die Datei wird erst jetzt geladen. */
+function DocViewer({ doc, onClose }: { doc: DocFile; onClose: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let u: string | null = null;
+    let alive = true;
+    fetchDoc(doc.id)
+      .then((b) => {
+        u = URL.createObjectURL(b);
+        if (alive) setUrl(u);
+      })
+      .catch((e) => alive && setError(e instanceof Error ? e.message : 'Die Datei ließ sich nicht laden.'));
+    return () => {
+      alive = false;
+      if (u) URL.revokeObjectURL(u);
+    };
+  }, [doc.id]);
+  return (
+    <Sheet title={doc.name} onClose={onClose}>
+      <div className="doc-viewer">
+        <p className="muted small">
+          {docKindLabel(doc.kind)} · {sizeText(doc.size)}
+          {doc.date ? ` · ${new Date(doc.date).toLocaleDateString('de-DE')}` : ''}
+        </p>
+        {error ? (
+          <p className="warn" role="alert">{error}</p>
+        ) : !url ? (
+          <p className="muted">Wird geladen …</p>
+        ) : doc.type.startsWith('image/') ? (
+          <img src={url} alt={doc.name} className="doc-img" />
+        ) : (
+          <div className="doc-actions">
+            <a className="btn primary big" href={url} target="_blank" rel="noopener">PDF öffnen</a>
+            <a className="btn" href={url} download={doc.name}>Speichern</a>
+          </div>
         )}
       </div>
     </Sheet>

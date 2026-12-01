@@ -133,6 +133,7 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
               <li key={h.id}>
                 {periodText(h)}: <b>{h.title}</b>
                 {h.regions?.length ? ` (${h.regions.map(regionName).join(', ')})` : ''} · {historyTypeLabel(h.type)}, {historyStatusLabel(h.status)} · <i>{sourceText(h)}</i>
+                {h.docIds?.length ? ` · ${h.docIds.length} ${h.docIds.length === 1 ? 'Dokument' : 'Dokumente'} in der App` : ''}
               </li>
             ))}
           </ul>

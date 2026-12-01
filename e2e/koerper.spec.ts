@@ -242,3 +242,67 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await expect(page.getByRole('region', { name: 'Termin' })).toContainText('in 10 Tagen');
   await expect(page.getByRole('region', { name: 'Termin' }).getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
 });
+
+test.describe('K1c: Dokumente an Ereignissen', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('PDF hochladen, Art vorgeschlagen, ansehen, entfernen – Abbrechen löscht neu Hochgeladenes', async ({ page }) => {
+    const stored = new Map<string, { type: string; name: string; body: Buffer }>();
+    const deleted: string[] = [];
+    let n = 0;
+    await page.route('**/api/file', async (route) => {
+      const id = String(++n).padStart(32, 'a');
+      const req = route.request();
+      const name = decodeURIComponent(req.headers()['x-file-name'] ?? 'x');
+      stored.set(id, { type: req.headers()['content-type'], name, body: req.postDataBuffer() ?? Buffer.from('') });
+      await route.fulfill({ json: { id, type: req.headers()['content-type'], name, size: req.postDataBuffer()?.length ?? 0, at: new Date().toISOString() } });
+    });
+    await page.route('**/api/file/*', async (route) => {
+      const id = route.request().url().split('/').pop()!;
+      if (route.request().method() === 'DELETE') {
+        deleted.push(id);
+        return route.fulfill({ json: { ok: true } });
+      }
+      const f = stored.get(id)!;
+      return route.fulfill({ body: f.body, contentType: f.type });
+    });
+    await startDiary(page);
+    await page.goto('/#/body?v=vorgeschichte');
+    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Schlüsselbein gebrochen');
+    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2018');
+    const pdf = Buffer.from('%PDF-1.4\n% synthetisch\n');
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Arztbrief Unfallchirurgie.pdf', mimeType: 'application/pdf', buffer: pdf });
+    const docs = sheet.getByRole('group', { name: 'Dokumente' });
+    await expect(docs.locator('.hist-doc-open').filter({ hasText: 'Arztbrief Unfallchirurgie.pdf' })).toContainText('Arztbrief');
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'MRT Schulter.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(docs.locator('.hist-doc')).toHaveCount(2);
+    await expect(docs.getByRole('combobox', { name: 'Art von MRT Schulter.pdf' })).toHaveValue('imaging');
+    if (process.env.SHOT_DIR) await docs.screenshot({ path: `${process.env.SHOT_DIR}/k1c-dokumente.png` });
+    await sheet.getByRole('button', { name: 'Speichern' }).click();
+
+    const tl = page.getByRole('region', { name: 'Zeitachse' });
+    await expect(tl.getByRole('button', { name: /Schlüsselbein/ })).toContainText('📎 2 Dokumente');
+
+    // ansehen: PDF wird erst jetzt geladen
+    await tl.getByRole('button', { name: /Schlüsselbein/ }).click();
+    const edit = page.getByRole('dialog', { name: 'Ereignis bearbeiten' });
+    await edit.locator('.hist-doc-open').filter({ hasText: 'MRT Schulter.pdf' }).click();
+    await expect(page.getByRole('dialog', { name: 'MRT Schulter.pdf' }).getByRole('link', { name: 'PDF öffnen' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'MRT Schulter.pdf' }).getByRole('button', { name: 'Fertig' }).click();
+
+    // eines entfernen → erst beim Speichern gelöscht
+    await edit.getByRole('button', { name: 'MRT Schulter.pdf entfernen' }).click();
+    expect(deleted).toEqual([]);
+    await edit.getByRole('button', { name: 'Speichern' }).click();
+    await expect(tl.getByRole('button', { name: /Schlüsselbein/ })).toContainText('📎 1 Dokument');
+    expect(deleted).toEqual(['2'.padStart(32, 'a')]);
+
+    // neues Ereignis mit Upload, dann abbrechen → Datei wird wieder gelöscht
+    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Foto.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(sheet.locator('.hist-doc')).toHaveCount(1);
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+    await expect.poll(() => deleted.length).toBe(2);
+  });
+});

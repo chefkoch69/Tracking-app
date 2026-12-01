@@ -512,7 +512,70 @@ async function handleApi(request, env, url) {
       return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json(r);
     }
   }
+  if (url.pathname === '/api/file' || url.pathname.startsWith('/api/file/')) return handleFile(request, env, url);
   return json({ error: 'Nicht gefunden.' }, 404);
+}
+
+// ---------- Dokumente (K1c): Fotos und PDFs an Ereignissen der Vorgeschichte ----------
+// Liegen im vorhandenen KV-Speicher unter file:<id>, nur nach der Anmeldung abrufbar (Entscheidung des
+// Eigentümers 01.12.: Möglichkeit A). Nur Bilder und PDF – kein HTML/SVG, damit nichts ausgeführt werden kann.
+const FILE_MAX = 10 * 1024 * 1024;
+const FILE_TYPES = {
+  'application/pdf': (b) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46, // %PDF
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47,
+  'image/webp': (b) => String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP',
+  'image/heic': (b) => String.fromCharCode(...b.slice(4, 8)) === 'ftyp',
+  'image/heif': (b) => String.fromCharCode(...b.slice(4, 8)) === 'ftyp',
+};
+const FILE_ID = /^[0-9a-f]{32}$/;
+const fileName = (raw) => {
+  let n = '';
+  try {
+    n = decodeURIComponent(raw || '');
+  } catch {
+    n = '';
+  }
+  return n.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'Dokument';
+};
+
+async function handleFile(request, env, url) {
+  if (url.pathname === '/api/file' && request.method === 'POST') {
+    const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const check = FILE_TYPES[type];
+    if (!check) return json({ error: 'Nur Fotos (JPEG, PNG, WebP, HEIC) und PDF.' }, 415);
+    const declared = Number(request.headers.get('content-length') || 0);
+    if (declared > FILE_MAX) return json({ error: 'Die Datei ist größer als 10 MB.' }, 413);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.length) return json({ error: 'Die Datei ist leer.' }, 400);
+    if (bytes.length > FILE_MAX) return json({ error: 'Die Datei ist größer als 10 MB.' }, 413);
+    if (!check(bytes)) return json({ error: 'Der Inhalt passt nicht zum Dateityp.' }, 415);
+    const id = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const meta = { type, name: fileName(request.headers.get('x-file-name')), size: bytes.length, at: new Date().toISOString() };
+    await env.DATA.put(`file:${id}`, bytes, { metadata: meta });
+    return json({ id, ...meta });
+  }
+  const id = url.pathname.slice('/api/file/'.length);
+  if (!FILE_ID.test(id)) return json({ error: 'Ungültige Datei.' }, 400);
+  if (request.method === 'GET') {
+    const r = await env.DATA.getWithMetadata(`file:${id}`, 'arrayBuffer');
+    if (!r || r.value === null) return json({ error: 'Diese Datei gibt es nicht (mehr).' }, 404);
+    const meta = r.metadata || {};
+    const type = FILE_TYPES[meta.type] ? meta.type : 'application/octet-stream';
+    return new Response(r.value, {
+      headers: {
+        'content-type': type,
+        'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(meta.name || 'Dokument')}`,
+        'cache-control': 'private, no-store',
+        ...SECURITY,
+      },
+    });
+  }
+  if (request.method === 'DELETE') {
+    await env.DATA.delete(`file:${id}`);
+    return json({ ok: true });
+  }
+  return json({ error: 'Nicht erlaubt.' }, 405);
 }
 
 
