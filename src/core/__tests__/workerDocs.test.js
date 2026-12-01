@@ -213,3 +213,35 @@ describe('Client-Adapter (workerDb) gegen den Worker', () => {
     expect(await db.doc('entries/2026-W48').set({ week: '2026-W48', items: { x: 1 } }, { rev: 2 })).toBe(3);
   });
 });
+
+describe('Worker: frühere Fassung wiederherstellen (R2-06, #20)', () => {
+  it('schreiben → ändern → Fassung zurückholen ergibt den alten Inhalt; der überschriebene Stand bleibt im Verlauf', async () => {
+    const e = await env();
+    const path = 'entries/2026-W49';
+    const original = { week: '2026-W49', items: { a: { id: 'a', values: { note: 'synthetisch' } } } };
+    await call(e, 'PUT', `/api/doc?path=${path}&rev=0`, original);
+    await call(e, 'PUT', `/api/doc?path=${path}&rev=1`, { week: '2026-W49', items: {} }); // versehentlich geleert
+    const list = await call(e, 'GET', `/api/doc/versions?path=${path}`);
+    expect(list.status).toBe(200);
+    expect(list.body.versions).toHaveLength(1);
+    const r = await call(e, 'POST', `/api/doc/restore?path=${path}&id=${list.body.versions[0].id}&rev=2`);
+    expect(r.body).toMatchObject({ ok: true, rev: 3 });
+    expect((await call(e, 'GET', '/api/docs')).body.docs[path]).toEqual(original);
+    // der geleerte Stand ist nicht verloren, sondern selbst eine Fassung
+    expect((await call(e, 'GET', `/api/doc/versions?path=${path}`)).body.versions).toHaveLength(2);
+  });
+
+  it('veraltete Revision → 409, unbekannte Fassung → 404, fremder Pfad → 404, Unsinn → 400/428', async () => {
+    const e = await env();
+    await call(e, 'PUT', '/api/doc?path=diary/meta&rev=0', { v: 1, n: 1 });
+    await call(e, 'PUT', '/api/doc?path=diary/meta&rev=1', { v: 1, n: 2 });
+    await call(e, 'PUT', '/api/doc?path=entries/2026-W01&rev=0', { week: '2026-W01', items: {} });
+    const id = (await call(e, 'GET', '/api/doc/versions?path=diary/meta')).body.versions[0].id;
+    expect((await call(e, 'POST', `/api/doc/restore?path=diary/meta&id=${id}&rev=1`)).status).toBe(409);
+    expect((await call(e, 'POST', '/api/doc/restore?path=diary/meta&id=999&rev=2')).status).toBe(404);
+    expect((await call(e, 'POST', `/api/doc/restore?path=entries/2026-W01&id=${id}&rev=1`)).status).toBe(404);
+    expect((await call(e, 'POST', `/api/doc/restore?path=diary/meta&id=abc&rev=2`)).status).toBe(400);
+    expect((await call(e, 'POST', `/api/doc/restore?path=diary/meta&id=${id}`)).status).toBe(428);
+    expect((await call(e, 'GET', '/api/docs')).body.docs['diary/meta']).toEqual({ v: 1, n: 2 });
+  });
+});

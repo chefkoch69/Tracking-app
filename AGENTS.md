@@ -13,6 +13,7 @@ Bei Widersprüchen gilt diese Datei vor anderen Dokumenten. Ausgenommen sind aus
 | [project-docs/ARCHITECTURE.md](project-docs/ARCHITECTURE.md) | Module, Datenmodell, stabile IDs, Umgebungen, Sicherheit |
 | [project-docs/DECISIONS.md](project-docs/DECISIONS.md) | Entscheidungen (D-xxx) und offene Abwägungen |
 | [project-docs/DESIGN.md](project-docs/DESIGN.md) | Verbindliches Aussehen |
+| [project-docs/RESTORE.md](project-docs/RESTORE.md) | Sicherung, Wiederherstellung, Staging |
 | [project-docs/AI_CHANNEL.md](project-docs/AI_CHANNEL.md) | Nachrichten zwischen den KIs |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | ausführliche Einarbeitung (Datenmodell, Schnittstellen) |
 | [README.md](README.md) | Bedienkonzept, Start, Veröffentlichen |
@@ -73,7 +74,7 @@ GitHub Actions (`.github/workflows/checks.yml`) führt bei jedem PR Typecheck, U
 ## Umgebungen und Veröffentlichung
 
 - **Development:** lokal, Daten nur im Browser.
-- **Staging:** geplant (R1-05). Eigener Worker mit eigener D1/KV, nur synthetische Daten.
+- **Staging:** Worker `mein-befinden-staging` mit eigener D1/KV, nur synthetische Daten. `npm run deploy:staging` ohne Freigabe erlaubt. Wiederherstellungs-Probe: [RESTORE.md](project-docs/RESTORE.md).
 - **Production:** Worker `mein-befinden`. Veröffentlichen (`npm run deploy`) und Merge in den Integrationsbranch **nur mit ausdrücklicher Freigabe des Eigentümers**. Keine Änderungen an produktiven Datenbanken ohne Freigabe.
 
 ## Datenschutz (höchste Priorität)

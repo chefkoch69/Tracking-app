@@ -452,6 +452,28 @@ async function handleApi(request, env, url) {
       return json({ ok: true });
     }
   }
+  // Wiederherstellen (R2-06): frühere Fassungen eines Dokuments auflisten und eine davon zurückholen.
+  // Zurückholen ist ein normales Schreiben mit Revision: der aktuelle Stand wandert selbst in den Verlauf,
+  // nichts geht verloren, und eine veraltete Revision ergibt 409 wie beim Sync.
+  if (url.pathname === '/api/doc/versions' && request.method === 'GET') {
+    const path = url.searchParams.get('path') || '';
+    if (!DOC_PATH.test(path)) return json({ error: 'Ungültiger Pfad.' }, 400);
+    if (!(await ensureDb(env))) return json({ versions: [] });
+    const { results } = await env.DB.prepare('SELECT id, saved_at, LENGTH(body) AS size FROM doc_versions WHERE path = ? ORDER BY id DESC').bind(path).all();
+    return json({ versions: results.map((r) => ({ id: r.id, savedAt: r.saved_at, size: r.size })) });
+  }
+  if (url.pathname === '/api/doc/restore' && request.method === 'POST') {
+    const path = url.searchParams.get('path') || '';
+    const id = Number(url.searchParams.get('id'));
+    const rev = revParam(url);
+    if (!DOC_PATH.test(path) || !Number.isInteger(id) || id <= 0) return json({ error: 'Ungültige Angabe.' }, 400);
+    if (rev === null) return json({ error: 'update_required', message: 'Bitte die App neu laden – sie wurde aktualisiert.' }, 428);
+    if (!(await ensureDb(env))) return json({ error: 'Wiederherstellen braucht die Datenbank.' }, 400);
+    const v = await env.DB.prepare('SELECT body FROM doc_versions WHERE id = ? AND path = ?').bind(id, path).first();
+    if (!v) return json({ error: 'Diese Fassung gibt es nicht.' }, 404);
+    const r = await putDoc(env, path, v.body, rev);
+    return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json({ ...r, restored: id });
+  }
   if (url.pathname === '/api/doc') {
     const path = url.searchParams.get('path') || '';
     if (!DOC_PATH.test(path)) return json({ error: 'Ungültiger Pfad.' }, 400);

@@ -17,5 +17,19 @@
   "vars": {
     "VAPID_PUBLIC": "BOat2OysAsA9o4Amt4E67vVYAiixxZN0vEjCG1jfHlEzRVM7g05xIemecpGF3KSphtA2jmpzsWaXxMYinTbUVCQ",
     "VAPID_SUBJECT": "https://mein-befinden.build-your-own-tracker.workers.dev"
+  },
+  // Staging (R1-05, D-005, #20): eigener Worker mit EIGENER Datenbank und EIGENEM Speicher,
+  // nur synthetische Testdaten. Keine Erinnerungen (kein Cron, kein Push-Schlüssel).
+  // Veröffentlichen: npm run deploy:staging · Passwort: eigenes Secret PASSWORT nur für Staging.
+  "env": {
+    "staging": {
+      "name": "mein-befinden-staging",
+      "workers_dev": true,
+      "preview_urls": false,
+      "kv_namespaces": [{ "binding": "DATA", "id": "6da9cb8e21d34b2a846d1208e8ea7dae" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "mein-befinden-staging-db", "database_id": "5d975ea0-30be-49b4-8f5d-686e1c5ffe68" }],
+      "triggers": { "crons": [] },
+      "vars": { "APP_ENV": "staging" }
+    }
   }
 }
