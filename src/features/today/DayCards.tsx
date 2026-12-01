@@ -2,22 +2,30 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
+import { LevelButtons } from '../../components/LevelButtons';
+
+const ENERGY_LEVELS = [
+  { value: 1, label: 'leer' },
+  { value: 2, label: 'wenig' },
+  { value: 3, label: 'mittel' },
+  { value: 4, label: 'gut' },
+  { value: 5, label: 'voll' },
+];
 import { SearchOrCreate } from '../../components/SearchOrCreate';
-import { MOOD_COLORS, MOOD_WORD, faceOf, moodFromScore, moodScoreOf } from '../../core/diary/mood';
+import { MOOD_COLORS, MOOD_WORD, faceOf, moodScoreOf } from '../../core/diary/mood';
 import { BodyFlow } from '../body/BodyFlow';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
-import { INFLUENCE_LIBRARY, SYMPTOM_LIBRARY } from '../../core/diary/library';
-import { detailsOf, questionFor } from '../../core/diary/moments';
-import { conditionMet, fmtLevel, formatValue, isEmptyValue, polarityOf, scaleLevels } from '../../core/fields/fieldTypes';
-import { symptomField } from '../../core/fields/templates';
+import { INFLUENCE_LIBRARY } from '../../core/diary/library';
+import { questionFor } from '../../core/diary/moments';
+import { fmtLevel, formatValue, isEmptyValue, polarityOf, scaleLevels } from '../../core/fields/fieldTypes';
 import { diaryDay, entryDay, parseDayKey } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
-import { MoodFeelings } from './MoodFeelings';
+import { openCompose } from './compose';
 
 /**
  * „Heute“ als Tageskarten: Stimmung, Beschwerden, Einflüsse, Schlaf, Energie, Messwerte, Notiz.
@@ -71,6 +79,7 @@ export function DayCard({
   children,
   badge,
   hideFoot,
+  onOpen,
 }: {
   id: string;
   icon: string;
@@ -83,11 +92,13 @@ export function DayCard({
   children: ReactNode;
   badge?: ReactNode;
   hideFoot?: boolean;
+  /** E1b: statt eigenem Fenster woanders hinführen (z. B. oben zu „Eintragen“) */
+  onOpen?: () => void;
 }) {
   const panelId = useId();
   return (
     <section className={`card day-card dashboard-day-card ${open ? 'open' : ''} ${filled ? 'filled' : ''}`} id={`dc-${id}`} style={{ '--cat': color } as React.CSSProperties}>
-      <button type="button" className="dc-head" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
+      <button type="button" className="dc-head" aria-expanded={onOpen ? undefined : open} aria-controls={onOpen ? undefined : panelId} onClick={onOpen ?? onToggle}>
         <span className="dc-icon">
           <Doodle name={icon} size={26} />
           {!filled && <i className="dc-plus">+</i>}
@@ -148,33 +159,9 @@ export function Sheet({ title, icon, color, onClose, children, doneLabel = 'Fert
   );
 }
 
-/** Skala als Knopfreihe 0 · ½ · 1 · 2 · 3 – nochmal tippen = leeren. */
+/** Skala als einheitliche Tastenreihe (E1) – nochmal tippen = leeren. */
 export function ScaleRow({ field, value, onChange }: { field: FieldDef; value: FieldValue | undefined; onChange: (v: number | undefined) => void }) {
-  const levels = scaleLevels(field.config);
-  const max = levels[levels.length - 1]?.value || 3;
-  const worse = polarityOf(field) === 'higher-worse';
-  return (
-    <div className="scale-row" role="radiogroup" aria-label={field.label}>
-      {levels.map((l) => {
-        const on = value === l.value;
-        const c = worse ? (l.value === 0 ? '#3aa79a' : severityColor(l.value / max)) : severityColor(1 - l.value / max);
-        return (
-          <button
-            key={l.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            aria-label={`${l.value}${l.label ? ` – ${l.label}` : ''}`}
-            className={`sr-btn ${on ? 'on' : ''}`}
-            style={{ '--c': c } as React.CSSProperties}
-            onClick={() => onChange(on ? undefined : l.value)}
-          >
-            {short(l.value)}
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <LevelButtons label={field.label} levels={scaleLevels(field.config)} polarity={polarityOf(field)} value={typeof value === 'number' ? value : undefined} onChange={onChange} />;
 }
 
 export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
@@ -189,22 +176,10 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
 
   // --- Beschwerden
   const symptoms = tracker.fields.filter((f) => !f.hidden && f.type === 'scale' && polarityOf(f) === 'higher-worse');
-  const groups = [...new Set(symptoms.map((f) => f.group ?? 'Weitere'))];
   const withValue = symptoms.filter((f) => typeof d.value(f) === 'number' && (d.value(f) as number) > 0);
   const answered = symptoms.filter((f) => typeof d.value(f) === 'number');
-  const [addSym, setAddSym] = useState(false);
   /** Körper-Ablauf im Beschwerden-Fenster (S-03): null = zu, sonst ggf. mit vorgewähltem Merkmal */
   const [bodyFlow, setBodyFlow] = useState<{ feature?: string } | null>(null);
-  const addSymptom = (label: string) => {
-    setAddSym(false);
-    const lib = SYMPTOM_LIBRARY.find((x) => norm(x.label) === norm(label));
-    if (lib?.body) {
-      setBodyFlow({ feature: lib.body });
-      return;
-    }
-    if (!tracker.fields.some((f) => norm(f.label) === norm(label)))
-      dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: [...tracker.fields, { ...symptomField(label), group: 'Weitere Beschwerden' }] } });
-  };
   const bodyToday = data.entries
     .filter((e) => e.body?.length && entryDay(e.timestamp) === day)
     .flatMap((e) => e.body!.map((o, i) => ({ key: `${e.id}-${i}`, entryId: e.id, o })));
@@ -277,7 +252,6 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   // --- Toilette
   const wcFields = fieldsOf(['Stuhl – Form (Bristol)', 'Stuhl – Auffälligkeiten']);
 
-  const allNone = () => d.set(Object.fromEntries(symptoms.filter((f) => d.value(f) === undefined).map((f) => [f.id, 0])));
 
   const moodScore = moodScoreOf(note);
 
@@ -288,34 +262,12 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         title="Stimmung"
         filled={moodScore !== undefined}
         color={moodScore ? MOOD_COLORS[moodScore] : undefined}
-        open={open.includes('mood')}
-        onToggle={() => toggle('mood')}
-        badge={moodScore ? <span className="dc-count" style={{ color: MOOD_COLORS[moodScore] }}>{moodScore}</span> : undefined}
-        summary={moodScore ? [MOOD_WORD(moodScore), ...(note?.feelings ?? [])].join(' · ') : 'Wie geht’s dir?'}
+        open={false}
+        onToggle={() => undefined}
+        onOpen={() => openCompose('mood')}
+        summary={moodScore ? [MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])].join(' · ') : 'Antippen zum Eintragen'}
       >
-        <div className="mood10" role="radiogroup" aria-label="Stimmung von 1 bis 10">
-          {[1, 3, 5, 7, 9].map((top) => (
-            <div key={top} className="mood10-col">
-              <span className="mood10-face" style={{ color: MOOD_COLORS[top] }}><Doodle name={faceOf(top)} size={30} /></span>
-              {[top, top + 1].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={moodScore === n}
-                  aria-label={`Stimmung ${n} von 10`}
-                  className={`sr-btn mood10-btn ${moodScore === n ? 'on' : ''}`}
-                  style={{ '--c': MOOD_COLORS[n] } as React.CSSProperties}
-                  onClick={() => dispatch({ type: 'day/update', date: day, patch: moodScore === n ? { moodScore: undefined, mood: undefined } : { moodScore: n, mood: moodFromScore(n) } })}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-        <MoodFeelings day={day} />
-        <NoteBox value={note?.moodNote ?? ''} placeholder="Notiz zur Stimmung …" onSave={(v) => dispatch({ type: 'day/update', date: day, patch: { moodNote: v } })} />
+        {null}
       </DayCard>,
 
       <DayCard
@@ -325,10 +277,10 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         color="#E06A78"
         filled={answered.length > 0 || bodyToday.length > 0}
         open={open.includes('sym')}
-        onToggle={() => { setBodyFlow(null); setAddSym(false); toggle('sym'); }}
+        onToggle={() => { setBodyFlow(null); toggle('sym'); }}
         hideFoot={!!bodyFlow}
         badge={withValue.length + bodyToday.length ? <span className="dc-count">{withValue.length + bodyToday.length}</span> : undefined}
-        summary={withValue.length || bodyToday.length ? [...bodyToday.map((b) => bodyText(b.o)), ...withValue.map((f) => `${f.label} ${short(d.value(f) as number)}`)].join(' · ') : answered.length ? 'keine Beschwerden' : 'Nichts eingetragen – „Keine?“ mit einem Tipp'}
+        summary={withValue.length || bodyToday.length ? [...bodyToday.map((b) => bodyText(b.o)), ...withValue.map((f) => `${f.label} ${short(d.value(f) as number)}`)].join(' · ') : answered.length ? 'keine Beschwerden' : 'Antippen zum Eintragen'}
       >
         {bodyFlow ? (
           <BodyFlow feature={bodyFlow.feature} at={flowAt} onClose={() => setBodyFlow(null)} />
@@ -346,55 +298,28 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             ))}
           </ul>
         )}
-        {answered.length === 0 && bodyToday.length === 0 && (
-          <button type="button" className="btn ghost small dc-none" onClick={allNone}>✓ Heute keine Beschwerden</button>
+        {withValue.length > 0 && (
+          <ul className="sym-body-list">
+            {withValue.map((f) => (
+              <li key={f.id}>
+                <span className="sym-body-dot" style={{ background: severityColor((d.value(f) as number) / 3) }} />
+                {f.label} {short(d.value(f) as number)}
+              </li>
+            ))}
+          </ul>
         )}
-        <h4 className="sheet-sub">Ohne Körperstelle <small className="muted">(0 = keine · erneut tippen = leeren)</small></h4>
-        {groups.map((g) => (
-          <div key={g} className="sym-group">
-            <h4>{g}</h4>
-            {symptoms
-              .filter((f) => (f.group ?? 'Weitere') === g)
-              .map((f) => {
-                const v = d.entry?.values[f.id];
-                const recorded = v === undefined ? d.value(f) : undefined;
-                const details = typeof v === 'number' && v > 0 ? detailsOf(tracker, f).filter((x) => x.type !== 'timerange' && conditionMet(x, tracker.fields, { ...(d.entry?.values ?? {}), [f.id]: v })) : [];
-                return (
-                  <div key={f.id} className="sym-row">
-                    <div className="sym-line">
-                      <span className="sym-label">{f.label}</span>
-                      <ScaleRow field={f} value={v} onChange={(n) => d.set({ [f.id]: n })} />
-                    </div>
-                    {typeof recorded === 'number' && <small className="muted">Aus Einträgen mit Uhrzeit: {short(recorded)}</small>}
-                    {details.length > 0 && (
-                      <details className="sym-details">
-                        <summary>
-                          genauer{' '}
-                          <small className="muted">
-                            {details
-                              .filter((x) => !isEmptyValue(d.entry?.values[x.id]) && d.entry?.values[x.id] !== false)
-                              .map((x) => formatValue(x, d.entry!.values[x.id]))
-                              .join(' · ')}
-                          </small>
-                        </summary>
-                        {details.map((x) => (
-                          <div key={x.id} className="field quick-field">
-                            <label htmlFor={`dd-${x.id}`}>{questionFor(x.label, x.description).ask}</label>
-                            <FieldInput id={`dd-${x.id}`} field={x} value={d.entry?.values[x.id] ?? null} onChange={(val) => d.set({ [x.id]: val })} />
-                          </div>
-                        ))}
-                      </details>
-                    )}
-                  </div>
-                );
-              })}
-          </div>
-        ))}
-        {addSym ? (
-          <SearchOrCreate library={SYMPTOM_LIBRARY} own={symptoms.map((f) => f.label)} taken={symptoms.map((f) => f.label)} placeholder="Beschwerde suchen oder anlegen" onPick={addSymptom} limit={500} />
-        ) : (
-          <button type="button" className="btn ghost small" onClick={() => setAddSym(true)}>＋ Andere Beschwerde suchen</button>
-        )}
+        {!withValue.length && !bodyToday.length && <p className="muted">{answered.length ? 'Heute keine Beschwerden eingetragen.' : 'Noch nichts eingetragen.'}</p>}
+        <button
+          type="button"
+          className="btn big sym-compose"
+          onClick={() => {
+            toggle('sym');
+            openCompose('symptom');
+          }}
+        >
+          ＋ Beschwerde ohne Körperstelle eintragen
+        </button>
+        <p className="muted small">Eingetragen wird oben bei „Eintragen“ – so gibt es nur einen Ort. Einen Eintrag ändern: unter „Mein Tag“ antippen.</p>
         </>
         )}
       </DayCard>,
@@ -493,27 +418,14 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
       </DayCard>,
 
       <DayCard key="energy" id="energy" icon="battery" title="Energie" color="#E3A93B" filled={note?.energy !== undefined} open={open.includes('energy')} onToggle={() => toggle('energy')} summary={note?.energy ? `${note.energy} von 5` : 'Wie viel Kraft hast du heute?'}>
-        <div className="energy-row" role="radiogroup" aria-label="Energie">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={note?.energy === n}
-              className={`sr-btn big ${note?.energy === n ? 'on' : ''}`}
-              style={{ '--c': severityColor(1 - (n - 1) / 4) } as React.CSSProperties}
-              onClick={() => {
-                dispatch({ type: 'day/update', date: day, patch: { energy: note?.energy === n ? undefined : n } });
-              }}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-        <div className="energy-scale muted small">
-          <span>leer</span>
-          <span>voll</span>
-        </div>
+        <LevelButtons
+          label="Energie"
+          size="big"
+          levels={ENERGY_LEVELS}
+          polarity="higher-better"
+          value={note?.energy}
+          onChange={(n) => dispatch({ type: 'day/update', date: day, patch: { energy: n } })}
+        />
       </DayCard>,
 
       (measureFields.length > 0 || healthPills.length > 0) && (

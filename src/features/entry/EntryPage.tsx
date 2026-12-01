@@ -14,14 +14,11 @@ import {
   listItems,
   polarityOf,
   scaleLevels,
-  severity,
   validateValues,
 } from '../../core/fields/fieldTypes';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { MoodFeelings, moodPatch } from '../today/MoodFeelings';
 
-/** Gesichter überall in denselben Farben wie beim Mittag (rot → grün). */
-const MOOD_FACE_COLOR = ['', '#E06A78', '#EE9A6B', '#E9C35A', '#8DBA5E', '#4FAF92'];
 import { MOODS, dayRhythm, entryFeedback, levelText, type ValueChange } from '../../core/diary/feedback';
 import { isFoodField } from '../../core/analysis/foodGroups';
 import {
@@ -45,7 +42,8 @@ import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { EntryDayContext } from '../../components/entryContext';
-import { FieldInput, severityColor } from '../../components/fieldInputs';
+import { FieldInput } from '../../components/fieldInputs';
+import { LevelButtons } from '../../components/LevelButtons';
 import { navigate } from '../../app/router';
 import { ValuePills } from '../../components/entryViews';
 
@@ -66,7 +64,7 @@ export function EntryPage({ talk, moment, at }: { talk?: boolean; moment?: strin
         <section className="hero-band compact">
           <div className="hero-inner">
             <h1>Dein Körper-Tagebuch</h1>
-            <p className="hero-lead">Aufstehen, Essen, Beschwerden, Schlafen gehen – kurz antippen, fertig.</p>
+            <p className="hero-lead">Morgen, Mittag, Abend und Zwischendurch – wie auf „Heute“, nur mit anderer Uhrzeit.</p>
           </div>
         </section>
         <div className="card empty">
@@ -423,9 +421,7 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
                             </button>
                           )}
                         </div>
-                        <p className="core-legend">
-                          0 keine · ½ sehr leicht · 1 leicht · 2 mittel · 3 schwer{m.key === 'symptom' ? ' – Details klappen auf, sobald du etwas antippst' : ''}
-                        </p>
+                        {m.key === 'symptom' && <p className="core-legend">Details klappen auf, sobald du etwas antippst.</p>}
                         {symptomRows(main)}
                         {more.length > 0 &&
                           (showMore || m.key === 'symptom' || more.some((f) => filled.includes(f)) ? (
@@ -639,25 +635,8 @@ export function CompactScale({ field, value, prev, onChange }: { field: FieldDef
           {diff !== null && diff !== 0 && <b className={`delta ${diff < 0 ? 'good' : 'bad'}`}>{diff < 0 ? ' ▼ besser' : ' ▲ schlechter'}</b>}
         </small>
       </div>
-      <div className="cs-steps" role="radiogroup" aria-label={field.label}>
-        {levels.map((l) => {
-          const sev = severity(field, l.value) ?? 0;
-          return (
-            <button
-              key={l.value}
-              type="button"
-              role="radio"
-              aria-checked={cur === l.value}
-              aria-label={`${field.label}: ${fmtLevel(l.value)} ${l.label}`}
-              title={`${fmtLevel(l.value)} ${l.label}`}
-              className={`cs-step ${cur === l.value ? 'on' : ''}`}
-              style={{ '--sev': severityColor(sev) } as React.CSSProperties}
-              onClick={() => onChange(cur === l.value ? null : l.value)}
-            >
-              {stepText(l.value)}
-            </button>
-          );
-        })}
+      <div className="cs-steps">
+        <LevelButtons size="compact" label={field.label} levels={levels} polarity={polarityOf(field)} value={cur ?? undefined} onChange={(v) => onChange(v ?? null)} />
       </div>
     </div>
   );
@@ -672,22 +651,7 @@ export function DayMoodControl({ day }: { day: string }) {
       <div className="quick-label">
         <label>Wie war dein Tag insgesamt?</label>
       </div>
-      <div className="mood-row compact" role="radiogroup" aria-label="Wie war der Tag?">
-        {MOODS.map((m) => (
-          <button
-            key={m.value}
-            type="button"
-            role="radio"
-            aria-checked={mood === m.value}
-            className={`mood-btn ${mood === m.value ? 'on' : ''}`}
-            style={{ '--cat': MOOD_FACE_COLOR[m.value] } as React.CSSProperties}
-            onClick={() => dispatch({ type: 'day/update', date: day, patch: moodPatch(mood, m.value) })}
-          >
-            <Doodle name={`face${m.value}`} size={32} />
-            <small>{m.label}</small>
-          </button>
-        ))}
-      </div>
+      <LevelButtons label="Wie war der Tag?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: moodPatch(mood, v ?? mood!) })} />
       {mood !== undefined && <MoodFeelings day={day} compact />}
     </div>
   );

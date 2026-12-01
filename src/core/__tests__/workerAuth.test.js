@@ -151,3 +151,24 @@ describe('Worker-Anmeldung (T-003)', () => {
     expect((await go('POST', '/api/wake?key=falsch')).status).toBe(401);
   });
 });
+
+it('statische 3D-Modelle werden erst nach der Anmeldung per Binding geladen', async () => {
+  const { env, go } = await setup({ secret: 'test-passwort' });
+  const calls = [];
+  env.MODEL_ASSETS = {
+    async fetch(request) {
+      calls.push(request.method);
+      return new Response(request.method === 'HEAD' ? null : 'glTF', { status: 200 });
+    },
+  };
+  const path = '/assets/body-aligned-test.glb';
+  expect((await go('GET', path)).status).toBe(303);
+  expect(calls).toEqual([]);
+  expect((await go('POST', '/login', { password: 'test-passwort' })).status).toBe(303);
+  const model = await go('GET', path);
+  expect(model.headers.get('content-type')).toBe('model/gltf-binary');
+  expect(model.headers.get('cache-control')).toContain('private');
+  expect(await model.text()).toBe('glTF');
+  expect(await (await go('HEAD', path)).text()).toBe('');
+  expect(calls).toEqual(['GET', 'HEAD']);
+});

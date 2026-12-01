@@ -687,6 +687,17 @@ export default {
         return withCookies(json({ ok: true }), [`${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`]);
       }
     }
+    if (!isApi && env.MODEL_ASSETS && path.startsWith('/assets/') && path.endsWith('.glb')
+      && (request.method === 'GET' || request.method === 'HEAD')) {
+      const asset = await env.MODEL_ASSETS.fetch(request);
+      const headers = new Headers(asset.headers);
+      for (const [key, value] of Object.entries(SECURITY)) headers.set(key, value);
+      if (asset.ok || asset.status === 304) {
+        headers.set('content-type', 'model/gltf-binary');
+        headers.set('cache-control', 'private, max-age=31536000, immutable');
+      }
+      return withCookies(new Response(asset.body, { status: asset.status, headers }), auth.upgrade);
+    }
     const res = isApi ? await handleApi(request, env, url) : serveFile(request, path);
     return withCookies(res, auth.upgrade);
   },

@@ -1,10 +1,11 @@
-// Packt die gebaute App (dist/) in EIN Cloudflare-Worker-Skript: alle Dateien eingebettet und
-// mit Anmeldung und Datenspeicher aus scripts/worker-template.js. So reicht zum Veröffentlichen
-// ein API-Token (ohne separaten Datei-Upload).
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+// Packt die App-Dateien in das Worker-Skript und legt 3D-Modelle als Workers Static Assets ab.
+import { copyFileSync, mkdirSync, rmSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+
+import { gzipSync } from 'node:zlib';
 
 const root = 'dist';
+const modelAssets = 'dist-worker/model-assets';
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -15,7 +16,6 @@ const TYPES = {
   '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
-  '.glb': 'model/gltf-binary',
   '.txt': 'text/plain; charset=utf-8',
 };
 const TEXT = new Set(['.html', '.js', '.css', '.webmanifest', '.json', '.svg', '.txt']);
@@ -27,10 +27,18 @@ function walk(dir) {
   });
 }
 
+rmSync(modelAssets, { recursive: true, force: true });
+mkdirSync(modelAssets, { recursive: true });
 const files = {};
 for (const p of walk(root)) {
   const rel = '/' + relative(root, p).split('\\').join('/');
   const ext = rel.slice(rel.lastIndexOf('.'));
+  if (ext === '.glb' && rel.startsWith('/assets/')) {
+    const target = join(modelAssets, rel.slice(1));
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(p, target);
+    continue;
+  }
   const type = TYPES[ext];
   if (!type) continue;
   const buf = readFileSync(p);
@@ -42,3 +50,9 @@ const worker = `// Automatisch erzeugt von scripts/build-worker.mjs – nicht vo
 mkdirSync('dist-worker', { recursive: true });
 writeFileSync('dist-worker/worker.js', worker);
 console.log(`dist-worker/worker.js – ${Object.keys(files).length} Dateien, ${(worker.length / 1024).toFixed(0)} KB`);
+
+const compressedBytes = gzipSync(worker).byteLength;
+console.log(`Worker gzip: ${compressedBytes} Bytes`);
+if (compressedBytes > 3_000_000) {
+  throw new Error('Das Worker-Skript überschreitet das komprimierte Limit von 3 MB.');
+}

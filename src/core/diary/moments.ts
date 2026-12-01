@@ -95,8 +95,9 @@ export const MOMENTS: Moment[] = [
   {
     key: 'morning',
     icon: '☀️',
-    label: 'Aufgestanden',
-    hint: 'Wie hast du geschlafen, wie geht’s dir?',
+    // E1b: dieselben Begriffe wie auf „Heute“
+    label: 'Morgen',
+    hint: 'Aufgestanden: wie hast du geschlafen?',
     fields: [
       { label: 'Schlafqualität' },
       { label: 'Nase zu' },
@@ -110,7 +111,8 @@ export const MOMENTS: Moment[] = [
       { label: 'Gleich aufgestanden?', extra: true },
       { label: 'Wecker gestellt auf', extra: true },
     ],
-    symptoms: 'main',
+    // E1: Beschwerden haben ihren Ort bei Mittag/Zwischendurch; morgens nur auf Wunsch
+    symptoms: 'optional',
     event: 'aufgestanden',
     wake: true,
   },
@@ -152,14 +154,15 @@ export const MOMENTS: Moment[] = [
   {
     key: 'evening',
     icon: '🌙',
-    label: 'Schlafen gehen',
-    hint: 'Handy, Wecker, wie geht’s dir?',
+    label: 'Abend',
+    hint: 'Schlafen gehen: Handy, wie war der Tag?',
     fields: [
       { label: 'Handy weggelegt um' },
       { label: 'Was getrunken?', ask: 'Vor dem Schlafen noch etwas getrunken?' },
       { label: 'Wecker gestellt auf', ask: 'Worauf stellst du den Wecker?', extra: true },
     ],
-    symptoms: 'main',
+    // E1: abends nur auf Wunsch (Stimmung des Tages steht oben)
+    symptoms: 'optional',
     event: 'schlafen gegangen',
   },
   {

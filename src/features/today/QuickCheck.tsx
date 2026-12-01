@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings, moodPatch } from './MoodFeelings';
+import { LevelButtons } from '../../components/LevelButtons';
 import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
@@ -98,22 +99,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
       <div className="qc-row-head">
         <span className="qc-label">Stimmung</span>
       </div>
-      <div className="qc-moods" role="radiogroup" aria-label="Wie geht’s dir?">
-        {MOODS.map((m) => (
-          <button
-            key={m.value}
-            type="button"
-            role="radio"
-            aria-checked={mood === m.value}
-            className={`qc-mood ${mood === m.value ? 'on' : ''}`}
-            style={{ '--cat': MOOD_BLOB[m.value] } as React.CSSProperties}
-            onClick={() => dispatch({ type: 'day/update', date: today, patch: moodPatch(mood, m.value) })}
-          >
-            <Doodle name={`face${m.value}`} size={38} />
-            <small>{m.label}</small>
-          </button>
-        ))}
-      </div>
+      <LevelButtons label="Wie geht’s dir?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: today, patch: moodPatch(mood, v ?? mood!) })} />
       {mood !== undefined && <MoodFeelings day={today} compact />}
 
       <div className="qc-row-head">
