@@ -21,7 +21,8 @@
     "@zip.js/zip.js": "^2.7.45",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "uplot": "1.6.32"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
