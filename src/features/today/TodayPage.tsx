@@ -20,6 +20,7 @@ import { FieldsCard } from './FieldsCard';
 import { Onboarding } from './Onboarding';
 import { DayCards } from './DayCards';
 import { DashboardCards } from './DashboardCards';
+import { TodayOverview } from './TodayOverview';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
 import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
@@ -136,6 +137,8 @@ export function TodayPage() {
           ))}
         </section>
       )}
+
+      <TodayOverview tracker={mainTracker} day={day} isToday={isToday} />
 
       {mainTracker?.quick && <LogCard key={`log-${day}`} tracker={mainTracker} now={now} day={day} isToday={isToday} checks={dayCheckins(mainTracker, data.entries, day)} />}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}

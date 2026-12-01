@@ -277,9 +277,9 @@ body {
 .qc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
 .qc-tile { min-height: 88px; padding: 0.55rem 0.15rem 0.45rem; }
 .qc-tname { font-size: 0.82rem; }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .btn.primary { color: #1d2030; }
-}
+
 
 /* ===== Farbe: jeder Bereich hat seine eigene ===== */
 .qc-mood { --cat: var(--primary); }

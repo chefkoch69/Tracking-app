@@ -24,7 +24,7 @@
   --pop: 3px 3px 0 var(--ink);
   --pop-sm: 2px 2px 0 var(--ink);
 }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) {
     --ink: #0c0d0c;
     --ink-soft: rgba(255, 255, 255, 0.1);
@@ -39,7 +39,7 @@
     --muted: #aaa59b;
     --primary: #7cc8b2;
   }
-}
+
 
 body { background-image: none; }
 
@@ -82,20 +82,20 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
 .qc-tname { font-weight: 700; color: var(--ink); }
 .qc-tile.on { background: color-mix(in srgb, var(--cat) 80%, var(--surface)); border-color: var(--ink); box-shadow: var(--pop-sm); transform: translate(-1px, -1px); }
 .qc-tile.on .qc-level, .qc-tile.on .qc-dots { color: var(--ink); }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .qc-tile { background: color-mix(in srgb, var(--cat) 45%, var(--surface)); }
   :root:not([data-theme="light"]) .qc-tile .doodle, :root:not([data-theme="light"]) .qc-tname { color: #14110e !important; }
   :root:not([data-theme="light"]) .qc-tile:not(.on) .qc-tname { color: #14110e; }
-}
+
 
 /* Knöpfe: Aufkleber mit versetztem Schatten */
 .btn.primary { background: var(--forest); color: #fff; border: 2px solid var(--ink); box-shadow: var(--pop-sm); border-radius: 12px; }
 .btn.primary:active { transform: translate(2px, 2px); box-shadow: none; }
 .qc-good { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); box-shadow: var(--pop-sm); border-radius: 12px; }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .btn.primary { color: #fff; background: var(--forest-2); border-color: #000; }
   :root:not([data-theme="light"]) .qc-good { color: var(--text); border-color: #000; }
-}
+
 
 /* Aktionen: farbige Blöcke (wie B), Skizze + Wort */
 
@@ -105,9 +105,9 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
 }
 .tabbar a.active { color: var(--forest); }
 .tabbar a.active .tab-icon { background: color-mix(in srgb, var(--sun) 55%, transparent); }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .tabbar a.active { color: #f6f1e7; }
-}
+
 
 /* Kleinteile */
 .set-icon, .er-icon { background: color-mix(in srgb, var(--cat) 45%, var(--surface)); color: var(--ink); }
@@ -188,7 +188,7 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
   --calm-band-text: #24433c;
   --calm-line: rgba(32, 29, 25, 0.1);
 }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) {
     --pop: 0 1px 2px rgba(0, 0, 0, 0.25);
     --pop-sm: none;
@@ -196,7 +196,7 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
     --calm-band-text: #e7efe9;
     --calm-line: rgba(255, 255, 255, 0.09);
   }
-}
+
 
 .composer { border: 1px solid var(--calm-line); box-shadow: var(--pop); border-radius: 20px; }
 .cp-head, .qc-head { background: var(--calm-band); color: var(--calm-band-text); }
@@ -209,10 +209,10 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
 .cp-extra > span { color: var(--calm-band-text); }
 .cp-chip { color: var(--calm-band-text); border-color: color-mix(in srgb, var(--calm-band-text) 22%, transparent); }
 .cp-chip.on { background: var(--surface); color: var(--calm-band-text); border-color: var(--cat); box-shadow: none; }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .cp-mode { background: rgba(255, 255, 255, 0.06); }
   :root:not([data-theme="light"]) .cp-mode.on { background: rgba(255, 255, 255, 0.12); }
-}
+
 
 /* Kacheln: zarte Farbe, dünner Rand; gewählt = etwas kräftiger, ohne Schatten */
 .qc-tile { background: color-mix(in srgb, var(--cat) 20%, var(--surface)); border: 1px solid color-mix(in srgb, var(--cat) 35%, transparent); box-shadow: none; }
@@ -222,11 +222,11 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
 .qc-steps i.on { background: color-mix(in srgb, var(--cat) 70%, var(--text)); border-color: transparent; }
 .qc .qc-mood { background: var(--surface-2); }
 .qc .qc-mood.on { background: color-mix(in srgb, var(--cat) 30%, var(--surface)); border: 1.5px solid color-mix(in srgb, var(--cat) 70%, var(--text)); box-shadow: none; }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .qc-tile { background: color-mix(in srgb, var(--cat) 18%, var(--surface)); }
   :root:not([data-theme="light"]) .qc-tile .doodle, :root:not([data-theme="light"]) .qc-tname { color: color-mix(in srgb, var(--cat) 60%, #fff) !important; }
   :root:not([data-theme="light"]) .qc-tile.on .qc-tname, :root:not([data-theme="light"]) .qc-level { color: var(--text) !important; }
-}
+
 
 /* Knöpfe weich */
 .btn.primary { border: 0; box-shadow: none; background: #3e7a6b; }

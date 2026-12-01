@@ -1,5 +1,19 @@
 # Verbindliches Design – „Mein Befinden“
 
+> **Seit 01.12. gilt das Nacht-Design (D-016).** Vorlage ist das Bild des Eigentümers: dunkles Blau
+> (`#061421`), Karten als dunkles Glas (`#0d2234` → `#12293d`) mit feiner türkiser Kante, Akzent Türkis
+> (`#2ee6d6`), klare Schrift (Nunito) ohne Handschrift. Die App ist immer dunkel; nur Export und Druck
+> bleiben hell. Umsetzung: `src/styles/18-nacht.css` (kommt zuletzt).
+>
+> **„Heute“ oben:** Körpervorschau (Stellen des Tages leuchten in der Stärke-Farbe) neben „Mein Befinden“
+> mit Kurzsatz und drei Balken (Stimmung, Schlaf, Beschwerden) · vier Kacheln (Schlaf, Energie,
+> Beschwerden, Verlauf) mit Vergleich zum Vortag · Beschwerdeliste mit Stärke und „seit N Tagen“ ·
+> türkiser Hauptknopf „Beschwerde eintragen“ und „Körperkarte öffnen“. Darunter bleiben „Eintragen“
+> und „Mein Tag“. Die einfachen Gesichter für die Stimmung bleiben. Keine Diagnose-Wörter (D-009).
+>
+> Bausteine unten (Fenster von unten, Skala-Tasten, Tab-Leiste) gelten weiter, nur in den neuen Farben.
+> Der Abschnitt „Grundlagen“ beschreibt den alten Stand (D-006) und gilt nicht mehr.
+
 Festgelegt vom Projekteigentümer am 30.11. Vorbild ist die **Bedienlogik und Optik** der hellen
 Tagebuch-Screenshots (blaues Band, weiße Karten, Tasten mit Kante). Kein Maskottchen, keine fremden
 Namen oder Logos. Umsetzung: Stil in `09-sketch-premium.css`/`10-soft.css`, neue Bausteine in `14-design.css`.

@@ -27,7 +27,7 @@
   --pop: var(--soft-shadow);
   --accent: var(--soft-blue);
 }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) {
     --band-1: #1e2a52;
     --band-2: #2f4a85;
@@ -43,7 +43,7 @@
     --soft-accent: #4cbcae;
     --soft-blue: #8fb0ef;
   }
-}
+
 :root[data-theme="dark"] {
   --band-1: #1e2a52; --band-2: #2f4a85; --soft-bg: #141826; --soft-card: #1d2234; --soft-ink: #eef1fa; --soft-muted: #9aa2bb;
   --soft-line: rgba(255, 255, 255, 0.08); --soft-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); --surface-2: #262c42; --calm-band: #232b45; --calm-band-text: #dfe6fb;
@@ -109,7 +109,7 @@ main.has-back .page > .page-head { padding-top: 1rem; }
 
 /* ---------- Körperfigur ---------- */
 .bf-sil ellipse, .bf-sil path, .bf-sil rect { fill: #e9e3dc; stroke: color-mix(in srgb, var(--soft-ink) 22%, transparent); stroke-width: 1; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bf-sil * { fill: #3a3f55; } }
+/* Nacht-Design (D-016): immer aktiv */ :root:not([data-theme="light"]) .bf-sil * { fill: #3a3f55; } 
 .bf-region { stroke: color-mix(in srgb, var(--soft-ink) 10%, transparent); stroke-width: 0.8; stroke-dasharray: 2 2; }
 .bf-region.has { stroke: none; }
 .bf-region.joint { stroke: color-mix(in srgb, var(--soft-ink) 35%, transparent); stroke-width: 1.4; stroke-dasharray: none; }

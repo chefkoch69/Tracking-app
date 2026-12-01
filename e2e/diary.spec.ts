@@ -306,3 +306,29 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
   await expect(page.getByRole('radiogroup', { name: 'Wie war der Tag?' }).locator('.lv-btn')).toHaveCount(5);
   await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toBeVisible();
 });
+
+test('D-016: Heute zeigt Übersicht, Beschwerdeliste und führt zu den bestehenden Abläufen', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => {
+    const key = 'byot:data';
+    const d = JSON.parse(localStorage.getItem(key)!);
+    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
+    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+    const at = (o: number) => { const x = new Date(); x.setDate(x.getDate() - o); x.setHours(12, 0, 0, 0); return x.toISOString(); };
+    d.entries.push({ id: 'syn-1', trackerId: t.id, timestamp: at(1), values: { [id('Kopfschmerz')]: 1 } });
+    d.entries.push({ id: 'syn-0', trackerId: t.id, timestamp: at(0), values: { [id('Kopfschmerz')]: 2 }, body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }] });
+    localStorage.setItem(key, JSON.stringify(d));
+  });
+  await page.reload();
+  const hero = page.getByRole('region', { name: 'Mein Befinden' });
+  await expect(hero).toContainText('am stärksten Kopfschmerz (mittel)');
+  const list = page.getByRole('region', { name: 'Beschwerden' });
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await expect(list).toContainText('seit 2 Tagen');
+  // keine waagrechte Verschiebung auf dem Handy
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: /Beschwerde eintragen/ }).click();
+  await expect(page.getByRole('button', { name: /^Kopfschmerz/ }).first()).toBeVisible();
+  await page.getByRole('button', { name: /Körperkarte öffnen/ }).first().click();
+  await expect(page).toHaveURL(/#\/body/);
+});
