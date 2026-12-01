@@ -127,3 +127,37 @@ test('Ein Finger dreht die Figur diagonal und von unten', async ({ page }) => {
   await drag(-64, -169);
   await pickAtAngle('knie-l', -28 * 0.012, -87 * 0.009, 'Knie links');
 });
+
+test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden', async ({ page }) => {
+  await page.goto('/#/body?r=ruecken-mitte-r&f=schmerz');
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  await expect(flow).toContainText('mittlerer Rücken rechts');
+  await flow.getByRole('button', { name: '6', exact: true }).click();
+  await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
+
+  await flow.getByRole('textbox', { name: 'Eigener Umstand oder Auslöser' }).fill('  im Sitzen bei Büroarbeit  ');
+  await flow.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await expect(flow.getByRole('button', { name: 'im Sitzen bei Büroarbeit', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
+
+  for (const name of ['Kalte Hände', 'Kalte Füße', 'Mir ist allgemein kalt']) {
+    await flow.getByRole('button', { name, exact: true }).click();
+  }
+  await flow.getByRole('textbox', { name: 'Eigene Begleitbeschwerde' }).fill('Kribbeln in der Hand');
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText(/Gespeichert um/)).toBeVisible();
+  const observation = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1).body[0]);
+  expect(observation).toMatchObject({
+    region: 'ruecken-mitte-r',
+    feature: 'schmerz',
+    score: 6,
+    context: ['im Sitzen bei Büroarbeit'],
+    with: ['Kalte Hände', 'Kalte Füße', 'Mir ist allgemein kalt', 'Kribbeln in der Hand'],
+  });
+  await page.goto('/#/body?r=ruecken-mitte-r');
+  await page.reload();
+  const history = page.locator('.rp-history');
+  await expect(history).toContainText('im Sitzen bei Büroarbeit');
+  await expect(history).toContainText('Kalte Hände, Kalte Füße, Mir ist allgemein kalt, Kribbeln in der Hand');
+});

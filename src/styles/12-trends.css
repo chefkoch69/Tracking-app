@@ -58,3 +58,7 @@
 .body3d-control[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-2); }
 .body3d-details summary { padding: 0.65rem; cursor: pointer; }
 .body3d-details .body3d-controls { justify-content: flex-start; }
+
+.bfl-options { display: grid; gap: 0.65rem; }
+.bfl-options .chip, .bfl-options input, .bfl-options > .btn { min-height: 44px; }
+.bfl-options > .btn { justify-self: start; }

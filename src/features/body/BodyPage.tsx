@@ -238,6 +238,8 @@ function RegionPanel({ region, onChange, onClose, onAdd }: { region: string; onC
                 {o.score !== undefined ? ` · ${o.score}/10` : o.level !== undefined ? ` · ${levelName(o.level)}` : ''}
                 {o.quality?.length ? ` · ${o.quality.join(', ')}` : ''}
                 {o.context?.length ? ` · ${o.context.join(', ')}` : ''}
+                {o.with?.length ? ` · dazu: ${o.with.join(', ')}` : ''}
+                {o.note ? ` · „${o.note}“` : ''}
                 {o.derived && <small className="muted"> (aus dem Tagebuch)</small>}
               </button>
             </li>
