@@ -46,7 +46,7 @@ export function BodyViewer(props: {
     }
   };
   return (
-    <div className="body-viewer">
+    <div className="body-viewer" data-mode={mode}>
       {can3D && (
         <div className="seg small bv-mode" role="tablist" aria-label="Darstellung">
           <button role="tab" aria-selected={mode === '3d'} className={mode === '3d' ? 'active' : ''} onClick={() => pick('3d')}>3D</button>

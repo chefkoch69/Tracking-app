@@ -110,10 +110,6 @@ main.has-back .page > .page-head { padding-top: 1rem; }
 /* ---------- Körperfigur ---------- */
 .bf-sil ellipse, .bf-sil path, .bf-sil rect { fill: #e9e3dc; stroke: color-mix(in srgb, var(--soft-ink) 22%, transparent); stroke-width: 1; }
 /* Nacht-Design (D-016): immer aktiv */ :root:not([data-theme="light"]) .bf-sil * { fill: #3a3f55; } 
-.bf-region { stroke: color-mix(in srgb, var(--soft-ink) 10%, transparent); stroke-width: 0.8; stroke-dasharray: 2 2; }
-.bf-region.has { stroke: none; }
-.bf-region.joint { stroke: color-mix(in srgb, var(--soft-ink) 35%, transparent); stroke-width: 1.4; stroke-dasharray: none; }
-.bf-region.on { stroke: var(--soft-blue); stroke-width: 2.4; stroke-dasharray: none; }
 .body-add { width: 100%; }
 
 /* ---------- Schritt-für-Schritt ---------- */
@@ -255,7 +251,6 @@ input[type="range"].bfl-range { border: 0 !important; padding: 0 !important; bac
 .body-play { display: flex; align-items: center; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
 .bp-track { flex: 1 1 120px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .bp-track i { display: block; height: 100%; background: var(--soft-blue); transition: width 0.3s; }
-.bf-region { transition: fill 0.4s, fill-opacity 0.4s; }
 
 /* ---------- Laborwerte ---------- */
 .labs-card { display: flex; flex-direction: column; gap: 0.7rem; }
@@ -376,15 +371,12 @@ input[type="range"].bfl-range { border: 0 !important; padding: 0 !important; bac
   border-radius: var(--radius-sm);
   background: radial-gradient(ellipse at 50% 40%, var(--surface), var(--surface-2));
 }
-.body-stage .body-figure { width: auto; height: clamp(250px, 43vh, 410px); max-width: 100%; }
 .body-stage .bf-sil {
   fill: color-mix(in srgb, var(--primary) 24%, var(--surface));
   stroke: var(--outline);
   stroke-width: 1;
   stroke-linejoin: round;
 }
-.body-stage .bf-region:not(.has):not(.on):not(.joint) { stroke: transparent; }
-.body-stage .bf-region:focus-visible { stroke: var(--text) !important; stroke-width: 2; }
 .body-selection { margin: 0; font-weight: 800; }
 .body-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 

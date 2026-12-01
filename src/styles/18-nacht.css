@@ -336,3 +336,25 @@
 .doc-options .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0.4rem 0; }
 .op-detail { display: block; color: var(--muted); font-size: 0.85em; }
 @media print { .op-detail { color: #333; } }
+
+/* ---------- K2: flache Körperkarte (vorne + hinten, Formen aus body-muscles) ---------- */
+.body-figure { display: flex; justify-content: center; gap: 0.6rem; width: 100%; max-width: 420px !important; margin: 0 auto; touch-action: manipulation; }
+.body-figure .bf-side { flex: 1 1 0; min-width: 0; max-height: 62vh; overflow: visible; }
+.body-figure.small { max-width: 120px !important; gap: 0.2rem; }
+.body-figure .bf-region path, .body-figure .bf-region circle { fill: #1f4058; stroke: #061421; stroke-width: 0.28; stroke-linejoin: round; transition: fill 0.15s, opacity 0.15s; stroke-dasharray: none; }
+.body-figure .bf-region[data-spot] circle { fill: #2a5572; stroke: rgba(234, 246, 249, 0.55); stroke-width: 0.22; }
+.body-figure .bf-region.clickable { cursor: pointer; outline: none; }
+.body-figure .bf-region.clickable:hover path, .body-figure .bf-region.clickable:hover circle { fill: #2b5674; }
+.body-figure .bf-region.has path, .body-figure .bf-region.has circle { fill: var(--bf); fill-opacity: var(--bf-o); }
+.body-figure .bf-region.on path, .body-figure .bf-region.on circle { fill: var(--n-teal); fill-opacity: 0.9; stroke: #eaf6f9; stroke-width: 0.35; }
+.body-figure .bf-region:focus-visible path, .body-figure .bf-region:focus-visible circle { stroke: #eaf6f9; stroke-width: 0.5; }
+.body-figure .bf-decor { fill: #16324a; stroke: #061421; stroke-width: 0.28; pointer-events: none; }
+.body-figure .bf-caption { font-size: 2.6px; font-weight: 800; fill: var(--muted); letter-spacing: 0.05em; }
+.body-figure .bf-lr { font-size: 2.4px; font-weight: 800; fill: var(--n-teal); opacity: 0.8; }
+.body-figure.small .bf-caption, .body-figure.small .bf-lr { display: none; }
+/* In der flachen Karte sind vorne und hinten zugleich zu sehen – der Umschalter Vorne/Hinten/Rechts/Links gilt nur für 3D. */
+:is(.body-card, .body-flow, .hist-tab):has(.body-viewer[data-mode="flat"]) :is(.body-controls .seg, .bfl-views) { display: none; }
+@media print { .body-figure .bf-region path { fill: #ddd; stroke: #fff; } .body-figure .bf-region.has path { fill: var(--bf); } }
+.body-figure .bf-region circle.bf-hit { fill: transparent !important; stroke: none !important; }
+.body-figure .bf-region.on[data-spot] circle:not(.bf-hit) { fill: var(--n-teal); fill-opacity: 1; stroke: #eaf6f9; }
+.body-figure .bf-region.has[data-spot] circle:not(.bf-hit) { fill: var(--bf); fill-opacity: var(--bf-o); }

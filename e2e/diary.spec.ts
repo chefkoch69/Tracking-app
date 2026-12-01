@@ -64,22 +64,28 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   // flache Figur (3D ist im Test-Browser ohne Grafik nicht zuverlässig)
   const flat = page.getByRole('tab', { name: 'Flach' });
   await flat.click({ timeout: 3000 }).catch(() => undefined);
-  const figure = page.locator('.body-stage svg');
+  // K2: flache Karte zeigt vorne und hinten zugleich; Umschalter Vorne/Hinten gilt nur für 3D
+  const figure = page.locator('.body-stage .body-figure');
+  await expect(figure).toHaveAttribute('aria-label', 'Körper von vorne und hinten');
+  await expect(page.getByRole('tab', { name: 'Hinten' })).toBeHidden();
   const rightKnee = figure.getByRole('button', { name: 'Knie rechts' });
   const leftKnee = figure.getByRole('button', { name: 'Knie links' });
   await expect(rightKnee).toHaveClass(/\bhas\b/);
   await expect(leftKnee).not.toHaveClass(/\bhas\b/);
+  // vorne: rechtes Knie links im Bild; hinten: rechte Kniekehle rechts im Bild
+  const front = figure.getByRole('img', { name: 'vorne' });
+  const back = figure.getByRole('img', { name: 'hinten' });
+  const cx = async (l: typeof rightKnee) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
+  const mid = async (l: typeof front) => { const b = (await l.boundingBox())!; return b.x + b.width / 2; };
+  expect(await cx(front.getByRole('button', { name: 'Knie rechts' }))).toBeLessThan(await mid(front));
+  expect(await cx(back.getByRole('button', { name: 'Kniekehle rechts' }))).toBeGreaterThan(await mid(back));
   await rightKnee.press('Enter');
   await expect(rightKnee).toHaveAttribute('aria-pressed', 'true');
-
-  await page.getByRole('tab', { name: 'Hinten' }).click();
-  await expect(figure).toHaveAttribute('aria-label', 'Körper von hinten');
-  await page.getByRole('tab', { name: 'Links' }).click();
-  await expect(figure).toHaveAttribute('aria-label', 'linke Körperseite');
-  await expect(rightKnee).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Rechts' }).click();
-  await expect(figure).toHaveAttribute('aria-label', 'rechte Körperseite');
-  await expect(rightKnee).toHaveClass(/\bhas\b/);
+  await expect(page.locator('.body-selection')).toHaveText('Knie rechts');
+  // kleine Stellen als Tipp-Punkte
+  await back.getByRole('button', { name: 'Kreuzbein / Steiß' }).click();
+  await expect(page.locator('.body-selection')).toHaveText('Kreuzbein / Steiß');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/k2-flach.png`, fullPage: true });
 });
 
 test('Stimmung mit Gefühl: die Karte führt zu „Eintragen“ (FB-02, E1b: ein Ort)', async ({ page }) => {

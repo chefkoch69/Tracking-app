@@ -272,11 +272,6 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
 .body-filters { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.2rem; scrollbar-width: none; }
 .body-filters::-webkit-scrollbar { display: none; }
 .body-filters .chip { flex-shrink: 0; }
-.body-figure { width: 100%; max-width: 240px; align-self: center; touch-action: manipulation; }
-.body-figure.small { max-width: 90px; }
-.bf-region { stroke: color-mix(in srgb, var(--text) 35%, transparent); stroke-width: 1.2; transition: fill 0.15s; }
-.bf-region.clickable { cursor: pointer; }
-.bf-region.on { stroke: var(--text); stroke-width: 2.6; }
 .body-note { margin: 0; text-align: center; }
 .body-top { display: flex; flex-direction: column; gap: 0.3rem; }
 .body-favs { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
