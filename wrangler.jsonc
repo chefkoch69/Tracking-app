@@ -8,6 +8,8 @@
   "compatibility_date": "2025-11-01",
   "workers_dev": true,
   "preview_urls": false,
+  // Große Dateien (3D-Modelle) liegen im KV-Speicher DATA unter static:<pfad> (scripts/upload-static.mjs);
+  // der Worker gibt sie nur nach der Anmeldung heraus.
   "kv_namespaces": [{ "binding": "DATA", "id": "cf53058564dc4e0cb81140f36998efb5" }],
   // Tagebuch-Daten: D1-Datenbank (SQLite) in Westeuropa, mit automatischer Wiederherstellung bis 30 Tage.
   "d1_databases": [{ "binding": "DB", "database_name": "mein-befinden-db", "database_id": "65287533-1d00-4944-98ef-8c4242883f4c" }],

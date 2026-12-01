@@ -1,8 +1,11 @@
-// Packt die gebaute App (dist/) in EIN Cloudflare-Worker-Skript: alle Dateien eingebettet und
-// mit Anmeldung und Datenspeicher aus scripts/worker-template.js. So reicht zum Veröffentlichen
-// ein API-Token (ohne separaten Datei-Upload).
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+// Packt die gebaute App (dist/) in ein Cloudflare-Worker-Skript: die App-Dateien eingebettet und
+// mit Anmeldung und Datenspeicher aus scripts/worker-template.js.
+// Große Binärdateien (3D-Modelle, .glb) werden NICHT eingebettet, sondern nach dist-worker/static
+// kopiert und von scripts/upload-static.mjs in den KV-Speicher (Bindung DATA, Schlüssel static:<pfad>)
+// geladen – sonst würde das Skript für den kostenlosen Tarif zu groß. Ausgeliefert werden sie nur
+// über den Worker, also erst nach der Anmeldung.
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 
 const root = 'dist';
 const TYPES = {
@@ -16,7 +19,14 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.txt': 'text/plain; charset=utf-8',
+  '.glb': 'model/gltf-binary',
 };
+/** Diese Endungen liegen als statische Dateien neben dem Skript (für Tests erweiterbar). */
+const STATIC_EXT = new Set(['.glb', ...(process.env.WORKER_STATIC_EXT ?? '').split(',').filter(Boolean)]);
+const staticRoot = 'dist-worker/static';
+rmSync(staticRoot, { recursive: true, force: true });
+mkdirSync(staticRoot, { recursive: true });
+
 const TEXT = new Set(['.html', '.js', '.css', '.webmanifest', '.json', '.svg', '.txt']);
 
 function walk(dir) {
@@ -32,6 +42,13 @@ for (const p of walk(root)) {
   const ext = rel.slice(rel.lastIndexOf('.'));
   const type = TYPES[ext];
   if (!type) continue;
+  if (STATIC_EXT.has(ext)) {
+    const target = join(staticRoot, rel);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(p, target);
+    files[rel] = { type, external: true };
+    continue;
+  }
   const buf = readFileSync(p);
   files[rel] = TEXT.has(ext) ? { type, text: buf.toString('utf8') } : { type, b64: buf.toString('base64') };
 }
@@ -40,4 +57,7 @@ const template = readFileSync('scripts/worker-template.js', 'utf8');
 const worker = `// Automatisch erzeugt von scripts/build-worker.mjs – nicht von Hand ändern.\nconst FILES = ${JSON.stringify(files)};\n${template}`;
 mkdirSync('dist-worker', { recursive: true });
 writeFileSync('dist-worker/worker.js', worker);
-console.log(`dist-worker/worker.js – ${Object.keys(files).length} Dateien, ${(worker.length / 1024).toFixed(0)} KB`);
+const externalFiles = Object.entries(files).filter(([, f]) => f.external).map(([rel]) => ({ path: rel, file: join(staticRoot, rel) }));
+writeFileSync('dist-worker/static-files.json', JSON.stringify(externalFiles, null, 2));
+const external = externalFiles.length;
+console.log(`dist-worker/worker.js – ${Object.keys(files).length} Dateien (${external} statisch), ${(worker.length / 1024).toFixed(0)} KB`);
