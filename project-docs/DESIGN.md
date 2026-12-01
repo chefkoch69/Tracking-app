@@ -2,22 +2,23 @@
 
 Festgelegt vom Projekteigentümer am 30.11. Vorbild ist die **Bedienlogik und Optik** der hellen
 Tagebuch-Screenshots (blaues Band, weiße Karten, Tasten mit Kante). Kein Maskottchen, keine fremden
-Namen oder Logos. Umsetzung: `src/styles/14-design.css` (lädt zuletzt und gewinnt).
+Namen oder Logos. Umsetzung: Stil in `09-sketch-premium.css`/`10-soft.css`, neue Bausteine in `14-design.css`.
 
 Neue Oberflächen halten sich an diese Regeln. Abweichungen nur nach Rücksprache mit dem Eigentümer.
 
 ## Grundlagen
 
+**Entscheidung des Eigentümers (30.11., zweite Runde):** Schrift, Farben und Symbole bleiben im
+bewährten Stil von vor dem Umbau. Übernommen werden nur die Bausteine und Abläufe (Fenster von unten,
+Tasten mit Kante, Stimmung 1–10, Körper im Fenster).
+
 | Baustein | Festlegung |
 |---|---|
-| Schrift | **Montserrat** überall (500/600/700/800). Keine Handschrift, keine zweite Schrift. |
-| Hintergrund | `#f2f2f7` hellgrau |
-| Band oben | Verlauf `#3d43a6` → `#6e9edc`, weiße Schrift, unten abgerundet |
-| Text | dunkles Blau `#1b2a55`, Nebentext `#8a91a8` |
-| Hauptknopf | Türkis `#3bb5aa`, Pille, volle Breite in Fenstern („Fertig“) |
-| Akzent / aktiv | Blau `#4560c4` |
-| Karten | weiß, Radius 22 px, kein Rahmen, sehr leichter Schatten |
-| Symbole | klare Linien, keine Krakel-Effekte |
+| Überschriften | **Shantell Sans** (handschriftlich, fett) |
+| Fließtext | **Nunito** |
+| Band oben | ruhiges Blau-Grau mit gelbem Strich unter dem Titel (`10-soft.css`) |
+| Symbole | gezeichnete Linien mit leichtem Krakel-Effekt (`Doodle`, Filter `#sketchy`) |
+| Hintergrund, Karten, Hauptknopf | wie in `10-soft.css` (hell, weiße Karten, türkiser Knopf) |
 
 ## Bausteine
 

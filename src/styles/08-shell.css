@@ -313,7 +313,7 @@ body {
 .qc-thanks { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; color: var(--good); }
 .streak-dots { color: var(--sage); }
 .btn.primary { border-radius: 16px 13px 17px 14px; }
-/* (früher: Krakel-Filter) */
+.tab-icon svg { filter: url(#sketchy); }
 .mood-btn .doodle { color: var(--text); }
 .qc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
 .qc-tile { min-height: 88px; padding: 0.55rem 0.15rem 0.45rem; }
