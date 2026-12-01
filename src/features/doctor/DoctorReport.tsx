@@ -365,7 +365,7 @@ function TalkCard({ trackers, from, to }: { trackers: Parameters<typeof onePage>
               <b>{c.label}</b>
               <span>
                 an {c.daysWith} von {c.daysTracked} Tagen · meist {word(c.typical)}, bis {word(c.max)}
-                {c.first ? ` · zuerst am ${short(c.first)}` : ''}
+                {c.since ? ` · ${c.since}` : c.first ? ` · zuerst am ${short(c.first)}` : ''}
                 {c.trend === 'worse' ? ' · mehr als davor' : c.trend === 'better' ? ' · weniger als davor' : ''}
               </span>
             </li>

@@ -1,5 +1,5 @@
 import { addDays, dayKey, parseDayKey } from '../model/dates';
-import type { BodyObservation, Onset } from '../model/types';
+import type { BodyObservation, Entry, Onset, SymptomDetail } from '../model/types';
 import { regionName } from './regions';
 
 /**
@@ -99,4 +99,34 @@ export function observationDetails(o: BodyObservation, ref: Date): string[] {
   if (o.with?.length) out.push(`dazu: ${o.with.join(', ')}`);
   if (o.note) out.push(`„${o.note}“`);
   return out;
+}
+
+/** B3: Angaben zu einer Beschwerde ohne Körperstelle – gleiche Reihenfolge wie bei Körperstellen. */
+export function detailParts(d: SymptomDetail | undefined, ref: Date): string[] {
+  return d ? observationDetails({ region: '', feature: '', ...d }, ref) : [];
+}
+
+/** Ist mindestens eine Angabe gemacht? */
+export function hasDetail(d: SymptomDetail | undefined): boolean {
+  return !!d && (!!d.onset || !!d.pattern || !!d.daytime?.length || !!d.worse?.length || !!d.better?.length || !!d.with?.length || !!d.context?.length);
+}
+
+/** Beginn der letzten Angabe zu diesem Beschwerde-Feld (Eintrag höchstens 60 Tage alt). */
+export function lastSymptomOnset(entries: Entry[], fieldId: string, ref: Date): Onset | undefined {
+  const iso = ref.toISOString();
+  const hit = entries
+    .filter((e) => e.symptomDetails?.[fieldId]?.onset && e.timestamp <= iso)
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+  if (!hit) return undefined;
+  return (ref.getTime() - new Date(hit.timestamp).getTime()) / 86400000 <= 60 ? hit.symptomDetails![fieldId].onset : undefined;
+}
+
+/** Leere Angaben entfernen (nichts Leeres speichern). */
+export function cleanDetail(d: SymptomDetail): SymptomDetail | undefined {
+  const out: SymptomDetail = {};
+  if (d.onset) out.onset = d.onset;
+  if (d.pattern) out.pattern = d.pattern;
+  if (d.pattern === 'episodes' && d.episode) out.episode = d.episode;
+  for (const k of ['daytime', 'worse', 'better', 'with', 'context'] as const) if (d[k]?.length) out[k] = d[k];
+  return hasDetail(out) ? out : undefined;
 }

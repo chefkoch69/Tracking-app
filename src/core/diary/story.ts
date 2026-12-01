@@ -1,4 +1,4 @@
-import { observationDetails } from '../body/anamnesis';
+import { detailParts, observationDetails } from '../body/anamnesis';
 import { formatValue, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText } from './feedback';
@@ -113,6 +113,7 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
         used.add(d.id);
         return formatValue(d, v[d.id]);
       });
+    details.push(...detailParts(entry.symptomDetails?.[f.id], new Date(entry.timestamp)));
     symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), details });
   }
   symptoms.sort((a, b) => b.value - a.value);

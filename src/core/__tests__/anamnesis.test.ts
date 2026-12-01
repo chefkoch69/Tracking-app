@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastOnset, observationDetails, onsetDays, onsetFrom, onsetText } from '../body/anamnesis';
+import { cleanDetail, detailParts, lastOnset, lastSymptomOnset, observationDetails, onsetDays, onsetFrom, onsetText } from '../body/anamnesis';
 
 const ref = new Date(2026, 11, 1, 14, 20); // 1.12.2026, 14:20
 
@@ -66,5 +66,21 @@ describe('B2: Beschreibung in fester Reihenfolge', () => {
   });
   it('alte Einträge ohne neue Angaben bleiben gleich lesbar', () => {
     expect(observationDetails({ region: 'kopf', feature: 'schmerz', context: ['schon länger'] }, ref)).toEqual(['schon länger']);
+  });
+});
+
+describe('B3: jede Beschwerde genau (ohne Körperstelle)', () => {
+  it('Teile wie bei Körperstellen, leere Angaben werden nicht gespeichert', () => {
+    expect(detailParts({ onset: { date: '2026-11-29', mode: 'gradual' }, pattern: 'episodes', episode: 'hours', worse: ['Essen'], with: ['müde'] }, ref)).toEqual(['seit 29.11. (2 Tage), allmählich', 'kommt und geht (je Stunden)', 'schlimmer bei Essen', 'dazu: müde']);
+    expect(detailParts(undefined, ref)).toEqual([]);
+    expect(cleanDetail({ worse: [], better: [] })).toBeUndefined();
+    expect(cleanDetail({ pattern: 'constant', episode: 'hours', daytime: [] })).toEqual({ pattern: 'constant' });
+  });
+  it('„wie zuletzt“: Beginn der letzten Angabe zu diesem Feld, höchstens 60 Tage alt', () => {
+    const e = (id: string, day: number, onset?: { date: string }) => ({ id, trackerId: 't', timestamp: new Date(2026, 10, day, 12).toISOString(), values: {}, ...(onset ? { symptomDetails: { kopf: { onset } } } : {}) });
+    const entries = [e('a', 20, { date: '2026-11-19' }), e('b', 28, { date: '2026-11-27' }), e('c', 30)];
+    expect(lastSymptomOnset(entries, 'kopf', ref)).toEqual({ date: '2026-11-27' });
+    expect(lastSymptomOnset(entries, 'bauch', ref)).toBeUndefined();
+    expect(lastSymptomOnset(entries, 'kopf', new Date(2027, 1, 15))).toBeUndefined();
   });
 });

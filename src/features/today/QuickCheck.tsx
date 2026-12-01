@@ -5,7 +5,9 @@ import { MoodFeelings, moodPatch } from './MoodFeelings';
 import { LevelButtons } from '../../components/LevelButtons';
 import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
-import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
+import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
+import { AnamnesisEditor } from '../../components/AnamnesisEditor';
+import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { conditionMet, formatValue, isEmptyValue } from '../../core/fields/fieldTypes';
@@ -62,23 +64,32 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
   };
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [details, setDetails] = useState<Record<string, FieldValue>>({});
+  // B3: seit wann, Verlauf, schlimmer/besser … je Beschwerde
+  const [more, setMore] = useState<Record<string, SymptomDetail>>({});
+  const refDate = entryAt(momentKey ?? 'symptom');
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
   const chosen = tiles.filter((f) => levels[f.id] !== undefined);
 
-  const save = (raw: Record<string, FieldValue>) => {
+  const save = (raw: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {
     const m = momentKey ? momentByKey(momentKey) : undefined;
     const vals = m ? withEvent(tracker, m, raw) : raw;
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom').toISOString(), values: vals };
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom').toISOString(), values: vals, ...(symptomDetails && Object.keys(symptomDetails).length ? { symptomDetails } : {}) };
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: null });
     setLevels({});
     setDetails({});
+    setMore({});
   };
   const saveChosen = () => {
     const vals: Record<string, FieldValue> = Object.fromEntries(chosen.map((f) => [f.id, levels[f.id]]));
     for (const f of chosen) for (const d of detailsOf(tracker, f)) if (details[d.id] !== undefined && details[d.id] !== null && conditionMet(d, tracker.fields, { ...details, ...levels })) vals[d.id] = details[d.id];
-    save(vals);
+    const sd: Record<string, SymptomDetail> = {};
+    for (const f of chosen) {
+      const c = more[f.id] ? cleanDetail(more[f.id]) : undefined;
+      if (c) sd[f.id] = c;
+    }
+    save(vals, sd);
   };
   const allGood = () => save(Object.fromEntries(sf.main.filter((f) => TILE[f.label]).map((f) => [f.id, 0])));
   const tap = (f: FieldDef) => {
@@ -153,12 +164,11 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
 
       {chosen.map((f) => {
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
-        if (!ds.length) return null;
         const open = openId === f.id;
-        const summary = ds
-          .filter((d) => !isEmptyValue(details[d.id]) && details[d.id] !== false)
-          .map((d) => formatValue(d, details[d.id]))
-          .join(' · ');
+        const summary = [
+          ...ds.filter((d) => !isEmptyValue(details[d.id]) && details[d.id] !== false).map((d) => formatValue(d, details[d.id])),
+          ...detailParts(more[f.id], refDate),
+        ].join(' · ');
         return (
           <div key={f.id} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
             <button type="button" className="qc-details-head" aria-expanded={open} onClick={() => setOpenId(open ? null : f.id)}>
@@ -174,6 +184,13 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
                     <FieldInput id={`qc-${d.id}`} field={d} value={details[d.id] ?? null} onChange={(val) => setDetails((s) => ({ ...s, [d.id]: val }))} />
                   </div>
                 ))}
+                <AnamnesisEditor
+                  idPrefix={`qc-${f.id}`}
+                  value={more[f.id] ?? {}}
+                  refDate={refDate}
+                  prev={lastSymptomOnset(data.entries, f.id, refDate)}
+                  onChange={(v) => setMore((m) => ({ ...m, [f.id]: v }))}
+                />
                 <button type="button" className="btn small qc-details-done" onClick={() => setOpenId(null)}>
                   Fertig ✓
                 </button>

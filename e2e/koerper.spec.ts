@@ -305,4 +305,36 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
     await sheet.getByRole('button', { name: 'Schließen' }).click();
     await expect.poll(() => deleted.length).toBe(2);
   });
+test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreiben', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('button', { name: 'Beschwerde', exact: true }).click();
+  await log.getByRole('button', { name: /^Übelkeit/ }).click();
+  await log.getByRole('button', { name: /^Übelkeit/ }).click(); // leicht
+  const more = log.locator('.qc-details.open');
+  await expect(more).toContainText('Übel – genauer');
+  await more.getByRole('group', { name: 'Seit wann' }).getByRole('button', { name: 'gestern' }).click();
+  await more.getByRole('group', { name: 'Wie angefangen' }).getByRole('button', { name: 'allmählich' }).click();
+  await more.getByRole('group', { name: 'Verlauf' }).getByRole('button', { name: 'kommt und geht' }).click();
+  await more.getByRole('group', { name: 'Wie lange jeweils' }).getByRole('button', { name: 'Stunden' }).click();
+  await more.getByText('Schlimmer bei', { exact: true }).click();
+  await more.getByRole('group', { name: 'Schlimmer bei' }).getByRole('button', { name: 'Essen' }).click();
+  await more.getByText('Besser durch', { exact: true }).click();
+  await more.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Ruhe' }).click();
+  if (process.env.SHOT_DIR) await more.screenshot({ path: `${process.env.SHOT_DIR}/b3-uebel.png` });
+  await more.getByRole('button', { name: 'Fertig ✓' }).click();
+  await expect(log.locator('.qc-details-sum')).toContainText('seit gestern, allmählich');
+  await log.getByRole('button', { name: 'Speichern', exact: true }).click();
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  const e = stored.entries.at(-1);
+  const d = Object.values(e.symptomDetails)[0];
+  expect(d).toMatchObject({ onset: { mode: 'gradual' }, pattern: 'episodes', episode: 'hours', worse: ['Essen'], better: ['Ruhe'] });
+  // Beschwerdeliste zeigt den angegebenen Beginn statt der gezählten Tage
+  await expect(page.getByRole('region', { name: 'Beschwerden' })).toContainText('seit gestern, allmählich');
+  // nächster Eintrag bietet „wie zuletzt“ an
+  await log.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await log.getByRole('button', { name: 'Beschwerde', exact: true }).click();
+  await log.getByRole('button', { name: /^Übelkeit/ }).click();
+  await expect(log.locator('.qc-details.open').getByRole('button', { name: /wie zuletzt: seit gestern/ })).toBeVisible();
 });

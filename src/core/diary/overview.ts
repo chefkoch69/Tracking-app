@@ -1,3 +1,4 @@
+import { lastSymptomOnset, onsetText } from '../body/anamnesis';
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData, Tracker } from '../model/types';
 import { moodScoreOf } from './mood';
@@ -15,6 +16,8 @@ export interface ComplaintLine {
   level: number;
   /** wie viele Tage in Folge (bis einschließlich heute) eingetragen */
   streak: number;
+  /** B3: „seit 27.11. (4 Tage), plötzlich“ – wenn ein Beginn angegeben wurde */
+  since?: string;
 }
 
 export interface DayOverview {
@@ -74,7 +77,10 @@ export function dayOverview(data: Pick<AppData, 'entries' | 'health' | 'days'>, 
           if ((complaintLevels(tracker, data.entries, k)[f.id] ?? 0) > 0) streak++;
           else break;
         }
-        return { fieldId: f.id, label: f.label, level: today[f.id], streak };
+        // B3: angegebener Beginn („seit 27.11.“) hat Vorrang vor der gezählten Serie
+        const endOfDay = new Date(parseDayKey(day).getTime() + 86400000 - 1);
+        const onset = lastSymptomOnset(data.entries, f.id, endOfDay);
+        return { fieldId: f.id, label: f.label, level: today[f.id], streak, ...(onset ? { since: onsetText(onset, endOfDay) } : {}) };
       })
       .sort((a, b) => b.level - a.level || b.streak - a.streak);
     // Ein eingetragener Tag ohne Beschwerde zählt als 0 (Wunsch des Eigentümers)

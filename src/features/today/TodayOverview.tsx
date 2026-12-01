@@ -120,7 +120,7 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
                 <span className="tw-name">{c.label}</span>
                 <span className="tw-meter">
                   <Segments value={c.level} max={3} n={6} color={severityColor(c.level / 3)} />
-                  <small>{streakText(c.streak)}</small>
+                  <small>{c.since ?? streakText(c.streak)}</small>
                 </span>
                 <b className="tw-lvl">{levelWord(c.level)}</b>
               </li>

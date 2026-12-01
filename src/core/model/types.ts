@@ -152,7 +152,12 @@ export interface Entry {
   daily?: boolean;
   /** Als „Schub“ markiert – wird auf „Heute“ und im Arztzettel hervorgehoben. */
   flare?: boolean;
+  /** B3: genaue Angaben je Beschwerde-Feld (Feld-ID → seit wann, Verlauf, schlimmer/besser …) */
+  symptomDetails?: Record<string, SymptomDetail>;
 }
+
+/** B3: genaue Angaben zu einer Beschwerde ohne Körperstelle (gleiches Schema wie B2/SOCRATES). */
+export type SymptomDetail = Pick<BodyObservation, 'onset' | 'pattern' | 'episode' | 'daytime' | 'worse' | 'better' | 'with' | 'context'>;
 
 /** Eine Beobachtung an einer Körperstelle: Region × Merkmal, optional Stärke, Umstände, Notiz. */
 export interface BodyObservation {

@@ -1,4 +1,4 @@
-import { observationDetails } from '../body/anamnesis';
+import { detailParts, observationDetails } from '../body/anamnesis';
 import { labResultText, labStatus, rangeText } from '../labs/labs';
 import { aggregate, entriesOf } from './analytics';
 import { regionLabel } from '../fields/bodyMaps';
@@ -268,7 +268,10 @@ export function reportText(
           .filter((f) => !isEmptyValue(e.values[f.id]) && e.values[f.id] !== false)
           .map((f) => {
             const v = e.values[f.id];
-            if (f.type === 'scale' && typeof v === 'number') return `${f.label} ${fmtLevel(v)}`;
+            if (f.type === 'scale' && typeof v === 'number') {
+              const more = detailParts(e.symptomDetails?.[f.id], new Date(e.timestamp));
+              return `${f.label} ${fmtLevel(v)}${more.length ? ` (${more.join(', ')})` : ''}`;
+            }
             if (f.type === 'bodymap' && Array.isArray(v)) return `${f.label}: ${v.map((id) => regionLabel(f.config.bodyMap ?? 'abdomen', id)).join(', ')}`;
             return `${f.label}: ${formatValue(f, v)}`;
           });

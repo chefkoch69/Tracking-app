@@ -442,3 +442,18 @@
 .tw-symptoms header .fold-btn { margin-left: 0.3rem; }
 .tw-symptoms.folded header { margin-bottom: 0; }
 .my-day.folded { padding-bottom: 0.3rem; }
+
+/* ---------- B3: jede Beschwerde genau ---------- */
+.anam { display: grid; gap: 0.7rem; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--n-line); }
+.anam-row { display: grid; gap: 0.35rem; }
+.anam-q { font-weight: 800; font-size: 0.92rem; }
+.anam .chips .chip { min-height: 38px; }
+.anam input[type="date"], .anam input[type="time"] { min-height: 42px; border-radius: 10px; border: 1px solid var(--n-line); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 0.6rem; color-scheme: dark; max-width: 14rem; }
+.anam .check { display: flex; gap: 0.5rem; align-items: center; }
+.anam-hint { color: var(--n-teal); font-weight: 750; }
+.anam-sub { color: var(--muted); font-weight: 700; }
+.anam-more { border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--n-line-soft); padding: 0 0.6rem; }
+.anam-more summary { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; min-height: 44px; align-items: center; cursor: pointer; list-style: none; }
+.anam-more summary::-webkit-details-marker { display: none; }
+.anam-more summary small { color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.anam-more[open] { padding-bottom: 0.6rem; }
