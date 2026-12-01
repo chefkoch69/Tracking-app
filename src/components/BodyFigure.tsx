@@ -119,6 +119,7 @@ export function BodyFigure({
   selected,
   onPick,
   size = 'normal',
+  longSides = false,
 }: {
   view: BodyView;
   /** Farbe je Region (z. B. nach Stärke) */
@@ -126,6 +127,8 @@ export function BodyFigure({
   selected?: string | string[];
   onPick?: (region: string) => void;
   size?: 'normal' | 'small';
+  /** Seiten ausgeschrieben („rechts“/„links“) statt „re“/„li“ – Arztansicht (D-022) */
+  longSides?: boolean;
 }) {
   const tone = useId();
   const sel = Array.isArray(selected) ? selected : selected ? [selected] : [];
@@ -177,8 +180,8 @@ export function BodyFigure({
         <text x={view === 'right' ? 182 : 18} y={70} textAnchor={view === 'right' ? 'end' : 'start'} className="map-caption">vorne</text>
       ) : (
         <>
-          <text x={18} y={70} className="map-caption">{view === 'front' ? 're' : 'li'}</text>
-          <text x={182} y={70} textAnchor="end" className="map-caption">{view === 'front' ? 'li' : 're'}</text>
+          <text x={longSides ? 4 : 18} y={70} className="map-caption">{longSides ? (view === 'front' ? 'rechts' : 'links') : view === 'front' ? 're' : 'li'}</text>
+          <text x={longSides ? 196 : 182} y={70} textAnchor="end" className="map-caption">{longSides ? (view === 'front' ? 'links' : 'rechts') : view === 'front' ? 'li' : 're'}</text>
         </>
       )}
     </svg>

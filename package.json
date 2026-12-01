@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:worker": "tsc --noEmit && VITE_TARGET=worker vite build && node scripts/build-worker.mjs",
     "deploy": "npm run build:worker && node scripts/upload-static.mjs && npx --yes wrangler@4.166.0 deploy",
-    "deploy:staging": "npm run build:worker && node scripts/upload-static.mjs --env staging && npx --yes wrangler@4.166.0 deploy --env staging",
+    "deploy:staging": "VITE_STAGE=staging npm run build:worker && node scripts/upload-static.mjs --env staging && npx --yes wrangler@4.166.0 deploy --env staging",
     "preview": "vite preview",
     "test": "vitest run src",
     "typecheck": "tsc --noEmit",

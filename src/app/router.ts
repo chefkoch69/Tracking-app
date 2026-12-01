@@ -11,6 +11,7 @@ export type Route =
   | { name: 'try' }
   | { name: 'body'; region?: string; feature?: string; past?: boolean }
   | { name: 'doctor' }
+  | { name: 'akte'; tab?: string; mode?: string }
   | { name: 'labs' }
   | { name: 'impacts' }
   | { name: 'health'; payload?: string }
@@ -26,6 +27,8 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'now') return { name: 'now', talk: parts[1] === 'talk', moment: params.get('m') ?? undefined, at: params.get('at') ?? undefined };
   if (parts[0] === 'try') return { name: 'try' };
   if (parts[0] === 'body') return { name: 'body', region: params.get('r') ?? undefined, feature: params.get('f') ?? undefined, past: params.get('v') === 'vorgeschichte' || undefined };
+  // Arztansicht (Ärzteportal, nur Demo-Daten): #/arzt/akte[/reiter]?m=seit|fach
+  if (parts[0] === 'arzt' && parts[1] === 'akte') return { name: 'akte', tab: parts[2], mode: params.get('m') ?? undefined };
   if (parts[0] === 'arzt') return { name: 'doctor' };
   if (parts[0] === 'befunde') return { name: 'labs' };
   if (parts[0] === 'wirkungen') return { name: 'impacts' };

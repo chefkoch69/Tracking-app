@@ -22,15 +22,40 @@ import { useWeatherSync } from '../platform/useWeatherSync';
 import { useAppBadge } from '../platform/pushReminders';
 import { TrackerBuilder } from '../features/builder/TrackerBuilder';
 import { TrackerDetail } from '../features/builder/TrackerDetail';
+import { lazy, Suspense } from 'react';
+import { AKTE_ENABLED } from './env';
+
+/** Arztansicht: eigener Baustein, nur geladen, wenn freigegeben (D-019); im Produktions-Build nicht enthalten. */
+const AkteRoute = AKTE_ENABLED ? lazy(() => import('../features/doctor/akte/AkteRoute')) : null;
 
 export function App() {
+  const route = useRoute();
+  if (route.name === 'akte') {
+    // Eigener Bereich ohne Tagebuch-Rahmen: keine Erinnerungen, kein Wetter, keine fremden Anfragen.
+    if (!AkteRoute)
+      return (
+        <main className="page empty">
+          <h1>Arztansicht nicht freigegeben</h1>
+          <p>Die Arztansicht ist in dieser Version noch nicht verfügbar.</p>
+          <a className="btn" href="#/arzt">Zurück zu „Arzt“</a>
+        </main>
+      );
+    return (
+      <Suspense fallback={<p className="akte-loading">Arztansicht wird geladen …</p>}>
+        <AkteRoute route={route} />
+      </Suspense>
+    );
+  }
+  return <MainApp route={route} />;
+}
+
+function MainApp({ route }: { route: Route }) {
   useReminderEngine();
   useTypingClass();
   useAutoUpgrade();
   useHealthInbox();
   useWeatherSync();
   useAppBadge();
-  const route = useRoute();
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
 
@@ -73,6 +98,8 @@ export function App() {
         break;
       case 'doctor':
         page = <DoctorReport />;
+        break;
+      case 'akte':
         break;
       case 'labs':
         page = <LabsPage />;

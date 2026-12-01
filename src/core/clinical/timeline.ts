@@ -23,7 +23,11 @@ export interface TimelineFilter {
 }
 
 export function buildTimeline(data: AppData, extra: ClinicalItem[] = []): ClinicalItem[] {
-  const items = [...clinicalItems(data), ...extra];
+  return timelineFromItems([...clinicalItems(data), ...extra]);
+}
+
+/** Zeitachse aus fertigen Einträgen (z. B. `ClinicalSummary.items` mit Widerspruchs-Kennzeichen). */
+export function timelineFromItems(items: ClinicalItem[]): ClinicalItem[] {
   const out: ClinicalItem[] = [];
   for (const i of items) {
     if (i.kind === 'family') continue;

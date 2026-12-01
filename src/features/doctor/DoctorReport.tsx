@@ -13,6 +13,7 @@ import { OnePageSummary } from './OnePageSummary';
 import { ReportSheet } from '../builder/views/ReportSheet';
 import { appointmentLabel, questionList } from '../../core/diary/feedback';
 import { useDictation } from '../../platform/useDictation';
+import { AKTE_ENABLED } from '../../app/env';
 
 /**
  * Arztbericht: alle (gewählten) Tracker eines Zeitraums auf einen Blick –
@@ -65,6 +66,16 @@ export function DoctorReport() {
       </section>
 
       <QuestionsCard />
+
+      {AKTE_ENABLED && (
+        <section className="card no-print akte-link">
+          <div className="section-head">
+            <h2>Arztansicht (Demo)</h2>
+            <a className="btn small" href="#/arzt/akte">Öffnen ›</a>
+          </div>
+          <p className="muted small">So sieht eine Ärztin die Akte am Praxis-PC – nur mit erfundenen Beispiel-Patienten, noch ohne deine Daten.</p>
+        </section>
+      )}
 
       <div className="no-print">
         <LabsLinkCard />
