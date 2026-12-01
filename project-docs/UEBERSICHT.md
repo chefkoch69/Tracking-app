@@ -75,7 +75,7 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 ### C. Arzt
 | # | Funktion | Stand | Entscheidung |
 |---|---|---|---|
-| C1 | Arztbericht | 🟡 sehr lang | 🧊 bis E2, dann kürzen |
+| C1 | Arztbericht | ✅ eine Seite „Auf einen Blick“, Anhang auf Wunsch | ✅ (C1) |
 | C2 | Arztzettel mit Claude | ❌ ging nur in der claude.ai-Vorschau | ✅ **gestrichen** (Zustimmung 01.12., D-014) |
 | C3 | Befunde | ✅ Seite da; Werte kommen über die Befund-Datei | Eigentümer liest die Datei einmal ein |
 
@@ -101,8 +101,8 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | ✅ **E1b** | **Ein Ort fürs Befinden** (#46): Karten „Stimmung“ und „Beschwerden“ in „Mein Tag“ tragen nicht mehr selbst ein. „Stimmung“ führt oben zu „Eintragen“ (Mittag, sonst Beschwerde); „Beschwerden“ zeigt die Liste, „Am Körper“ und „ohne Körperstelle“ → „Eintragen“. Eintragen-Seite heißt jetzt Morgen/Abend wie auf „Heute“. | erledigt, Browser-Tests |
 | ✅ **E2** | **Verlauf neu** (#48): oben drei feste Kurven der letzten 30 Tage (Befinden, Beschwerden, Schlaf) mit Hinweis, wie viele Tage noch fehlen; darunter die Tage als Zeilen (Farbe und Gesicht = Befinden, Punkte = Beschwerden wie auf den Tasten). Tag antippen öffnet „Heute“ an diesem Tag (Mein Tag, nachtragen). Monat in denselben Farben. „Auswertung“ sammelt Wochenvergleich, Was auffällt und Wirkungen. Stress-Filter, Linien-Knäuel und die zweite Tagesseite sind weg. | erledigt, Unit- und Browser-Tests |
 | ✅ A5 | **3D-Körper** (#45 → #49): Oberfläche, Knochen und Muskeln, nach der Anmeldung aus dem KV-Speicher | veröffentlicht 01.12. |
-| **D1** | **Nacht-Design** (D-016): ganze App dunkelblau/türkis, „Heute“ mit Übersicht nach der Vorlage | Eigentümer erkennt seine Vorlage wieder; Eintragen unverändert |
-| C1 | Arztbericht kürzen (1 Seite) | nach E2 |
+| ✅ **D1** | **Nacht-Design** (D-016, #51): ganze App dunkelblau/türkis, „Heute“ mit Übersicht nach der Vorlage | veröffentlicht 01.12. |
+| **C1** | **Arztbericht auf einer Seite:** Kopf, Fragen, drei Kurven, häufigste Beschwerden (Tage, meist, stärkste, ggü. davor), Körperstellen, Medikamente, auffällige Laborwerte (Referenz des Labors). Alle Tabellen nur als Anhang auf Wunsch. Druck hochkant, Anhang quer. | Druck ergibt genau eine Seite (Browser-Test) |
 
 ---
 

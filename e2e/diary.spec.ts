@@ -362,3 +362,51 @@ test('D-016: Heute zeigt Übersicht, Beschwerdeliste und führt zu den bestehend
   await page.getByRole('button', { name: /Körperkarte öffnen/ }).first().click();
   await expect(page).toHaveURL(/#\/body/);
 });
+
+test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => {
+    const key = 'byot:data';
+    const d = JSON.parse(localStorage.getItem(key)!);
+    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
+    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+    // synthetische 14 Tage
+    for (let o = 0; o < 14; o++) {
+      const x = new Date();
+      x.setDate(x.getDate() - o);
+      x.setHours(12, 0, 0, 0);
+      d.entries.push({
+        id: `c1-${o}`,
+        trackerId: t.id,
+        timestamp: x.toISOString(),
+        values: { [id('Kopfschmerz')]: o % 3, [id('Müdigkeit')]: 1, ...(o % 4 === 0 ? { [id('Medikamente')]: 'Ibuprofen 400 mg' } : {}) },
+        body: o % 5 === 0 ? [{ region: 'knie-r', feature: 'schmerz', level: 2 }] : undefined,
+      });
+    }
+    localStorage.setItem(key, JSON.stringify(d));
+  });
+  await page.goto('/#/arzt');
+  await page.reload();
+  const glance = page.getByLabel('Auf einen Blick');
+  await expect(glance.getByRole('img', { name: /^Befinden:/ })).toBeVisible();
+  await expect(glance.getByRole('row', { name: /Müdigkeit/ })).toContainText('14 von 14');
+  await expect(glance).toContainText('Ibuprofen 400 mg · 4 Tage');
+  await expect(glance).toContainText('Knie rechts');
+  await expect(page.getByRole('heading', { name: 'Anhang' })).toHaveCount(0);
+  // Druck: genau eine Seite
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  expect(pages).toBe(1);
+  await page.getByRole('checkbox', { name: /Anhang mit allen Tabellen/ }).check();
+  await expect(page.getByRole('heading', { name: 'Anhang' })).toBeVisible();
+});
+
+test('Drucken im Nacht-Design: schwarze Schrift auf weißem Papier', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/arzt');
+  await page.emulateMedia({ media: 'print' });
+  const color = await page.locator('.report-head h2').evaluate((el) => getComputedStyle(el).color);
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(color).toBe('rgb(0, 0, 0)');
+  expect(bg).toBe('rgb(255, 255, 255)');
+});

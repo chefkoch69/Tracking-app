@@ -1,0 +1,146 @@
+import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
+import type { AppData, FieldValue, LabValue, Tracker } from '../model/types';
+import { itemName, listItems, polarityOf } from '../fields/fieldTypes';
+import { isMedField } from '../diary/favorites';
+import { observationsOf } from '../body/observations';
+import { labStatus } from '../labs/labs';
+import { curveAverage, dailyCurves, type Curves } from './curves';
+import { inRange, symptomSummary } from './report';
+
+/**
+ * C1 – Arztbericht auf einer Seite: was ein Arzt in 10 Minuten braucht.
+ * Zeitraum, Verlauf (Befinden, Beschwerden, Schlaf), häufigste Beschwerden, Körperstellen,
+ * Medikamente, auffällige Laborwerte. Nur Zählungen aus den eigenen Einträgen – keine Deutung (D-009).
+ */
+
+export interface OnePageComplaint {
+  label: string;
+  daysWith: number;
+  daysTracked: number;
+  /** Ø Tageshöchstwert an Tagen mit Beschwerde (0,5–3) */
+  typical: number;
+  max: number;
+  trend: 'better' | 'worse' | 'same' | null;
+}
+
+export interface OnePageSpot {
+  region: string;
+  feature: string;
+  days: number;
+  max?: number;
+}
+
+export interface OnePageMed {
+  name: string;
+  days: number;
+}
+
+export interface OnePage {
+  days: number;
+  /** Tage mit irgendeinem Eintrag */
+  tracked: number;
+  curves: Curves;
+  moodAvg: number | null;
+  symptomAvg: number | null;
+  sleepAvg: number | null;
+  complaints: OnePageComplaint[];
+  spots: OnePageSpot[];
+  meds: OnePageMed[];
+  labs: LabValue[];
+}
+
+/** Kurven höchstens über 90 Tage, damit sie auf eine Seite passen. */
+export const ONE_PAGE_MAX_DAYS = 90;
+
+export function onePage(data: AppData, trackers: Tracker[], from: string, to: string): OnePage {
+  const days = Math.round((parseDayKey(to).getTime() - parseDayKey(from).getTime()) / 86400000) + 1;
+  const curveDays = Math.min(ONE_PAGE_MAX_DAYS, Math.max(7, days));
+  const curves = dailyCurves({ ...data, trackers }, to, curveDays);
+  const ids = new Set(trackers.map((t) => t.id));
+  const entries = inRange(data.entries.filter((e) => ids.has(e.trackerId)), from, to);
+
+  const trackedDays = new Set(entries.map((e) => entryDay(e.timestamp)));
+  for (const [k, d] of Object.entries(data.days ?? {})) if (k >= from && k <= to && (d.mood !== undefined || d.moodScore !== undefined || d.energy !== undefined)) trackedDays.add(k);
+
+  // Häufigste Beschwerden: nur Skalen „höher = schlechter“, nach Tagen mit Beschwerde
+  const complaints = symptomSummary(trackers, data.entries, from, to)
+    .filter((r) => r.field.type === 'scale' && polarityOf(r.field) === 'higher-worse' && r.daysWith > 0)
+    .map((r) => {
+      const base = r.field.config.min ?? 0;
+      const byDay = new Map<string, number>();
+      for (const e of entries) {
+        const v = e.trackerId === r.tracker.id ? e.values[r.field.id] : undefined;
+        if (typeof v === 'number' && v > base) byDay.set(entryDay(e.timestamp), Math.max(byDay.get(entryDay(e.timestamp)) ?? 0, v));
+      }
+      const vals = [...byDay.values()];
+      return {
+        label: r.label,
+        daysWith: r.daysWith,
+        daysTracked: r.daysTracked,
+        typical: vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : 0,
+        max: r.max ?? 0,
+        trend: r.trend,
+      };
+    })
+    .sort((a, b) => b.daysWith - a.daysWith || b.typical - a.typical)
+    .slice(0, 6);
+
+  // Körperstellen: Tage je Stelle und Merkmal
+  const spotMap = new Map<string, { region: string; feature: string; days: Set<string>; max?: number }>();
+  for (const o of observationsOf(trackers, entries)) {
+    const k = `${o.region}|${o.feature}`;
+    const s = spotMap.get(k) ?? { region: o.region, feature: o.feature, days: new Set<string>() };
+    s.days.add(entryDay(o.timestamp));
+    if (o.level !== undefined) s.max = Math.max(s.max ?? 0, o.level);
+    spotMap.set(k, s);
+  }
+  const spots = [...spotMap.values()]
+    .map((s) => ({ region: s.region, feature: s.feature, days: s.days.size, max: s.max }))
+    .sort((a, b) => b.days - a.days || (b.max ?? 0) - (a.max ?? 0))
+    .slice(0, 5);
+
+  // Medikamente: Freitext-Felder „Medikament …“, Tage je Mittel
+  const medDays = new Map<string, { name: string; days: Set<string> }>();
+  for (const t of trackers) {
+    const medFields = t.fields.filter(isMedField);
+    for (const e of entries) {
+      if (e.trackerId !== t.id) continue;
+      for (const f of medFields) {
+        const v: FieldValue | undefined = e.values[f.id];
+        if (typeof v !== 'string') continue;
+        for (const item of listItems(v)) {
+          const name = itemName(item);
+          const key = name.toLocaleLowerCase('de-DE');
+          const m = medDays.get(key) ?? { name, days: new Set<string>() };
+          m.days.add(entryDay(e.timestamp));
+          medDays.set(key, m);
+        }
+      }
+    }
+  }
+  const meds = [...medDays.values()].map((m) => ({ name: m.name, days: m.days.size })).sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, 'de')).slice(0, 8);
+
+  // Laborwerte: nur außerhalb des Referenzbereichs des Labors (D-012); im Zeitraum, sonst der letzte Befund davor (bis 1 Jahr)
+  const abnormal = (data.labs ?? []).filter((l) => ['hoch', 'niedrig'].includes(labStatus(l)));
+  let labs = abnormal.filter((l) => l.date >= from && l.date <= to);
+  if (!labs.length) {
+    const since = dayKey(addDays(parseDayKey(from), -365));
+    const before = abnormal.filter((l) => l.date < from && l.date >= since);
+    const last = before.reduce((m, l) => (l.date > m ? l.date : m), '');
+    labs = before.filter((l) => l.date === last);
+  }
+  labs = [...labs].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, 'de')).slice(0, 8);
+
+  return {
+    days,
+    tracked: trackedDays.size,
+    curves,
+    moodAvg: curveAverage(curves.mood),
+    symptomAvg: curveAverage(curves.symptoms),
+    sleepAvg: curveAverage(curves.sleep),
+    complaints,
+    spots,
+    meds,
+    labs,
+  };
+}
