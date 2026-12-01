@@ -59,3 +59,35 @@ describe('C1: Arztbericht auf einer Seite', () => {
     expect(later.labs.map((l) => l.name)).toEqual(['Ferritin']);
   });
 });
+
+describe('A2: Arzt – seit wann, Angaben je Stelle, Vorgeschichte', () => {
+  const data = {
+    version: 1,
+    trackers: [t],
+    entries: [
+      e(3, { [id('Kopfschmerz')]: 1 }),
+      e(10, { [id('Kopfschmerz')]: 2 }, [{ region: 'nacken', feature: 'schmerz', score: 6, onset: { date: '2026-11-08', mode: 'sudden' }, worse: ['Bewegung'], radiates: ['schulter-r'] }]),
+      e(12, { [id('Kopfschmerz')]: 3 }, [{ region: 'nacken', feature: 'schmerz', score: 4, quality: ['ziehend'], note: 'privat' }]),
+    ],
+    history: [
+      { id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
+      { id: 'h2', type: 'surgery', title: 'Mandeln entfernt', start: { date: '2009-06', precision: 'month' }, status: 'healed', source: 'doctor', verified: true, createdAt: '', updatedAt: '' },
+    ],
+  } as unknown as AppData;
+  const p = onePage(data, [t], '2026-11-10', '2026-11-16');
+
+  it('Beschwerde: erster Tag auch vor dem Zeitraum, letzter Tag im Zeitraum', () => {
+    expect(p.complaints[0]).toMatchObject({ label: 'Kopfschmerz', first: '2026-11-03', last: '2026-11-12' });
+  });
+  it('Stelle: „seit“ aus dem angegebenen Beginn, Angaben der letzten Beobachtung ohne Notiz', () => {
+    const neck = p.spots.find((s) => s.region === 'nacken')!;
+    expect(neck.since).toBe('seit 8.11. (8 Tage), plötzlich');
+    expect(neck.details).toEqual(['ziehend']);
+    expect(neck.derived).toBe(false);
+    // „Kopfschmerz“ aus dem Tagebuch erscheint als abgeleitete Stelle
+    expect(p.spots.find((s) => s.region === 'kopf')?.derived).toBe(true);
+  });
+  it('Vorgeschichte neueste zuerst', () => {
+    expect(p.history.map((h) => h.id)).toEqual(['h1', 'h2']);
+  });
+});

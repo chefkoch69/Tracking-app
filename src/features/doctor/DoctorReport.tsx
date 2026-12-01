@@ -12,16 +12,21 @@ import { ReportActions } from './ReportActions';
 import { OnePageSummary } from './OnePageSummary';
 import { ReportSheet } from '../builder/views/ReportSheet';
 import { appointmentLabel, questionList } from '../../core/diary/feedback';
+import { onePage } from '../../core/analysis/onePage';
+import type { Profile } from '../../core/model/types';
+import { regionName } from '../../core/body/regions';
+import { featureLabel } from '../../core/body/features';
 import { useDictation } from '../../platform/useDictation';
 
 /**
- * Arztbericht: alle (gewählten) Tracker eines Zeitraums auf einen Blick –
- * Übersicht je Symptom, Auffälligkeiten, Tagestabellen, Gesundheitsdaten.
+ * A2 – Reiter „Arzt“: Termin oben, „Was ich sagen will“ (Beschwerden mit seit wann, Körperstellen,
+ * Befunde, Fragen zum Abhaken), dann der Bericht auf einer Seite mit Drucken/Teilen.
+ * Alle Einstellungen des Berichts sind eingeklappt.
  */
 export function DoctorReport() {
   const { data, dispatch } = useStore();
   const today = dayKey(new Date());
-  const [from, setFrom] = useState(() => dayKey(addDays(startOfDay(new Date()), -13)));
+  const [from, setFrom] = useState(() => dayKey(addDays(startOfDay(new Date()), -29)));
   const [to, setTo] = useState(today);
   const [mode, setMode] = useState<'entries' | 'days'>('days');
   const withData = data.trackers.filter((t) => !t.archived && data.entries.some((e) => e.trackerId === t.id));
@@ -30,6 +35,7 @@ export function DoctorReport() {
   const [showInsights, setShowInsights] = useState(true);
   // C1: Standard ist eine Seite; die ausführlichen Tabellen nur auf Wunsch
   const [showAppendix, setShowAppendix] = useState(false);
+  const [showHistory, setShowHistory] = useState(true);
   const sheet = useRef<HTMLElement>(null);
 
   const trackers = withData.filter((t) => !excluded.has(t.id));
@@ -51,73 +57,37 @@ export function DoctorReport() {
       .sort((a, b) => b.strength - a.strength)
       .slice(0, 6);
   }, [showInsights, data, from, to, trackers]);
-  const questions = questionList(data.profile?.questions);
+  const done = new Set(data.profile?.questionsDone ?? []);
+  const questions = questionList(data.profile?.questions).filter((q) => !done.has(q));
   const toggle = (id: string) => setExcluded((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const fmtDay = (k: string) => parseDayKey(k).toLocaleDateString('de-DE');
 
+  const setRange = (d: number) => {
+    setFrom(dayKey(addDays(startOfDay(new Date()), -(d - 1))));
+    setTo(today);
+  };
+  const span = Math.round((parseDayKey(to).getTime() - parseDayKey(from).getTime()) / 86400000) + 1;
+
   return (
-    <div className="page">
-      <section className="hero-band compact no-print">
-        <div className="hero-inner">
-          <h1>Arzt</h1>
-          <p className="hero-lead">Termin, deine Fragen und der Bericht zum Mitnehmen.</p>
+    <div className="page doctor-page">
+      <header className="page-head doc-head no-print">
+        <h1>Arzt</h1>
+      </header>
+
+      <AppointmentCard />
+      <TalkCard trackers={trackers} from={from} to={to} />
+
+      <section className="card no-print doc-report-card" aria-label="Bericht">
+        <div className="section-head">
+          <h2>Bericht</h2>
+          <span className="muted small">{fmtDay(from)} – {fmtDay(to)}</span>
         </div>
-      </section>
-
-      <QuestionsCard />
-
-      <div className="no-print">
-        <LabsLinkCard />
-      </div>
-
-      <div className="card no-print report-controls">
-        <div className="controls">
-          <label className="cfg-row">
-            <span>Von</span>
-            <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
-          </label>
-          <label className="cfg-row">
-            <span>Bis</span>
-            <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
-          </label>
-          <label className="cfg-row">
-            <span>Name</span>
-            <input value={data.profile?.name ?? ''} onChange={(e) => dispatch({ type: 'profile/update', patch: { name: e.target.value } })} />
-          </label>
-          <label className="cfg-row">
-            <span>Geboren</span>
-            <input type="date" value={data.profile?.birthdate ?? ''} onChange={(e) => dispatch({ type: 'profile/update', patch: { birthdate: e.target.value } })} />
-          </label>
-        </div>
-        <div className="chips">
-          {[7, 14, 30, 90].map((d) => (
-            <button key={d} className="chip small" onClick={() => { setFrom(dayKey(addDays(startOfDay(new Date()), -(d - 1)))); setTo(today); }}>letzte {d} Tage</button>
+        <div className="chips" role="group" aria-label="Zeitraum des Berichts">
+          {[14, 30, 90].map((d) => (
+            <button key={d} type="button" className={`chip ${to === today && span === d ? 'active' : ''}`} aria-pressed={to === today && span === d} onClick={() => setRange(d)}>
+              {d} Tage
+            </button>
           ))}
-        </div>
-        <div className="report-options">
-          <span className="muted small">Enthalten:</span>
-          {withData.map((t) => (
-            <label key={t.id} className="switch small">
-              <input type="checkbox" checked={!excluded.has(t.id)} onChange={() => toggle(t.id)} />
-              <span>{t.icon} {t.name}</span>
-            </label>
-          ))}
-          <label className="switch small">
-            <input type="checkbox" checked={showAppendix} onChange={(e) => setShowAppendix(e.target.checked)} />
-            <span>📎 Anhang mit allen Tabellen</span>
-          </label>
-          <label className="switch small">
-            <input type="checkbox" checked={showHealth} onChange={(e) => setShowHealth(e.target.checked)} />
-            <span>❤️ Gesundheitsdaten</span>
-          </label>
-          <label className="switch small">
-            <input type="checkbox" checked={showInsights} onChange={(e) => setShowInsights(e.target.checked)} />
-            <span>✦ Auffälligkeiten</span>
-          </label>
-          <span className="seg">
-            <button className={mode === 'days' ? 'active' : ''} onClick={() => setMode('days')}>Tageswerte</button>
-            <button className={mode === 'entries' ? 'active' : ''} onClick={() => setMode('entries')}>jeder Eintrag</button>
-          </span>
         </div>
         <ReportActions
           title={`Symptomtagebuch ${fmtDay(from)}–${fmtDay(to)}`}
@@ -125,7 +95,62 @@ export function DoctorReport() {
           sheet={sheet}
           text={() => reportText(trackers, data.entries, showHealth ? data.health : undefined, from, to, data.profile, data.labs)}
         />
-      </div>
+        <details className="doc-options">
+          <summary>Inhalt anpassen</summary>
+          <div className="controls">
+            <label className="cfg-row">
+              <span>Von</span>
+              <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+            </label>
+            <label className="cfg-row">
+              <span>Bis</span>
+              <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
+            </label>
+            <label className="cfg-row">
+              <span>Name</span>
+              <input value={data.profile?.name ?? ''} autoComplete="name" onChange={(e) => dispatch({ type: 'profile/update', patch: { name: e.target.value } })} />
+            </label>
+            <label className="cfg-row">
+              <span>Geboren</span>
+              <input type="date" value={data.profile?.birthdate ?? ''} onChange={(e) => dispatch({ type: 'profile/update', patch: { birthdate: e.target.value } })} />
+            </label>
+          </div>
+          <div className="report-options">
+            {withData.length > 1 &&
+              withData.map((t) => (
+                <label key={t.id} className="switch small">
+                  <input type="checkbox" checked={!excluded.has(t.id)} onChange={() => toggle(t.id)} />
+                  <span>{t.name}</span>
+                </label>
+              ))}
+            <label className="switch small">
+              <input type="checkbox" checked={showHistory} onChange={(e) => setShowHistory(e.target.checked)} />
+              <span>Vorgeschichte</span>
+            </label>
+            <label className="switch small">
+              <input type="checkbox" checked={showAppendix} onChange={(e) => setShowAppendix(e.target.checked)} />
+              <span>Anhang mit allen Tabellen</span>
+            </label>
+            {showAppendix && (
+              <>
+                <label className="switch small">
+                  <input type="checkbox" checked={showHealth} onChange={(e) => setShowHealth(e.target.checked)} />
+                  <span>Gesundheitsdaten</span>
+                </label>
+                <label className="switch small">
+                  <input type="checkbox" checked={showInsights} onChange={(e) => setShowInsights(e.target.checked)} />
+                  <span>Auffälligkeiten</span>
+                </label>
+                <span className="seg">
+                  <button className={mode === 'days' ? 'active' : ''} onClick={() => setMode('days')}>Tageswerte</button>
+                  <button className={mode === 'entries' ? 'active' : ''} onClick={() => setMode('entries')}>jeder Eintrag</button>
+                </span>
+              </>
+            )}
+          </div>
+        </details>
+        <p className="muted small">Vorschau unten. Der Bericht bleibt auf deinem Gerät, bis du ihn druckst oder teilst.</p>
+      </section>
 
       <article className="report card" ref={sheet}>
         <header className="report-head">
@@ -147,7 +172,7 @@ export function DoctorReport() {
           </section>
         )}
 
-        <OnePageSummary trackers={trackers} from={from} to={to} />
+        <OnePageSummary trackers={trackers} from={from} to={to} showHistory={showHistory} />
 
         {showAppendix && (
         <div className="report-appendix">
@@ -277,67 +302,145 @@ export function DoctorReport() {
   );
 }
 
-/** Termin und Fragen – damit beim Arzt nichts vergessen wird. Fragen stehen oben im Bericht. */
-function QuestionsCard() {
+/** A2 – Termin oben: Datum, Countdown, bei wem. */
+function AppointmentCard() {
   const { data, dispatch } = useStore();
   const today = dayKey(new Date());
-  const q = data.profile?.questions ?? '';
-  const set = (questions: string) => dispatch({ type: 'profile/update', patch: { questions } });
-  const dict = useDictation((piece) => set(`${q}${q && !q.endsWith('\n') ? '\n' : ''}${piece.trim()}`));
   const date = data.profile?.appointment;
+  const set = (patch: Partial<Profile>) => dispatch({ type: 'profile/update', patch });
+  const past = !!date && date < today;
   return (
-    <section className="card no-print questions-card">
-      <div className="questions-head">
-        <h2>Termin & Fragen</h2>
-        <label className="appt-date">
-          <span>Termin</span>
-          <input type="date" value={date ?? ''} min={date && date < today ? undefined : today} onChange={(e) => dispatch({ type: 'profile/update', patch: { appointment: e.target.value || undefined } })} />
+    <section className={`card no-print doc-appt ${date && !past ? 'set' : ''}`} aria-label="Termin">
+      {date && !past ? (
+        <>
+          <div className="doc-appt-main">
+            <span className="doc-appt-day">{parseDayKey(date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })}</span>
+            <span className="doc-appt-count">{appointmentLabel(date, new Date())}</span>
+          </div>
+          <input className="doc-appt-with" aria-label="Bei wem" placeholder="bei wem? z. B. Hausarzt" value={data.profile?.appointmentWith ?? ''} onChange={(e) => set({ appointmentWith: e.target.value || undefined })} />
+          <div className="doc-appt-edit">
+            <label>
+              <span className="sr-only">Termin ändern</span>
+              <input type="date" value={date} min={today} onChange={(e) => set({ appointment: e.target.value || undefined })} />
+            </label>
+            <button type="button" className="btn ghost small" onClick={() => set({ appointment: undefined, appointmentWith: undefined, questionsDone: [] })}>
+              Termin war / löschen
+            </button>
+          </div>
+        </>
+      ) : (
+        <label className="doc-appt-new">
+          <span>
+            <b>{past ? 'Nächster Termin?' : 'Nächster Arzttermin'}</b>
+            <small className="muted">{past ? `Der letzte war ${appointmentLabel(date!, new Date()).replace('war ', '')}.` : 'Datum eintragen – dann zählt die App die Tage.'}</small>
+          </span>
+          <input type="date" min={today} aria-label="Termin" value="" onChange={(e) => e.target.value && set({ appointment: e.target.value, questionsDone: [] })} />
         </label>
-        {date && <span className="pill">{appointmentLabel(date, new Date())}</span>}
-      </div>
-      <label htmlFor="questions" className="muted small">Was möchtest du fragen? Eine Frage pro Zeile – sie stehen oben im Bericht.</label>
-      <textarea
-        id="questions"
-        rows={4}
-        value={q}
-        placeholder={'z. B. Kann es eine Unverträglichkeit sein?\nWarum bin ich nach dem Essen so erschöpft?'}
-        onChange={(e) => set(e.target.value)}
-      />
-      {dict.available && (
-        <div className="actions">
-          <button type="button" className={`btn small mic ${dict.listening ? 'on' : ''}`} onClick={() => (dict.listening ? dict.stop() : dict.start())}>
-            {dict.listening ? '■ Stopp' : '🎙 Frage diktieren'}
-          </button>
-        </div>
       )}
     </section>
   );
 }
 
-/** Befunde gibt es nur an einer Stelle (Seite „Befunde“) – hier der Überblick mit Sprung dorthin. */
-function LabsLinkCard() {
+/**
+ * A2 – „Was ich sagen will“: die wichtigsten Beschwerden mit seit wann, an wie vielen Tagen und
+ * wie stark; Körperstellen mit allen Angaben; auffällige Befunde; eigene Fragen zum Abhaken.
+ */
+function TalkCard({ trackers, from, to }: { trackers: Parameters<typeof onePage>[1]; from: string; to: string }) {
   const { data } = useStore();
-  const series = labSeries(data.labs ?? []);
-  const flagged = series.filter((s) => s.status === 'hoch' || s.status === 'niedrig');
+  const p = useMemo(() => onePage(data, trackers, from, to), [data, trackers, from, to]);
+  const flagged = labSeries(data.labs ?? []).filter((s) => s.status === 'hoch' || s.status === 'niedrig');
+  const short = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+  const word = (v: number) => (v < 0.75 ? 'sehr leicht' : v < 1.5 ? 'leicht' : v < 2.5 ? 'mittel' : 'stark');
+  const points = p.complaints.slice(0, 3);
+  const spots = p.spots.filter((s) => !s.derived).slice(0, 3);
   return (
-    <section className="card labs-link">
-      <div className="section-head">
-        <h2>Befunde & Laborwerte</h2>
-        <button type="button" className="btn small" onClick={() => navigate('/befunde')}>{series.length ? 'Öffnen ›' : '＋ Befund eintragen'}</button>
-      </div>
-      {series.length === 0 ? (
-        <p className="muted small">Laborbefunde eintragen – auffällige Werte erscheinen dann hier und im Bericht.</p>
-      ) : flagged.length ? (
-        <ul className="labs-link-list">
-          {flagged.map((s) => (
-            <li key={s.key}>
-              <b>{s.name}</b> {labResultText(s.last)} – {s.status}
+    <section className="card no-print doc-talk" aria-label="Was ich sagen will">
+      <h2>Was ich sagen will</h2>
+      {points.length === 0 && spots.length === 0 ? (
+        <p className="muted">In den letzten {p.days} Tagen ist keine Beschwerde eingetragen. Trag auf „Heute“ oder „Körper“ ein, was dich plagt – hier steht es dann fertig formuliert.</p>
+      ) : (
+        <ul className="doc-points">
+          {points.map((c) => (
+            <li key={c.label}>
+              <b>{c.label}</b>
+              <span>
+                an {c.daysWith} von {c.daysTracked} Tagen · meist {word(c.typical)}, bis {word(c.max)}
+                {c.first ? ` · zuerst am ${short(c.first)}` : ''}
+                {c.trend === 'worse' ? ' · mehr als davor' : c.trend === 'better' ? ' · weniger als davor' : ''}
+              </span>
+            </li>
+          ))}
+          {spots.map((s) => (
+            <li key={`${s.region}|${s.feature}`}>
+              <b>
+                {regionName(s.region)} · {featureLabel(s.feature, data.bodyFeatures)}
+              </b>
+              <span>{[s.since, `an ${s.days} ${s.days === 1 ? 'Tag' : 'Tagen'}`, ...s.details].filter(Boolean).join(' · ')}</span>
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="muted small">{series.length} Werte, zuletzt alle im Referenzbereich.</p>
       )}
+      {flagged.length > 0 && (
+        <button type="button" className="doc-labs" onClick={() => navigate('/befunde')}>
+          <b>Befunde:</b> {flagged.length} außerhalb der Norm ({flagged.slice(0, 3).map((s) => s.name).join(', ')}
+          {flagged.length > 3 ? ' …' : ''}) ›
+        </button>
+      )}
+      <QuestionList />
     </section>
+  );
+}
+
+/** Fragen als Liste: hinzufügen (tippen oder diktieren), beim Termin abhaken, entfernen. */
+function QuestionList() {
+  const { data, dispatch } = useStore();
+  const list = questionList(data.profile?.questions);
+  const done = new Set(data.profile?.questionsDone ?? []);
+  const [draft, setDraft] = useState('');
+  const save = (next: string[], doneNext = [...done]) => dispatch({ type: 'profile/update', patch: { questions: next.join('\n'), questionsDone: doneNext.filter((q) => next.includes(q)) } });
+  const add = (text: string) => {
+    const q = text.trim();
+    if (q && !list.includes(q)) save([...list, q]);
+    setDraft('');
+  };
+  const dict = useDictation((piece) => add(piece));
+  return (
+    <div className="doc-questions">
+      <h3>Meine Fragen</h3>
+      {list.length > 0 && (
+        <ul>
+          {list.map((q) => (
+            <li key={q} className={done.has(q) ? 'done' : ''}>
+              <label>
+                <input type="checkbox" checked={done.has(q)} onChange={() => save(list, done.has(q) ? [...done].filter((x) => x !== q) : [...done, q])} />
+                <span>{q}</span>
+              </label>
+              <button type="button" className="chip-x" aria-label={`Frage entfernen: ${q}`} onClick={() => save(list.filter((x) => x !== q))}>✕</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="doc-q-add">
+        <input
+          aria-label="Neue Frage"
+          value={draft}
+          placeholder="z. B. Kann das vom Nacken kommen?"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              add(draft);
+            }
+          }}
+        />
+        <button type="button" className="btn small" disabled={!draft.trim()} onClick={() => add(draft)}>＋</button>
+        {dict.available && (
+          <button type="button" className={`btn small mic ${dict.listening ? 'on' : ''}`} aria-label="Frage diktieren" onClick={() => (dict.listening ? dict.stop() : dict.start())}>
+            {dict.listening ? '■' : '🎙'}
+          </button>
+        )}
+      </div>
+      <small className="muted">Offene Fragen stehen oben im Bericht. Beim Termin abhaken.</small>
+    </div>
   );
 }

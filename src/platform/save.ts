@@ -10,6 +10,24 @@ export async function saveFile(filename: string, content: string, mime: string):
   return 'saved';
 }
 
+/**
+ * Datei über das Teilen-Menü des Handys weitergeben (Mail, Nachrichten, Dateien …).
+ * Geht das nicht, wird sie wie gewohnt gespeichert.
+ */
+export async function shareFile(filename: string, content: string, mime: string, title: string): Promise<SaveOutcome | 'shared'> {
+  try {
+    const file = new File([content], filename, { type: mime });
+    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    if (nav.share && nav.canShare?.({ files: [file] })) {
+      await nav.share({ files: [file], title });
+      return 'shared';
+    }
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return 'declined';
+  }
+  return saveFile(filename, content, mime);
+}
+
 /** Text in die Zwischenablage; false, wenn das hier nicht erlaubt ist. */
 export async function copyText(text: string): Promise<boolean> {
   try {

@@ -402,6 +402,7 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
   const pdf = await page.pdf({ preferCSSPageSize: true });
   const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   expect(pages).toBe(1);
+  await page.getByText('Inhalt anpassen').click();
   await page.getByRole('checkbox', { name: /Anhang mit allen Tabellen/ }).check();
   await expect(page.getByRole('heading', { name: 'Anhang' })).toBeVisible();
 });

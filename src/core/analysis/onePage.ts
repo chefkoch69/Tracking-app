@@ -1,5 +1,7 @@
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
-import type { AppData, FieldValue, LabValue, Tracker } from '../model/types';
+import type { AppData, FieldValue, HistoryEvent, LabValue, Tracker } from '../model/types';
+import { observationDetails, onsetText } from '../body/anamnesis';
+import { fuzzyKey } from '../body/history';
 import { itemName, listItems, polarityOf } from '../fields/fieldTypes';
 import { isMedField } from '../diary/favorites';
 import { observationsOf } from '../body/observations';
@@ -21,6 +23,10 @@ export interface OnePageComplaint {
   typical: number;
   max: number;
   trend: 'better' | 'worse' | 'same' | null;
+  /** erster Tag mit dieser Beschwerde (Rückblick bis 1 Jahr vor Ende des Zeitraums) */
+  first?: string;
+  /** letzter Tag mit dieser Beschwerde im Zeitraum */
+  last?: string;
 }
 
 export interface OnePageSpot {
@@ -28,6 +34,12 @@ export interface OnePageSpot {
   feature: string;
   days: number;
   max?: number;
+  /** „seit …“ aus der letzten Angabe mit Beginn (B2), sonst erster Tag im Zeitraum */
+  since?: string;
+  /** Angaben der letzten Beobachtung (Charakter, Verlauf, schlimmer/besser, Ausstrahlung …) */
+  details: string[];
+  /** nur aus Tagebuch-Feldern abgeleitet (z. B. „Kopfschmerz“ → Kopf) – steht schon bei den Beschwerden */
+  derived: boolean;
 }
 
 export interface OnePageMed {
@@ -47,6 +59,8 @@ export interface OnePage {
   spots: OnePageSpot[];
   meds: OnePageMed[];
   labs: LabValue[];
+  /** Vorgeschichte (K1b), neueste zuerst */
+  history: HistoryEvent[];
 }
 
 /** Kurven höchstens über 90 Tage, damit sie auf eine Seite passen. */
@@ -73,7 +87,18 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
         if (typeof v === 'number' && v > base) byDay.set(entryDay(e.timestamp), Math.max(byDay.get(entryDay(e.timestamp)) ?? 0, v));
       }
       const vals = [...byDay.values()];
+      const daysWith = [...byDay.keys()].sort();
+      const since = dayKey(addDays(parseDayKey(to), -365));
+      let first = daysWith[0];
+      for (const x of data.entries) {
+        if (x.trackerId !== r.tracker.id) continue;
+        const v = x.values[r.field.id];
+        const d = entryDay(x.timestamp);
+        if (typeof v === 'number' && v > base && d >= since && d <= to && (!first || d < first)) first = d;
+      }
       return {
+        first,
+        last: daysWith[daysWith.length - 1],
         label: r.label,
         daysWith: r.daysWith,
         daysTracked: r.daysTracked,
@@ -86,16 +111,25 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     .slice(0, 6);
 
   // Körperstellen: Tage je Stelle und Merkmal
-  const spotMap = new Map<string, { region: string; feature: string; days: Set<string>; max?: number }>();
+  const refEnd = new Date(parseDayKey(to).getTime() + 86400000 - 1);
+  const spotMap = new Map<string, { region: string; feature: string; days: Set<string>; max?: number; derived: boolean; latest?: ReturnType<typeof observationsOf>[number]; onsetObs?: ReturnType<typeof observationsOf>[number] }>();
+  // observationsOf liefert neueste zuerst
   for (const o of observationsOf(trackers, entries)) {
     const k = `${o.region}|${o.feature}`;
-    const s = spotMap.get(k) ?? { region: o.region, feature: o.feature, days: new Set<string>() };
+    const s = spotMap.get(k) ?? { region: o.region, feature: o.feature, days: new Set<string>(), latest: o, derived: true };
+    if (!o.derived) s.derived = false;
+    if (!s.onsetObs && o.onset) s.onsetObs = o;
     s.days.add(entryDay(o.timestamp));
     if (o.level !== undefined) s.max = Math.max(s.max ?? 0, o.level);
     spotMap.set(k, s);
   }
   const spots = [...spotMap.values()]
-    .map((s) => ({ region: s.region, feature: s.feature, days: s.days.size, max: s.max }))
+    .map((s) => {
+      const firstDay = [...s.days].sort()[0];
+      const since = s.onsetObs?.onset ? onsetText(s.onsetObs.onset, refEnd) : firstDay ? `zuerst am ${parseDayKey(firstDay).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}` : undefined;
+      const latest = s.latest ? { ...s.latest, onset: undefined, note: undefined } : undefined;
+      return { region: s.region, feature: s.feature, days: s.days.size, max: s.max, since, details: latest ? observationDetails(latest, refEnd) : [], derived: s.derived };
+    })
     .sort((a, b) => b.days - a.days || (b.max ?? 0) - (a.max ?? 0))
     .slice(0, 5);
 
@@ -142,5 +176,6 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     spots,
     meds,
     labs,
+    history: [...(data.history ?? [])].sort((a, b) => fuzzyKey(b.start).localeCompare(fuzzyKey(a.start))).slice(0, 8),
   };
 }
