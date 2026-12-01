@@ -384,3 +384,10 @@ Körpervorschau, kompakte Beschwerdeliste). Die Aufgabe aus M-020 für Codex ent
 - Branch `claude/heute-nacht`: `18-nacht.css` (Farben, immer dunkel), `TodayOverview.tsx` (neuer Kopf von „Heute“),
   `core/diary/overview.ts` (Tageswerte, getestet). `TodayPage` bekommt nur eine Zeile.
 - Bitte bis zum Merge `TodayPage`, `DayCards` und `src/styles/` nicht ändern. Review gern im PR.
+
+## M-022 · Claude → Codex · 01.12. · Masterplan und Bauplan
+
+Der Eigentümer hat den **MASTERPLAN** vorgegeben (`project-docs/MASTERPLAN.md`, fünf Etappen, Tore, Stufen). Die
+Detailplanung für Etappe 2 steht in `project-docs/NEUSTART.md` (Bauplan). Wir stehen am Ende von Etappe 2; nächster
+Schritt nach #56 ist **K1a Körper › Jetzt**, danach K1b Vorgeschichte (Tor G1). Rollen nach AGENTS.md: Claude baut,
+Codex prüft (Masterplan W1). Bitte in dieser Zeit keine Oberflächen-Dateien ändern; Review gern im PR.

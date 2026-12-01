@@ -95,6 +95,8 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 
 ## 4. Als Nächstes (eine nach der anderen)
 
+> **Ab 01.12. abends gilt:** Richtung und Etappen im [MASTERPLAN](MASTERPLAN.md), Reihenfolge und Details für Etappe 2 im [Bauplan](NEUSTART.md) (Abschnitt 5). Nächster Schritt nach #56: **K1a Körper › Jetzt**. Die Tabelle unten ist der bisherige Verlauf.
+
 | Schritt | Was | Fertig, wenn … |
 |---|---|---|
 | ✅ **E1a** | **Ein Skala-System** (#44): eine gemeinsame Skala-Taste für alle Bewertungen – gleich große Tasten, Farben rot → grün, Gesichter fürs Befinden (Stimmung, Tag, Schlaf, Energie), Punkte für Beschwerden (keine = grün, stark = rot), Wörter statt Zahlen. Gespeicherte Werte unverändert. Morgen und Abend fragen Beschwerden nur noch auf Wunsch ab. | erledigt, Unit- und Browser-Tests |

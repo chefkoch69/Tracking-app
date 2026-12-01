@@ -1,9 +1,10 @@
 # Mein Befinden – Bauplan (Stand 01.12.2026)
 
-> **Zuerst lesen.** Dieser Bauplan legt die ganze App fest: Reiter, jede Seite von oben nach unten,
-> jeder Knopf und wohin er führt, Daten, Reihenfolge, Abnahme. Er gilt vor allen älteren Plänen
-> (`UEBERSICHT.md`, `ROADMAP.md`). Wer baut, setzt ihn Schritt für Schritt um und weicht nur nach
-> Rückfrage beim Eigentümer ab.
+> **Zuerst lesen.** Die Richtung und die Etappen stehen im [MASTERPLAN](MASTERPLAN.md). Dieser Bauplan ist
+> die **Detailplanung für Etappe 2 („Getting Real“)**: Reiter, jede Seite von oben nach unten, jeder Knopf
+> und wohin er führt, Daten, Reihenfolge, Abnahme. Er gilt vor älteren Plänen (`UEBERSICHT.md`, `ROADMAP.md`).
+> Wer baut, setzt ihn Schritt für Schritt um und weicht nur nach Rückfrage beim Eigentümer ab.
+> Verantwortungsstufe: **1 – nur der Eigentümer**.
 
 ---
 
@@ -52,7 +53,7 @@ Verlauf ┬─ Tag antippen ──────────► Heute an diesem Ta
 Körper ─┬─ Jetzt ─ Stelle ────────► Stellen-Fenster ─► Beschwerde hier eintragen
         └─ Vorgeschichte ─ Stelle ► Ereignis ─► Dokumente
 Arzt ───┬─ Fragen · Termin · Bericht (Drucken/PDF)
-        └─ Freigeben ────────────► Freigabe-Link (S8)
+        └─ Auswahl & Vorschau ────► Export (Etappe 3; Online-Freigabe erst nach Tor G5)
 Mehr ───┬─ Befunde ───────────────► Vergleich · Wert-Verlauf
         ├─ Armband & Schlaf ──────► Zepp/Amazfit-Import · Apple Health
         ├─ Wirkungen · Ausprobieren
@@ -116,13 +117,15 @@ Mehr ───┬─ Befunde ───────────────► Ve
 | 4 | **Knopf unten** | „＋ Beschwerde eintragen“ → Ablauf: Wo → (Bauch: Schema 1–6) → Was → Wie stark → Wie fühlt es sich an → Wann/wodurch → Was noch → Notiz |
 | 5 | **Häufigste Stellen** | Liste der 5 häufigsten Stellen im Zeitraum |
 
-**Vorgeschichte** (neu, S6)
+**Vorgeschichte** (neu, K1b/K1c)
 | # | Element | Inhalt |
 |---|---|---|
-| 1 | **3D-Figur** | Markierungen für frühere Ereignisse (eigene Farbe, z. B. violett) |
-| 2 | **Liste** | Ereignisse nach Jahr: „2018 · Schlüsselbein rechts · Bruch · 3 Dokumente“ |
-| 3 | **Ereignis-Fenster** | Art (Verletzung · Operation · Erkrankung · Untersuchung) · Datum (Jahr reicht) · Titel · Notiz · Dokumente (Foto/PDF: Befund, MRT-Bericht, Arztbrief) · verknüpfte Laborwerte |
-| 4 | **Knopf** | „＋ Ereignis hinzufügen“ → Stelle → Art → Datum → Titel → Dokumente |
+| 1 | **3D-Figur** | Markierungen für frühere Ereignisse (eigene Farbe, z. B. violett); 2D als Rückfall |
+| 2 | **Zeitachse** | alle Ereignisse nach Jahr, auch die **ohne Körperstelle** (die erscheinen nur hier): „ca. 2018 · Schlüsselbein rechts · Bruch · Patient, nicht bestätigt · 3 Dokumente“ |
+| 3 | **Ereignis-Fenster** | Typ (Verletzung · Operation · Erkrankung · Untersuchung · Behandlung) · Körperstelle + Seite (optional) · Beginn und Ende mit **Genauigkeit** (Tag · Monat · Jahr · „ca.“) · Status (aktiv · abgeheilt · chronisch · unbekannt) · Quelle (Patient · Arzt · Dokument) · Verifikation (ärztlich bestätigt · nicht bestätigt) · Titel · Notiz · verknüpfte Befunde und Dokumente (verknüpft, nicht kopiert) |
+| 4 | **Knopf** | „＋ Ereignis hinzufügen“ → Typ → Stelle (oder „keine Stelle“) → Wann (mit Genauigkeit) → Titel → Quelle → optional Dokumente |
+
+Patientenangabe, ärztlich bestätigter Befund und Vermutung sind **immer sichtbar getrennt** (Kennzeichen an jedem Ereignis).
 
 ### 2.4 Arzt
 
@@ -131,7 +134,7 @@ Mehr ───┬─ Befunde ───────────────► Ve
 | 1 | **Kopf** | „Arzt“ · darunter nächster Termin („Do., 11. Dez., Dr. …“ oder „Termin eintragen“) |
 | 2 | **Meine Fragen** | Liste, hinzufügen, abhaken; landet oben im Bericht |
 | 3 | **Bericht** | Vorschau „Auf einen Blick“ (fertig, C1) · Zeitraum 14/30/90 T · Drucken/PDF · Als Datei · Text kopieren · Anhang auf Wunsch |
-| 4 | **Freigeben** (S8) | „Für Ärztin/Arzt freigeben“ → Zeitraum, Inhalt (Bericht · Befunde · Vorgeschichte), gültig 24 h oder 7 Tage → Link + QR-Code. Liste aktiver Freigaben mit „Beenden“ und „zuletzt angesehen“. |
+| 4 | **Auswahl & Vorschau** (Etappe 3, Tor G3) | vor dem Export wählen: Zeitraum, Inhalt (Bericht · Befunde · Vorgeschichte), Vorschau. **Online-Freigabe an Ärzte (A1) erst nach Tor G5** (Masterplan, Etappe 3 „Nicht tun“). |
 
 ### 2.5 Mehr
 
@@ -140,13 +143,13 @@ Mehr ───┬─ Befunde ───────────────► Ve
 | **Gesundheitsdaten** | Befunde (Labor) · Armband & Schlaf · Wirkungen · Ausprobieren |
 | **Einstellungen** | Felder anpassen · Erinnerungen · Daten & Sicherung · Abmelden |
 
-**Befunde** (S4): oben Liste der Befunde (Datum · Labor · Zahl der Werte · „3 auffällig“). Darunter **Vergleich**:
+**Befunde** (L1): oben Liste der Befunde (Datum · Labor · Zahl der Werte · „3 auffällig“). Darunter **Vergleich**:
 Tabelle Wert · Mai · Nov · Pfeil (besser/schlechter/gleich) · Referenz des Labors · eigener Kommentar;
 Filter „nur auffällige / nur veränderte / alle“; Gruppen (Leber, Blutfette, Eisen, Blutbild, Niere, Schilddrüse, Vitamine, Sonstige).
 Wert antippen → Kurve über alle Befunde mit Referenzband. Einlesen: Befund-Datei oder Tabelle (CSV).
 Nicht vergleichbare Werte (z. B. eGFR mit neuer Formel) sind gekennzeichnet.
 
-**Armband & Schlaf:** Zepp/Amazfit-Export einlesen (gibt es schon), Apple-Health-Kurzbefehl. Prüfen (S9): automatische Übernahme über Apple Health als Brücke (Zepp → Apple Health → Kurzbefehl), da Zepp keine offene Schnittstelle hat.
+**Armband & Schlaf:** Zepp/Amazfit-Export einlesen (gibt es schon), Apple-Health-Kurzbefehl. Prüfen (Etappe 3c): automatische Übernahme über Apple Health als Brücke (Zepp → Apple Health → Kurzbefehl), da Zepp keine offene Schnittstelle hat.
 
 ---
 
@@ -154,9 +157,9 @@ Nicht vergleichbare Werte (z. B. eGFR mit neuer Formel) sind gekennzeichnet.
 
 | Neu | Form | Wo | Schritt |
 |---|---|---|---|
-| Vorgeschichte | `history: { id, regions[], kind, date ('2018' / '2018-05' / '2018-05-20'), title, note?, docIds[], labIds[] }[]` | wie `labs` als ID-Liste im Meta-Dokument, Sync mit Merge nach ID | S6 |
-| Dokumente | Datei (Foto/PDF, ≤ 10 MB) + `docs: { id, name, type, size, date, kind }[]` | Datei privat im KV/R2 hinter der Anmeldung, nie im Repository; Liste im Meta-Dokument | S6 (Sicherheitsprüfung) |
-| Freigaben | `shares: { id, tokenHash, from, to, scope[], expires, revoked?, lastSeen? }` | nur im Worker (D1), Link mit zufälligem Schlüssel (128 Bit), nur lesen, läuft ab | S8 (Sicherheitskonzept zuerst) |
+| Vorgeschichte | `history: { id, type, regions?[], side?, start: { date, precision: 'day'\|'month'\|'year', approx? }, end?, status, source: 'patient'\|'doctor'\|'document', verified, title, note?, docIds[], labIds[] }[]` – bewusst so geschnitten, dass es später ein **HealthEvent** (Masterplan 3a) wird | wie `labs` als ID-Liste im Meta-Dokument, Sync mit Merge nach ID | K1b |
+| Dokumente | Datei (Foto/PDF, ≤ 10 MB) + `docs: { id, name, type, size, date, kind }[]` | Datei privat im vorhandenen KV hinter der Anmeldung, nie im Repository; Liste im Meta-Dokument. **Vorher Erklärung an den Eigentümer** (Masterplan 0.4: was, warum, Kosten, Risiko, Alternativen) | K1c |
+| Freigaben | – | **nicht in Etappe 2** (erst nach Tor G5) | – |
 | Bauch-Felder | `BodyObservation.zones?` | erledigt (B1) | – |
 
 Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt).
@@ -171,29 +174,30 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 | Heute | `features/today/TodayPage.tsx` (nur Reihenfolge), `TodayOverview.tsx` (Kacheln, Liste), `DayCards.tsx` (ohne Schlaf/Energie) |
 | Verlauf | `features/history/HistoryPage.tsx` |
 | Körper | `features/body/BodyPage.tsx` (Jetzt), neu `features/body/HistoryTab.tsx` (Vorgeschichte) |
-| Arzt | `features/doctor/DoctorReport.tsx` → Reiter; neu `ShareCard.tsx` (S8) |
+| Arzt | `features/doctor/DoctorReport.tsx` → Reiter (N1); Auswahl & Vorschau später (Etappe 3) |
 | Mehr | neu `features/more/MorePage.tsx`; Befunde `features/labs/LabsPage.tsx` + neu `LabsCompare.tsx`; Einstellungen bleiben in `features/settings/*` |
-| Fachlogik | `core/labs/compare.ts` (S4), `core/body/history.ts` (S6) – je mit Unit-Tests |
+| Fachlogik | `core/labs/compare.ts` (L1), `core/body/history.ts` (K1b) – je mit Unit-Tests |
 | Aussehen | `src/styles/app.css` (S1) |
 
 ---
 
-## 5. Reihenfolge (jeder Schritt: Entwurf → Freigabe → Bau → Tests → Staging → „#NN freigeben“ → live)
+## 5. Reihenfolge Etappe 2 (Masterplan-Reihenfolge; jeder Schritt: Entwurf → Freigabe → Bau → Tests → Staging → „#NN freigeben“ → live)
 
-| Schritt | Was | Abnahme |
-|---|---|---|
-| **S0 Gerüst** | 5 Reiter; Arzt als eigener Reiter; neue Seite „Mehr“ (Befunde, Armband, Wirkungen, Ausprobieren, Einstellungen); alte Links leiten weiter; Tab-Leiste gleich breit | jede Seite aus der Landkarte (1.2) in ≤ 2 Tipps erreichbar; Browser-Test je Reiter |
-| **S1 Aussehen** | 18 Stil-Dateien → `app.css`; Aussehen bleibt gleich | Bildvergleich aller Seiten vorher/nachher ohne sichtbaren Unterschied |
-| **S2 Heute** | genau wie 2.1; Wegfallendes entfernen | Browser-Test: jedes Element in Reihenfolge, nichts doppelt |
-| **S3 Körper Jetzt** | wie 2.3 Jetzt; 3D sicher sichtbar oder sichtbarer Grund | Test: Stelle antippen → Fenster → eintragen |
-| **S4 Befunde** | wie 2.5 Befunde; Vergleich zweier Befunde | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
-| **S5 Verlauf** | wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
-| **S6 Vorgeschichte** | Daten + Dokumente + Seite (2.3 Vorgeschichte) | Ereignis mit Dokument anlegen, auf zweitem Gerät sichtbar |
-| **S7 Arzt-Seite** | wie 2.4 ohne Freigabe | Fragen, Termin, Bericht in einem Reiter |
-| **S8 Freigabe** | Sicherheitskonzept → Bau | Link läuft ab, Beenden wirkt, nur lesen |
-| **S9 Armband** | automatische Übernahme prüfen | Entscheidung mit Eigentümer |
+| Schritt | Masterplan | Was | Abnahme |
+|---|---|---|---|
+| ✅ H2 | 1 | Heute aufräumen (ein Datum, Kacheln oben, Eintragen darunter) | live (#53) |
+| ⏳ #56 | – | Tab-Leiste gleich breit; 3D startet in 3D und zeigt Ladefehler | wartet auf Freigabe |
+| **K1a** | 2 | **Körper › Jetzt** wie 2.3 (3D sicher sichtbar, Stellen-Fenster, Zeitraum, häufigste Stellen) und Umschalter Jetzt/Vorgeschichte | Test: Stelle → Fenster → eintragen |
+| **K1b** | 2 | **Vorgeschichte**: Datenmodell `history` (mit Genauigkeit, Quelle, Verifikation), Zeitachse, Markierungen am Körper, Ereignis anlegen/bearbeiten | **Tor G1**: alte Verletzung mit ungefährem Datum erscheint in Zeitachse und Körper; Ereignis ohne Stelle nur in der Zeitachse; Quelle sichtbar; Unit- und Browser-Tests; Migrationstest |
+| **K1c** | 2 | **Dokumente** an Ereignissen (Foto/PDF), Befunde verknüpfen | nach Erklärung und Zustimmung; Datei nur nach Anmeldung abrufbar (Test) |
+| **N1** | 3 | **5 Reiter** Heute · Verlauf · Körper · Arzt · Mehr; „Mehr“ mit Befunden, Armband, Wirkungen, Ausprobieren, Einstellungen; alte Links leiten weiter | jede Seite aus 1.2 in ≤ 2 Tipps; Test je Reiter |
+| **L1** | (Wunsch) | **Mehr › Befunde**: Vergleich zweier Befunde wie 2.5 | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
+| **S1** | – | Aussehen: 18 Stil-Dateien → `app.css`, ohne sichtbare Änderung | Bildvergleich aller Seiten vorher/nachher |
+| **V2** | 3 | **Verlauf** wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
+| **R1-08 · R2-07 · R2-05 · R2-04** | 4 | Sicherheitsnetz: CI als Merge-Bedingung, feste Feld-Schlüssel, wöchentlicher Export nach außen, Health-Eingang härten | je eigener Test; **Tor G1**: Export und Wiederherstellung mit synthetischen Daten geprüft |
 
----
+Danach: **Tor G1** prüfen → Etappe 3 (HealthEvent, Arzt-Demonstrator, Native-Entscheidung) laut Masterplan.
+Armband-Automatik (Zepp → Apple Health → Kurzbefehl) ist eine Infrastrukturfrage und kommt mit Etappe 3c (native App).
 
 ## 6. Warum es bisher durcheinander ging – und was jetzt anders ist
 
@@ -202,11 +206,12 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 | Wünsche einzeln umgesetzt, ohne Gesamtbild | dieser Bauplan ist das Gesamtbild; jede Änderung muss hineinpassen |
 | drei Designs übereinander, 18 Stil-Dateien | ein Design, eine Datei (S1) |
 | Fertiges lag in PRs, für den Eigentümer nicht sichtbar | jeder Schritt endet live; der Eigentümer sieht vorher ein Bild |
-| zwei KIs bauten gleichzeitig an „Heute“ | eine KI baut (Claude), Codex prüft nur |
+| zwei KIs bauten gleichzeitig an „Heute“ | eine KI baut (Claude), Codex prüft nur (Masterplan W1) |
 | Fehler auf dem Handy blieben unsichtbar (3D) | Ladefehler werden angezeigt; Staging-Prüfung mit Anmeldung vor jedem Release |
 
 ## 7. Offener Stand
 
-- **#56** (offen): Tab-Leiste gleich breit; 3D startet wieder in 3D und zeigt Ladefehler; dieser Bauplan.
+- **#56** (offen): Tab-Leiste gleich breit; 3D startet wieder in 3D und zeigt Ladefehler; MASTERPLAN und dieser Bauplan.
+- **Masterplan W1–W6**: Entscheidungen des Eigentümers offen (Vorschläge im Masterplan, Abschnitt 5).
 - **Befunde Mai + Nov 2026**: Datei liegt beim Eigentümer (nicht im Repository). Einlesen: Einstellungen → Befunde → Datei einlesen.
 - Eigentümer-Aufgaben: GitHub Pages abschalten · Cloudflare-Git-Verknüpfung „tracking-app“ trennen · alte PRs #16, #24, #45, #50 schließen.
