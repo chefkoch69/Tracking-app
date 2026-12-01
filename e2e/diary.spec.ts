@@ -234,3 +234,22 @@ test('Morgen ist kurz: Wichtiges oben, Rest unter „Mehr Angaben“ (Funktionsi
   await log.getByRole('button', { name: /Mehr Angaben/ }).click();
   await expect(log.locator('.mc-field-wrap', { hasText: 'Wecker' }).first()).toBeVisible();
 });
+
+test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Funktionsinventar A2)', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  const rows = page.getByRole('region', { name: 'Mein Tag' }).locator('.entry-row');
+  let n = 0;
+  for (const name of ['Beschwerde', 'Essen', 'Medizin', 'Was hilft', 'Toilette', 'Messen']) {
+    await log.locator('.cp-chip', { hasText: name }).first().click();
+    const body = log.locator('.cp-body');
+    if (name === 'Beschwerde') await body.locator('.qc-tile').first().click();
+    else if (name === 'Was hilft' || name === 'Toilette') await body.locator('.chip, .fav-chip, .soc-item').first().click();
+    else if (name === 'Messen') await body.locator('input[inputmode=decimal], input[type=number]').first().fill('72');
+    else await body.locator('textarea, input[type=text], input:not([type])').first().fill('Testeintrag');
+    await body.getByRole('button', { name: /Speichern|Eintragen/ }).first().click();
+    const fertig = log.getByRole('button', { name: 'Fertig', exact: true });
+    if (await fertig.count()) await fertig.first().click();
+    await expect(rows, `${name} speichert`).toHaveCount(++n);
+  }
+});

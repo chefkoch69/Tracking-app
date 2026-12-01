@@ -145,7 +145,7 @@ export const MOMENTS: Moment[] = [
     icon: '💊',
     label: 'Medikament & Maßnahme',
     hint: 'Tablette, Wärmflasche, hinlegen …',
-    fields: [{ label: 'Medikamente' }, { label: 'Maßnahmen' }],
+    fields: [{ label: 'Medikamente' }, { label: 'Maßnahmen', extra: true }],
     symptoms: 'optional',
     event: 'Medikament genommen',
   },
