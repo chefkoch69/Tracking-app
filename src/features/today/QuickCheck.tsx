@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
+import { MoodFeelings, moodPatch } from './MoodFeelings';
 import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { diaryDay } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
@@ -105,13 +106,14 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
             aria-checked={mood === m.value}
             className={`qc-mood ${mood === m.value ? 'on' : ''}`}
             style={{ '--cat': MOOD_BLOB[m.value] } as React.CSSProperties}
-            onClick={() => dispatch({ type: 'day/update', date: today, patch: { mood: mood === m.value ? undefined : m.value } })}
+            onClick={() => dispatch({ type: 'day/update', date: today, patch: moodPatch(mood, m.value) })}
           >
             <Doodle name={`face${m.value}`} size={38} />
             <small>{m.label}</small>
           </button>
         ))}
       </div>
+      {mood !== undefined && <MoodFeelings day={today} compact />}
 
       <div className="qc-row-head">
         <span className="qc-label">Beschwerden</span>
