@@ -98,3 +98,11 @@
 
 /* Woche/Tage: gewählter Tag grün */
 :root[data-theme="light"] .page.today .ws-day[aria-pressed="true"] .ws-ring { background: var(--g-green) !important; color: #fff !important; }
+
+/* Druck: rein schwarz auf weiß */
+@media print {
+  :root[data-theme="light"] { --text: #000; --muted: #444; --bg: #fff; --g-bg: #fff; --g-ink: #000; --surface-2: #f1f1f1; --outline: #777; --border: #bbb; }
+  :root[data-theme="light"] body { background: #fff; color: #000; }
+  :root[data-theme="light"] :is(.card, .composer, .sheet) { border: 0; box-shadow: none; }
+  .tabbar { display: none !important; }
+}
