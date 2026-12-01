@@ -75,23 +75,6 @@
 }
 .tracker-card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--accent); }
 .tracker-card-main { width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 1rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.7rem; }
-.tc-head { display: flex; gap: 0.7rem; align-items: center; padding-right: 2.8rem; }
-.tc-icon {
-  font-size: 1.5rem; width: 2.8rem; height: 2.8rem; display: grid; place-items: center; flex-shrink: 0; border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-}
-.tc-title { display: flex; flex-direction: column; min-width: 0; }
-.tc-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.02rem; }
-.tc-title small { font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tc-chips { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-.tc-spark { display: flex; flex-direction: column; gap: 0.1rem; }
-.tc-spark small { font-size: 0.72rem; }
-.sparkline { width: 100%; height: 30px; }
-.quick-add {
-  position: absolute; top: 0.95rem; right: 0.95rem; width: 2.4rem; height: 2.4rem; padding: 0;
-  border-radius: 50%; color: #fff; background: var(--accent); border: 0; font-size: 1.25rem; cursor: pointer;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 40%, transparent);
-}
 
 .insights { display: flex; flex-direction: column; gap: 0.5rem; }
 .insight {
@@ -112,7 +95,6 @@
 .timeline li { position: relative; padding-left: 1.1rem; }
 .timeline li::before { content: ''; position: absolute; left: 0.2rem; top: 0; bottom: 0; width: 3px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .tl-item { display: flex; gap: 0.75rem; width: 100%; text-align: left; background: none; border: 0; padding: 0.6rem 0; font: inherit; color: inherit; cursor: pointer; }
-.tl-icon { font-size: 1.2rem; width: 2.3rem; height: 2.3rem; display: grid; place-items: center; flex-shrink: 0; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .tl-body { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .archived summary { cursor: pointer; color: var(--muted); margin-bottom: 0.6rem; font-weight: 600; }
 
@@ -268,7 +250,6 @@
 .seg button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 
 /* ---------- Jetzt / Bericht / Sync ---------- */
-.hero-cta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.2rem; }
 .quick-time { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .quick-time label { font-weight: 650; opacity: 0.9; }
 .quick-time input { width: auto; max-width: 15rem; background: rgba(255, 255, 255, 0.95); color: #141a2e; border: 0; }
@@ -318,25 +299,12 @@
 .report-table th { overflow-wrap: anywhere; hyphens: auto; }
 
 /* ---------- Erzählen ---------- */
-.talk-card { border: 1.5px solid color-mix(in srgb, var(--accent) 35%, var(--border)); }
-.talk-card h2 { margin: 0; }
-.talk-text { font-size: 1rem; line-height: 1.45; min-height: 7.5rem; }
 .btn.mic.on { background: var(--bad); color: #fff; border-color: transparent; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--bad) 25%, transparent); } }
 .thinking { font-weight: 650; color: var(--muted); }
 .thinking::after { content: ' ●'; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
-.proposals { display: flex; flex-direction: column; gap: 0.6rem; }
-.proposal { border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: 0.7rem 0.8rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.proposal.off { opacity: 0.5; }
-.proposal-head { display: flex; gap: 0.6rem; align-items: flex-start; cursor: pointer; }
-.proposal-head input { margin-top: 0.25rem; width: 1.15rem; height: 1.15rem; }
-.proposal-title { display: flex; flex-direction: column; }
-.proposal-time { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-.proposal-time input { width: auto; max-width: 15rem; padding-block: 0.35rem; }
-.proposal-values { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .warn-pill { background: var(--warn-bg); color: var(--warn); }
-.quick-or { font-size: 1rem; color: var(--muted); margin: 0.2rem 0 -0.4rem; }
 @media (prefers-reduced-motion: reduce) { .btn.mic.on, .thinking::after { animation: none; } }
 
 /* ---------- Dialog & Hinweise ---------- */
@@ -386,8 +354,6 @@
 .consistency-head { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.6rem; }
 .consistency-head h3 { margin: 0; }
 .consistency-head p { margin: 0.2rem 0 0; }
-.tc-ring { margin-left: auto; display: inline-flex; }
-.tc-head:has(.tc-ring) { padding-right: 2.9rem; }
 .inline-select { flex: 0 1 auto; }
 .tracker-group > summary { cursor: pointer; font-weight: 800; font-size: 1rem; margin: 0.2rem 0 0.6rem; list-style-position: inside; }
 .tracker-group { margin-bottom: 0.4rem; }

@@ -261,3 +261,17 @@ test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung
   await page.goto('/#/trends');
   await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
 });
+
+test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/body');
+  const box = page.locator('.body3d').first();
+  await expect(box).toBeVisible();
+  await page.waitForTimeout(1500);
+  const h1 = (await box.boundingBox())!.height;
+  await page.waitForTimeout(1500);
+  const h2 = (await box.boundingBox())!.height;
+  expect(h2).toBe(h1);
+  expect(h2).toBeLessThanOrEqual(600);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2000);
+});

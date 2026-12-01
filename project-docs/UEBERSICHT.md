@@ -186,3 +186,32 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | Trends sinnlos | ✅ #42: Reiter entfernt; Wirkungen über Verlauf erreichbar |
 | Befunde nicht drin | Datei einlesen (Einstellungen → Befunde → „Befund-Datei einlesen“) |
 | Arzttermin & Bericht unfertig | eingefroren bis E2 |
+
+---
+
+## 7. Ordner-Durchsicht (01.12.)
+
+| Ordner | Inhalt | Befund | Erledigt / Vorschlag |
+|---|---|---|---|
+| `src/app` | Rahmen, Navigation, Router | klar; 4 Reiter | ✅ |
+| `src/core` (6 Unterordner) | Fachlogik ohne React | sauber getrennt, kein React-Import, gut getestet | ✅ |
+| `src/core/diary` | 15 Dateien | zwei Sprach-Erkenner (`diary/speech.ts`, `body/speech.ts`) | lassen, sind verschieden (Tagebuch / Körper) |
+| `src/state` | ein Store | gut | ✅ |
+| `src/platform` | Sync, Push, Health, Wetter | gemischt: reine Logik und React-Hooks | später: Hooks nach `src/app/hooks` (kein Nutzen für den Eigentümer, nur bei Anlass) |
+| `src/components` | gemeinsame Bausteine | 2 Bausteine greifen auf den Store zu (`fieldInputs`, `entryViews`) | hinnehmbar |
+| `src/features/today` | Heute | größte Dateien (`TodayPage` 600, `DayCards` 635 Zeilen), doppelte Eingabe | **E1** baut das um und verkleinert |
+| `src/features/entry` | zweite Eintragen-Seite | doppelter Weg | **E1**: nur noch „andere Uhrzeit“ |
+| `src/features/history` | Verlauf, Wirkungen | Trends entfernt ✅ | **E2** |
+| `src/features/body` | Körper | **Fehler: 3D-Fläche wuchs endlos** (Seite wurde immer länger) | ✅ repariert, Browser-Test |
+| `src/features/builder` | Tracker-Baukasten | groß (`TrackerBuilder` 590 Zeilen), selten genutzt | 🧊 |
+| `src/features/doctor`, `labs`, `settings`, `experiments` | Arzt, Befunde, Einstellungen, Ausprobieren | in Ordnung | 🧊 / ✅ |
+| `src/styles` | 15 CSS-Dateien, in Schichten übereinander | **151 Regeln für Klassen, die es nicht mehr gibt** | ✅ entfernt (Bildvergleich aller Seiten hell/dunkel: unverändert) |
+| `e2e` | 14 Browser-Tests | gut | ✅ |
+| `scripts` | Worker, Build, Staging-Probe | gut | ✅ |
+| `public` | Symbole, Manifest, Service Worker | gut | ✅ |
+| `docs/` | **alte Web-App-Version für GitHub Pages** (Stand 30.11.) | zweite, veraltete App im Netz; Daten dort nur im Browser – Verwechslungsgefahr | **Vorschlag: abschalten** (wartet auf Zustimmung) |
+| `dist-artifact`, `build:artifact` | Vorschau für claude.ai | nur für „Arztzettel mit Claude“ nötig | **Vorschlag: mit C2 streichen** (wartet auf Zustimmung) |
+| `package.json` | Schriften Caveat, Montserrat, Playfair | installiert, aber nie geladen | mit dem nächsten Schritt entfernen |
+| `project-docs` | Dokumente | aufgeräumt, Archiv | ✅ |
+
+**Ziel-Struktur der App:** eine App (Cloudflare-Worker), vier Reiter (Heute · Verlauf · Körper · Einstellungen), ein Eingabeweg je Sache.

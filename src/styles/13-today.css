@@ -52,10 +52,6 @@
 .sheet .qc-moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; }
 
 /* runde Aktionsknöpfe unten rechts */
-.fab-row { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--nav-space, 0px) + 84px); display: flex; flex-direction: column; gap: 0.6rem; z-index: 60; }
-.fab { width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--soft-accent, #3aa79a); color: #fff; font-size: 1.8rem; line-height: 1; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(58, 167, 154, 0.45); cursor: pointer; }
-.fab-alt { width: 50px; height: 50px; align-self: center; background: #fff; color: var(--soft-blue, #4a68b5); box-shadow: 0 4px 14px rgba(31, 43, 77, 0.18); }
-@media (min-width: 761px) { .fab-row { bottom: 32px; } }
 
 /* Leiste „Tag abschließen“ */
 .today .day-close-bar { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1.1rem; border-radius: 22px; background: #eef0f7; }
