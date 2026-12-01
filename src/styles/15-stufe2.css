@@ -21,9 +21,9 @@
 .measure-add { width: 54px; height: 54px; border-radius: 12px; border: 2px dashed #c8ccda; background: transparent; color: #8a91a8; font-size: 1.5rem; cursor: pointer; }
 .measure-value { min-width: 54px; height: 54px; padding: 0 0.8rem; border-radius: 12px; border: 1.5px solid #d9dce6; background: #f8f9fc; font-weight: 800; font-size: 1.1rem; color: var(--soft-ink, #1f2b4d); cursor: pointer; }
 .measure-input { width: 110px; height: 54px; text-align: center; font-size: 1.15rem; font-weight: 700; border-radius: 12px; }
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) .measure-value { background: #23273a; border-color: #33384f; }
-}
+
 
 /* „Vom Armband holen“ als ruhige Zeile mit Pfeil */
 .dc-sync { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0 1rem; border-radius: 14px; border: 1.5px solid var(--soft-line, #e6e8f0); background: var(--surface-2, #f4f5fa); color: var(--soft-ink, #1f2b4d); font: 700 0.98rem var(--font); cursor: pointer; text-align: left; }

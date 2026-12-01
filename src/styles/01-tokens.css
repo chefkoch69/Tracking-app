@@ -62,7 +62,7 @@ a { color: inherit; }
 .req { color: var(--bad); margin-left: 2px; }
 
 /* Dunkelmodus: folgt der Einstellung des iPhones (abends im Bett blendet nichts). */
-@media (prefers-color-scheme: dark) {
+/* Nacht-Design (D-016): immer aktiv */
   :root:not([data-theme="light"]) {
     --primary: #98b6dc;
     --primary-deep: #bcd0ea;
@@ -87,4 +87,4 @@ a { color: inherit; }
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
     color-scheme: dark;
   }
-}
+
