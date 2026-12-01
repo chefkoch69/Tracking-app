@@ -56,7 +56,13 @@ const CSP = [
   "object-src 'none'",
 ].join('; ');
 
-function serveFile(request, path) {
+/** Große Dateien (3D-Modelle) liegen im KV-Speicher unter static:<pfad> (scripts/upload-static.mjs). */
+async function externalBody(env, path) {
+  if (!env?.DATA) return null;
+  return env.DATA.get(`static:${path}`, 'stream');
+}
+
+async function serveFile(request, path, env) {
   if (path.endsWith('/')) path += 'index.html';
   let f = FILES[path];
   if (!f && !path.includes('.', path.lastIndexOf('/'))) {
@@ -65,7 +71,13 @@ function serveFile(request, path) {
   }
   if (!f) return new Response('Nicht gefunden', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', ...SECURITY } });
   const fresh = path === '/index.html' || path === '/sw.js' || path === '/manifest.webmanifest';
-  return new Response(request.method === 'HEAD' ? null : fileBody(path, f), {
+  let body = null;
+  if (f.external) {
+    body = await externalBody(env, path);
+    if (!body) return new Response('Datei nicht verfügbar', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', ...SECURITY } });
+    if (request.method === 'HEAD') body = null;
+  } else if (request.method !== 'HEAD') body = fileBody(path, f);
+  return new Response(body, {
     headers: {
       'content-type': f.type,
       'cache-control': fresh ? 'no-cache' : 'public, max-age=31536000, immutable',
@@ -589,7 +601,7 @@ export default {
     const path = decodeURIComponent(url.pathname);
     const ip = request.headers.get('cf-connecting-ip') || '';
 
-    if (PUBLIC.has(path)) return serveFile(request, path);
+    if (PUBLIC.has(path)) return serveFile(request, path, env);
 
     if (path === '/setup') {
       if (await passwordState(env)) return Response.redirect(new URL('/login', url).toString(), 303);
@@ -687,18 +699,7 @@ export default {
         return withCookies(json({ ok: true }), [`${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`]);
       }
     }
-    if (!isApi && env.MODEL_ASSETS && path.startsWith('/assets/') && path.endsWith('.glb')
-      && (request.method === 'GET' || request.method === 'HEAD')) {
-      const asset = await env.MODEL_ASSETS.fetch(request);
-      const headers = new Headers(asset.headers);
-      for (const [key, value] of Object.entries(SECURITY)) headers.set(key, value);
-      if (asset.ok || asset.status === 304) {
-        headers.set('content-type', 'model/gltf-binary');
-        headers.set('cache-control', 'private, max-age=31536000, immutable');
-      }
-      return withCookies(new Response(asset.body, { status: asset.status, headers }), auth.upgrade);
-    }
-    const res = isApi ? await handleApi(request, env, url) : serveFile(request, path);
+    const res = isApi ? await handleApi(request, env, url) : await serveFile(request, path, env);
     return withCookies(res, auth.upgrade);
   },
 };

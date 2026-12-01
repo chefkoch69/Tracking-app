@@ -22,4 +22,4 @@ cp scripts/export-body-model.mjs "$export_dir/" &&
 node "$export_dir/export-body-model.mjs" "$export_dir/anatomy-male.glb" "$export_dir/ecorche.glb" src/assets
 ```
 
-Der Export behält die Dichte der Hautoberfläche. Knochen und Muskeln werden vereinfacht und alle Ebenen mit Meshopt komprimiert. Die App lädt die beiden anatomischen Ebenen bei Bedarf. Im Worker-Build liegen die Modelle als eigene statische Dateien hinter der bestehenden Anmeldung.
+Der Export behält die Dichte der Hautoberfläche. Knochen und Muskeln werden vereinfacht und alle Ebenen mit Meshopt komprimiert. Die App lädt die beiden anatomischen Ebenen bei Bedarf. Im Worker-Build liegen die Modelle im KV-Speicher hinter der bestehenden Anmeldung.
