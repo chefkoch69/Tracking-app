@@ -15,7 +15,10 @@ async function loadWorker() {
   mkdirSync(join('node_modules', '.cache'), { recursive: true });
   const dir = mkdtempSync(join('node_modules', '.cache', 'worker-auth-'));
   const file = join(dir, `worker-${n++}.mjs`);
-  const files = { '/index.html': { type: 'text/html; charset=utf-8', text: '<!doctype html><title>App</title>' } };
+  const files = {
+    '/index.html': { type: 'text/html; charset=utf-8', text: '<!doctype html><title>App</title>' },
+    '/assets/modell.glb': { type: 'model/gltf-binary', external: true },
+  };
   writeFileSync(file, `const FILES = ${JSON.stringify(files)};\n${src}\n`);
   return (await import(/* @vite-ignore */ pathToFileURL(resolve(file)).href)).default;
 }
@@ -24,7 +27,7 @@ function fakeKV() {
   const m = new Map();
   return {
     m,
-    get: async (k, type) => (m.has(k) ? (type === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null),
+    get: async (k, type) => (m.has(k) ? (type === 'json' ? JSON.parse(m.get(k)) : type === 'stream' ? new Response(m.get(k)).body : m.get(k)) : null),
     put: async (k, v) => void m.set(k, String(v)),
     delete: async (k) => void m.delete(k),
     list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
@@ -61,6 +64,23 @@ async function setup({ secret } = {}) {
   };
   return { env, jar, go, ip };
 }
+
+describe('Große Dateien (3D-Modelle) als statische Dateien', () => {
+  it('liefert sie nur nach der Anmeldung, aus dem KV-Speicher (static:<pfad>), mit richtigem Typ', async () => {
+    const { env, go } = await setup({ secret: 'geheim-123' });
+    await env.DATA.put('static:/assets/modell.glb', 'glTF');
+    const before = await go('GET', '/assets/modell.glb');
+    expect(before.status).not.toBe(200);
+    await go('POST', '/login', { password: 'geheim-123' });
+    const r = await go('GET', '/assets/modell.glb');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('model/gltf-binary');
+    expect(await r.text()).toBe('glTF');
+    // fehlt die Datei im Speicher: 404 statt leerer Antwort
+    await env.DATA.delete('static:/assets/modell.glb');
+    expect((await go('GET', '/assets/modell.glb')).status).toBe(404);
+  });
+});
 
 describe('Worker-Anmeldung (T-003)', () => {
   it('Einrichten, angemeldet bleiben, Abmelden beendet die Sitzung wirklich', async () => {
