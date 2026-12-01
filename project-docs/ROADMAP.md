@@ -17,7 +17,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R1-02 | Aufgabenverwaltung (GitHub Issues; Linear ist nicht verbunden) | ✅ | Vorlage „Aufgabe“; Issues #20–#23 |
 | R1-03 | Gemeinsame Projektdokumentation | ✅ | `project-docs/`: PRODUCT, ARCHITECTURE, ROADMAP, DECISIONS, FUNKTIONSPLAN, DESIGN |
 | R1-04 | Einheitliche Architekturregeln | ✅ | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| R1-05 | Getrennte Umgebungen Dev/Staging/Prod | 🟡 | Dev lokal und Prod vorhanden; UI-Vorschau ohne Produktionsdaten in PR #16; **Staging mit eigener D1/KV fehlt** → #20 |
+| R1-05 | Getrennte Umgebungen Dev/Staging/Prod | ✅ | Staging `mein-befinden-staging` mit eigener D1/KV, ohne Cron; Test `environments.test.js`; [RESTORE.md](RESTORE.md) (#20) |
 | R1-06 | Git-Workflow mit Feature-Branches und PRs | ✅ | Integrationsbranch `claude/build-own-tracker-kev5yg`, PR-Vorlage |
 | R1-07 | Gegenseitige Reviews Claude ↔ Codex | 🟡 | Regel in AGENTS.md; Codex prüft PRs nach Bedarf |
 | R1-08 | Automatische Tests in GitHub Actions | 🟡 | `checks.yml`: Typecheck, Unit, Build, mobile Browser-Tests; **als Merge-Voraussetzung erzwingen** → #23 (Eigentümer) |
@@ -32,13 +32,15 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R2-03 | Sichere, widerrufbare Sitzungen | ✅ | zufällige Sitzung je Gerät, nur als Hash gespeichert, „Überall abmelden“ (#10) |
 | R2-04 | Sichere Health-Schnittstelle | 🟡 | eigener Schlüssel (gehasht); **Prüfung** auf Größe, Typen und Rate-Limit offen |
 | R2-05 | Automatische Backups | 🟡 | D1-Zeitreise 30 Tage + `doc_versions`; **regelmäßiger Export** außerhalb Cloudflare offen |
-| R2-06 | Wiederherstellung testen | ⬜ | Restore-Probe mit synthetischen Daten in Staging → #20 |
+| R2-06 | Wiederherstellung testen | ✅ | Restore-API + Probe `scripts/staging-restore-probe.mjs` gegen Staging bestanden (01.12.); Worker-Tests (#20) |
 | R2-07 | Stabile Feld-Schlüssel statt Namen | ⬜ | Tageskarten binden Felder über den sichtbaren Namen (siehe ARCHITECTURE „Label-Bindung“) → #22 |
 | R2-08 | Mehrgeräte-Sync | ✅ | Revisionen, Zusammenführen (#4) |
 | R2-09 | Konflikte bei gleichzeitigen Änderungen | ✅ | `syncMerge`; ungelöste Konflikte → Sicherungsdatei (#4) |
 | R2-10 | Schutz vor Datenverlust und Dubletten | 🟡 | Einträge je ID zusammengeführt; Dublettenprüfung bei Importen offen |
 | R2-11 | Datenmigrationen | 🟡 | `normalize()` liest alte Daten; **kein** versioniertes Migrationsgerüst |
 | R2-12 | IndexedDB evaluieren | ⬜ | localStorage-Grenze (~5 MB) beobachten |
+| R2-14 | Wiederherstellen in der App (Fassungen ansehen, zurückholen) | ⬜ | API vorhanden, Oberfläche fehlt |
+| R2-15 | Sicherung einlesen ohne Ersetzen (zusammenführen) | ⬜ | heute ersetzt „Sicherung einlesen“ alle Daten nach Rückfrage |
 | R2-13 | Datenschutz, vollständiger Export | 🟡 | JSON-Sicherung, CSV je Tracker; Gesamt-Export aller Bereiche prüfen |
 
 ## Phase 3 – Oberfläche und Design
@@ -116,7 +118,7 @@ R7-01 bis R7-10 (Mehrbenutzer, Konten, Trennung der Daten, Kontolöschung, DSGVO
 
 | # | ID | Aufgabe | Warum jetzt | Akzeptanzkriterien |
 |---|---|---|---|---|
-| 1 | R1-05 / R2-06 (#20) | Staging-Worker mit eigener D1/KV, danach Restore-Probe | Voraussetzung für Restore-Test und gefahrlose Vorschau | Kriterien in #20: nur eigene Ressourcen, zwei Clients ohne Verlust/Dubletten, Backup und Restore mit synthetischen Daten |
+| 1 | ~~R1-05 / R2-06 (#20)~~ | ✅ erledigt: Staging und Restore-Probe | Voraussetzung für Restore-Test und gefahrlose Vorschau | Kriterien in #20: nur eigene Ressourcen, zwei Clients ohne Verlust/Dubletten, Backup und Restore mit synthetischen Daten |
 | 2 | R1-08 (#23) | CI als Merge-Voraussetzung (Eigentümer stellt Branch-Schutz ein) | ohne Branch-Schutz lässt sich rot mergen | Kriterien in #23 |
 | 3 | R2-07 (#22) | Feste Feld-Schlüssel (`FieldDef.key`) | Umbenennen darf keine Karte brechen | Vorlagen-Felder bekommen `key`; Karten suchen über `key`, Name als Rückfall; Migration setzt `key` für bestehende Tracker; Tests für Umbenennen |
 | 4 | R2-05 | Wöchentlicher Export nach außen | Schutz auch bei Konto-Problemen | automatische JSON-Sicherung (z. B. Erinnerung + Download oder R2-Bucket); Wiederherstellen aus Datei getestet |

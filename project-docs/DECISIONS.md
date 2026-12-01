@@ -9,7 +9,7 @@ Größere Abwägungen mit Optionen liegen als eigene Datei in [`decisions/`](dec
 | D-002 | 30.11. | Modularer Monolith, kein Frameworkwechsel | eine Person, ein Worker; Module über Ordner und Importregeln trennen | gilt |
 | D-003 | 30.11. | Stabile IDs: Körperregionen und -merkmale werden nie umbenannt; Felder bekommen feste Schlüssel (R2-07) | gespeicherte Beobachtungen verweisen auf IDs; Test `stableIds.test.ts` | gilt |
 | D-004 | 30.11. | Integrationsbranch = GitHub-Standardbranch `claude/build-own-tracker-kev5yg` | Produktion wird nur von dort und nur mit Freigabe veröffentlicht | gilt |
-| D-005 | 30.11. | Umgebungen Dev (lokal) · Staging (eigener Worker, eigene D1/KV) · Production | getrennte Daten und Zugangsdaten; Staging nur mit synthetischen Daten | Staging geplant (R1-05) |
+| D-005 | 30.11. | Umgebungen Dev (lokal) · Staging (eigener Worker, eigene D1/KV) · Production | getrennte Daten und Zugangsdaten; Staging nur mit synthetischen Daten | umgesetzt (#20) |
 | D-006 | 30.11. | Design: Schrift, Farben und Symbole wie vor dem Umbau; Bausteine (Fenster von unten, Tasten mit Kante) bleiben | Entscheidung des Eigentümers nach Vergleich | gilt, siehe [DESIGN.md](DESIGN.md) |
 | D-007 | 30.11. | Neue Datenfelder sind optional; alte Daten bleiben ohne Migration lesbar (`normalize`) | kein Datenverlust beim Update | gilt |
 | D-008 | 30.11. | Stimmung 1–10 (`moodScore`), daneben weiter `mood` 1–5 für Auswertungen | Abwärtskompatibilität | gilt |
