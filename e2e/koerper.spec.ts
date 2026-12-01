@@ -305,6 +305,8 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
     await sheet.getByRole('button', { name: 'Schließen' }).click();
     await expect.poll(() => deleted.length).toBe(2);
   });
+});
+
 test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreiben', async ({ page }) => {
   await startDiary(page);
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
