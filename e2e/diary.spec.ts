@@ -87,7 +87,7 @@ test('Stimmung 1–10 mit Gefühl eintragen (FB-02)', async ({ page }) => {
   await startDiary(page);
   await page.locator('#dc-mood .dc-head').click();
   await page.getByRole('radio', { name: 'Stimmung 7 von 10' }).click();
-  await page.getByRole('button', { name: 'müde', exact: true }).click();
+  await page.locator('.sheet').getByRole('button', { name: 'müde', exact: true }).click();
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(page.locator('#dc-mood')).toContainText('gut · müde');
   await expect(page.locator('#dc-mood .dc-count')).toHaveText('7');
@@ -111,4 +111,38 @@ test('Beschwerde mit Körperstelle öffnet den Körper (FB-03, S-03)', async ({ 
   await expect(page.locator('.sym-body-list')).toContainText('Schmerz 6/10');
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(page.locator('#dc-sym')).toContainText('Schmerz 6/10');
+});
+
+test('Schlaf, Einfluss mit Stärke und Messwert eintragen (Stufe 2)', async ({ page }) => {
+  await startDiary(page);
+  // FB-06 Schlaf: Stunden mit ＋/−
+  await page.locator('#dc-sleep .dc-head').click();
+  const more = page.getByRole('button', { name: 'Eine halbe Stunde mehr' });
+  await more.click();
+  await more.click();
+  await expect(page.locator('.stepper output')).toHaveText('7,5 h');
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.locator('#dc-sleep')).toContainText('7,5 h');
+
+  // FB-05 Einfluss suchen, dann Stärke auf „mittel“
+  await page.locator('#dc-inf .dc-head').click();
+  await page.getByRole('button', { name: '＋ Einfluss hinzufügen' }).click();
+  await page.getByRole('searchbox', { name: 'Einfluss suchen oder anlegen' }).fill('kaff');
+  await page.getByRole('button', { name: 'Kaffee', exact: true }).click();
+  await page.locator('.sheet').getByRole('button', { name: 'Kaffee: wenig' }).click();
+  await expect(page.locator('.sheet').getByRole('button', { name: 'Kaffee: mittel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.locator('#dc-inf')).toContainText('Kaffee (mittel)');
+});
+
+test('Gefühle auch bei der schnellen Stimmung (Mittag) wählen', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('tab', { name: /Mittag/ }).click();
+  await log.getByRole('radio', { name: /^gut$/ }).click();
+  await log.getByRole('button', { name: 'ruhig', exact: true }).click();
+  await expect(log.getByRole('button', { name: 'ruhig', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Karte „Stimmung“ zeigt denselben Wert (gut = 8) und das Gefühl
+  await expect(page.locator('#dc-mood')).toContainText('ruhig');
+  await expect(page.locator('#dc-mood .dc-count')).toHaveText('8');
 });

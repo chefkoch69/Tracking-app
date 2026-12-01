@@ -1,0 +1,32 @@
+/* Funktionsplan Stufe 2: Schlaf-Stunden, Einflüsse mit Stärke, Messwerte als Liste */
+
+/* FB-06 Schlaf: Stunden mit − / ＋ */
+.sleep-hours { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.4rem 0; }
+.sleep-hours-label { display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; }
+.stepper { display: grid; grid-template-columns: 48px minmax(72px, auto) 48px; align-items: center; gap: 0.4rem; }
+.stepper .sr-btn { min-height: 46px; font-size: 1.4rem; --c: var(--soft-ink, #1f2b4d); }
+.stepper .sr-btn:disabled { opacity: 0.4; }
+.stepper output { text-align: center; font-weight: 800; font-size: 1.15rem; padding: 0.55rem 0.4rem; border-radius: 12px; background: var(--surface-2, #eef0f6); }
+
+/* FB-05 Einflüsse: Stärke als Punkte, Farbe wird mit der Stärke kräftiger */
+.inf-chips { gap: 0.45rem; }
+.inf-chip { display: inline-flex; align-items: center; gap: 0.4rem; }
+.inf-dots { font-size: 0.6rem; letter-spacing: 1px; color: #7c6fd6; }
+.inf-chip.lvl2 { background: color-mix(in srgb, #7c6fd6 20%, var(--soft-card, #fff)); }
+.inf-chip.lvl3 { background: color-mix(in srgb, #7c6fd6 32%, var(--soft-card, #fff)); }
+.inf-group h4 small { font-weight: 500; font-size: 0.75rem; }
+
+/* FB-08 Messwerte als Liste */
+.measure-list { list-style: none; margin: 0; padding: 0; }
+.measure-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.75rem 0; border-bottom: 1px solid var(--soft-line, #e6e8f0); }
+.measure-name { display: flex; flex-direction: column; }
+.measure-add { width: 54px; height: 54px; border-radius: 12px; border: 2px dashed #c8ccda; background: transparent; color: #8a91a8; font-size: 1.5rem; cursor: pointer; }
+.measure-value { min-width: 54px; height: 54px; padding: 0 0.8rem; border-radius: 12px; border: 1.5px solid #d9dce6; background: #f8f9fc; font-weight: 800; font-size: 1.1rem; color: var(--soft-ink, #1f2b4d); cursor: pointer; }
+.measure-input { width: 110px; height: 54px; text-align: center; font-size: 1.15rem; font-weight: 700; border-radius: 12px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .measure-value { background: #23273a; border-color: #33384f; }
+}
+
+/* „Vom Armband holen“ als ruhige Zeile mit Pfeil */
+.dc-sync { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; padding: 0 1rem; border-radius: 14px; border: 1.5px solid var(--soft-line, #e6e8f0); background: var(--surface-2, #f4f5fa); color: var(--soft-ink, #1f2b4d); font: 700 0.98rem var(--font); cursor: pointer; text-align: left; }
+.dc-sync span { color: var(--soft-muted, #8a91a8); font-size: 1.3rem; }

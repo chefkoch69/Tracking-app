@@ -1,128 +1,46 @@
 /* =========================================================
-   VERBINDLICHES DESIGN (siehe project-docs/DESIGN.md)
-   Klar, hell, ruhig: eine Schrift (Montserrat), blaues Band oben,
-   weiße Karten, Tasten mit Kante, türkiser Hauptknopf.
-   Diese Datei kommt zuletzt und gewinnt gegen alle älteren Stile.
+   Bausteine aus dem Funktionsplan (Stimmung 1–10, Tasten mit Kante,
+   Körper im Fenster, Eintragen mit Uhrzeit).
+   Schrift, Farben und Symbole bleiben im bewährten Stil (Dateien 09/10),
+   siehe project-docs/DESIGN.md.
    ========================================================= */
 :root {
-  --ds-font: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --ds-band-1: #3d43a6;
-  --ds-band-2: #6e9edc;
-  --ds-bg: #f2f2f7;
-  --ds-card: #ffffff;
-  --ds-ink: #1b2a55;
-  --ds-muted: #8a91a8;
-  --ds-line: #e6e8f0;
+  --ds-font: var(--font);
+  --ds-ink: var(--soft-ink, #1f2b4d);
+  --ds-muted: var(--soft-muted, #7a8199);
+  --ds-line: var(--soft-line, #e6e8f0);
+  --ds-card: var(--soft-card, #fff);
   --ds-key: #f8f9fc;
   --ds-key-edge: #d9dce6;
-  --ds-primary: #3bb5aa;
-  --ds-primary-deep: #2e978d;
-  --ds-blue: #4560c4;
-  --ds-chip: #eff0f6;
-  --ds-radius: 22px;
-  --ds-shadow: 0 1px 2px rgba(27, 42, 85, 0.04), 0 4px 14px rgba(27, 42, 85, 0.05);
-  --font: var(--ds-font);
-  --display: var(--ds-font);
-  --hand: var(--ds-font);
-  --band-1: var(--ds-band-1);
-  --band-2: var(--ds-band-2);
-  --soft-bg: var(--ds-bg);
-  --soft-card: var(--ds-card);
-  --soft-ink: var(--ds-ink);
-  --soft-muted: var(--ds-muted);
-  --soft-line: var(--ds-line);
-  --soft-accent: var(--ds-primary);
-  --soft-accent-deep: var(--ds-primary-deep);
-  --soft-blue: var(--ds-blue);
-  --soft-shadow: var(--ds-shadow);
+  --ds-blue: var(--soft-blue, #4a68b5);
+  --ds-chip: var(--surface-2, #eef0f6);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ds-band-1: #20255e; --ds-band-2: #33508f; --ds-bg: #12141f; --ds-card: #1c1f2e; --ds-ink: #eef0f8;
-    --ds-muted: #9aa0b8; --ds-line: #2a2e42; --ds-key: #23273a; --ds-key-edge: #33384f; --ds-chip: #262a3d; --ds-blue: #8ea8f2;
-    --ds-shadow: none;
-  }
+  :root:not([data-theme="light"]) { --ds-key: #23273a; --ds-key-edge: #33384f; }
 }
-:root[data-theme="dark"] {
-  --ds-band-1: #20255e; --ds-band-2: #33508f; --ds-bg: #12141f; --ds-card: #1c1f2e; --ds-ink: #eef0f8;
-  --ds-muted: #9aa0b8; --ds-line: #2a2e42; --ds-key: #23273a; --ds-key-edge: #33384f; --ds-chip: #262a3d; --ds-blue: #8ea8f2;
-  --ds-shadow: none;
-}
-
-/* ---------- Schrift: überall dieselbe ---------- */
-html, body, button, input, select, textarea { font-family: var(--ds-font); }
-body { background: var(--ds-bg); color: var(--ds-ink); letter-spacing: 0; }
-h1, h2, h3, h4, b, strong { font-family: var(--ds-font); letter-spacing: -0.01em; }
-.page-head h1, .hero-band h1, .hero-band.compact h1 { font: 700 1.6rem/1.2 var(--ds-font); }
-.page-head h1::after { display: none !important; }
-.section-head h2, .card > h2:first-child, .exp-section > h2 { font: 700 1.1rem/1.3 var(--ds-font); }
-
-/* ---------- Band oben: kräftiger blauer Verlauf, weiße Schrift ---------- */
-.page > .page-head { background: linear-gradient(180deg, var(--ds-band-1) 0%, var(--ds-band-2) 100%) !important; color: #fff; }
-.page > .page-head::before, .page > .page-head::after { opacity: 0.35; }
-
-/* ---------- Karten ---------- */
-.card, .today .day-card { background: var(--ds-card); border: 0 !important; border-radius: var(--ds-radius); box-shadow: var(--ds-shadow); }
-.today .dc-head { min-height: 76px; }
-.today .dc-title b { font: 700 1.05rem var(--ds-font); color: var(--ds-ink); }
-.today .dc-summary { font-size: 0.92rem; color: var(--ds-muted); }
-.today .dc-count { font: 700 1.25rem var(--ds-font); color: #6e63e6; }
-.today .dc-icon { width: 50px; height: 50px; background: var(--ds-key); border: 2px solid var(--ds-line); box-shadow: 0 2px 0 var(--ds-line); }
+:root[data-theme="dark"] { --ds-key: #23273a; --ds-key-edge: #33384f; }
 
 /* ---------- Tasten mit Kante (Skalen 0–4, 1–5, Zahlen) ---------- */
 .sheet .sr-btn, .bfl-score-nums .chip, .scale-row .sr-btn {
   background: var(--ds-key); border: 1.5px solid var(--ds-key-edge); border-radius: 12px;
-  box-shadow: 0 3px 0 var(--ds-key-edge); color: var(--c, var(--ds-blue)); font: 700 1.3rem var(--ds-font);
+  box-shadow: 0 3px 0 var(--ds-key-edge); color: var(--c, var(--ds-blue)); font: 800 1.3rem var(--hand);
   transition: transform 0.06s;
 }
 .sheet .sr-btn:active, .bfl-score-nums .chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ds-key-edge); }
 .sheet .sr-btn.on { background: var(--c, var(--ds-blue)); color: #fff; border-color: transparent; box-shadow: 0 3px 0 color-mix(in srgb, var(--c, var(--ds-blue)) 70%, #000); }
 
-/* ---------- Auswahl-Chips: graue Rechtecke, gewählt blau ---------- */
-.chip, .bfl-tile, .fav-chip {
-  font-family: var(--ds-font); font-weight: 600; border-radius: 10px; background: var(--ds-chip); border: 1.5px solid transparent; color: var(--ds-ink);
-}
-.chip.active, .bfl-tile.on, .fav-chip.on { background: color-mix(in srgb, var(--ds-blue) 14%, var(--ds-card)); border-color: var(--ds-blue); color: var(--ds-ink); }
-
-/* ---------- Knöpfe ---------- */
-.btn { font-family: var(--ds-font); font-weight: 600; border-radius: 999px; }
-.btn.primary { background: var(--ds-primary); color: #fff; border: 0; box-shadow: none; font-weight: 700; }
-.btn.primary:hover { background: var(--ds-primary-deep); }
-.sheet-foot .btn { min-height: 54px; font-size: 1.1rem; }
-.btn.ghost { background: var(--ds-chip); border: 0; color: var(--ds-ink); }
-
 /* ---------- Fenster von unten ---------- */
 .sheet { background: var(--ds-card); }
 .sheet-head { border-bottom: 0; }
-.sheet-head h2 { font: 700 1.15rem var(--ds-font); text-align: center; }
+.sheet-head h2 { text-align: center; }
 .sheet-foot { border-top: 0; }
-
-/* ---------- Eingabefelder ---------- */
-input[type="text"], input[type="search"], input[type="number"], textarea, select, .soc-input, .bfl-note {
-  font-family: var(--ds-font); background: var(--ds-chip); border: 1.5px solid var(--ds-line); border-radius: 14px; color: var(--ds-ink);
-}
-
-/* ---------- Leiste „Tag abschließen“ ---------- */
-.today .day-close-bar b { font: 700 0.95rem var(--ds-font); letter-spacing: 0.04em; }
-
-/* ---------- Tab-Leiste unten: Symbol über Text, aktiv blau, ohne Pille ---------- */
-.tabbar { background: var(--ds-card); border-top: 1px solid var(--ds-line); box-shadow: none; }
-.tabbar a { color: #a3a9bd; font: 600 0.72rem var(--ds-font); }
-.tabbar a.active { color: var(--ds-blue); }
-.tabbar a.active .tab-icon, .tabbar a .tab-icon { background: none !important; }
-.tabbar .tab-icon svg { width: 26px; height: 26px; }
-
-/* ---------- Segment-Umschalter (Liste/Raster, Vorne/Hinten) ---------- */
-.seg { background: var(--ds-chip); border-radius: 999px; }
-.seg button { font: 600 0.9rem var(--ds-font); }
-.seg button.active { background: var(--ds-card); color: var(--ds-ink); }
 
 /* ---------- FB-02 Stimmung 1–10: Tasten immer in Stufenfarbe ---------- */
 .mood10 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
 .mood10-col { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
 .mood10-face { display: grid; place-items: center; height: 34px; }
 .sheet .mood10-btn { min-height: 58px; font-size: 1.5rem; }
-.sheet-sub { margin: 0.4rem 0 0; font: 700 0.95rem var(--ds-font); color: var(--ds-ink); }
+.sheet-sub { margin: 0.4rem 0 0; font: 800 1rem var(--hand); color: var(--ds-ink); }
 .sheet-sub small { font-weight: 500; }
 .chips.feelings { gap: 0.45rem; }
 .chips.feelings .chip { min-height: 40px; padding: 0 0.85rem; }
@@ -135,9 +53,15 @@ input[type="text"], input[type="search"], input[type="number"], textarea, select
 .sheet .body-flow { box-shadow: none; padding: 0; background: transparent; }
 .sheet .body-flow .body3d { height: min(48vh, 400px); }
 .bfl-score-nums { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; }
-.bfl-score-nums .sr-btn { min-height: 48px; background: var(--ds-key); border: 1.5px solid var(--ds-key-edge); border-radius: 12px; box-shadow: 0 3px 0 var(--ds-key-edge); color: var(--c); font: 700 1.2rem var(--ds-font); }
+.bfl-score-nums .sr-btn { min-height: 48px; background: var(--ds-key); border: 1.5px solid var(--ds-key-edge); border-radius: 12px; box-shadow: 0 3px 0 var(--ds-key-edge); color: var(--c); font: 800 1.2rem var(--hand); }
 .bfl-score-nums .sr-btn.on { background: var(--c); color: #fff; border-color: transparent; }
 
 /* ---------- Eintragen mit Uhrzeit (Morgen · Mittag · Abend) ---------- */
 .log-card { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; }
-.log-card-head h2 { margin: 0; font: 700 1.1rem var(--ds-font); }
+.log-card-head h2 { margin: 0; font: 800 1.2rem var(--hand); }
+
+/* Gefühle unter den Gesichtern (Mittag, Abend, Karte Stimmung) */
+.mood-feelings { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
+.mood-feelings-label { font-weight: 700; }
+.mood-feelings-label small { font-weight: 500; }
+.mood-feelings.compact .chip { min-height: 38px; padding: 0 0.75rem; }

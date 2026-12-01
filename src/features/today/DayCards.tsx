@@ -3,11 +3,11 @@ import { createPortal } from 'react-dom';
 import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
-import { FEELINGS, MOOD_COLORS, MOOD_WORD, faceOf, moodFromScore, moodScoreOf } from '../../core/diary/mood';
+import { MOOD_COLORS, MOOD_WORD, faceOf, moodFromScore, moodScoreOf } from '../../core/diary/mood';
 import { BodyFlow } from '../body/BodyFlow';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
-import { SYMPTOM_LIBRARY } from '../../core/diary/library';
+import { INFLUENCE_LIBRARY, SYMPTOM_LIBRARY } from '../../core/diary/library';
 import { detailsOf, questionFor } from '../../core/diary/moments';
 import { conditionMet, fmtLevel, formatValue, isEmptyValue, polarityOf, scaleLevels } from '../../core/fields/fieldTypes';
 import { symptomField } from '../../core/fields/templates';
@@ -17,6 +17,7 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
+import { MoodFeelings } from './MoodFeelings';
 
 /**
  * „Heute“ als Tageskarten: Stimmung, Beschwerden, Einflüsse, Schlaf, Energie, Messwerte, Notiz.
@@ -232,11 +233,36 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(norm(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(norm(o)));
   const dailyEvents = (evField && Array.isArray(d.entry?.values[evField.id]) ? (d.entry!.values[evField.id] as string[]) : []) as string[];
   const infCount = influence.reduce((n, g) => n + g.items.length, 0);
+  /** Stärke je Einfluss (FB-05): Tippen schaltet aus → wenig → mittel → viel → aus */
+  const STRENGTH = ['', 'wenig', 'mittel', 'viel'];
+  const strengthOf = (o: string) => note?.strength?.[o] ?? (dailyEvents.includes(o) ? 1 : 0);
+  const withStrength = (o: string) => (strengthOf(o) > 0 ? `${o} (${STRENGTH[strengthOf(o)]})` : o);
+  const cycleEvent = (o: string) => {
+    if (!evField) return;
+    const cur = strengthOf(o);
+    const next = cur >= 3 ? 0 : cur + 1;
+    d.set({ [evField.id]: next ? [...new Set([...dailyEvents, o])] : dailyEvents.filter((x) => x !== o) });
+    const strength = { ...(note?.strength ?? {}) };
+    if (next) strength[o] = next;
+    else delete strength[o];
+    dispatch({ type: 'day/update', date: day, patch: { strength } });
+  };
+  const [addInf, setAddInf] = useState(false);
+  const addInfluence = (label: string) => {
+    setAddInf(false);
+    if (!evField) return;
+    if (!(evField.config.options ?? []).some((o) => norm(o) === norm(label)))
+      dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: tracker.fields.map((f) => (f.id === evField.id ? { ...f, config: { ...f.config, options: [...(f.config.options ?? []), label] } } : f)) } });
+    if (!dailyEvents.includes(label)) {
+      d.set({ [evField.id]: [...dailyEvents, label] });
+      dispatch({ type: 'day/update', date: day, patch: { strength: { ...(note?.strength ?? {}), [label]: 1 } } });
+    }
+  };
 
   // --- Schlaf
   const sleepFields = fieldsOf(['Schlafqualität', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
   const sleepQ = byLabel('Schlafqualität');
-  const sleepFilled = health?.sleepHours !== undefined || (sleepQ ? d.value(sleepQ) !== undefined : false);
+  const sleepFilled = health?.sleepHours !== undefined || note?.sleepHours !== undefined || (sleepQ ? d.value(sleepQ) !== undefined : false);
 
   // --- Messwerte
   const measureFields = fieldsOf(['Blutdruck oben', 'Blutdruck unten', 'Puls', 'Körpertemperatur', 'Gewicht', 'Sauerstoff']);
@@ -288,22 +314,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           ))}
         </div>
-        <h4 className="sheet-sub">Gefühle <small className="muted">(optional)</small></h4>
-        <div className="chips feelings">
-          {[...new Set([...FEELINGS, ...(note?.feelings ?? [])])].map((f) => {
-            const on = !!note?.feelings?.includes(f);
-            return (
-              <button key={f} type="button" className={`chip ${on ? 'active' : ''}`} aria-pressed={on} onClick={() => {
-                const cur = note?.feelings ?? [];
-                dispatch({ type: 'day/update', date: day, patch: { feelings: on ? cur.filter((x) => x !== f) : [...cur, f] } });
-              }}>{f}</button>
-            );
-          })}
-          <button type="button" className="chip" aria-label="Eigenes Gefühl hinzufügen" onClick={() => {
-            const v = window.prompt('Eigenes Gefühl')?.trim();
-            if (v) dispatch({ type: 'day/update', date: day, patch: { feelings: [...new Set([...(note?.feelings ?? []), v])] } });
-          }}>＋</button>
-        </div>
+        <MoodFeelings day={day} />
         <NoteBox value={note?.moodNote ?? ''} placeholder="Notiz zur Stimmung …" onSave={(v) => dispatch({ type: 'day/update', date: day, patch: { moodNote: v } })} />
       </DayCard>,
 
@@ -397,21 +408,27 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         open={open.includes('inf')}
         onToggle={() => toggle('inf')}
         badge={infCount + dailyEvents.length ? <span className="dc-count">{infCount + dailyEvents.length}</span> : undefined}
-        summary={[...dailyEvents, ...influence.flatMap((g) => g.items)].slice(0, 5).join(' · ') || 'Essen, Medikamente, Stress, was geholfen hat'}
+        summary={[...dailyEvents.map(withStrength), ...influence.flatMap((g) => g.items)].slice(0, 5).join(' · ') || 'Essen, Medikamente, Stress, was geholfen hat'}
       >
         {evField && evOptions.length > 0 && (
           <div className="inf-group">
-            <h4><Doodle name="zap" size={18} /> Heute war</h4>
-            <div className="chips">
-              {evOptions.map((o) => {
-                const on = dailyEvents.includes(o);
+            <h4><Doodle name="zap" size={18} /> Heute war <small className="muted">(mehrmals tippen = stärker)</small></h4>
+            <div className="chips inf-chips">
+              {[...new Set([...evOptions, ...dailyEvents.filter((x) => !META_EVENTS.has(norm(x)))])].map((o) => {
+                const n = strengthOf(o);
                 return (
-                  <button key={o} type="button" className={`chip ${on ? 'active' : ''}`} onClick={() => d.set({ [evField.id]: on ? dailyEvents.filter((x) => x !== o) : [...dailyEvents, o] })}>
+                  <button key={o} type="button" className={`chip inf-chip lvl${n} ${n ? 'active' : ''}`} aria-pressed={n > 0} aria-label={n ? `${o}: ${STRENGTH[n]}` : o} onClick={() => cycleEvent(o)}>
                     {o}
+                    {n > 0 && <span className="inf-dots" aria-hidden>{'●'.repeat(n)}{'○'.repeat(3 - n)}</span>}
                   </button>
                 );
               })}
             </div>
+            {addInf ? (
+              <SearchOrCreate library={INFLUENCE_LIBRARY} own={evOptions} taken={dailyEvents} placeholder="Einfluss suchen oder anlegen" onPick={addInfluence} limit={200} />
+            ) : (
+              <button type="button" className="btn ghost small" onClick={() => setAddInf(true)}>＋ Einfluss hinzufügen</button>
+            )}
           </div>
         )}
         {influence.slice(1).map((g) => (
@@ -438,7 +455,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         open={open.includes('sleep')}
         onToggle={() => toggle('sleep')}
         summary={[
-          health?.sleepHours !== undefined && `${fmtLevel(health.sleepHours)} h`,
+          health?.sleepHours !== undefined ? `${fmtLevel(health.sleepHours)} h` : note?.sleepHours !== undefined && `${fmtLevel(note.sleepHours)} h`,
           health?.sleepStart && health?.wake && `${health.sleepStart}–${health.wake}`,
           sleepQ && d.value(sleepQ) !== undefined && `Qualität ${formatValue(sleepQ, d.value(sleepQ)!)}`,
         ].filter(Boolean).join(' · ') || 'Wie hast du geschlafen?'}
@@ -446,9 +463,19 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         {health?.sleepHours !== undefined ? (
           <p className="dc-health"><Doodle name="moon" size={18} /> {fmtLevel(health.sleepHours)} h{health.sleepStart && health.wake ? ` · ${health.sleepStart} bis ${health.wake}` : ''} <small className="muted">(vom Armband)</small></p>
         ) : (
-          <button type="button" className="dc-sync" onClick={() => navigate('/settings/health')}>📲 Schlaf vom Armband holen <span>›</span></button>
+          <>
+            <div className="sleep-hours">
+              <span className="sleep-hours-label"><Doodle name="bed" size={20} /> Geschlafen</span>
+              <div className="stepper" role="group" aria-label="Schlafdauer">
+                <button type="button" className="sr-btn" aria-label="Eine halbe Stunde weniger" disabled={!note?.sleepHours} onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.max(0, (note?.sleepHours ?? 0) - 0.5) || undefined } })}>−</button>
+                <output aria-live="polite">{note?.sleepHours !== undefined ? `${fmtLevel(note.sleepHours)} h` : '–'}</output>
+                <button type="button" className="sr-btn" aria-label="Eine halbe Stunde mehr" onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.min(16, note?.sleepHours !== undefined ? note.sleepHours + 0.5 : 7) } })}>＋</button>
+              </div>
+            </div>
+            <button type="button" className="dc-sync" onClick={() => navigate('/settings/health')}>📲 Schlaf vom Armband holen <span>›</span></button>
+          </>
         )}
-        {sleepFields.map((f) => (
+        {[...sleepFields.filter((f) => f === sleepQ), ...sleepFields.filter((f) => f !== sleepQ)].map((f) => (
           <div key={f.id} className="field quick-field">
             <label htmlFor={`ds-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
             {f.type === 'scale' ? (
@@ -509,12 +536,11 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           ) : (
             <button type="button" className="dc-sync" onClick={() => navigate('/settings/health')}>📲 Werte vom Handy/Armband holen <span>›</span></button>
           )}
-          {measureFields.map((f) => (
-            <div key={f.id} className="field quick-field">
-              <label htmlFor={`dm-${f.id}`}>{f.label}</label>
-              <FieldInput id={`dm-${f.id}`} field={f} value={d.entry?.values[f.id] ?? null} onChange={(v) => d.set({ [f.id]: v })} />
-            </div>
-          ))}
+          <ul className="measure-list">
+            {measureFields.map((f) => (
+              <MeasureRow key={f.id} field={f} value={d.entry?.values[f.id]} onSave={(v) => d.set({ [f.id]: v })} />
+            ))}
+          </ul>
         </DayCard>
       ),
 
@@ -543,6 +569,45 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
       </DayCard>,
   ];
   return <DashboardCards cards={cards} primaryTrackerId={tracker.id} day={day} />;
+}
+
+/** Messwert als Listenzeile: Name + Einheit links, Wert oder gestricheltes „＋“ rechts (FB-08). */
+function MeasureRow({ field, value, onSave }: { field: FieldDef; value: FieldValue | undefined; onSave: (v: FieldValue | undefined) => void }) {
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(typeof value === 'number' ? String(value) : '');
+  const commit = () => {
+    const n = Number(v.replace(',', '.'));
+    onSave(v.trim() === '' || Number.isNaN(n) ? undefined : n);
+    setEdit(false);
+  };
+  const unit = field.config.unit ?? '';
+  return (
+    <li className="measure-row">
+      <span className="measure-name">
+        <b>{field.label}</b>
+        {unit && <small className="muted">{unit}</small>}
+      </span>
+      {edit ? (
+        <input
+          className="measure-input"
+          type="text"
+          inputMode="decimal"
+          autoFocus
+          aria-label={`${field.label}${unit ? ` in ${unit}` : ''}`}
+          value={v}
+          onChange={(e) => setV(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === 'Enter' && commit()}
+        />
+      ) : typeof value === 'number' ? (
+        <button type="button" className="measure-value" aria-label={`${field.label} ${fmtLevel(value)} ändern`} onClick={() => { setV(String(value)); setEdit(true); }}>
+          {fmtLevel(value)} <small>{unit}</small>
+        </button>
+      ) : (
+        <button type="button" className="measure-add" aria-label={`${field.label} eintragen`} onClick={() => setEdit(true)}>＋</button>
+      )}
+    </li>
+  );
 }
 
 function NoteBox({ value, onSave, placeholder = 'z. B. lange im Zug gesessen, Streit, gut gelaunt nach dem Sport …' }: { value: string; onSave: (v: string) => void; placeholder?: string }) {

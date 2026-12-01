@@ -249,6 +249,10 @@ export interface DayNote {
   note?: string;
   /** Energie 1 (leer) – 5 (voll) */
   energy?: number;
+  /** Schlafdauer letzte Nacht von Hand (h), wenn kein Armband-Wert da ist */
+  sleepHours?: number;
+  /** Stärke der Einflüsse des Tages: 1 wenig · 2 mittel · 3 viel (Schlüssel = Einfluss) */
+  strength?: Record<string, number>;
   /** Tag bewusst abgeschlossen („alles eingetragen“) */
   closed?: boolean;
 }

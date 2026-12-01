@@ -1,3 +1,4 @@
+import { healthWithManual } from './manualHealth';
 import { addDays, dayKey, parseDayKey } from '../model/dates';
 import type { AppData } from '../model/types';
 import { outcomesOf } from './impacts';
@@ -32,7 +33,7 @@ export function metricsOf(data: AppData): Metric[] {
   }
   const health = (key: 'sleepHours' | 'steps' | 'restingHr' | 'hrv', label: string, unit: string, higherBetter: boolean) => {
     const m = new Map<string, number>();
-    for (const [k, h] of Object.entries(data.health ?? {})) if (typeof h[key] === 'number') m.set(k, h[key] as number);
+    for (const [k, h] of Object.entries(healthWithManual(data.health, data.days))) if (typeof h[key] === 'number') m.set(k, h[key] as number);
     const vals = [...m.values()];
     return { id: `h:${key}`, label, unit, higherBetter, min: 0, max: vals.length ? Math.max(...vals) : 1, byDay: m };
   };
