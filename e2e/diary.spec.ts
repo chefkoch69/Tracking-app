@@ -275,3 +275,10 @@ test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', as
   expect(h2).toBeLessThanOrEqual(600);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2000);
 });
+
+test('Arztbericht ohne „Arztzettel mit Claude“ (D-014)', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/arzt');
+  await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
+  await expect(page.getByText('Arztzettel mit Claude')).toHaveCount(0);
+});

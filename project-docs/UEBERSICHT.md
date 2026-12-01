@@ -76,7 +76,7 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 | # | Funktion | Stand | Entscheidung |
 |---|---|---|---|
 | C1 | Arztbericht | 🟡 sehr lang | 🧊 bis E2, dann kürzen |
-| C2 | Arztzettel mit Claude | ❌ geht nur in der claude.ai-Vorschau | **Streichen vorgeschlagen** (wartet auf Zustimmung) |
+| C2 | Arztzettel mit Claude | ❌ ging nur in der claude.ai-Vorschau | ✅ **gestrichen** (Zustimmung 01.12., D-014) |
 | C3 | Befunde | ✅ Seite da; Werte kommen über die Befund-Datei | Eigentümer liest die Datei einmal ein |
 
 Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesener Wert ist gefährlich). Claude liest Fotos im Chat ab und erstellt eine Befund-Datei; später optional „Text einfügen“ (R5-12).
@@ -167,7 +167,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 46. *Wer macht was?* – Claude: Tagebuch, Auswertung, Daten, Worker. Codex: 3D-Körper (#27).
 47. *Wie wird veröffentlicht?* – Nur nach „#NN freigeben“ durch den Eigentümer.
 48. *Was ist mit den „Build failed“-Mails?* – Kommen von einer alten Cloudflare-Git-Verbindung „tracking-app“; der Eigentümer trennt sie im Cloudflare-Dashboard.
-49. *Was bleibt offen beim Eigentümer?* – Befund-Datei einlesen, Cloudflare-Git-Verbindung trennen, alte PRs #24 und #16 schließen, Zustimmung zu C2 (streichen).
+49. *Was bleibt offen beim Eigentümer?* – Befund-Datei einlesen, Cloudflare-Git-Verbindung trennen, alte PRs #24 und #16 schließen, in den GitHub-Einstellungen „Pages“ ausschalten.
 50. *Woran merkt man, dass das Projekt „ordentlich“ ist?* – Jede Sache hat genau einen Ort in der App und eine Zeile in dieser Übersicht; die Liste „Als Nächstes“ wird kürzer statt länger.
 
 ---
@@ -209,9 +209,9 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | `e2e` | 14 Browser-Tests | gut | ✅ |
 | `scripts` | Worker, Build, Staging-Probe | gut | ✅ |
 | `public` | Symbole, Manifest, Service Worker | gut | ✅ |
-| `docs/` | **alte Web-App-Version für GitHub Pages** (Stand 30.11.) | zweite, veraltete App im Netz; Daten dort nur im Browser – Verwechslungsgefahr | **Vorschlag: abschalten** (wartet auf Zustimmung) |
-| `dist-artifact`, `build:artifact` | Vorschau für claude.ai | nur für „Arztzettel mit Claude“ nötig | **Vorschlag: mit C2 streichen** (wartet auf Zustimmung) |
-| `package.json` | Schriften Caveat, Montserrat, Playfair | installiert, aber nie geladen | mit dem nächsten Schritt entfernen |
+| `docs/` | **alte Web-App-Version für GitHub Pages** (Stand 30.11.) | zweite, veraltete App im Netz; Daten dort nur im Browser – Verwechslungsgefahr | ✅ entfernt (D-014); in den GitHub-Einstellungen → Pages noch ausschalten |
+| `dist-artifact`, `build:artifact` | Vorschau für claude.ai | nur für „Arztzettel mit Claude“ nötig | ✅ entfernt (D-014) |
+| `package.json` | Schriften Caveat, Montserrat, Playfair | installiert, aber nie geladen | ✅ entfernt |
 | `project-docs` | Dokumente | aufgeräumt, Archiv | ✅ |
 
 **Ziel-Struktur der App:** eine App (Cloudflare-Worker), vier Reiter (Heute · Verlauf · Körper · Einstellungen), ein Eingabeweg je Sache.

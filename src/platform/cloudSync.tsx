@@ -2,19 +2,18 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { cloudDiff, sameData, type CloudWeek } from '../core/model/cloudModel';
 import type { AppData } from '../core/model/types';
 import { useStore } from '../state/store';
-import { claudeUse, hasClaudeRuntime } from './claudeRuntime';
 import { IS_WORKER } from '../app/env';
 import { createWorkerDb } from './workerDb';
 import { createSyncEngine, planOfflineMerge } from './syncEngine';
 import { applyConflictVersion, baseOf, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
-/** Gibt es hier einen Online-Speicher (claude.ai oder eigene Cloudflare-Version)? */
-const hasRemote = () => IS_WORKER || hasClaudeRuntime();
+/** Online-Speicher gibt es nur in der eigenen Cloudflare-Version. */
+const hasRemote = () => IS_WORKER;
 
 /**
- * Abgleich mit dem privaten Cloud-Speicher der claude.ai-Seite ("db").
+ * Abgleich mit dem Online-Speicher der eigenen Cloudflare-Version (Worker-Datenbank).
  *
- * - Nur verfügbar, wenn die Seite in claude.ai läuft und der Betrachter der
+ * - Nur verfügbar in der Cloudflare-Version (nach der Anmeldung); sonst bleibt alles lokal. Früher auch:
  *   Eigentümer ist; sonst bleibt alles lokal (Status "local").
  * - Erstes Öffnen mit leerer Cloud: der lokale Stand wird hochgeladen.
  * - Danach ist die Cloud maßgeblich; lokale Änderungen, die noch nicht
@@ -357,14 +356,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
 
     (async () => {
       // Eigene Cloudflare-Version: angemeldet ist, wer das Passwort kennt – kein Besitzer-Check nötig.
-      const user = IS_WORKER ? null : await claudeUse('user');
-      if (cancelled) return;
-      if (user && typeof user.isOwner === 'function' && !(await user.isOwner())) {
-        setState({ status: 'local', message: 'Nur wer die Seite erstellt hat, speichert online. Du siehst hier deine eigene, lokale Version.' });
-        window.clearTimeout(loadTimer);
-        return;
-      }
-      const store = IS_WORKER ? createWorkerDb() : await claudeUse('db');
+      const store = IS_WORKER ? createWorkerDb() : null;
       if (cancelled) return;
       if (!store) {
         window.clearTimeout(loadTimer);

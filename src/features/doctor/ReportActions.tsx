@@ -1,6 +1,5 @@
 import type { RefObject } from 'react';
 import { notify } from '../../components/confirm';
-import { CAN_PRINT } from '../../app/env';
 import { copyText, saveFile, standaloneHtml } from '../../platform/save';
 
 /** Drucken / als Datei speichern / als Text kopieren – für jeden Bericht. */
@@ -21,8 +20,8 @@ export function ReportActions({ title, filename, sheet, text }: { title: string;
   };
   return (
     <div className="report-actions">
-      {CAN_PRINT && <button className="btn primary" onClick={() => window.print()}>🖨 Drucken / PDF</button>}
-      <button className={`btn ${CAN_PRINT ? '' : 'primary'}`} onClick={saveHtml}>⤓ Als Datei speichern</button>
+      <button className="btn primary" onClick={() => window.print()}>🖨 Drucken / PDF</button>
+      <button className="btn" onClick={saveHtml}>⤓ Als Datei speichern</button>
       <button className="btn" onClick={copy}>⧉ Als Text kopieren</button>
     </div>
   );

@@ -5,7 +5,7 @@ import type { HealthDay } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { askConfirm, notify } from '../../components/confirm';
 import { copyText } from '../../platform/save';
-import { IS_ARTIFACT, IS_WORKER } from '../../app/env';
+import { IS_WORKER } from '../../app/env';
 
 const EXAMPLE = 'BYOT-HEALTH {"date":"2026-11-23","wake":"06:42","schlaf":450,"steps":4512,"kcal":380,"training":25,"gewicht":71.8,"fett":0.22}';
 
@@ -68,7 +68,7 @@ export function HealthSettings() {
       </label>
       <div className="actions" style={{ justifyContent: 'flex-start' }}>
         <button className="btn primary" disabled={!text.trim()} onClick={() => importText(text)}>Übernehmen</button>
-        {!IS_ARTIFACT && <button className="btn" onClick={tryClipboard}>Aus Zwischenablage</button>}
+        {<button className="btn" onClick={tryClipboard}>Aus Zwischenablage</button>}
       </div>
       {msg && <p className={msg.ok ? 'info' : 'error'}>{msg.text}</p>}
         </details>
@@ -93,7 +93,7 @@ export function HealthSettings() {
       </label>
       <div className="actions" style={{ justifyContent: 'flex-start' }}>
         <button className="btn primary" disabled={!text.trim()} onClick={() => importText(text)}>Übernehmen</button>
-        {!IS_ARTIFACT && <button className="btn" onClick={tryClipboard}>Aus Zwischenablage</button>}
+        {<button className="btn" onClick={tryClipboard}>Aus Zwischenablage</button>}
       </div>
       {msg && <p className={msg.ok ? 'info' : 'error'}>{msg.text}</p>}
         </>
@@ -204,7 +204,7 @@ export function HealthSettings() {
         <p className="muted small">
           Die Bezeichnungen der Aktionen können je nach iOS-Version leicht abweichen. Die App versteht auch Schlaf in Minuten,
           Zahlen mit Tausenderpunkt und ganze Zeitstempel. Fehlende Werte einfach weglassen.
-          {!IS_ARTIFACT && ' In der installierten App kann der Kurzbefehl statt „Kopieren“ auch direkt die Adresse …/#/health?data=[Text] öffnen.'}
+          {' In der installierten App kann der Kurzbefehl statt „Kopieren“ auch direkt die Adresse …/#/health?data=[Text] öffnen.'}
         </p>
       </details>
       )}

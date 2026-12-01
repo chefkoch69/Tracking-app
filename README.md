@@ -54,9 +54,8 @@ src/
     analysis/              Statistik, Erkenntnisse, Lebensmittelgruppen, Bericht
     __tests__/             Tests (vitest)
   styles/                  CSS in fester Reihenfolge (index.css bindet alles ein)
-scripts/                   Build-Skripte (Cloudflare-Worker, claude.ai-Artifact)
+scripts/                   Cloudflare-Worker, Build, Staging-Probe
 public/                    Icons, Manifest, Service Worker
-docs/                      Build für GitHub Pages (nur lokal gespeicherte Daten)
 ```
 
 Regeln:
@@ -100,8 +99,6 @@ npm run typecheck    # TypeScript prüfen
 | Ziel | Befehl | Daten |
 | --- | --- | --- |
 | Cloudflare Worker (Hauptversion) | `npm run deploy` | online in einer Cloudflare-D1-Datenbank (SQLite, Westeuropa), mit Passwort |
-| GitHub Pages | `npm run build:pages` | nur auf dem Gerät |
-| claude.ai-Artifact | `npm run build:artifact` | privater Artifact-Speicher |
 
 Der Worker (`scripts/worker-template.js`) liefert die App aus, schützt sie mit Passwort
 (PBKDF2, Sitzungs-Cookie, Sperre nach Fehlversuchen) und bietet die Daten-API
