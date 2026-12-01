@@ -95,8 +95,9 @@ export const MOMENTS: Moment[] = [
   {
     key: 'morning',
     icon: '☀️',
-    label: 'Aufgestanden',
-    hint: 'Wie hast du geschlafen, wie geht’s dir?',
+    // E1b: dieselben Begriffe wie auf „Heute“
+    label: 'Morgen',
+    hint: 'Aufgestanden: wie hast du geschlafen?',
     fields: [
       { label: 'Schlafqualität' },
       { label: 'Nase zu' },
@@ -153,8 +154,8 @@ export const MOMENTS: Moment[] = [
   {
     key: 'evening',
     icon: '🌙',
-    label: 'Schlafen gehen',
-    hint: 'Handy, Wecker, wie geht’s dir?',
+    label: 'Abend',
+    hint: 'Schlafen gehen: Handy, wie war der Tag?',
     fields: [
       { label: 'Handy weggelegt um' },
       { label: 'Was getrunken?', ask: 'Vor dem Schlafen noch etwas getrunken?' },

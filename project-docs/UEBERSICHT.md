@@ -56,8 +56,8 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 |---|---|---|---|
 | A1 | Morgen · Mittag · Abend | ✅ kurz, Rest unter „Mehr Angaben“ (#39) | fertig |
 | A2 | Zwischendurch (6 Tasten) | ✅ alle geprüft (#40) | fertig |
-| A3 | Mein Tag | 🟡 Tageswerte sind zweite Eingabe | **E1b** |
-| A4 | Stimmung mit Gefühlen | ✅ überall dieselben 5 Gesichter und Wörter (E1a); 🟡 noch an mehreren Stellen eintragbar | **E1b** |
+| A3 | Mein Tag | ✅ Stimmung und Beschwerden werden dort nur angezeigt; Tippen führt zu „Eintragen“ (E1b) | fertig |
+| A4 | Stimmung mit Gefühlen | ✅ überall dieselben 5 Gesichter und Wörter (E1a); ein Ort zum Eintragen (E1b) | fertig |
 | A5 | Beschwerde am Körper | 🟡 | Codex #27 |
 | A6 | Schlaf, Energie, Einflüsse, Messwerte | ✅ | behalten |
 | A7 | Tag abschließen | 🟡 sagt nicht, was fehlt | nach E2 |
@@ -98,7 +98,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | Schritt | Was | Fertig, wenn … |
 |---|---|---|
 | ✅ **E1a** | **Ein Skala-System** (#44): eine gemeinsame Skala-Taste für alle Bewertungen – gleich große Tasten, Farben rot → grün, Gesichter fürs Befinden (Stimmung, Tag, Schlaf, Energie), Punkte für Beschwerden (keine = grün, stark = rot), Wörter statt Zahlen. Gespeicherte Werte unverändert. Morgen und Abend fragen Beschwerden nur noch auf Wunsch ab. | erledigt, Unit- und Browser-Tests |
-| **E1b** | **Ein Ort fürs Befinden.** Tageswerte in „Mein Tag“ nur noch anzeigen; „Ändern“ öffnet denselben Eintrag. Eintragen-Seite nutzt dieselben Begriffe wie Heute (Morgen statt „Aufgestanden“). | Stimmung und Beschwerden gibt es nur noch an einer Eingabestelle; Browser-Test prüft das. |
+| ✅ **E1b** | **Ein Ort fürs Befinden** (#46): Karten „Stimmung“ und „Beschwerden“ in „Mein Tag“ tragen nicht mehr selbst ein. „Stimmung“ führt oben zu „Eintragen“ (Mittag, sonst Beschwerde); „Beschwerden“ zeigt die Liste, „Am Körper“ und „ohne Körperstelle“ → „Eintragen“. Eintragen-Seite heißt jetzt Morgen/Abend wie auf „Heute“. | erledigt, Browser-Tests |
 | **E2** | **Verlauf neu.** Liste der Tagebuchseiten, je Tag ein Farbstreifen fürs Befinden, die Beschwerden als Symbole, antippen öffnet „Mein Tag“ des Tages. Monat als farbiger Kalender. Darüber drei feste Kurven (Befinden, Beschwerden, Schlaf); bei zu wenig Daten ein Hinweis, wie viele Tage fehlen. | Eine Woche zurück ist mit einem Blick erkennbar. |
 | A5 | 3D-Körper | Codex, #27 |
 | C1 | Arztbericht kürzen (1 Seite) | nach E2 |
@@ -180,7 +180,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | Band oben „nebelig“ | ✅ #41 |
 | Zu viel Leerraum beim Eintragen | ✅ #41 |
 | Abend-Gesichter grau | ✅ #41 |
-| Kein einheitliches System | ✅ E1a (#44): eine Skala-Taste überall; ein Ort fürs Eintragen folgt mit E1b |
+| Kein einheitliches System | ✅ E1a (#44) eine Skala-Taste überall, E1b (#46) ein Ort fürs Eintragen |
 | Band oben immer noch milchig | ✅ #42: Band kräftig ohne Schleier, Wochentage als klare Felder, Wolken auch im Verlauf weg |
 | Beschwerde nicht eingetragen = 0 | ✅ #42: an Tagen mit Eintrag zählt eine fehlende Beschwerde als 0 (Wirkungen, Beschwerde-Verlauf); Tage ganz ohne Eintrag bleiben Lücken |
 | Verlauf bringt wenig | E2 |
