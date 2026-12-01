@@ -43,7 +43,8 @@ const SECURITY = {
  */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // 'wasm-unsafe-eval': nur WebAssembly (Entpacken der 3D-Modelle, Meshopt) – kein eval für JavaScript
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
