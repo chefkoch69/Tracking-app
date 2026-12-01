@@ -98,6 +98,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R5-07 | Datenqualität, fehlende Daten, Störfaktoren | 🟡 | Mindestzahl Tage; Störfaktoren offen |
 | R5-08 | Experimente | ✅ | Ausprobieren |
 | R5-09 | Arztbericht, PDF (Druck), CSV, JSON | 🟡 | Körperkarte im Bericht offen |
+| R5-11 | Befunde (Laborwerte): ganzer Befund auf einmal, Ampel zum Referenzbereich, Verlauf je Wert | ✅ | Seite „Befunde“ (`#/befunde`), `core/labs/labs.ts` mit Tests; im Arztbericht als Überblick |
 | R5-10 | Optionale KI-Auswertung | 🟡 | nur in der claude.ai-Vorschau; ausdrückliche Zustimmung nötig |
 
 ## Phase 6 – Native Erweiterung

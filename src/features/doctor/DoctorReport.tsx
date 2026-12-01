@@ -1,4 +1,6 @@
-import { LabsCard, labFlag } from './LabsCard';
+import { labFlag } from './LabsCard';
+import { labSeries } from '../../core/labs/labs';
+import { navigate } from '../../app/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SymptomTrendCard } from '../history/SymptomTrendCard';
 import { entriesOf } from '../../core/analysis/analytics';
@@ -67,7 +69,7 @@ export function DoctorReport() {
       <QuestionsCard />
 
       <div className="no-print">
-        <LabsCard />
+        <LabsLinkCard />
       </div>
 
       <div className="card no-print report-controls">
@@ -465,6 +467,34 @@ function SummaryCard({ from, to, prompt, hasEntries }: { from: string; to: strin
       </div>
       {!hasEntries && <p className="muted small">Im gewählten Zeitraum gibt es noch keine Einträge.</p>}
       {error && <p className="error small">{error}</p>}
+    </section>
+  );
+}
+
+/** Befunde gibt es nur an einer Stelle (Seite „Befunde“) – hier der Überblick mit Sprung dorthin. */
+function LabsLinkCard() {
+  const { data } = useStore();
+  const series = labSeries(data.labs ?? []);
+  const flagged = series.filter((s) => s.status === 'hoch' || s.status === 'niedrig');
+  return (
+    <section className="card labs-link">
+      <div className="section-head">
+        <h2>Befunde & Laborwerte</h2>
+        <button type="button" className="btn small" onClick={() => navigate('/befunde')}>{series.length ? 'Öffnen ›' : '＋ Befund eintragen'}</button>
+      </div>
+      {series.length === 0 ? (
+        <p className="muted small">Laborbefunde eintragen – auffällige Werte erscheinen dann hier und im Bericht.</p>
+      ) : flagged.length ? (
+        <ul className="labs-link-list">
+          {flagged.map((s) => (
+            <li key={s.key}>
+              <b>{s.name}</b> {s.last.value.toLocaleString('de-DE')} {s.last.unit ?? ''} – {s.status}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">{series.length} Werte, zuletzt alle im Referenzbereich.</p>
+      )}
     </section>
   );
 }
