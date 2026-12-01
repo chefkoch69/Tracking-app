@@ -472,7 +472,7 @@ function metaLabel(key: string): string {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(rest) ? ` ${new Date(rest).toLocaleDateString('de-DE')}` : '';
   const names: Record<string, string> = {
     health: 'Gesundheitsdaten', days: 'Tagesnotiz/Stimmung', weather: 'Wetter', reminders: 'Erinnerungen', trackers: 'Tagebuch-Einstellungen',
-    experiments: 'Ausprobieren', labs: 'Laborwert', bodyFeatures: 'Körper-Merkmal', bodyFavorites: 'Körper-Favorit', profile: 'Profil', weatherLoc: 'Wetter-Ort',
+    experiments: 'Ausprobieren', labs: 'Laborwert', history: 'Vorgeschichte', bodyFeatures: 'Körper-Merkmal', bodyFavorites: 'Körper-Favorit', profile: 'Profil', weatherLoc: 'Wetter-Ort',
   };
   return `${names[top] ?? top}${day}`;
 }
