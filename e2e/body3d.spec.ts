@@ -192,3 +192,63 @@ test('Knochenebene wird erst auf Wunsch geladen und lässt eine Kniescheibe ausw
   await expect(figure).toHaveAttribute('data-layer', 'skeleton');
   expect(atlasRequests).toBe(1);
 });
+
+test('Mehrfacher Mausradzoom hält das Knie unter dem Zeiger', async ({ page }) => {
+  await page.goto('/#/body');
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  const canvas = figure.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
+  camera.updateMatrixWorld();
+  const point = new Vector3(...meshAnchors['knie-l']).project(camera);
+  const x = box.x + (1 + point.x) * box.width / 2;
+  const y = box.y + (1 - point.y) * box.height / 2;
+  await page.mouse.move(x, y);
+  for (let i = 0; i < 7; i++) await page.mouse.wheel(0, -100);
+  await page.touchscreen.tap(x, y);
+  await expect(page.locator('.body-selection')).toHaveText('Knie links');
+});
+
+test('Zwei-Finger-Zoom verschiebt das Knie mit den Fingern', async ({ page }) => {
+  await page.goto('/#/body');
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  const canvas = figure.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
+  camera.updateMatrixWorld();
+  const point = new Vector3(...meshAnchors['knie-l']).project(camera);
+  const x = box.x + (1 + point.x) * box.width / 2;
+  const y = box.y + (1 - point.y) * box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x - 16, y, id: 1 }, { x: x + 16, y, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 33, y: y - 28, id: 1 }, { x: x + 49, y: y - 28, id: 2 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.touchscreen.tap(x + 8, y - 28);
+  await expect(page.locator('.body-selection')).toHaveText('Knie links');
+});
+
+test('Muskelansicht lädt separat und bleibt beim Wechsel im Speicher', async ({ page }) => {
+  let muscleRequests = 0;
+  page.on('request', (request) => { if (/muscles-ecorche.*\.glb/.test(request.url())) muscleRequests++; });
+  await page.goto('/#/body');
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'makehuman');
+  expect(muscleRequests).toBe(0);
+  await page.getByRole('button', { name: 'Muskeln', exact: true }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'muscles');
+  await expect(page.getByRole('link', { name: 'Écorché · Lizenz', exact: true })).toBeVisible();
+  expect(muscleRequests).toBe(1);
+  await page.getByRole('button', { name: 'Knochen & Gelenke' }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'skeleton');
+  await page.getByRole('button', { name: 'Muskeln', exact: true }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'muscles');
+  expect(muscleRequests).toBe(1);
+});
