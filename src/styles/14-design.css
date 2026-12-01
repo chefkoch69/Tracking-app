@@ -141,3 +141,9 @@ input[type="text"], input[type="search"], input[type="number"], textarea, select
 /* ---------- Eintragen mit Uhrzeit (Morgen · Mittag · Abend) ---------- */
 .log-card { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; }
 .log-card-head h2 { margin: 0; font: 700 1.1rem var(--ds-font); }
+
+/* Gefühle unter den Gesichtern (Mittag, Abend, Karte Stimmung) */
+.mood-feelings { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
+.mood-feelings-label { font-weight: 700; }
+.mood-feelings-label small { font-weight: 500; }
+.mood-feelings.compact .chip { min-height: 38px; padding: 0 0.75rem; }

@@ -18,6 +18,7 @@ import {
   validateValues,
 } from '../../core/fields/fieldTypes';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
+import { MoodFeelings, moodPatch } from '../today/MoodFeelings';
 import { MOODS, dayRhythm, entryFeedback, levelText, type ValueChange } from '../../core/diary/feedback';
 import { isFoodField } from '../../core/analysis/foodGroups';
 import {
@@ -676,13 +677,14 @@ export function DayMoodControl({ day }: { day: string }) {
             role="radio"
             aria-checked={mood === m.value}
             className={`mood-btn ${mood === m.value ? 'on' : ''}`}
-            onClick={() => dispatch({ type: 'day/update', date: day, patch: { mood: mood === m.value ? undefined : m.value } })}
+            onClick={() => dispatch({ type: 'day/update', date: day, patch: moodPatch(mood, m.value) })}
           >
             <Doodle name={`face${m.value}`} size={32} />
             <small>{m.label}</small>
           </button>
         ))}
       </div>
+      {mood !== undefined && <MoodFeelings day={day} compact />}
     </div>
   );
 }
