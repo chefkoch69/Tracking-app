@@ -18,8 +18,8 @@ test('3D-Modell lädt und unterscheidet rechts, links und die Rückseite', async
   await canvas.scrollIntoViewIfNeeded();
   const box = (await canvas.boundingBox())!;
   const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
-  camera.position.set(0, 0.87, 4.3);
-  camera.lookAt(0, 0.82, 0);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
   camera.updateMatrixWorld();
 
   const tap = async (id: string, angle: number, label: string) => {
@@ -39,7 +39,10 @@ test('3D-Modell lädt und unterscheidet rechts, links und die Rückseite', async
   await tap('knie-r', 0, 'Knie rechts');
   await tap('knie-l', 0, 'Knie links');
   await tap('handgelenk-r', 0, 'Handgelenk rechts');
+  await page.getByRole('button', { name: 'Vergrößern' }).click();
+  await page.getByRole('button', { name: 'Ganze Figur' }).click();
   await tap('knoechel-l', 0, 'Knöchel links');
+  await tap('zehen-l', 0, 'Zehen links');
   await page.getByRole('tab', { name: 'Hinten', exact: true }).click();
   await tap('kniekehle-l', Math.PI, 'Kniekehle links');
 });

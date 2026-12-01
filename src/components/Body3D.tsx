@@ -111,7 +111,7 @@ export interface Body3DProps {
 
 export default function Body3D({ fills = {}, selected, onPick, view = 'front' }: Body3DProps) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void } | null>(null);
+  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void } | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
 
@@ -132,19 +132,19 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     const FAR = 4.3;
     const NEAR = 0.75;
     let dist = FAR;
-    const center = new THREE.Vector3(0, 0.82, 0);
+    const center = new THREE.Vector3(0, 0.865, 0);
     const target = center.clone();
-    const focus = new THREE.Vector3(0, 1.25, 0);
+    const focus = center.clone();
     let panY = 0;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2c9, 1.05));
-    const key = new THREE.DirectionalLight(0xfff4e8, 1.8);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8794b0, 1.2));
+    const key = new THREE.DirectionalLight(0xfff8ef, 1.65);
     key.position.set(2.4, 3.2, 1.9);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
+    const rim = new THREE.DirectionalLight(0xe0edff, 1.05);
     rim.position.set(-2, 1.5, -2);
     scene.add(rim);
 
-    const skin = new THREE.MeshPhysicalMaterial({ color: 0xf0ddd0, roughness: 0.55, metalness: 0, sheen: 0.6, sheenColor: new THREE.Color(0xffe6dc), sheenRoughness: 0.5 });
+    const skin = new THREE.MeshPhysicalMaterial({ color: 0xb2bed0, roughness: 0.79, metalness: 0 });
     let body: THREE.Object3D = buildFigure(skin);
     let anchors = ANCHORS;
     const root = new THREE.Group();
@@ -259,7 +259,6 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       goal = angle + d;
       invalidate();
     };
-    api.current = { setMarkers, turnTo };
 
     const resize = () => {
       const w = el.clientWidth;
@@ -296,9 +295,26 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     const zoomTo = (distance: number) => {
       dist = THREE.MathUtils.clamp(distance, NEAR, FAR);
       if (dist === FAR) {
-        focus.set(0, 1.25, 0);
+        focus.copy(center);
         panY = 0;
       }
+    };
+    api.current = {
+      setMarkers,
+      turnTo,
+      zoom(direction) {
+        const selectedAnchor = anchors[currentSelection.at(-1) ?? ''];
+        if (dist === FAR && direction > 0) {
+          if (selectedAnchor) focus.set(...selectedAnchor);
+          else focus.copy(center);
+        }
+        zoomTo(dist * (direction > 0 ? 0.72 : 1 / 0.72));
+        invalidate();
+      },
+      reset() {
+        zoomTo(FAR);
+        invalidate();
+      },
     };
     const onDown = (e: PointerEvent) => {
       canvas.setPointerCapture(e.pointerId);
@@ -330,8 +346,16 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       pointers.delete(e.pointerId);
       const d = downAt;
       downAt = null;
+      if (Math.abs(goal - angle) > 0.01) return;
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 600 || !pickRef.current) return;
-      const hit = hitBody(e.clientX, e.clientY);
+      let hit = hitBody(e.clientX, e.clientY);
+      if (!hit && e.pointerType === 'touch') {
+        // Wenige Bildpunkte Spielraum an schmalen Konturen, etwa bei Fingern oder Zehen.
+        for (const [dx, dy] of [[0, -4], [-4, 0], [4, 0], [0, 4], [0, -8], [-8, 0], [8, 0], [0, 8]]) {
+          hit = hitBody(e.clientX + dx, e.clientY + dy);
+          if (hit) break;
+        }
+      }
       if (!hit) return;
       const local = root.worldToLocal(hit.point.clone());
       const eye: V3 = [-Math.sin(angle), 0, Math.cos(angle)];
@@ -350,9 +374,10 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     function loop() {
       raf = 0;
-      const turning = Math.abs(goal - angle) > 0.001;
+      const turning = !reduceMotion.matches && Math.abs(goal - angle) > 0.001;
       angle = turning ? angle + (goal - angle) * 0.18 : goal;
       root.rotation.y = angle;
       const zoom = (FAR - dist) / (FAR - NEAR);
@@ -396,8 +421,13 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
   }, [view]);
 
   return (
-    <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`}>
-      <p className="body3d-hint">Ziehen zum Drehen · zwei Finger zum Zoomen · tippen, wo es ist</p>
+    <div className="body3d-panel">
+      <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+      <div className="body3d-controls" role="group" aria-label="Zoom der 3D-Figur">
+        <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
+        <button type="button" className="body3d-control" onClick={() => api.current?.reset()}>Ganze Figur</button>
+        <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
+      </div>
     </div>
   );
 }
