@@ -358,7 +358,7 @@ test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste
   await page.reload();
   // Datum nur einmal: kein Wochenstreifen, keine „wach seit“-Zeile
   await expect(page.locator('.week-strip, .band-line')).toHaveCount(0);
-  const tiles = page.getByLabel('Tageswerte');
+  const tiles = page.getByLabel('Tageswerte', { exact: true });
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
   const tilesBox = (await tiles.boundingBox())!;
   const logBox = (await log.boundingBox())!;
@@ -372,6 +372,22 @@ test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await tiles.getByRole('button', { name: /Beschwerden/ }).click();
   await expect(page.getByRole('button', { name: /^Kopfschmerz/ }).first()).toBeVisible();
+
+  // Einklappen (Rückmeldung 01.12.): Beschwerden und Mein Tag zu, bleibt nach dem Neuladen zu
+  await page.getByRole('button', { name: 'Beschwerden einklappen' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mein Tag einklappen' }).click();
+  await expect(page.locator('section.my-day .day-cards')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Mein Tag ausklappen' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('region', { name: 'Beschwerden' }).getByRole('listitem')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mein Tag ausklappen' }).click();
+  await expect(page.locator('section.my-day .day-cards')).toHaveCount(1);
+  // Eintragen einklappen: ein Tipp auf eine Karte öffnet es wieder
+  await page.getByRole('button', { name: 'Eintragen einklappen' }).click();
+  await expect(page.locator('.composer .cp-main')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eintragen ausklappen' }).click();
+  await expect(page.locator('.composer .cp-main')).toHaveCount(1);
 });
 
 test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ page }) => {
