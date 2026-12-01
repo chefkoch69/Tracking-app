@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { findDiagnosisLanguage } from '../src/core/clinical/language';
+import { demoPatient } from '../src/core/model/demoPatients';
 
 /**
  * Arztansicht (#/arzt/akte) am Klinik-PC: 1280 px, Maus und Tastatur. Nur synthetische Demo-Patienten.
@@ -280,7 +281,7 @@ test('Kein Text formuliert eine Diagnose, Ursache oder Empfehlung', async ({ pag
         await page.getByRole('tab', { name: new RegExp(`^${t.replace('&', '&')}`) }).click();
         const text = await page.locator('.akte').innerText();
         // Fragen des Patienten sind seine eigenen Worte, keine App-Aussage
-        const questions = await page.locator('.ak-questions li').allInnerTexts();
+        const questions = (demoPatient(id as 'markus').profile?.questions ?? '').split('\n').filter(Boolean);
         const own = questions.reduce((acc, q) => acc.split(q).join(''), text);
         expect(findDiagnosisLanguage(own), `${id} · ${mode} · ${t}`).toEqual([]);
       }

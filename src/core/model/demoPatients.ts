@@ -119,7 +119,7 @@ function markus(now: Date): AppData {
   d.history = [
     hist({ id: 'm-h1', type: 'injury', title: 'Vorderer Kreuzbandriss', regions: ['knie-l'], start: Y(2006, true), status: 'healed', source: 'patient', verified: false, note: 'beim Fußball', docIds: ['m-d1'] }),
     hist({ id: 'm-h2', type: 'surgery', title: 'Kreuzbandplastik (Sehnentransplantat)', regions: ['knie-l'], start: M(2007, 3), status: 'healed', source: 'document', verified: true, note: 'Klinikum Beispielstadt', docIds: ['m-d1'] }),
-    hist({ id: 'm-h3', type: 'surgery', title: 'Arthroskopie mit Teilentfernung Innenmeniskus', regions: ['knie-l'], start: D('2019-06-12'), status: 'healed', source: 'doctor', verified: true, note: 'ambulant, Orthopädie am Markt (Beispiel)', docIds: ['m-d2'] }),
+    hist({ id: 'm-h3', type: 'surgery', title: 'Arthroskopie mit Teilentfernung Innenmeniskus', regions: ['knie-l'], start: D('2019-06-12'), status: 'healed', source: 'doctor', verified: true, note: 'ambulant, Orthopädie Beispielplatz', docIds: ['m-d2'] }),
     hist({ id: 'm-h4', type: 'injury', title: 'Sprunggelenk umgeknickt', regions: ['knoechel-r'], start: Y(2015, true), status: 'healed', source: 'patient', verified: false }),
     hist({ id: 'm-h5', type: 'illness', title: 'Bluthochdruck (dokumentierte Diagnose)', start: M(2020, 5), status: 'chronic', source: 'doctor', verified: true }),
   ];
@@ -153,7 +153,7 @@ function markus(now: Date): AppData {
     ],
     documents: [
       { id: 'm-d1', title: 'OP-Bericht Kreuzbandplastik links', kind: 'surgery-report', date: M(2007, 3), facility: 'Klinikum Beispielstadt', regions: ['knie-l'], heldBy: 'Ordner zu Hause (Kopie)', origin: { source: 'document' } },
-      { id: 'm-d2', title: 'Arztbrief Arthroskopie linkes Knie', kind: 'letter', date: D('2019-06-20'), facility: 'Orthopädie am Markt (Beispiel)', regions: ['knie-l'], heldBy: 'Hausarztpraxis', origin: { source: 'document' } },
+      { id: 'm-d2', title: 'Arztbrief Arthroskopie linkes Knie', kind: 'letter', date: D('2019-06-20'), facility: 'Orthopädie Beispielplatz', regions: ['knie-l'], heldBy: 'Hausarztpraxis', origin: { source: 'document' } },
       { id: 'm-d3', title: 'MRT linkes Knie', kind: 'imaging', date: b.fd(28), facility: 'Radiologie Beispielstadt', regions: ['knie-l'], heldBy: 'Orthopädie-Praxis (Original), Befundtext beim Patienten', origin: { source: 'document' } },
     ],
     therapies: [
@@ -170,14 +170,14 @@ function markus(now: Date): AppData {
       },
     ],
     encounters: [
-      { id: 'm-e1', kind: 'visit', start: b.fd(lastVisit), who: 'Orthopädie, Dr. Beispiel', place: 'Orthopädie am Markt (Beispiel)', reason: 'Knieschmerz links', origin: P() },
+      { id: 'm-e1', kind: 'visit', start: b.fd(lastVisit), who: 'Orthopädie, Dr. Beispiel', place: 'Orthopädie Beispielplatz', reason: 'Knieschmerz links', origin: P() },
       { id: 'm-e2', kind: 'visit', start: b.fd(200), who: 'Hausärztin Dr. Muster-Hausarzt', reason: 'Blutdruckkontrolle', origin: P() },
       { id: 'm-e3', kind: 'inpatient', start: M(2007, 3), who: 'Unfallchirurgie', place: 'Klinikum Beispielstadt', reason: 'Kreuzbandplastik', docIds: ['m-d1'], origin: DOC('m-d1') },
       { id: 'm-e4', kind: 'rehab', start: M(2007, 4), end: M(2007, 6), place: 'Reha-Zentrum Beispiel', origin: P() },
     ],
     careTeam: [
       { id: 'm-c1', role: 'Hausärztin', name: 'Dr. Muster-Hausarzt', place: 'Praxis Beispielstraße', origin: P() },
-      { id: 'm-c2', role: 'Orthopädie', name: 'Dr. Beispiel', place: 'Orthopädie am Markt (Beispiel)', origin: P() },
+      { id: 'm-c2', role: 'Orthopädie', name: 'Dr. Beispiel', place: 'Orthopädie Beispielplatz', origin: P() },
       { id: 'm-c3', role: 'Physiotherapie', name: 'Physiopraxis Beispiel', origin: P() },
     ],
     vitals: [
@@ -200,7 +200,7 @@ function anna(now: Date): AppData {
     if (b.rnd() < 0.1 && i > 1) continue;
     const score = b.rnd() > 0.45 ? Math.round(2 + b.rnd() * 5) : 0;
     const body: Obs[] = score ? [{ region: b.rnd() > 0.5 ? 'unterbauch' : 'oberbauch', feature: 'schmerz', score, quality: ['krampfartig'], with: b.rnd() > 0.6 ? ['übel'] : [], pattern: 'episodes', daytime: ['nach dem Essen'], better: ['Wärme'] }] : [];
-    b.entry(day, 19, { [F.bristol]: String(score >= 5 ? 6 : score ? 5 : 4), [F.appetit]: score >= 5 ? 'wenig' : 'normal', ...(score >= 5 && b.rnd() > 0.4 ? { [F.med]: 'Buscopan 10 mg' } : {}), [F.ersch]: score >= 5 ? 2 : 1 }, body.length ? body : undefined);
+    b.entry(day, 19, { [F.bristol]: String(score >= 5 ? 6 : score ? 5 : 4), [F.appetit]: score >= 5 ? 'wenig' : 'normal', ...(score >= 5 && b.rnd() > 0.4 ? { [F.med]: 'Butylscopolamin 10 mg' } : {}), [F.ersch]: score >= 5 ? 2 : 1 }, body.length ? body : undefined);
     b.days[day] = { energy: score >= 5 ? 2 : 3, sleepHours: Math.round((6 + b.rnd() * 2) * 10) / 10 };
   }
   const d = base('Anna Beispiel', '1992-07-08', 'Kann ich das Eisenpräparat absetzen?\nWas kann ich bei den Krämpfen nach dem Essen tun?');
@@ -225,7 +225,7 @@ function anna(now: Date): AppData {
     anticoagulantsNone: { at: b.ago(60), origin: P() },
     pregnancy: { status: 'not-pregnant', at: b.ago(60), origin: P() },
     medications: [
-      { id: 'a-m1', name: 'Buscopan 10 mg', substance: 'Butylscopolamin', dose: '10 mg', schedule: 'bei Bedarf', use: 'as-needed', start: Y(2022), origin: P() },
+      { id: 'a-m1', name: 'Butylscopolamin 10 mg', substance: 'Butylscopolamin', dose: '10 mg', schedule: 'bei Bedarf', use: 'as-needed', start: Y(2022), origin: P() },
       { id: 'a-m2', name: 'Eisen(II)-sulfat 100 mg', dose: '100 mg', schedule: '1-0-0 jeden zweiten Tag', use: 'regular', start: b.fd(150), origin: DR },
       { id: 'a-m3', name: 'Vitamin D 1000 I.E.', dose: '1000 I.E.', schedule: '1-0-0', use: 'regular', supplement: true, start: Y(2024), origin: P() },
     ],

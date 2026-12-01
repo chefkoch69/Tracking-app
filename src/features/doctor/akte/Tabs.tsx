@@ -243,7 +243,7 @@ export function BefundeTab({ s, onRegion }: { s: ClinicalSummary; onRegion: (r: 
             </table>
           </div>
         ) : (
-          <p><NotRecorded what="keine Laborwerte" /></p>
+          <p><NotRecorded what="Laborwerte" /></p>
         )}
         <p className="ak-hint">Lage immer zum Referenzbereich des jeweiligen Labors; die App hinterlegt keine eigenen Grenzwerte. Herkunft: Dokument (Laborbefund).</p>
       </Panel>
@@ -263,7 +263,7 @@ export function TherapienTab({ s, onRegion }: { s: ClinicalSummary; onRegion: (r
   if (!s.therapies.length)
     return (
       <Panel title="Therapien" id="ak-ther">
-        <p><NotRecorded what="keine Therapien" /></p>
+        <p><NotRecorded what="Therapien" /></p>
       </Panel>
     );
   return (
@@ -348,7 +348,7 @@ export function DokumenteTab({ s, onRegion }: { s: ClinicalSummary; onRegion: (r
           </table>
         </div>
       ) : (
-        <p><NotRecorded what="keine Dokumente" /></p>
+        <p><NotRecorded what="Dokumente" /></p>
       )}
       <p className="ak-hint">Die App speichert hier nur Verweise; Inhalte der Dokumente werden nicht kopiert (D-013). Öffnen von Dateien folgt mit K1c.</p>
     </Panel>

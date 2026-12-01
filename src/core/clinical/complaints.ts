@@ -1,4 +1,4 @@
-import { featureLabel, levelName } from '../body/features';
+import { featureLabel, LEVELS } from '../body/features';
 import { levelFromScore, regionName } from '../body/regions';
 import { observationsOf, type Observation } from '../body/observations';
 import { isMedField } from '../diary/favorites';
@@ -49,9 +49,11 @@ export interface ComplaintSummary {
   scale: 'score' | 'level';
   max: number;
   avg: number;
-  /** „6 von 10“ bzw. „mittel“ */
+  /** „6 von 10“ bzw. „mittel“; „Stärke nicht erfasst“, wenn kein Tag eine Stärke hat */
   maxText: string;
   avgText: string;
+  /** Tage mit Angabe, aber ohne Stärke – zählen nicht in Ø und Höchstwert */
+  unratedDays: number;
   qualities: string[];
   companions: string[];
   /** Anlass, wie angegeben */
@@ -68,6 +70,17 @@ export interface ComplaintSummary {
 
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString('de-DE');
 const uniq = (xs: (string | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x))];
+
+/** Stufe, die einem Mittelwert am nächsten liegt (0,5 sehr leicht … 3 stark) – nie aufgerundet auf „leicht“. */
+const nearestLevel = (v: number) => LEVELS.reduce((a, b) => (Math.abs(b.value - v) < Math.abs(a.value - v) ? b : a)).label;
+
+/**
+ * Tage mit Körper-Angaben (irgendeine Stelle). Nur an diesen Tagen heißt „keine Angabe zu dieser Stelle“ = 0;
+ * an allen anderen Tagen ist es eine Lücke – ein Eintrag nur zu Schlaf oder Medikament sagt nichts über Schmerz.
+ */
+export function bodyTrackedDays(data: AppData): Set<string> {
+  return new Set(observationsOf(data.trackers, data.entries).map((o) => entryDay(o.timestamp)));
+}
 
 /** Tage (YYYY-MM-DD) mit irgendeinem Tagebuch-Eintrag. */
 export function trackedDays(data: AppData): Set<string> {
@@ -88,7 +101,7 @@ export function complaintSummaries(data: AppData, from: string, to: string): Com
     return d >= from && d <= to;
   });
   const flaredEntries = new Set(data.entries.filter((e) => e.flare).map((e) => e.id));
-  const tracked = trackedDays(data);
+  const tracked = bodyTrackedDays(data);
   const days = dayRange(from, to);
   const groups = new Map<string, Observation[]>();
   for (const o of obs) groups.set(`${o.region}|${o.feature}`, [...(groups.get(`${o.region}|${o.feature}`) ?? []), o]);
@@ -97,12 +110,21 @@ export function complaintSummaries(data: AppData, from: string, to: string): Com
     .map(([key, list]) => {
       const [region, feature] = key.split('|');
       const scale: 'score' | 'level' = list.every((o) => o.score !== undefined) ? 'score' : 'level';
-      const val = (o: Observation) => (scale === 'score' ? o.score! : (o.level ?? (o.score !== undefined ? levelFromScore(o.score) : undefined) ?? 1));
+      // ohne Stärke: zählt als Tag mit Angabe, aber nicht in Ø und Höchstwert (nichts wird erfunden)
+      const val = (o: Observation) => (scale === 'score' ? o.score : (o.level ?? (o.score !== undefined ? levelFromScore(o.score) : undefined)));
       const byDay = new Map<string, number>();
-      for (const o of list) byDay.set(entryDay(o.timestamp), Math.max(byDay.get(entryDay(o.timestamp)) ?? 0, val(o)));
+      const allDays = new Set<string>();
+      for (const o of list) {
+        const d = entryDay(o.timestamp);
+        allDays.add(d);
+        const v = val(o);
+        if (v !== undefined) byDay.set(d, Math.max(byDay.get(d) ?? 0, v));
+      }
       const vals = [...byDay.values()];
-      const max = Math.max(...vals);
-      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const max = vals.length ? Math.max(...vals) : 0;
+      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      const unratedDays = [...allDays].filter((d) => !byDay.has(d)).length;
+      const unrated = unratedDays ? ` (an ${unratedDays} Tagen Stärke nicht erfasst)` : '';
       const sorted = [...list].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
       const latest = [...sorted].reverse();
       const withOnset = latest.map(extras).find((o) => o.onset)?.onset;
@@ -116,14 +138,15 @@ export function complaintSummaries(data: AppData, from: string, to: string): Com
         regionText: regionName(region),
         feature,
         featureText: featureLabel(feature),
-        days: byDay.size,
+        days: allDays.size,
         firstAt: sorted[0].timestamp,
         lastAt: sorted[sorted.length - 1].timestamp,
         scale,
         max,
         avg,
-        maxText: scale === 'score' ? `${fmt(max)} von 10` : (levelName(max) ?? fmt(max)),
-        avgText: scale === 'score' ? `Ø ${fmt(avg)} von 10` : `Ø ${levelName(Math.round(avg)) ?? fmt(avg)}`,
+        maxText: !vals.length ? 'Stärke nicht erfasst' : scale === 'score' ? `${fmt(max)} von 10` : nearestLevel(max),
+        avgText: !vals.length ? 'Stärke nicht erfasst' : `${scale === 'score' ? `Ø ${fmt(avg)} von 10` : `Ø ${nearestLevel(avg)}`}${unrated}`,
+        unratedDays,
         qualities: uniq(list.flatMap((o) => o.quality ?? [])),
         companions: uniq(list.flatMap((o) => o.with ?? [])),
         context: uniq(list.flatMap((o) => o.context ?? [])),
@@ -134,7 +157,8 @@ export function complaintSummaries(data: AppData, from: string, to: string): Com
         better: uniq(ex.flatMap((o) => o.better ?? [])),
         radiatesText: radiates?.length ? radiates.map(regionName).join(', ') : undefined,
         flares: new Set(list.filter((o) => flaredEntries.has(o.entryId)).map((o) => entryDay(o.timestamp))).size,
-        series: days.map((d) => ({ date: d, value: byDay.has(d) ? byDay.get(d)! : tracked.has(d) ? 0 : null })),
+        // Wert · 0 (an diesem Tag Körper-Angaben, aber nicht zu dieser Stelle) · null (Lücke oder Stärke nicht erfasst)
+        series: days.map((d) => ({ date: d, value: byDay.has(d) ? byDay.get(d)! : allDays.has(d) ? null : tracked.has(d) ? 0 : null })),
       };
     })
     .sort((a, b) => b.days - a.days || b.lastAt.localeCompare(a.lastAt));

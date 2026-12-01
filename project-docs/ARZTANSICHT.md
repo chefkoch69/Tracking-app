@@ -119,6 +119,12 @@ Jeder Vorschlag ist in wenigen Tipps zu erfassen und speichert immer das Datum d
 
 **Sicherheit auf geteilten Rechnern:** keine Patientendaten in localStorage, sessionStorage, IndexedDB oder im Service-Worker-Cache (der Akte-Baustein wird vom Service Worker nicht zwischengespeichert); Sperre nach 5 Minuten ohne Eingabe und beim Zurückkehren in den Tab, wenn abgelaufen; Ausdruck und Text tragen Name, Geburtsdatum, Zeitpunkt und „vertraulich“; Zugriffsprotokoll als Schnittstelle (`AccessLog`), Speicherung mit HT-24; keine Anfragen an fremde Adressen.
 
+**Zuordnung der Pakete aus dem Auftrag:** HT-03 Vorgeschichte = K1b (`HistoryEvent`, #56, gemergt) · HT-04 `buildTimeline` = `core/clinical/timeline.ts` (dieser PR) · HT-10 synthetische Patienten = `core/model/demoPatients.ts` · HT-11 Demo-Modus = Band „Demo – erfundene Daten“, Freigabe-Schalter `AKTE_ENABLED` · HT-24 sichere Freigabe = später.
+
+**Unabhängige Prüfung (Rolle „Datenschutz“, 01.12.):** keine Blocker. Übernommen: fehlende Stärke zählt nicht mehr als „leicht“; Kurve setzt 0 nur an Tagen mit Körper-Angaben (sonst Lücke); Vergleich „vorher/seither“ zählt Tage mit Körper-Angaben richtig; „nicht erfasst (Laborwerte)“ statt vermischter Zustände; Prüfer für Diagnosesprache erweitert (V. a., Risiko, Ursache, Warnung, muss, besser/schlechter nur „laut Patient“ …); Markenname in Demo-Daten ersetzt; Druck über das Browsermenü zeigt immer die Kurzfassung mit „vertraulich“; Hinweis zur Zwischenablage; Deploy-Schranke `check-akte-gate.mjs`. Bewusst so gelassen: „Aktive Probleme“ und „Wichtige Vorgeschichte“ (Begriffe aus dem Auftrag, mit Erklärung „Auswahl nach Art, ohne Bewertung“); Schwangerschaft nur, wenn erfasst (Auftrag).
+
+**Bekannte Grenzen:** Datumsfelder (`<input type="date">`) zeigen das Format der Browsersprache – auf deutschen Rechnern TT.MM.JJJJ. Seitenleiste „Körperstelle“ überdeckt rechts die Zeitachse, bis sie geschlossen wird (Esc).
+
 ## 4. Ausbaustufen (nicht jetzt, aber nicht verbaut)
 
 - **HT-24 Freigabe:** Link mit Ablauf und Code, Widerruf, Protokoll. Die Oberfläche bekommt Daten dann über eine Quelle statt aus `demoPatients` (`AkteSource`); Freigabe-Umfang ersetzt den Demo-Umfang.

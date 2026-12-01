@@ -2,7 +2,7 @@ import { labSeries, labStatus, rangeText as labRange, labResultText } from '../l
 import { addDays, dayKey, parseDayKey } from '../model/dates';
 import { questionList } from '../diary/feedback';
 import type { AppData, CareDirective, ClinicalOrigin, LabValue, NoneKnown } from '../model/types';
-import { complaintSummaries, diaryMedicationUse, type ComplaintSummary, type MedUse } from './complaints';
+import { complaintSummaries, diaryMedicationUse, trackedDays, type ComplaintSummary, type MedUse } from './complaints';
 import { findInconsistencies, type Inconsistency } from './inconsistencies';
 import { byNewest, clinicalItems, dayText, docLookup, type ClinicalItem } from './items';
 import { provenanceOf, type ProvenanceTag } from './provenance';
@@ -82,6 +82,8 @@ export interface ClinicalSummary {
   share: ShareScope;
   visit: { reason?: string; questions: string[]; appointmentText?: string; lastVisit?: ClinicalItem };
   complaints: ComplaintSummary[];
+  /** Tage mit Tagebuch-Eintrag im Beschwerde-Zeitraum (0 = Tagebuch nicht geführt) */
+  diaryDays: number;
   /** aktive Probleme: aktuelle Beschwerden (letzte 30 Tage) und aktive/chronische Vorgeschichte */
   problems: ClinicalItem[];
   history: { conditions: ClinicalItem[]; surgeries: ClinicalItem[]; injuries: ClinicalItem[]; stays: ClinicalItem[]; other: ClinicalItem[] };
@@ -332,6 +334,7 @@ export function buildClinicalSummary(data: AppData, options: SummaryOptions): Cl
       lastVisit: visits[0],
     },
     complaints,
+    diaryDays: [...trackedDays(data)].filter((d) => d >= from && d <= to).length,
     problems: [...activeComplaints, ...activeHistory],
     history,
     important,

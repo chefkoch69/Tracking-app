@@ -1,6 +1,6 @@
 import { addDays, dayKey, parseDayKey } from '../model/dates';
 import type { AppData } from '../model/types';
-import { complaintSummaries, diaryMedicationUse, type MedUse } from './complaints';
+import { bodyTrackedDays, complaintSummaries, diaryMedicationUse, type MedUse } from './complaints';
 import { byNewest, clinicalItems, dayText, startsAfter, type ClinicalItem } from './items';
 
 /**
@@ -55,7 +55,10 @@ export function changesSince(data: AppData, since: string, now: Date): Changes {
   const nowC = complaintSummaries(data, after, today);
   const beforeC = complaintSummaries(data, beforeFrom, since);
   const earlier = new Set(complaintSummaries(data, lookback, since).map((c) => c.key));
-  const trackedIn = (series: { value: number | null }[]) => series.filter((p) => p.value !== null).length;
+  const body = bodyTrackedDays(data);
+  const trackedIn = (a: string, b: string) => [...body].filter((d) => d >= a && d <= b).length;
+  const trackedBefore = trackedIn(beforeFrom, since);
+  const trackedAfter = trackedIn(after, today);
 
   const newComplaints = nowC
     .filter((c) => !earlier.has(c.key))
@@ -69,8 +72,8 @@ export function changesSince(data: AppData, since: string, now: Date): Changes {
         title: `${c.featureText} ${c.regionText}`,
         region: c.region,
         scale: c.scale,
-        before: { days: b?.days ?? 0, avgText: b ? b.avgText : 'keine Angabe', tracked: b ? trackedIn(b.series) : 0 },
-        after: { days: c.days, avgText: c.avgText, tracked: trackedIn(c.series) },
+        before: { days: b?.days ?? 0, avgText: b ? b.avgText : 'keine Angabe zu dieser Stelle', tracked: trackedBefore },
+        after: { days: c.days, avgText: c.avgText, tracked: trackedAfter },
       };
     });
 
@@ -106,5 +109,6 @@ export function changesSince(data: AppData, since: string, now: Date): Changes {
 }
 
 /** „Ø 6,1 an 12 von 28 Tagen“ – für Vergleich ohne Wertung. */
-export const courseText = (x: ComplaintCourse['before']) => (x.days ? `${x.avgText} an ${x.days} von ${x.tracked} Tagen mit Eintrag` : `keine Angabe (${x.tracked} Tage mit Eintrag)`);
+export const courseText = (x: ComplaintCourse['before']) =>
+  x.days ? `${x.avgText} an ${x.days} von ${x.tracked} Tagen mit Körper-Angaben` : x.tracked ? `keine Angabe zu dieser Stelle (${x.tracked} Tage mit Körper-Angaben)` : 'Tagebuch mit Körper-Angaben in diesem Zeitraum nicht geführt';
 export { fmt as formatNumber };

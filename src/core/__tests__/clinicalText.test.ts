@@ -43,7 +43,9 @@ describe('toPlainTextSummary', () => {
     for (const p of DEMO_PATIENTS) {
       const d = demoPatient(p.id, now);
       const ch = changesSince(d, lastVisitDate(d, now) ?? '2026-10-01', now);
-      const generated = [text(p.id), ...ch.course.flatMap((c) => [courseText(c.before), courseText(c.after)])].join('\n');
+      // Fragen des Patienten sind seine eigenen Worte, keine Aussage der App
+      const own = text(p.id).split('\n').filter((l) => !/^- Frage \d+:/.test(l));
+      const generated = [...own, ...ch.course.flatMap((c) => [courseText(c.before), courseText(c.after)])].join('\n');
       expect(findDiagnosisLanguage(generated), p.id).toEqual([]);
     }
   });
@@ -52,5 +54,9 @@ describe('toPlainTextSummary', () => {
     expect(findDiagnosisLanguage('Verdacht auf Meniskusriss').length).toBe(1);
     expect(findDiagnosisLanguage('Wir empfehlen eine Kontrolle').length).toBe(1);
     expect(findDiagnosisLanguage('Schmerz Knie links an 12 Tagen').length).toBe(0);
+    for (const bad of ['V. a. Meniskusläsion', 'Verdachtsdiagnose', 'erhöhtes Sturzrisiko', 'Wahrscheinlichkeit hoch', 'deutet auf eine Entzündung hin', 'kritischer Wert', 'Ursachen unklar', 'muss abgeklärt werden', 'Schmerz besser'])
+      expect(findDiagnosisLanguage(bad).length, bad).toBeGreaterThan(0);
+    for (const ok of ['Wirkung laut Patient: 3× besser, 1× schlechter', 'besser laut Patient', 'über dem Referenzbereich', 'dokumentierte Diagnose'])
+      expect(findDiagnosisLanguage(ok), ok).toEqual([]);
   });
 });

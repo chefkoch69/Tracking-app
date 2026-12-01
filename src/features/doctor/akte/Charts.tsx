@@ -25,7 +25,7 @@ export function Curve({ points, max, label, height = 70 }: { points: SeriesPoint
   const gaps = points.filter((p) => p.value === null).length;
   return (
     <figure className="ak-curve">
-      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" role="img" aria-label={`${label}${gaps ? `, ${gaps} Tage ohne Eintrag (Lücken)` : ''}`}>
+      <svg viewBox={`0 0 ${W} ${height}`} preserveAspectRatio="none" role="img" aria-label={`${label}${gaps ? `, ${gaps} Tage ohne Wert (Lücken)` : ''}`}>
         <line x1="0" x2={W} y1={y(0)} y2={y(0)} className="ak-axis" />
         <line x1="0" x2={W} y1={y(max)} y2={y(max)} className="ak-gridline" />
         {points.map((p, i) => (p.value === null ? <rect key={i} x={x(i) - W / n / 2} y={0} width={W / n} height={height} className="ak-gap" /> : null))}
@@ -36,7 +36,7 @@ export function Curve({ points, max, label, height = 70 }: { points: SeriesPoint
       </svg>
       <figcaption>
         <span>Skala {max === 10 ? '0–10' : 'keine bis stark'} · {points[0]?.date.split('-').reverse().join('.')} – {points.at(-1)?.date.split('-').reverse().join('.')}</span>
-        {gaps > 0 && <span className="ak-gap-legend">schraffiert = kein Eintrag ({gaps} Tage)</span>}
+        {gaps > 0 && <span className="ak-gap-legend">grau = kein Wert: kein Eintrag oder Stärke nicht erfasst ({gaps} Tage)</span>}
       </figcaption>
     </figure>
   );

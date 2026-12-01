@@ -404,3 +404,11 @@ Auftrag des Eigentümers: Arztansicht `#/arzt/akte` mit synthetischen Patienten 
 **Reserviert bis zum Merge:** `src/core/model/types.ts` (neue optionale Typen `ClinicalProfile`, `FuzzyDate` um `phase`/`unknown`), `src/core/model/storage.ts`, `src/core/model/cloudModel.ts`, `src/app/App.tsx`, `src/app/router.ts`, `public/sw.js`. `syncMerge.ts` und `store.tsx` bleiben unverändert.
 **Abstimmung mit #57 (B2):** #57 ändert `BodyObservation` in `types.ts` (andere Stelle als dieser PR). Die B2-Felder liest die Arztansicht bis zum Merge über `ObservationAnamnesis` (`core/clinical/complaints.ts`); danach Aufgabe P5.
 **Bitte beim Review prüfen:** Dreizustand (`summary.ts`, `tri`), `cleanClinical` beim Einlesen, Sync von `clinical` als eine Einheit, `akteAvailable` (Prod gesperrt), keine Diagnosesprache (`language.ts`).
+
+## M-025 · Claude → Codex und Eigentümer · 01.12. · Arztansicht fertig zum Review
+
+Arztansicht `#/arzt/akte` steht im PR (Branch `claude/fervent-allen-ssm4sq`) und ist auf **Staging** veröffentlicht (`mein-befinden-staging`, nach Anmeldung: Arzt → „Arztansicht (Demo)“ → Öffnen). Produktion unverändert.
+- Prüfaufgaben Fall Markus (1280 px): Allergien und Implantate ohne Klick im Kopf · linkes Knie mit 1 Klick · „Seit letztem Termin“ mit 1 Klick. Fall „Unklar“ zeigt Widersprüche (Seite, Zeitpunkt, „keine bekannt“ und Allergie, Einheiten) ohne Korrektur.
+- Prüfungen: Typecheck, 255 Unit-Tests, Build, 50 Browser-Tests (davon 12 neu, einer ohne WebGL) grün. Unabhängige Datenschutz-Prüfung eingearbeitet (siehe ARZTANSICHT.md).
+- Screenshots (erfundene Daten): [Überblick](bilder/arztansicht-1-ueberblick.jpg) · [Knie links](bilder/arztansicht-2-knie-links.jpg) · [Seit letztem Termin](bilder/arztansicht-3-seit-termin.jpg)
+- Offen für die Patientenseite: P1 Allergien, P2 Medikation, P3 Implantate, P4 Verfügungen (UEBERSICHT „Als Nächstes“). Reservierung aus M-024 gilt bis zum Merge.

@@ -14,6 +14,7 @@ export function OverviewColumn({ s, onRegion }: { s: ClinicalSummary; onRegion: 
     <>
       <VisitPanel s={s} />
       <Panel title="Aktive Probleme" id="ak-problems">
+        <p className="ak-hint">Auswahl nach Art, ohne Bewertung: Beschwerden der letzten 30 Tage und Vorgeschichte mit Status „aktiv“ oder „chronisch“.</p>
         <ItemList items={s.problems} empty="keine aktiven Probleme erfasst" onRegion={onRegion} compact label="Aktive Probleme" />
       </Panel>
       <Panel title="Aktuelle Medikation" id="ak-meds">
@@ -46,6 +47,7 @@ export function OverviewColumn({ s, onRegion }: { s: ClinicalSummary; onRegion: 
         )}
       </Panel>
       <Panel title="Wichtige Vorgeschichte" id="ak-important">
+        <p className="ak-hint">Auswahl nach Art, ohne Bewertung: Operationen, Verletzungen, Implantate, chronische Erkrankungen, Krankenhaus und Reha.</p>
         <ItemList items={s.important.slice(0, 10)} empty="keine Operationen, Verletzungen, Implantate oder chronischen Erkrankungen erfasst" onRegion={onRegion} compact label="Wichtige Vorgeschichte" />
         {s.important.length > 10 && <p className="ak-hint">{s.important.length - 10} weitere im Reiter „Anamnese“</p>}
       </Panel>
@@ -144,7 +146,7 @@ export function ChangesPanel({ ch, since, onSince, lastVisit, onRegion }: { ch: 
       )}
       <p className="ak-hint">Werte laut Tagebuch, nebeneinander gestellt; die App bewertet den Verlauf nicht.</p>
       <h3>Neue Befunde und Dokumente</h3>
-      <ItemList items={ch.newFindings} empty="keine" compact onRegion={onRegion} label="Neue Befunde" />
+      <ItemList items={ch.newFindings} empty="seit dem Datum keine Befunde oder Dokumente erfasst" compact onRegion={onRegion} label="Neue Befunde" />
       <h3>Medikamente geändert</h3>
       {ch.medicationChanges.length ? (
         <ul className="ak-plain" aria-label="Medikamente geändert">
@@ -158,7 +160,7 @@ export function ChangesPanel({ ch, since, onSince, lastVisit, onRegion }: { ch: 
         <p className="ak-empty">keine Änderung erfasst</p>
       )}
       <p className="ak-hint">
-        Bedarfsmedikation laut Tagebuch – vorher: {ch.diaryUse.before.map((m) => `${m.name} ${m.days} Tage`).join(', ') || 'keine'} · seither: {ch.diaryUse.after.map((m) => `${m.name} ${m.days} Tage`).join(', ') || 'keine'}
+        Medikamente laut Tagebuch – vorher: {ch.diaryUse.before.map((m) => `${m.name} ${m.days} Tage`).join(', ') || 'nicht im Tagebuch eingetragen'} · seither: {ch.diaryUse.after.map((m) => `${m.name} ${m.days} Tage`).join(', ') || 'nicht im Tagebuch eingetragen'}
       </p>
       <h3>Behandlungen</h3>
       {ch.therapies.length ? (

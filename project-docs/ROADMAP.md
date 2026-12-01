@@ -101,6 +101,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R5-08 | Experimente | ✅ | Ausprobieren |
 | R5-09 | Arztbericht, PDF (Druck), CSV, JSON | 🟡 | Körperkarte im Bericht offen |
 | R5-11 | Befunde (Laborwerte): eigener Reiter, ganzer Befund auf einmal, Text-Ergebnisse (z. B. „negativ“), Ampel zum Labor-Referenzbereich, weitere Bereiche mit Quelle (Leitlinie/Land/Arzt), Verlauf, Datei einlesen (ergänzt) und sichern | ✅ | `#/befunde`, `core/labs/labs.ts` mit Tests, D-012, D-013 |
+| R5-13 | **Arztansicht** `#/arzt/akte` (Ärzteportal, nur Demo-Daten): Kopf mit CAVE im Dreizustand, Überblick / Seit letztem Termin / Fachansicht, Körper 2D mit Stellen-Detail, Zeitachse (HT-04), Reiter Anamnese · Verlauf · Befunde & Labor · Therapien · Dokumente · Bericht, Druck eine Seite, „Als Text kopieren“, Sperre nach 5 Minuten | 🟡 | im PR; `core/clinical/*` mit Tests (`clinical*.test.ts`), `e2e/akte.spec.ts`, `e2e/akte-ohne-webgl.spec.ts`, [ARZTANSICHT.md](ARZTANSICHT.md), D-019 bis D-025; Staging veröffentlicht |
 | R5-12 | Befunde: Einheiten umrechnen (mg/dl ↔ mmol/l), Text aus PDF/Portal einfügen | ⬜ | für Befunde aus anderen Ländern/Laboren |
 | R5-10 | Optionale KI-Auswertung | 🟡 | nur in der claude.ai-Vorschau; ausdrückliche Zustimmung nötig |
 

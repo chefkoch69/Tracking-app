@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Route } from '../../../app/router';
 import { changesSince, lastVisitDate } from '../../../core/clinical/changes';
 import type { SearchHit } from '../../../core/clinical/search';
@@ -129,6 +130,16 @@ export default function AkteRoute({ route }: { route: Extract<Route, { name: 'ak
     setTab('bericht');
     record('print');
     window.setTimeout(() => window.print(), 60);
+  }, [record]);
+
+  // Drucken über das Browsermenü: immer die Kurzfassung mit Kopfzeile („vertraulich“, Demo), nie der Bildschirm
+  useEffect(() => {
+    const before = () => {
+      flushSync(() => setTab('bericht'));
+      record('print', 'Browsermenü');
+    };
+    window.addEventListener('beforeprint', before);
+    return () => window.removeEventListener('beforeprint', before);
   }, [record]);
 
   // Stelle wählen: Detail erscheint als feste Seitenleiste rechts – kein Springen auf der Seite

@@ -63,7 +63,7 @@ export function toPlainTextSummary(s: ClinicalSummary, o: TextOptions): string {
             .filter(Boolean)
             .join(' · '),
         )
-      : ['- keine Beschwerden im Zeitraum eingetragen']),
+      : [s.diaryDays ? '- keine Beschwerden im Zeitraum eingetragen' : '- Tagebuch im Zeitraum nicht geführt']),
     ...(s.medications.diaryUse.length ? [`- Bedarfsmedikation laut Tagebuch: ${s.medications.diaryUse.map((m) => `${m.name} an ${m.days} Tagen`).join(', ')}`] : []),
     '',
     '3. VORGESCHICHTE',

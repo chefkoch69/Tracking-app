@@ -38,7 +38,7 @@ export function ReportTab({ s, demo, onPrint, onCopy, log }: { s: ClinicalSummar
         <button type="button" className="ak-btn" onClick={copy}>
           Als Text kopieren
         </button>
-        {copied === 'ok' && <span role="status">Kopiert – gegliederter Text in der Zwischenablage.</span>}
+        {copied === 'ok' && <span role="status">Kopiert – gegliederter Text in der Zwischenablage. Er bleibt dort, bis etwas anderes kopiert wird – an geteilten Rechnern danach überschreiben.</span>}
         {copied === 'blocked' && <span role="status">Zwischenablage gesperrt – Text unten markieren und kopieren.</span>}
       </div>
       <ReportSheet s={s} demo={demo} />
@@ -120,7 +120,7 @@ export function ReportSheet({ s, demo }: { s: ClinicalSummary; demo: boolean }) 
               {c.worse.length ? `, stärker bei ${c.worse.join(', ')}` : ''}
             </li>
           ))}
-          {!s.complaints.length && <li>keine eingetragen</li>}
+          {!s.complaints.length && <li>{s.diaryDays ? 'keine Beschwerden im Zeitraum eingetragen' : 'Tagebuch im Zeitraum nicht geführt'}</li>}
           {meds.diaryUse.length > 0 && <li>Bedarfsmedikation laut Tagebuch: {meds.diaryUse.slice(0, 3).map((m) => `${m.name} an ${m.days} Tagen`).join(', ')}</li>}
         </ul>
       </section>
