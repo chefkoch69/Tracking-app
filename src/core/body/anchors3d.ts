@@ -1,10 +1,6 @@
-/**
- * Ankerpunkte der 3D-Figur je Körperregion (Meter, y nach oben, Figur schaut nach +z,
- * ihre rechte Seite liegt bei x < 0). Tippen wählt den nächstgelegenen Anker.
- * Reine Daten – unabhängig von React und three.js.
- */
 export type V3 = [number, number, number];
 
+/** Ankerpunkte je Körperstelle – Tippen wählt den nächstgelegenen. */
 export const ANCHORS: Record<string, V3> = (() => {
   const a: Record<string, V3> = {
     kopf: [0, 1.63, 0.02],
@@ -44,4 +40,48 @@ export const ANCHORS: Record<string, V3> = (() => {
   pair('ferse', 0.1, 0.035, -0.045);
   pair('fusssohle', 0.1, 0.005, 0.05);
   return a;
+})();
+
+// Landmarks in the source mesh coordinates, converted to the GLB scale and origin.
+export const meshAnchors: Record<string, V3> = (() => {
+  const scale = 1.73 / (8.4912 + 8.1683);
+  const position = (x: number, y: number, z: number): V3 => [x * scale, (y + 8.1683) * scale, z * scale];
+  const anchors: Record<string, V3> = {
+    kopf: position(0, 7.5, 1.42),
+    hals: position(0, 5.95, 0.72),
+    nacken: position(0, 5.95, -0.5),
+    oberbauch: position(0, 3.0, 1.22),
+    unterbauch: position(0, 1.35, 1.2),
+    kreuzbein: position(0, 1.0, -0.78),
+  };
+  const pair = (key: string, x: number, y: number, z: number) => {
+    anchors[`${key}-l`] = position(x, y, z);
+    anchors[`${key}-r`] = position(-x, y, z);
+  };
+  pair('schulter', 1.96, 5.23, 0.32);
+  pair('brust', 0.79, 4.63, 1.26);
+  pair('bauchseite', 1.4, 2.48, 0.22);
+  pair('ruecken-oben', 0.79, 4.75, -0.55);
+  pair('ruecken-mitte', 0.7, 3.43, -0.49);
+  pair('ruecken-unten', 0.67, 2.31, -0.45);
+  pair('gesaess', 0.97, 0.08, -0.92);
+  pair('huefte', 1.7, 0.82, 0.21);
+  pair('leiste', 0.72, 0.1, 1.07);
+  pair('oberarm', 2.56, 4.4, 0.43);
+  pair('ellenbogen', 3.13, 3.49, -0.28);
+  pair('unterarm', 3.72, 2.93, 0.9);
+  pair('handgelenk', 4.19, 2.49, 1.65);
+  pair('hand', 4.49, 2.12, 1.98);
+  pair('finger', 4.6, 1.65, 2.37);
+  pair('oberschenkel', 1.38, -1.68, 1.12);
+  pair('knie', 1.59, -3.69, 0.88);
+  pair('kniekehle', 1.59, -3.69, -0.34);
+  pair('schienbein', 1.89, -5.7, 0.53);
+  pair('wade', 1.89, -5.5, -0.66);
+  pair('knoechel', 2.27, -7.45, 0.17);
+  pair('fuss', 2.16, -7.92, 1.55);
+  pair('zehen', 2.1, -8.0, 2.87);
+  pair('ferse', 2.24, -8.02, -0.25);
+  pair('fusssohle', 2.24, -8.16, 1.1);
+  return anchors;
 })();
