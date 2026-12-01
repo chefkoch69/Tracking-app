@@ -19,6 +19,9 @@ describe('Angetippte Körperregion in der 3D-Ansicht', () => {
     expect(pickBodyRegion(anchors, [0.1, 0.47, -0.01], [0, 0, -1])).toBe('kniekehle-l');
     expect(isBodyRegionVisible('knie-l', [0, 0, -1])).toBe(false);
   });
+  it('ordnet ein noch sichtbares gegenüberliegendes Bein in der Schrägansicht korrekt zu', () => {
+    expect(pickBodyRegion(anchors, [-0.1, 0.47, 0.065], [0.87, 0, 0.5])).toBe('knie-r');
+  });
   it('zeigt im Profil nur die Marker der sichtbaren Körperseite', () => {
     expect(pickBodyRegion(anchors, [-0.33, 0.85, 0], [-1, 0, 0])).toBe('handgelenk-r');
     expect(isBodyRegionVisible('handgelenk-l', [-1, 0, 0])).toBe(false);

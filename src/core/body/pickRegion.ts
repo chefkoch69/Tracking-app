@@ -4,10 +4,16 @@ const frontOnly = /^(hals|brust|oberbauch|unterbauch|leiste|knie|schienbein|zehe
 const backOnly = /^(nacken|ruecken|kreuzbein|gesaess|kniekehle|wade|ferse|fusssohle)(-|$)/;
 
 /** Blendet die abgewandte Seite bei eindeutiger Blickrichtung aus. */
-export function isBodyRegionVisible(id: string, eye: Point): boolean {
-  const [x, , z] = eye;
+function facesViewer(id: string, eye: Point): boolean {
+  const [, , z] = eye;
   if (z > 0.60 && backOnly.test(id)) return false;
   if (z < -0.60 && frontOnly.test(id)) return false;
+  return true;
+}
+
+export function isBodyRegionVisible(id: string, eye: Point): boolean {
+  const [x] = eye;
+  if (!facesViewer(id, eye)) return false;
   if (x > 0.82 && id.endsWith('-r')) return false;
   if (x < -0.82 && id.endsWith('-l')) return false;
   return true;
@@ -19,7 +25,7 @@ export function pickBodyRegion(anchors: Record<string, Point>, point: Point, eye
   let closest: string | undefined;
   let distance = Infinity;
   for (const [id, [ax, ay, az]] of Object.entries(anchors)) {
-    if (!isBodyRegionVisible(id, eye)) continue;
+    if (!facesViewer(id, eye)) continue;
     if (x > 0.015 && id.endsWith('-r')) continue;
     if (x < -0.015 && id.endsWith('-l')) continue;
     const squared = (x - ax) ** 2 + (y - ay) ** 2 + (z - az) ** 2;

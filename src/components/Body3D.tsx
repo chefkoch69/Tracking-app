@@ -294,8 +294,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       const hit = raycaster.intersectObject(body, true)[0];
       if (!hit) return;
       const point = root.worldToLocal(hit.point.clone());
-      const eye = root.worldToLocal(camera.position.clone()).normalize();
-      const region = pickBodyRegion(ANCHORS, point.toArray(), eye.toArray());
+      const eye: V3 = [-Math.sin(angle), 0, Math.cos(angle)];
+      const region = pickBodyRegion(ANCHORS, point.toArray(), eye);
       if (region) pickRef.current(region);
     };
     const onWheel = (e: WheelEvent) => {
@@ -318,10 +318,10 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       camera.position.set(0, target.y + 0.05, dist);
       camera.lookAt(target);
       root.updateMatrixWorld();
-      const eye = root.worldToLocal(camera.position.clone()).normalize();
+      const eye: V3 = [-Math.sin(angle), 0, Math.cos(angle)];
       for (const marker of markers.children) {
         const id = marker.userData.region as string;
-        marker.visible = isBodyRegionVisible(id, eye.toArray());
+        marker.visible = isBodyRegionVisible(id, eye);
       }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
