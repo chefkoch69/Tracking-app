@@ -111,6 +111,34 @@ export const SYMPTOM_LIBRARY: LibItem[] = [
   { label: 'Verstopfte Nase', icon: 'nose', alias: ['nase zu', 'blocked nose'] },
 ].sort((a, b) => a.label.localeCompare(b.label, 'de-DE'));
 
+/** Einflüsse zum Suchen (FB-05) – was am Tag los war. */
+export const INFLUENCE_LIBRARY: LibItem[] = [
+  { label: 'Stress', icon: 'zap', alias: ['druck', 'hektik'] },
+  { label: 'Streit', icon: 'zap', alias: ['ärger', 'konflikt'] },
+  { label: 'Kaffee', icon: 'cup', alias: ['koffein', 'espresso'] },
+  { label: 'Alkohol', icon: 'cup', alias: ['bier', 'wein'] },
+  { label: 'Zucker / Süßes', icon: 'plate', alias: ['süß', 'schokolade', 'kuchen'] },
+  { label: 'Spät gegessen', icon: 'plate', alias: ['abendessen spät'] },
+  { label: 'Fettig gegessen', icon: 'plate', alias: ['fett', 'frittiert'] },
+  { label: 'Wenig getrunken', icon: 'cup', alias: ['durst', 'wasser'] },
+  { label: 'Sport', icon: 'walk', alias: ['training', 'fitness', 'laufen'] },
+  { label: 'Viel gesessen', icon: 'walk', alias: ['büro', 'sitzen'] },
+  { label: 'Schwer gehoben', icon: 'walk', alias: ['heben', 'tragen'] },
+  { label: 'Spaziergang', icon: 'walk', alias: ['gehen', 'draußen'] },
+  { label: 'Viel Bildschirm', icon: 'moon', alias: ['handy', 'pc', 'fernsehen'] },
+  { label: 'Wenig Schlaf', icon: 'bed', alias: ['müde', 'kurz geschlafen'] },
+  { label: 'Wetterwechsel', icon: 'cloud', alias: ['wetter', 'föhn', 'luftdruck'] },
+  { label: 'Hitze', icon: 'sun', alias: ['warm', 'sommer'] },
+  { label: 'Kälte', icon: 'cold', alias: ['kalt', 'frieren'] },
+  { label: 'Reise', icon: 'walk', alias: ['zug', 'auto', 'flug'] },
+  { label: 'Arbeit', icon: 'zap', alias: ['job', 'schicht'] },
+  { label: 'Zeit mit Freunden', icon: 'heart', alias: ['familie', 'treffen'] },
+  { label: 'Allein', icon: 'cloud', alias: ['einsam'] },
+  { label: 'Periode', icon: 'belly', alias: ['menstruation', 'regel'] },
+  { label: 'Rauchen', icon: 'cloud', alias: ['zigarette'] },
+  { label: 'Medikament vergessen', icon: 'pill', alias: ['vergessen'] },
+].sort((a, b) => a.label.localeCompare(b.label, 'de-DE'));
+
 export const HELPER_LIBRARY: LibItem[] = [
   { label: 'Wärmflasche', icon: 'cup', alias: ['wärme', 'heizkissen'] },
   { label: 'Kühlpack', icon: 'cold', alias: ['kühlen', 'eis'] },

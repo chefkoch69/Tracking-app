@@ -113,6 +113,28 @@ test('Beschwerde mit Körperstelle öffnet den Körper (FB-03, S-03)', async ({ 
   await expect(page.locator('#dc-sym')).toContainText('Schmerz 6/10');
 });
 
+test('Schlaf, Einfluss mit Stärke und Messwert eintragen (Stufe 2)', async ({ page }) => {
+  await startDiary(page);
+  // FB-06 Schlaf: Stunden mit ＋/−
+  await page.locator('#dc-sleep .dc-head').click();
+  const more = page.getByRole('button', { name: 'Eine halbe Stunde mehr' });
+  await more.click();
+  await more.click();
+  await expect(page.locator('.stepper output')).toHaveText('7,5 h');
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.locator('#dc-sleep')).toContainText('7,5 h');
+
+  // FB-05 Einfluss suchen, dann Stärke auf „mittel“
+  await page.locator('#dc-inf .dc-head').click();
+  await page.getByRole('button', { name: '＋ Einfluss hinzufügen' }).click();
+  await page.getByRole('searchbox', { name: 'Einfluss suchen oder anlegen' }).fill('kaff');
+  await page.getByRole('button', { name: 'Kaffee', exact: true }).click();
+  await page.locator('.sheet').getByRole('button', { name: 'Kaffee: wenig' }).click();
+  await expect(page.locator('.sheet').getByRole('button', { name: 'Kaffee: mittel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.locator('#dc-inf')).toContainText('Kaffee (mittel)');
+});
+
 test('Gefühle auch bei der schnellen Stimmung (Mittag) wählen', async ({ page }) => {
   await startDiary(page);
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
