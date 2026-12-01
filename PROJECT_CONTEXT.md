@@ -1,11 +1,9 @@
 # PROJECT_CONTEXT – „Mein Befinden“
 
-Die [Produktspezifikation und Roadmap](project-docs/produktspezifikation.md) enthält den aktuellen Funktionsstand und die Abnahmekriterien für die nächsten Entwicklungsabschnitte.
-
-> Einarbeitungs-Dokument für eine zweite KI (z. B. ChatGPT) und neue Mitwirkende.
-> Stand: 30.11.2026, Branch `claude/build-own-tracker-kev5yg` (58 Commits).
-> Enthält keine Passwörter, Tokens oder Schlüssel. Zugangsdaten liegen ausschließlich als
-> Cloudflare-Secrets bzw. beim Eigentümer.
+> Ausführliches Einarbeitungs-Dokument (Datenmodell, Schnittstellen, Hintergründe).
+> **Aktueller Stand und Planung:** [Roadmap](project-docs/ROADMAP.md) · **Regeln:** [AGENTS.md](AGENTS.md) ·
+> **Aufbau:** [Architektur](project-docs/ARCHITECTURE.md) · **Abläufe:** [Funktionsplan](project-docs/FUNKTIONSPLAN.md).
+> Enthält keine Passwörter, Tokens oder Schlüssel. Zugangsdaten liegen ausschließlich als Cloudflare-Secrets bzw. beim Eigentümer.
 >
 > **Kennzeichnung:** ✅ implementiert · 🚧 in Arbeit / unvollständig · 📋 geplant · ❓ vermutet / nicht verifiziert
 
@@ -30,15 +28,9 @@ Die [Produktspezifikation und Roadmap](project-docs/produktspezifikation.md) ent
 
 ## 2. Aktueller Entwicklungsstand
 
-- **Produktiv** als Cloudflare Worker `mein-befinden` (workers.dev-Subdomain des Eigentümers), passwortgeschützt, täglich genutzt.
-- Letzter **deployter und gepushter** Stand: Commit `54c62db` (Was hilft, Suchen oder anlegen, Toilette nach Bristol, Messwerte, HRV, Tag abschließen, Erzählen-Kugel, Zeitraffer, Laborwerte, Einrichtung).
-- 🚧 **Nicht committete Arbeit im Arbeitsverzeichnis** (zum Zeitpunkt dieses Dokuments):
-  - Neuer Aufbau von „Heute“ als **einklappbare Tageskarten**, angelehnt an die Struktur der App „Bearable“. Gemeint ist der Aufbau, nicht das Aussehen: keine Maskottchen, keine Marken-Elemente.
-  - Dateien: `src/features/today/DayCards.tsx` (neu) sowie Änderungen in `TodayPage.tsx`, `types.ts` (`Entry.daily`, `DayNote.energy`) und `store.tsx`.
-  - **Es fehlt noch:** CSS für `.day-card`, `.dc-*`, `.scale-row`, `.sr-btn`, `.sym-*`, `.inf-*`, `.day-progress`, `.dp-*`, `.day-nav`, `.dn-*`, `.day-close-bar`, `.energy-*`, `.dc-pills`, `.dc-sync`, `.note-box`.
-  - **Noch nicht erledigt:** Browser-Test, Tests für `useDaily`/`dayProgress`, Deploy.
-  - Laut letzter Prüfung kompiliert `tsc` ohne Fehler.
-- **Tests:** 107 Vitest-Tests grün (Stand des letzten Commits).
+- **Produktiv** als Cloudflare Worker `mein-befinden`, mit Passwort und Sitzungen je Gerät (#10), Sync mit Revisionen und Zusammenführen (#4).
+- Integrationsbranch: `claude/build-own-tracker-kev5yg` (GitHub-Standardbranch).
+- Der Status je Funktion wird **nur noch in der [Roadmap](project-docs/ROADMAP.md)** gepflegt. Dieser Abschnitt wiederholt ihn nicht, um Widersprüche zu vermeiden.
 
 ---
 

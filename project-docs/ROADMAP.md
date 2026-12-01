@@ -1,0 +1,124 @@
+# Roadmap – Mein Befinden
+
+Reihenfolge, keine Termine. **Sicherheit und Datenverlust gehen immer vor.** Stand: 30.11.2026, gegen den Code geprüft.
+Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detailabläufe der Oberfläche stehen im
+[Funktionsplan](FUNKTIONSPLAN.md) (FB-/S-Nummern).
+
+**Status:** ✅ erledigt · 🟡 teilweise · ⬜ offen · ➖ bewusst zurückgestellt
+**IDs:** `R<Phase>-<Nr>` – Aufgaben, Issues, Branches und PRs nennen diese ID.
+
+---
+
+## Phase 1 – Entwicklungsgrundlage
+
+| ID | Aufgabe | Status | Nachweis / Lücke |
+|---|---|---|---|
+| R1-01 | Gemeinsame `AGENTS.md` | ✅ | Regeln für Claude und Codex, Dokumentenkarte, Akzeptanzkriterien |
+| R1-02 | Aufgabenverwaltung (GitHub Issues; Linear ist nicht verbunden) | ✅ | Vorlage „Aufgabe“; Issues #20–#23 |
+| R1-03 | Gemeinsame Projektdokumentation | ✅ | `project-docs/`: PRODUCT, ARCHITECTURE, ROADMAP, DECISIONS, FUNKTIONSPLAN, DESIGN |
+| R1-04 | Einheitliche Architekturregeln | ✅ | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| R1-05 | Getrennte Umgebungen Dev/Staging/Prod | 🟡 | Dev lokal und Prod vorhanden; UI-Vorschau ohne Produktionsdaten in PR #16; **Staging mit eigener D1/KV fehlt** → #20 |
+| R1-06 | Git-Workflow mit Feature-Branches und PRs | ✅ | Integrationsbranch `claude/build-own-tracker-kev5yg`, PR-Vorlage |
+| R1-07 | Gegenseitige Reviews Claude ↔ Codex | 🟡 | Regel in AGENTS.md; Codex prüft PRs nach Bedarf |
+| R1-08 | Automatische Tests in GitHub Actions | 🟡 | `checks.yml`: Typecheck, Unit, Build, mobile Browser-Tests; **als Merge-Voraussetzung erzwingen** → #23 (Eigentümer) |
+| R1-09 | Einheitliche Akzeptanzkriterien | ✅ | AGENTS.md → „Fertig heißt“ |
+
+## Phase 2 – Sicherheit und Daten
+
+| ID | Aufgabe | Status | Nachweis / Lücke |
+|---|---|---|---|
+| R2-01 | Sichere Anmeldung | ✅ | PBKDF2-Hash, Einrichtungs-Code (#10) |
+| R2-02 | Schutz gegen Passwort-Raten | ✅ | Fehlversuchs-Sperre je Adresse und global (#10) |
+| R2-03 | Sichere, widerrufbare Sitzungen | ✅ | zufällige Sitzung je Gerät, nur als Hash gespeichert, „Überall abmelden“ (#10) |
+| R2-04 | Sichere Health-Schnittstelle | 🟡 | eigener Schlüssel (gehasht); **Prüfung** auf Größe, Typen und Rate-Limit offen |
+| R2-05 | Automatische Backups | 🟡 | D1-Zeitreise 30 Tage + `doc_versions`; **regelmäßiger Export** außerhalb Cloudflare offen |
+| R2-06 | Wiederherstellung testen | ⬜ | Restore-Probe mit synthetischen Daten in Staging → #20 |
+| R2-07 | Stabile Feld-Schlüssel statt Namen | ⬜ | Tageskarten binden Felder über den sichtbaren Namen (siehe ARCHITECTURE „Label-Bindung“) → #22 |
+| R2-08 | Mehrgeräte-Sync | ✅ | Revisionen, Zusammenführen (#4) |
+| R2-09 | Konflikte bei gleichzeitigen Änderungen | ✅ | `syncMerge`; ungelöste Konflikte → Sicherungsdatei (#4) |
+| R2-10 | Schutz vor Datenverlust und Dubletten | 🟡 | Einträge je ID zusammengeführt; Dublettenprüfung bei Importen offen |
+| R2-11 | Datenmigrationen | 🟡 | `normalize()` liest alte Daten; **kein** versioniertes Migrationsgerüst |
+| R2-12 | IndexedDB evaluieren | ⬜ | localStorage-Grenze (~5 MB) beobachten |
+| R2-13 | Datenschutz, vollständiger Export | 🟡 | JSON-Sicherung, CSV je Tracker; Gesamt-Export aller Bereiche prüfen |
+
+## Phase 3 – Oberfläche und Design
+
+| ID | Aufgabe | Status | Nachweis / Lücke |
+|---|---|---|---|
+| R3-01 | Dashboard nach Referenzbildern | ✅ | Tageskarten, Fenster von unten (#14, #17) |
+| R3-02 | Einklappbare Tageskarten | ✅ | |
+| R3-03 | Individuelle Kartenanordnung, ein-/ausblenden | ✅ | „Karten anpassen“ |
+| R3-04 | Karten hinzufügen/bearbeiten (eigene Tracker als Karte) | 🟡 | eigene Tracker werden Karten; Kartentyp-Editor offen |
+| R3-05 | Wochenkalender und Datumsnavigation | 🟡 | Band oben, Wischen, ‹ ›; Tageswechsel 04:00 und Nachtragen abnehmen → #21 |
+| R3-06 | Fortschrittsanzeige | ➖ | auf Wunsch des Eigentümers entfernt; „Tag abschließen“ zeigt offene Karten (FB-10) |
+| R3-07 | Schnellaktionen und Favoriten | ✅ | Zwischendurch-Knöpfe, Körper-Favoriten |
+| R3-08 | Einheitliches Designsystem | ✅ | [DESIGN.md](DESIGN.md) (#18) |
+| R3-09 | Icons und Typografie | ✅ | gezeichnete Symbole, Shantell Sans/Nunito (Eigentümer-Entscheidung) |
+| R3-10 | Hell/Dunkel | ✅ | |
+| R3-11 | Mobile Bedienung | ✅ | Tab-Leiste, große Tippflächen, e2e auf 390 px |
+| R3-12 | Barrierefreiheit | 🟡 | Rollen/Labels vorhanden; Audit (Kontrast, Tastatur, reduzierte Bewegung) offen |
+| R3-13 | Lade-, Fehler-, Leerzustände | 🟡 | teilweise; systematische Prüfung offen |
+| R3-14 | Automatische Oberflächentests | 🟡 | 6 Playwright-Abläufe; je FB ein Ablauf als Ziel |
+
+## Phase 4 – Universelles Tracking und Körper
+
+| ID | Aufgabe | Status | Nachweis / Lücke |
+|---|---|---|---|
+| R4-01 | Körper: Vorder-/Rück-/Seitenansicht, drehbar, Zoom | ✅ | flach (4 Seiten) + 3D (drehen, zoomen, tippen) |
+| R4-02 | Anatomische Figur mit Muskeln (BodyParts3D, CC BY 4.0) | ⬜ | Daten geladen; Muskeln nur im „is-a“-Satz vollständig; als eigenes Projekt planen |
+| R4-03 | Detailansichten Kopf/Gesicht, Hand/Finger, Fuß/Zehen, Bauch | 🟡 | Regionen bis Finger/Zehen/Fußsohle; Gesichtsdetails offen |
+| R4-04 | Punktuelle und flächige Markierung | 🟡 | Mehrfachauswahl von Regionen; Flächen/Ausstrahlung offen |
+| R4-05 | Intensität 0–10, Charakter, Auslöser, Begleitsymptome | ✅ | BodyFlow |
+| R4-06 | Dauer, Häufigkeit, Beginn/Ende | ⬜ | |
+| R4-07 | Körperbezogene Fotos | ⬜ | braucht Speicher- und Exportkonzept |
+| R4-08 | Heatmap und Zeitraffer | ✅ | Körper-Tab |
+| R4-09 | Tracker-Baukasten, Eingabetypen, Skalen, Einheiten, Folgefragen | ✅ | `features/builder` |
+| R4-10 | Ernährung (strukturiert, Mengen, Rezepte) | 🟡 | Freitext + Lebensmittelgruppen |
+| R4-11 | Medikamentenverwaltung (Plan, Dosis, bestätigen) | ⬜ | heute nur Freitext mit Uhrzeit |
+| R4-12 | Gewohnheiten und Ziele | 🟡 | generische Tracker; Ziele offen |
+| R4-13 | Pacing / Belastung | ⬜ | |
+| R4-14 | Spracheingabe | ✅ | lokaler Parser mit Vorschau |
+| R4-15 | Check-in-Builder, mehrere Check-ins, flexible Zeiten | 🟡 | feste Momente; frei zusammenstellbar offen |
+| R4-16 | Erinnerungen: wiederholt, Schlummern, Push | ✅ | |
+| R4-17 | Ereignisbezogene Erinnerungen (nach dem Essen …) | 🟡 | Nachfrage nach dem Essen vorhanden |
+| R4-18 | Homescreen-Schnellzugriff | 🟡 | PWA-Symbol; Shortcuts offen |
+
+## Phase 5 – Auswertung
+
+| ID | Aufgabe | Status | Nachweis / Lücke |
+|---|---|---|---|
+| R5-01 | Diagramm-Builder („+ Grafik“), Zeiträume 7/30/90 | ✅ | Trends-Seite |
+| R5-02 | Vergleich beliebiger Messgrößen, Jahresverlauf, eigene Zeiträume | 🟡 | |
+| R5-03 | Kalender-Heatmap | ⬜ | |
+| R5-04 | Wirkungen (selber/nächster Tag), Fallzahlen, Unsicherheit | ✅ | Hinweis „Zusammenhang, keine Ursache“ |
+| R5-05 | Korrelationsmatrix (Raster) | ✅ | Wirkungen → Raster |
+| R5-06 | Zeitversatz über Stunden | ⬜ | |
+| R5-07 | Datenqualität, fehlende Daten, Störfaktoren | 🟡 | Mindestzahl Tage; Störfaktoren offen |
+| R5-08 | Experimente | ✅ | Ausprobieren |
+| R5-09 | Arztbericht, PDF (Druck), CSV, JSON | 🟡 | Körperkarte im Bericht offen |
+| R5-10 | Optionale KI-Auswertung | 🟡 | nur in der claude.ai-Vorschau; ausdrückliche Zustimmung nötig |
+
+## Phase 6 – Native Erweiterung
+
+| ID | Aufgabe | Status | Nachweis / Lücke |
+|---|---|---|---|
+| R6-01 | PWA vs. nativ vergleichen (Capacitor-Entwurf #8, Expo) | 🟡 | [E-001](decisions/E-001-native-app.md) offen |
+| R6-02 | Fachlogik von UI trennen | 🟡 | `src/core` ohne React; Anker der 3D-Figur nach `core` verschoben |
+| R6-03 | HealthKit, Health Connect, Watch, Widgets | ⬜ | heute: Kurzbefehl → Health-Eingang, Zepp-Import |
+
+## Phase 7 – Optionale Veröffentlichung
+
+R7-01 bis R7-10 (Mehrbenutzer, Konten, Trennung der Daten, Kontolöschung, DSGVO, Medizinprodukterecht, Sprachen, Performance, App Store, Wartung): ⬜ alle offen. Sie beginnen erst nach einer Entscheidung des Eigentümers.
+
+---
+
+## Nächste empfohlene Aufgaben (Reihenfolge)
+
+| # | ID | Aufgabe | Warum jetzt | Akzeptanzkriterien |
+|---|---|---|---|---|
+| 1 | R1-05 / R2-06 (#20) | Staging-Worker mit eigener D1/KV, danach Restore-Probe | Voraussetzung für Restore-Test und gefahrlose Vorschau | Kriterien in #20: nur eigene Ressourcen, zwei Clients ohne Verlust/Dubletten, Backup und Restore mit synthetischen Daten |
+| 2 | R1-08 (#23) | CI als Merge-Voraussetzung (Eigentümer stellt Branch-Schutz ein) | ohne Branch-Schutz lässt sich rot mergen | Kriterien in #23 |
+| 3 | R2-07 (#22) | Feste Feld-Schlüssel (`FieldDef.key`) | Umbenennen darf keine Karte brechen | Vorlagen-Felder bekommen `key`; Karten suchen über `key`, Name als Rückfall; Migration setzt `key` für bestehende Tracker; Tests für Umbenennen |
+| 4 | R2-05 | Wöchentlicher Export nach außen | Schutz auch bei Konto-Problemen | automatische JSON-Sicherung (z. B. Erinnerung + Download oder R2-Bucket); Wiederherstellen aus Datei getestet |
+| 5 | R2-04 | Health-Eingang härten | Schnittstelle ist von außen erreichbar | Größenlimit, Typprüfung, Rate-Limit; Tests im Worker |
+| 6 | R3-12 | Barrierefreiheits-Audit | | Kontrast AA, Tastaturbedienung, `prefers-reduced-motion`; Befunde als Aufgaben |
