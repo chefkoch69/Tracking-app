@@ -1,24 +1,11 @@
 import { download } from '../core/model/storage';
-import { claudeUse, hasClaudeRuntime } from './claudeRuntime';
 
 export type SaveOutcome = 'saved' | 'declined' | 'unavailable';
 
 /**
- * Datei speichern: in der claude.ai-Vorschau über den Baustein "downloads"
- * (mit Bestätigung), sonst als normaler Browser-Download.
+ * Datei speichern als normaler Browser-Download.
  */
 export async function saveFile(filename: string, content: string, mime: string): Promise<SaveOutcome> {
-  if (hasClaudeRuntime()) {
-    const d = await claudeUse('downloads');
-    if (!d) return 'unavailable';
-    try {
-      await d.save({ filename, data: content });
-      return 'saved';
-    } catch (e) {
-      const code = (e as { code?: string })?.code;
-      return code === 'declined' ? 'declined' : 'unavailable';
-    }
-  }
   download(filename, content, mime);
   return 'saved';
 }

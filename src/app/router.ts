@@ -11,8 +11,8 @@ export type Route =
   | { name: 'try' }
   | { name: 'body'; region?: string; feature?: string }
   | { name: 'doctor' }
+  | { name: 'labs' }
   | { name: 'impacts' }
-  | { name: 'trends' }
   | { name: 'health'; payload?: string }
   | { name: 'settings'; sub?: string };
 
@@ -26,8 +26,10 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'try') return { name: 'try' };
   if (parts[0] === 'body') return { name: 'body', region: params.get('r') ?? undefined, feature: params.get('f') ?? undefined };
   if (parts[0] === 'arzt') return { name: 'doctor' };
+  if (parts[0] === 'befunde') return { name: 'labs' };
   if (parts[0] === 'wirkungen') return { name: 'impacts' };
-  if (parts[0] === 'trends') return { name: 'trends' };
+  // „Trends“ gibt es nicht mehr (Rückmeldung 01.12.): alte Links führen zum Verlauf.
+  if (parts[0] === 'trends') return { name: 'data' };
   if (parts[0] === 'health') return { name: 'health', payload: params.get('data') ?? undefined };
   if (parts[0] === 'settings') return { name: 'settings', sub: parts[1] };
   if (parts[0] === 't' && parts[1]) {

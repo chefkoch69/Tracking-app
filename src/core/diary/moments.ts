@@ -16,6 +16,8 @@ export interface MomentField {
   label: string;
   /** Andere Frage im Formular, z. B. „Vor dem Schlafen noch was getrunken?“ */
   ask?: string;
+  /** Nur unter „Mehr Angaben“ – hält den Moment kurz (Funktionsinventar A1). */
+  extra?: boolean;
 }
 
 export interface Moment {
@@ -96,17 +98,17 @@ export const MOMENTS: Moment[] = [
     label: 'Aufgestanden',
     hint: 'Wie hast du geschlafen, wie geht’s dir?',
     fields: [
-      { label: 'Gleich aufgestanden?' },
-      { label: 'Wecker gestellt auf' },
       { label: 'Schlafqualität' },
-      { label: 'Nasenpflaster' },
       { label: 'Nase zu' },
-      { label: 'Nase – welche Seite?' },
       { label: 'Mund trocken' },
-      { label: 'Halskratzen' },
       { label: 'Blut im Rachen / Nasenbluten' },
-      { label: 'Nachts aufgewacht' },
-      { label: 'Nachts aufs Klo' },
+      { label: 'Nase – welche Seite?', extra: true },
+      { label: 'Halskratzen', extra: true },
+      { label: 'Nachts aufgewacht', extra: true },
+      { label: 'Nachts aufs Klo', extra: true },
+      { label: 'Nasenpflaster', extra: true },
+      { label: 'Gleich aufgestanden?', extra: true },
+      { label: 'Wecker gestellt auf', extra: true },
     ],
     symptoms: 'main',
     event: 'aufgestanden',
@@ -143,7 +145,7 @@ export const MOMENTS: Moment[] = [
     icon: '💊',
     label: 'Medikament & Maßnahme',
     hint: 'Tablette, Wärmflasche, hinlegen …',
-    fields: [{ label: 'Medikamente' }, { label: 'Maßnahmen' }],
+    fields: [{ label: 'Medikamente' }, { label: 'Maßnahmen', extra: true }],
     symptoms: 'optional',
     event: 'Medikament genommen',
   },
@@ -155,7 +157,7 @@ export const MOMENTS: Moment[] = [
     fields: [
       { label: 'Handy weggelegt um' },
       { label: 'Was getrunken?', ask: 'Vor dem Schlafen noch etwas getrunken?' },
-      { label: 'Wecker gestellt auf', ask: 'Worauf stellst du den Wecker?' },
+      { label: 'Wecker gestellt auf', ask: 'Worauf stellst du den Wecker?', extra: true },
     ],
     symptoms: 'main',
     event: 'schlafen gegangen',

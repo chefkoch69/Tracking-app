@@ -151,7 +151,7 @@ test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag
   await startDiary(page);
   await page.getByRole('button', { name: 'Tag davor' }).click();
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
-  await expect(log.getByRole('heading', { name: /^Nachtragen für/ })).toBeVisible();
+  await expect(log.getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
   await log.getByRole('tab', { name: /Mittag/ }).click();
   await log.getByRole('radio', { name: /^eher schlecht$/ }).click();
   await log.getByRole('button', { name: 'müde', exact: true }).click();
@@ -162,4 +162,123 @@ test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag
   // Heute bleibt unberührt
   await page.getByRole('button', { name: 'Zurück zu heute' }).click();
   await expect(page.locator('#dc-mood .dc-count')).toHaveCount(0);
+});
+
+test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b, synthetische Werte)', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/befunde');
+  await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Befund eintragen' });
+  await sheet.getByLabel('Datum').fill('2025-03-01');
+  await sheet.getByLabel('Name 1').fill('Testwert A');
+  await sheet.getByLabel('Ergebnis 1').fill('7,5');
+  await sheet.getByLabel('Norm von 1').fill('1');
+  await sheet.getByLabel('Norm bis 1').fill('5');
+  await sheet.getByLabel('Name 2').fill('Testwert B');
+  await sheet.getByLabel('Ergebnis 2').fill('2');
+  await sheet.getByLabel('Norm von 2').fill('1');
+  await sheet.getByLabel('Norm bis 2').fill('3');
+  await sheet.getByRole('button', { name: '2 Werte speichern' }).click();
+  // zweiter Befund für den Verlauf
+  await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
+  await sheet.getByLabel('Name 1').fill('Testwert A');
+  await sheet.getByLabel('Ergebnis 1').fill('4');
+  await expect(sheet.getByLabel('Norm bis 1')).toHaveValue('5'); // vom letzten Befund übernommen
+  await sheet.getByRole('button', { name: '1 Wert speichern' }).click();
+  const list = page.getByRole('list', { name: 'Laborwerte' });
+  await expect(list.locator('.labs-row-item')).toHaveCount(2);
+  await list.getByRole('button', { name: /Testwert A/ }).click();
+  await expect(list.locator('.labs-spark')).toBeVisible();
+  await expect(list).toContainText('↑ hoch (50 %)');
+  await page.getByRole('tab', { name: 'Nach Befund' }).click();
+  await expect(page.locator('.labs-report')).toHaveCount(2);
+  // Text-Ergebnis und eigener Tab
+  await page.goto('/#/befunde');
+  await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
+  await sheet.getByLabel('Name 1').fill('Testerreger');
+  await sheet.getByLabel('Ergebnis 1').fill('negativ');
+  await sheet.getByRole('button', { name: '1 Wert speichern' }).click();
+  await page.getByRole('tab', { name: 'Nach Wert' }).click();
+  await expect(list).toContainText('negativ');
+  // weiterer Bereich mit Quelle
+  const headA = list.locator('.labs-row-head', { hasText: 'Testwert A' });
+  if ((await headA.getAttribute('aria-expanded')) !== 'true') await headA.click();
+  await list.getByRole('button', { name: /weiteren Bereich/ }).click();
+  await list.getByLabel('Bezeichnung des Bereichs').fill('Zielwert Test');
+  await list.getByLabel('Bereich bis').fill('3');
+  await list.getByLabel('Quelle').fill('synthetische Quelle');
+  await list.getByRole('button', { name: 'Bereich speichern' }).click();
+  await expect(list.locator('.labs-targets')).toContainText('Zielwert Test');
+});
+
+test('Heute als Tagebuchseite: Eintrag erscheint einmal unter „Mein Tag“ (Funktionsplan 2a)', async ({ page }) => {
+  await startDiary(page);
+  const myDay = page.getByRole('region', { name: 'Mein Tag' });
+  await expect(myDay).toContainText('Noch nichts eingetragen');
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('tab', { name: /Mittag/ }).click();
+  await log.locator('.qc-tile').first().click();
+  await log.getByRole('button', { name: /Speichern/ }).first().click();
+  const fertig = log.getByRole('button', { name: 'Fertig', exact: true });
+  if (await fertig.count()) await fertig.first().click();
+  await expect(myDay.locator('.entry-row')).toHaveCount(1);
+  await expect(log.locator('.entry-row')).toHaveCount(0);
+  await expect(myDay.getByRole('heading', { name: 'Tageswerte' })).toBeVisible();
+});
+
+test('Morgen ist kurz: Wichtiges oben, Rest unter „Mehr Angaben“ (Funktionsinventar A1)', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('tab', { name: /Morgen/ }).click();
+  await expect(log.locator('.mc-field-wrap', { hasText: 'Wecker' })).toHaveCount(0);
+  await log.getByRole('button', { name: /Mehr Angaben/ }).click();
+  await expect(log.locator('.mc-field-wrap', { hasText: 'Wecker' }).first()).toBeVisible();
+});
+
+test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Funktionsinventar A2)', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  const rows = page.getByRole('region', { name: 'Mein Tag' }).locator('.entry-row');
+  let n = 0;
+  for (const name of ['Beschwerde', 'Essen', 'Medizin', 'Was hilft', 'Toilette', 'Messen']) {
+    await log.locator('.cp-chip', { hasText: name }).first().click();
+    const body = log.locator('.cp-body');
+    if (name === 'Beschwerde') await body.locator('.qc-tile').first().click();
+    else if (name === 'Was hilft' || name === 'Toilette') await body.locator('.chip, .fav-chip, .soc-item').first().click();
+    else if (name === 'Messen') await body.locator('input[inputmode=decimal], input[type=number]').first().fill('72');
+    else await body.locator('textarea, input[type=text], input:not([type])').first().fill('Testeintrag');
+    await body.getByRole('button', { name: /Speichern|Eintragen/ }).first().click();
+    const fertig = log.getByRole('button', { name: 'Fertig', exact: true });
+    if (await fertig.count()) await fertig.first().click();
+    await expect(rows, `${name} speichert`).toHaveCount(++n);
+  }
+});
+
+test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung 01.12.)', async ({ page }) => {
+  await startDiary(page);
+  const bar = page.locator('nav.tabbar');
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Einstellungen']);
+  await page.goto('/#/trends');
+  await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
+});
+
+test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/body');
+  const box = page.locator('.body3d').first();
+  await expect(box).toBeVisible();
+  await page.waitForTimeout(1500);
+  const h1 = (await box.boundingBox())!.height;
+  await page.waitForTimeout(1500);
+  const h2 = (await box.boundingBox())!.height;
+  expect(h2).toBe(h1);
+  expect(h2).toBeLessThanOrEqual(600);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2000);
+});
+
+test('Arztbericht ohne „Arztzettel mit Claude“ (D-014)', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/arzt');
+  await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
+  await expect(page.getByText('Arztzettel mit Claude')).toHaveCount(0);
 });

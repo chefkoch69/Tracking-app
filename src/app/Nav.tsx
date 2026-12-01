@@ -27,7 +27,7 @@ export const TABS: Tab[] = [
     key: 'data',
     href: '#/data',
     label: 'Verlauf',
-    match: ['data'],
+    match: ['data', 'impacts', 'try'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <path d="M4 19.5h16" />
@@ -48,22 +48,10 @@ export const TABS: Tab[] = [
     ),
   },
   {
-    key: 'trends',
-    href: '#/trends',
-    label: 'Trends',
-    match: ['trends', 'impacts', 'try'],
-    icon: (
-      <svg viewBox="0 0 24 24" {...stroke}>
-        <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" />
-        <path d="M8 12.5h2l1.2-2 1.6 3.5 1.2-1.5h2" />
-      </svg>
-    ),
-  },
-  {
     key: 'more',
     href: '#/settings',
     label: 'Einstellungen',
-    match: ['settings', 'health', 'doctor', 'tracker', 'edit', 'new'],
+    match: ['settings', 'health', 'doctor', 'labs', 'tracker', 'edit', 'new'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <circle cx="12" cy="12" r="3" />

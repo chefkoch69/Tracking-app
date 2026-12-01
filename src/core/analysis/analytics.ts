@@ -358,6 +358,24 @@ export function averageGapMinutes(entries: Entry[]): number | null {
 // Beschwerden im Verlauf: mehrere Symptome gemeinsam (Tageshöchstwerte)
 // ---------------------------------------------------------------------------
 
+/**
+ * Tage, an denen überhaupt etwas eingetragen wurde (Einträge des Trackers oder Tageswerte).
+ * Nur an diesen Tagen gilt „Beschwerde nicht eingetragen“ als „keine Beschwerde“ (0).
+ * Tage ganz ohne Eintrag bleiben Lücken – dort wissen wir nichts.
+ */
+export function trackedDays(entries: Entry[], days: Record<string, unknown> = {}): Set<string> {
+  const out = new Set<string>(Object.keys(days));
+  for (const e of entries) out.add(entryDay(e.timestamp));
+  return out;
+}
+
+/** Füllt an eingetragenen Tagen ohne Wert den Nullwert der Beschwerde ein (neue Map). */
+export function withQuietDays(byDay: Map<string, number>, tracked: Iterable<string>, zero = 0): Map<string, number> {
+  const out = new Map(byDay);
+  for (const k of tracked) if (!out.has(k)) out.set(k, zero);
+  return out;
+}
+
 export interface SymptomTrendData {
   days: string[];
   series: { field: FieldDef; values: (number | null)[]; avg: number }[];
@@ -382,13 +400,17 @@ export function symptomTrend(tracker: Tracker, entries: Entry[], days = 14, now 
     }
     return m;
   };
-  const maps = new Map(fields.map((f) => [f.id, dayMax(f)]));
+  const tracked = trackedDays(own);
+  const raw = new Map(fields.map((f) => [f.id, dayMax(f)]));
+  // An Tagen mit Einträgen, aber ohne diese Beschwerde: 0 (keine Beschwerde).
+  const maps = new Map(fields.map((f) => [f.id, withQuietDays(raw.get(f.id)!, tracked, f.config.min ?? 0)]));
   const series = fields
     .map((field) => {
       const m = maps.get(field.id)!;
       const values = keys.map((k) => (m.has(k) ? m.get(k)! : null));
       const present = values.filter((v): v is number => v !== null);
-      return { field, values, avg: present.length ? aggregate(present, 'avg') : 0, n: present.length };
+      const real = keys.filter((k) => raw.get(field.id)!.has(k)).length;
+      return { field, values, avg: present.length ? aggregate(present, 'avg') : 0, n: real };
     })
     .filter((s) => s.n > 0)
     .sort((a, b) => b.avg - a.avg)

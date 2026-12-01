@@ -1,22 +1,22 @@
 # PROJECT_CONTEXT – „Mein Befinden“
 
-> Ausführliches Einarbeitungs-Dokument (Datenmodell, Schnittstellen, Hintergründe).
-> **Aktueller Stand und Planung:** [Roadmap](project-docs/ROADMAP.md) · **Regeln:** [AGENTS.md](AGENTS.md) ·
-> **Aufbau:** [Architektur](project-docs/ARCHITECTURE.md) · **Abläufe:** [Funktionsplan](project-docs/FUNKTIONSPLAN.md).
-> Enthält keine Passwörter, Tokens oder Schlüssel. Zugangsdaten liegen ausschließlich als Cloudflare-Secrets bzw. beim Eigentümer.
->
-> **Kennzeichnung:** ✅ implementiert · 🚧 in Arbeit / unvollständig · 📋 geplant · ❓ vermutet / nicht verifiziert
+Einstieg für Mitwirkende. Die gemeinsamen Arbeitsregeln stehen in [AGENTS.md](AGENTS.md).
 
----
+| Frage | Quelle |
+| --- | --- |
+| Was soll die App können? | [Produkt](project-docs/PRODUCT.md) · [Übersicht](project-docs/UEBERSICHT.md) |
+| Wo gehören Änderungen hin? | [Architektur](project-docs/ARCHITECTURE.md) |
+| Was ist als Nächstes dran? | [Roadmap](project-docs/ROADMAP.md) · [GitHub Issues](https://github.com/chefkoch69/Tracking-app/issues) |
+| Welche Entscheidungen gelten? | [Entscheidungsregister](project-docs/DECISIONS.md) |
+| Wer arbeitet an welchem Teil? | [KI-Kanal](project-docs/AI_CHANNEL.md) |
+
+Die Projektdokumentation liegt unter `project-docs/`. Es gibt nur noch eine App: die Cloudflare-Version (GitHub Pages und claude.ai-Vorschau wurden am 01.12. abgeschaltet).
 
 ## 1. Projektidee, Zielgruppe, Ziel
 
 **Idee:** Ein ruhiges, persönliches **Körper- und Symptom-Tagebuch** als Web-App (installierbar auf dem iPhone-Homescreen). Man trägt mit wenigen Tipps oder per Sprache Beschwerden, Essen, Schlaf, Medikamente usw. ein. Die App zeigt danach, **was mit besseren oder schlechteren Tagen zusammenhängt**, und erstellt einen **Arztbericht**.
 
-**Zielgruppe:**
-- Primär: **ein einzelner Nutzer** (der Eigentümer). Er hat chronische, unklare Beschwerden: Bauch, Übelkeit, Nase/Nasenbluten, Kopf, Tinnitus, Müdigkeit, Kälteempfinden.
-- Er ist nicht technisch versiert und hat oft wenig Energie („für einen abgestumpften Geist“). Daraus folgen die Leitlinien: so wenig Aufwand wie möglich, ruhiges Design, große Tippflächen, deutsche Sprache.
-- Sekundär (📋): eine spätere Veröffentlichung für andere Menschen mit chronischen Beschwerden ist angedacht, aber noch nicht vorbereitet (siehe Abschnitt 11).
+**Zielgruppe:** Primär private Einzelpersonen, die Gesundheit und Alltag mit wenig Eingabeaufwand dokumentieren möchten. Eine spätere Mehrbenutzer-Version ist eine eigene Entscheidung.
 
 **Ziele:**
 1. Eintragen in Sekunden: Kacheln, Favoriten, Sprache, automatische Daten aus Apple Health und Zepp.
@@ -26,27 +26,25 @@
 
 ---
 
-## 2. Aktueller Entwicklungsstand
+## 2. Integrations- und Betriebsstand
 
-- **Produktiv** als Cloudflare Worker `mein-befinden`, mit Passwort und Sitzungen je Gerät (#10), Sync mit Revisionen und Zusammenführen (#4).
-- Integrationsbranch: `claude/build-own-tracker-kev5yg` (GitHub-Standardbranch).
-- Der Status je Funktion wird **nur noch in der [Roadmap](project-docs/ROADMAP.md)** gepflegt. Dieser Abschnitt wiederholt ihn nicht, um Widersprüche zu vermeiden.
-
----
+- Integrationsbasis ist der GitHub-Standardbranch `claude/build-own-tracker-kev5yg`. Produktion: Worker `mein-befinden`. Testumgebung mit eigener Datenbank: `mein-befinden-staging` ([RESTORE.md](project-docs/RESTORE.md)).
+- Der Stand je Funktion steht **nur** in der [Roadmap](project-docs/ROADMAP.md), damit es keine widersprüchlichen Listen gibt.
+- GitHub Actions prüft Pull Requests mit Typecheck, Vitest, Build und Playwright.
 
 ## 3. Technologie-Stack und Abhängigkeiten
 
 | Bereich | Technik |
 |---|---|
 | UI | React 19, TypeScript 5.8, Hash-Routing (eigener Mini-Router) |
-| Build | Vite 6 (Ziele: normal, `worker`, `artifact`, `pages`) |
-| Tests | Vitest 3 (nur Kernlogik, kein UI-Test-Framework) |
+| Build | Vite 6 (Ziele: normal = lokal, `worker` = Cloudflare) |
+| Tests | Vitest 3, Playwright und Worker-Tests mit lokalem SQLite-Adapter |
 | Hosting | Cloudflare Worker (alle Assets ins Skript eingebettet), Wrangler 4.166.0 per `npx` |
 | Speicher Server | Cloudflare **D1** (SQLite, Tabellen `docs`, `doc_versions`) + **KV** `DATA` (Auth, Health-Eingang, Push-Abos) |
 | Speicher Client | `localStorage` (`byot:data`), Sync zum Worker |
 | Push | Web Push mit VAPID (der private Schlüssel ist nur ein Cloudflare-Secret), Cron alle 15 min |
 | Laufzeit-Abhängigkeiten | `react`, `react-dom`, `@zip.js/zip.js` (Zepp-ZIP, lazy geladen), `@fontsource/*` (Shantell Sans, Nunito; weitere Fonts sind installiert, aber ❓ evtl. ungenutzt) |
-| Externe Dienste | Open-Meteo (Wetter + Geokodierung, ohne Schlüssel); optional `window.claude` (nur in der claude.ai-Vorschau) |
+| Externe Dienste | Open-Meteo (Wetter + Geokodierung, ohne Schlüssel) |
 
 Kein Backend-Framework, keine UI-Bibliothek, keine Chart-Bibliothek: Diagramme sind eigene SVGs.
 
@@ -59,7 +57,6 @@ index.html, vite.config.ts, tsconfig.json, wrangler.jsonc
 scripts/
   worker-template.js   Cloudflare Worker: Auth, API, Cron/Push, Auslieferung der App
   build-worker.mjs     bettet dist-Build in dist-worker/worker.js ein
-  build-artifact.mjs   Einzeldatei-Build für claude.ai-Artefakte (Altlast/Alternative)
 src/
   main.tsx             Einstieg
   app/                 App.tsx (Seitenwahl, Unterseiten-Leiste), router.ts, Nav.tsx (Tab-Leiste)
@@ -143,7 +140,6 @@ src/
   - Zeitraum, Übersichtstabelle, Auffälligkeiten, Tagesprotokoll;
   - Körperbeobachtungen, Schübe, Laborwerte, Gesundheitsdaten;
   - Druck/Export;
-  - optional eine KI-Zusammenfassung, nur in der claude.ai-Laufzeit.
 - **Laborwerte** mit Normbereich und Markierung „hoch/niedrig“.
 
 **Automatische Daten**
@@ -247,103 +243,12 @@ src/
 
 ---
 
-## 9. Bekannte Bugs und technische Schulden
+## 9. Technische Schulden und Datenschutz
 
-- 🚧 **Tageskarten (`DayCards`) unvollständig:** CSS fehlt, nicht getestet, nicht deployt. „Heute“ sieht im aktuellen Arbeitsstand deshalb ungestylt aus. Vor einem Deploy fertigstellen oder zurücknehmen.
-- **Label-Abhängigkeit:** Viel Logik findet Felder über deutsche Labels (`'Was gegessen?'`, `'Maßnahmen'` …). Fragil bei Umbenennungen oder Übersetzungen. Besser wären stabile Schlüssel je Vorlagenfeld.
-- **Doppelte Stuhl-Felder:** `Stuhlgang` (alte Skala 0–4) und `Stuhl – Form (Bristol)` existieren parallel.
-- **Große Dateien:** `TodayPage.tsx`, `fieldInputs.tsx`, `speech.ts` und `insights.ts` sind sehr lang. Aufteilen würde die Wartbarkeit verbessern.
-- **CSS-Schichten:** 10 Dateien überschreiben sich gegenseitig (inkl. `!important`). Schwer vorherzusagen, das Aufräumen lohnt sich.
-- **Keine UI-Tests:** Nur `core/` hat Tests. UI-Prüfungen erfolgen manuell bzw. per Ad-hoc-Playwright-Skript.
-- **Sprach-Parser regelbasiert:** Ungewöhnliche Formulierungen werden nicht erkannt.
-- **Erinnerungen:** Web Push funktioniert nur bei installierter Homescreen-App mit erteilter Erlaubnis. Die README nennt teils noch ältere Einschränkungen.
-- ❓ Ungenutzte Fonts in `dependencies` (Caveat, Montserrat, Playfair Display).
-- ❓ `build:artifact` und `build:pages` stammen aus früheren Hosting-Varianten und werden vermutlich nicht mehr genutzt.
-- Vite meldet beim Build eine Chunk-Größen-Warnung (ein großes Bundle).
+Label-basierte Zuordnungen in den Schnellabläufen, parallele alte und neue Skalen, das Speicherlimit von `localStorage` sowie große Bundles bleiben Prüfbereiche. Die fachliche Reihenfolge und Zuständigkeit stehen in der [Roadmap](project-docs/ROADMAP.md).
 
----
+Der Worker enthält widerrufbare Sitzungen, Login-Begrenzung und Entscheidungen zur Abwärtskompatibilität. Die Installation bleibt ein privates Einzelinstanz-Modell. Wiederherstellung und Zwei-Geräte-Sync sind für ein getrenntes Staging zu prüfen. Produktionsdaten, persönliche Angaben und Zugangsdaten gehören nicht in GitHub, Testumgebungen, Screenshots oder KI-Prompts.
 
-## 10. Sicherheits- und Performance-Risiken
+## 10. Lokal starten und testen
 
-**Sicherheit**
-- **Ein gemeinsames Passwort, keine Benutzerkonten.** Für die private Nutzung ok, für eine Veröffentlichung ungeeignet.
-- **Session-Token wird deterministisch aus dem gespeicherten Schlüssel abgeleitet.** „Abmelden“ macht ein gestohlenes Cookie also nicht ungültig. Nur ein Passwortwechsel hilft.
-- **Kein Brute-Force-Schutz** (Rate-Limit) beim Login im Worker-Code gefunden. Empfehlung: KV-Zähler oder Cloudflare-Regel.
-- **Health-Schlüssel per URL-Parameter** (`?key=`) möglich. URLs können in Logs oder im Verlauf landen. Bearer bevorzugen.
-- Gesundheitsdaten liegen unverschlüsselt (Anwendungsebene) in D1. Cloudflare verschlüsselt im Ruhezustand. Eine Ende-zu-Ende-Verschlüsselung gibt es nicht.
-- ❓ Keine Content-Security-Policy im Worker gesetzt.
-- Externe Abfragen nur an Open-Meteo (gerundeter Ort). Die KI-Funktion läuft nur innerhalb der claude.ai-Laufzeit.
-- Zugangsdaten (Passwort, `VAPID_PRIVATE`, Cloudflare-Token) gehören **nie** ins Repo. Der Eigentümer verwaltet sie im Cloudflare-Dashboard.
-
-**Performance**
-- Alle Daten liegen im Speicher und in `localStorage`. Das Limit (~5 MB) kann nach Jahren mit vielen Einträgen, Wetter- und Health-Daten erreicht werden.
-- Auswertungen (`impacts`, `insights`, `observationsOf`) rechnen bei jedem Render über alle Einträge (teils `useMemo`). Bei großen Datenmengen kann das langsam werden.
-- Der ganze Worker liefert ein einzelnes großes Bundle aus. Code-Splitting fehlt weitgehend (nur ZIP lazy).
-
----
-
-## 11. Geplante Funktionen und offene Aufgaben 📋
-
-**Kurzfristig**
-1. **Tageskarten fertigstellen:** CSS, Test, Deploy. Danach entscheiden, wie sich die drei Check-ins und die Tageskarten zueinander verhalten.
-2. Stuhl-Felder vereinheitlichen.
-3. Habit-Tracker per Sprache aktualisieren („2 Liter getrunken“).
-4. Langzeit-Diagramme je Körperstelle; Fotos zu einer Körperstelle.
-5. Optionale echte KI-Auswertung der Sprache. Braucht einen API-Schlüssel und Datenschutz-Einwilligung.
-
-**Vor einer Veröffentlichung**
-- Mehrbenutzerfähigkeit: Konten, getrennte Daten, sichere Sessions, Passwort-Reset.
-- Recht: DSGVO (Gesundheitsdaten = besondere Kategorie, Art. 9), Datenschutzerklärung, Einwilligung, Auftragsverarbeitung mit Cloudflare.
-  - Keine Diagnose-Versprechen, um nicht als Medizinprodukt (MDR) zu gelten.
-- Internationalisierung (mindestens Englisch), dafür stabile Feld-Schlüssel statt Labels.
-- Optional: native iOS-App (TestFlight, 99 $/Jahr) für direkten HealthKit-Zugriff.
-
-**Früher besprochen, offen**
-- Schritt-für-Schritt-Begleitung beim Einrichten des iPhone-Kurzbefehls.
-- Eigener Habit-Tracker-Baukasten als „Option B“.
-
----
-
-## 12. Einschätzung und Verbesserungspotenzial
-
-**Stärken**
-- Sehr nutzerzentriert und konsequent auf wenig Aufwand ausgelegt.
-- Saubere Trennung `core/` vs. UI.
-- Gute Testabdeckung der Kernlogik.
-- Durchdachte Datensparsamkeit: lokaler Parser, gerundeter Ort.
-- Eigene Infrastruktur ohne laufende Kosten.
-
-**Schwächen / Risiken**
-- Funktionsumfang ist schnell gewachsen, „Heute“ wird überladen. Gefahr, das Ziel „ruhig, wenig Aufwand“ zu verfehlen.
-- Label-basierte Logik und viele CSS-Schichten erschweren Änderungen.
-- Single-User-Sicherheitsmodell.
-
-**Empfehlungen, priorisiert**
-1. „Heute“ entschlacken: eine klare Struktur (Tageskarten **oder** Check-ins als Hauptweg), Rest einklappen.
-2. Stabile Feld-Schlüssel (`key`) in der Vorlage einführen und Label-Suche ersetzen.
-3. CSS konsolidieren (Tokens + eine Komponentenschicht).
-4. Login-Rate-Limit, Session-Rotation beim Abmelden, CSP.
-5. Ein paar UI-Smoke-Tests (Playwright) für Kernflüsse: Eintragen, Körper-Flow, Wirkungen.
-6. Daten wachsen lassen: Wetter- und Health-Daten aus `localStorage` auslagern (IndexedDB), Auswertungen memoisieren.
-
----
-
-## 13. Lokal starten und testen
-
-```bash
-npm install            # Node 20+ empfohlen
-npm run dev            # Vite-Dev-Server → http://localhost:5173 (Daten nur im localStorage des Browsers)
-npm test               # Vitest (Kernlogik)
-npm run typecheck      # tsc --noEmit
-npm run build          # Produktions-Build (dist/)
-```
-
-- **Ohne Worker** läuft die App vollständig lokal: Daten in `localStorage`, kein Login, kein Push, kein Health-Eingang. Beim ersten Start erscheint das Onboarding.
-- **Worker-Build lokal prüfen:** `npm run build:worker` erzeugt `dist-worker/worker.js`. Mit `npx wrangler@4.166.0 dev` lässt sich das lokal testen. Dafür braucht man eigene D1/KV-Bindungen bzw. lokale Emulation; IDs stehen in `wrangler.jsonc`.
-- **Deploy** (nur der Eigentümer bzw. mit seiner Freigabe): `npm run deploy`. Benötigt ein Cloudflare-API-Token in der Umgebung (`CLOUDFLARE_API_TOKEN`), das **nicht** im Repo liegt.
-- **Manuelle UI-Prüfung:** Bisher wurde mit Playwright (Chromium, Viewport 390×844) gegen den Dev-Server geklickt. Testdaten lassen sich über `localStorage['byot:data']` einspielen.
-- **Hinweise für Änderungen:**
-  - Neue Felder immer in `templates.ts` anlegen. Bestehende Tracker erhalten sie über `autoUpgrade` automatisch.
-  - Labels nicht umbenennen, ohne alle Stellen zu prüfen (`grep` nach dem Label).
-  - Neue Logik in `core/` ablegen und mit Vitest testen.
-  - Arbeits-Branch: `claude/build-own-tracker-kev5yg`.
+Die verbindlichen Befehle und die Freigaberegeln stehen in [AGENTS.md](AGENTS.md). `npm run dev` startet die lokale App. `npm run build:worker` erzeugt das Worker-Artefakt für lokale bzw. isolierte Tests. Die [Architektur](project-docs/ARCHITECTURE.md) erklärt die Umgebungsgrenzen.

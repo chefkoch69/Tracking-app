@@ -36,9 +36,11 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const onImport = async (file: File) => {
     try {
       const imported = normalize(JSON.parse(await file.text()));
-      if (!(await askConfirm(`${imported.trackers.length} Tracker und ${imported.entries.length} Einträge aus der Datei übernehmen? Deine jetzigen Daten werden dabei ersetzt.`, { okLabel: 'Übernehmen' }))) return;
+      if (!(await askConfirm(`${imported.trackers.length} Tracker und ${imported.entries.length} Einträge aus der Datei übernehmen? Deine jetzigen Daten werden dabei ersetzt – vorher wird der jetzige Stand automatisch als Datei gesichert.`, { okLabel: 'Sichern und übernehmen' }))) return;
+      // Schutz vor Datenverlust (R2-15): jetzigen Stand zuerst als Datei sichern
+      await saveFile(`mein-befinden-vor-dem-einlesen-${new Date().toISOString().slice(0, 10)}.json`, exportJson(data), 'application/json');
       dispatch({ type: 'data/replace', data: imported });
-      setMsg('Sicherung übernommen.');
+      setMsg('Sicherung übernommen. Der vorherige Stand liegt als Datei „mein-befinden-vor-dem-einlesen-…“ bei deinen Downloads.');
     } catch (e) {
       setMsg(`Die Datei ließ sich nicht lesen: ${(e as Error).message}`);
     }
@@ -105,13 +107,6 @@ export function SettingsPage({ sub }: { sub?: string }) {
               Gerät, damit die App auch ohne Netz startet.
             </p>
           </>
-        ) : online ? (
-          <p className="muted">
-            Deine Einträge liegen in einem privaten Speicher dieser Seite: Nur du kannst sie lesen und ändern, sie sind auf
-            all deinen Geräten gleich und bleiben, auch wenn der Browser-Speicher geleert wird. Wer die Seite geteilt
-            bekommt, sieht deine Daten nicht. Wenn du Claude im Chat darum bittest, kann Claude sie auslesen – z. B. für
-            einen Arztzettel.
-          </p>
         ) : (
           <p className="muted">
             Deine Einträge liegen nur hier auf diesem Gerät – nichts geht an einen Server. Sichere sie ab und zu als Datei
@@ -188,11 +183,12 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </SettingsGroup>
 
       <SettingsGroup title="Arzt">
+        <Row icon="🧪" title="Befunde" text={(data.labs ?? []).length ? `${(data.labs ?? []).length} Laborwerte · Ampel und Verlauf` : 'Laborbefunde ansehen'} href="/befunde" />
         <Row icon="🩺" title="Arzttermin & Bericht" text={appt ? `Termin am ${parseDayKey(appt).toLocaleDateString('de-DE')}` : 'Bericht mit allen Einträgen'} href="/arzt" />
       </SettingsGroup>
 
       <SettingsGroup title="Daten">
-        <Row icon="☁️" title="Daten & Sicherung" text={online ? `${data.entries.length} Einträge · online gespeichert` : `${data.entries.length} Einträge · auf diesem Gerät`} href="/settings/data" />
+        <Row icon="☁️" title="Daten & Sicherung" text={`${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'} · ${online ? 'online gespeichert' : 'auf diesem Gerät'}`} href="/settings/data" />
         {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
       </SettingsGroup>
     </div>

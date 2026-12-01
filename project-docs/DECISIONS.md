@@ -5,17 +5,20 @@ Größere Abwägungen mit Optionen liegen als eigene Datei in [`decisions/`](dec
 
 | ID | Datum | Entscheidung | Begründung | Status |
 |---|---|---|---|---|
-| D-001 | 30.11. | Projektdokumente liegen in `project-docs/`, **nicht** in `docs/` | `docs/` ist die Ausgabe von `npm run build:pages` (GitHub Pages) und wird bei jedem Build geleert | gilt |
+| D-001 | 30.11. | Projektdokumente liegen in `project-docs/`, **nicht** in `docs/` | `docs/` war die GitHub-Pages-Ausgabe (seit D-014 entfernt); der Name bleibt für Projektdokumente gesperrt | gilt |
 | D-002 | 30.11. | Modularer Monolith, kein Frameworkwechsel | eine Person, ein Worker; Module über Ordner und Importregeln trennen | gilt |
 | D-003 | 30.11. | Stabile IDs: Körperregionen und -merkmale werden nie umbenannt; Felder bekommen feste Schlüssel (R2-07) | gespeicherte Beobachtungen verweisen auf IDs; Test `stableIds.test.ts` | gilt |
 | D-004 | 30.11. | Integrationsbranch = GitHub-Standardbranch `claude/build-own-tracker-kev5yg` | Produktion wird nur von dort und nur mit Freigabe veröffentlicht | gilt |
-| D-005 | 30.11. | Umgebungen Dev (lokal) · Staging (eigener Worker, eigene D1/KV) · Production | getrennte Daten und Zugangsdaten; Staging nur mit synthetischen Daten | Staging geplant (R1-05) |
+| D-005 | 30.11. | Umgebungen Dev (lokal) · Staging (eigener Worker, eigene D1/KV) · Production | getrennte Daten und Zugangsdaten; Staging nur mit synthetischen Daten | umgesetzt (#20) |
 | D-006 | 30.11. | Design: Schrift, Farben und Symbole wie vor dem Umbau; Bausteine (Fenster von unten, Tasten mit Kante) bleiben | Entscheidung des Eigentümers nach Vergleich | gilt, siehe [DESIGN.md](DESIGN.md) |
 | D-007 | 30.11. | Neue Datenfelder sind optional; alte Daten bleiben ohne Migration lesbar (`normalize`) | kein Datenverlust beim Update | gilt |
 | D-008 | 30.11. | Stimmung 1–10 (`moodScore`), daneben weiter `mood` 1–5 für Auswertungen | Abwärtskompatibilität | gilt |
 | D-009 | 30.11. | Zusammenhänge werden nie als Ursache oder Diagnose dargestellt | Sicherheit, Medizinprodukterecht | gilt |
 | D-010 | 30.11. | 3D-Figur mit three.js, nachgeladen; flache Figur bleibt als Rückfall | Ladezeit, Geräte ohne WebGL | gilt |
 | D-011 | 30.11. | Anatomie-Modell nur aus BodyParts3D (CC BY 4.0, mit Quellenangabe); Z-Anatomy (CC BY-SA) nur zum Vergleich | Lizenz | gilt (R4-02) |
+| D-012 | 01.12. | Befunde: maßgeblich ist der Referenzbereich **des Labors** (vom Befund). Weitere Bereiche (Leitlinie, Land, Arzt) werden je Wert **mit Quelle** ergänzt und getrennt bewertet; die App hinterlegt keine eigenen Grenzwerte ohne Quelle | Grenzwerte hängen von Methode, Labor und Land ab; falsche feste Werte wären gefährlicher als keine | gilt |
+| D-013 | 01.12. | Echte Befunde nie ins Repository: Einlesen über eine Befund-Datei (`mein-befinden/befunde`), die nur beim Eigentümer liegt; Einlesen ergänzt, ersetzt nie | Datenschutz, kein Datenverlust | gilt |
+| D-014 | 01.12. | Nur noch **eine** App: die Cloudflare-Version. GitHub Pages (`docs/`) und die claude.ai-Vorschau samt „Arztzettel mit Claude“ sind entfernt | eine zweite, veraltete App mit nur lokalen Daten führte zu Verwechslung; der Arztzettel ging in der echten App nicht (Zustimmung des Eigentümers) | gilt |
 
 ## Offene Abwägungen
 

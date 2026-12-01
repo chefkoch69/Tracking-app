@@ -60,6 +60,7 @@ export function MomentCard({
   const [timeKey, setTimeKey] = useState<string>('now');
   const [showMore, setShowMore] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
+  const [showAllFields, setShowAllFields] = useState(false);
   const [showExtra, setShowExtra] = useState(false);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
   const today = useEntryDay();
@@ -82,7 +83,7 @@ export function MomentCard({
   const set = (f: FieldDef, v: FieldValue) => setValues((s) => ({ ...s, [f.id]: v }));
   const momentFields = m.fields.flatMap((mf) => {
     const f = fieldByLabel(tracker, mf.label);
-    return f ? [{ f, ask: mf.ask }] : [];
+    return f ? [{ f, ask: mf.ask, extra: !!mf.extra }] : [];
   });
   const inMoment = new Set(momentFields.map((x) => x.f.id));
   const sf = symptomFields(tracker);
@@ -151,8 +152,8 @@ export function MomentCard({
             {m.wake && <WakeControl day={today} />}
             {m.key === 'evening' && <DayMoodControl day={today} />}
             {m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={new Date()} />}
-            {momentFields.map(({ f, ask }, i) => {
-              const head = f.group && f.group !== momentFields[i - 1]?.f.group && i > 0 ? <h3 className="mc-sub mc-group">{f.group}</h3> : null;
+            {momentFields.filter(({ f, extra }) => !extra || showAllFields || !isEmptyValue(values[f.id])).map(({ f, ask }, i, shown) => {
+              const head = f.group && f.group !== shown[i - 1]?.f.group && i > 0 ? <h3 className="mc-sub mc-group">{f.group}</h3> : null;
               // Beschwerden als Stärke-Zeile (mit ihren Details), Details selbst nicht doppelt
               if (f.type === 'scale' && polarityOf(f) === 'higher-worse')
                 return (
@@ -161,7 +162,7 @@ export function MomentCard({
                     {symptomRows([f])}
                   </div>
                 );
-              if (f.showIf && momentFields.some((x) => x.f.id === f.showIf!.fieldId)) return null;
+              if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) return null;
               return (
                 <div key={f.id} className="mc-field-wrap">
                   {head}
@@ -169,6 +170,12 @@ export function MomentCard({
                 </div>
               );
             })}
+
+            {!showAllFields && momentFields.some(({ f, extra }) => extra && isEmptyValue(values[f.id])) && (
+              <button type="button" className="linkish add-more" onClick={() => setShowAllFields(true)}>
+                ＋ Mehr Angaben ({momentFields.filter(({ f, extra }) => extra && isEmptyValue(values[f.id])).map(({ f }) => f.label.replace(/\?$/, '')).join(', ')})
+              </button>
+            )}
 
             {m.symptoms !== 'none' && (
               <div className="mc-symptoms">

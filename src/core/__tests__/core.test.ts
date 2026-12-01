@@ -27,7 +27,6 @@ import { favoriteValues, favorites } from '../diary/favorites';
 import { conditionMet, fieldSpec } from '../fields/fieldTypes';
 import { MOMENTS, detailsOf, fieldByLabel, pendingFollowUp, suggestedMoment, symptomFields, withEvent } from '../diary/moments';
 import { experimentDay, experimentEffect } from '../diary/experiments';
-import { doctorSummaryPrompt } from '../analysis/doctorSummary';
 import { appointmentLabel, dayRhythm, daysUntil, entryFeedback, insightReadiness, levelText, questionList } from '../diary/feedback';
 import { healthAsTracker, minutesSinceWake, parseHealthText, sinceWakeDistribution } from '../diary/health';
 import { daySlotStatus, dueSlot, nextSlot, reminderToFire, slotKey, slotMinutesForDay } from '../diary/schedule';
@@ -812,29 +811,6 @@ describe('Ein-Tipp-Favoriten', () => {
     const drink = favoriteValues(t, fav.find((f) => f.kind === 'drink')!);
     expect(drink[id(t, 'Was ist passiert?')]).toEqual(['getrunken']);
     expect(drink[id(t, 'Was gegessen?')]).toBe('Kaffee');
-  });
-});
-
-describe('Arztzettel mit Claude', () => {
-  it('gibt Claude nur die Daten, die Fragen und klare Regeln', () => {
-    const t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
-    const pain = t.fields.find((f) => f.label === 'Bauchschmerz')!.id;
-    const es = [entry(t, at(9, 0, new Date(2026, 10, 21)), { [pain]: 2 }), entry(t, at(9, 0, new Date(2026, 10, 22)), { [pain]: 1 })];
-    const p = doctorSummaryPrompt({
-      trackers: [t], entries: es, from: '2026-11-20', to: '2026-11-23',
-      profile: { questions: 'Laktose testen?', summary: 'ALTE FASSUNG' }, insights: [],
-    });
-    expect(p).toContain('NUR Angaben aus den Daten');
-    expect(p).toContain('Keine Diagnosen');
-    expect(p).toContain('nicht wiederholen');
-    expect(p).toContain('1. Laktose testen?');
-    expect(p).toContain('Bauchschmerz 2');
-    expect(p).not.toContain('ALTE FASSUNG');
-  });
-  it('setzt eine vorhandene Zusammenfassung an den Anfang der Textfassung', () => {
-    const t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
-    const txt = reportText([t], [], undefined, '2026-11-20', '2026-11-23', { summary: 'Kurz: Bauchschmerz an 5 von 7 Tagen.' });
-    expect(txt.indexOf('ZUSAMMENFASSUNG')).toBeLessThan(txt.indexOf('Kurz:'));
   });
 });
 

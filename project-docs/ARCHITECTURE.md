@@ -65,7 +65,7 @@ e2e/            Playwright-Browsertests (mobile Ansicht)
 |---|---|---|
 | Development | lokal `npm run dev`, Daten nur im Browser | bleibt so |
 | Test/CI | GitHub Actions: Unit, Build, mobile Browser-Tests, Test-Build als Artefakt | erweitern um Typecheck (erledigt in diesem PR) |
-| Staging | **fehlt** | eigener Worker `mein-befinden-staging` mit eigener D1/KV und synthetischen Daten (R1-05) |
+| Staging | Worker `mein-befinden-staging`, eigene D1/KV, kein Cron, eigenes Passwort; `npm run deploy:staging` | nur synthetische Daten ([RESTORE.md](RESTORE.md)) |
 | Production | Worker `mein-befinden` | Deploy nur mit Freigabe des Eigentümers |
 
 ## Sicherheit (Kurzstand)
@@ -73,4 +73,5 @@ e2e/            Playwright-Browsertests (mobile Ansicht)
 - Passwort als PBKDF2-Hash, Fehlversuchs-Sperre (pro Adresse und global), Sitzungen je Gerät, gespeichert nur als Hash und widerrufbar (#10).
 - Der Health-Eingang ist mit einem eigenen Schlüssel geschützt.
 - Geheimnisse liegen nur als Cloudflare-Secrets, nie im Repo.
-- Offen: Restore-Test, automatischer Export, Staging, Sicherheitsprüfung der Health-Schnittstelle (siehe ROADMAP Phase 2).
+- Wiederherstellen: `GET /api/doc/versions`, `POST /api/doc/restore` (nur angemeldet), mit Revision und Probe gegen Staging ([RESTORE.md](RESTORE.md)).
+- Offen: automatischer Export, Wiederherstellen in der App, Sicherheitsprüfung der Health-Schnittstelle (siehe ROADMAP Phase 2).

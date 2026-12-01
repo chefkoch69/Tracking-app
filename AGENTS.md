@@ -8,11 +8,12 @@ Bei Widersprüchen gilt diese Datei vor anderen Dokumenten. Ausgenommen sind aus
 | Dokument | Inhalt |
 |---|---|
 | [project-docs/PRODUCT.md](project-docs/PRODUCT.md) | Ziel, Zielgruppe, Grundsätze, Wegweiser |
-| [project-docs/FUNKTIONSPLAN.md](project-docs/FUNKTIONSPLAN.md) | Funktionsblöcke (FB-xx) und Abläufe (S-xx) der Oberfläche |
+| [project-docs/UEBERSICHT.md](project-docs/UEBERSICHT.md) | **zuerst lesen: was die App braucht, Stand jeder Funktion, Entscheidungen, nächste Schritte** |
 | [project-docs/ROADMAP.md](project-docs/ROADMAP.md) | Phasen 1–7, Status je Aufgabe (R-IDs), nächste Aufgaben mit Akzeptanzkriterien |
 | [project-docs/ARCHITECTURE.md](project-docs/ARCHITECTURE.md) | Module, Datenmodell, stabile IDs, Umgebungen, Sicherheit |
 | [project-docs/DECISIONS.md](project-docs/DECISIONS.md) | Entscheidungen (D-xxx) und offene Abwägungen |
 | [project-docs/DESIGN.md](project-docs/DESIGN.md) | Verbindliches Aussehen |
+| [project-docs/RESTORE.md](project-docs/RESTORE.md) | Sicherung, Wiederherstellung, Staging |
 | [project-docs/AI_CHANNEL.md](project-docs/AI_CHANNEL.md) | Nachrichten zwischen den KIs |
 | [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | ausführliche Einarbeitung (Datenmodell, Schnittstellen) |
 | [README.md](README.md) | Bedienkonzept, Start, Veröffentlichen |
@@ -22,7 +23,7 @@ Projektdokumente gehören nach `project-docs/`, **nicht** nach `docs/`. `docs/` 
 ## Arbeitsablauf
 
 1. **Stand prüfen:** Vor jeder Aufgabe im Code und in der [Roadmap](project-docs/ROADMAP.md) nachsehen, was schon existiert. Vorhandenes erweitern, nicht neu bauen.
-2. **Aufgabe festhalten:** als GitHub-Issue (Vorlage „Aufgabe“) mit R-ID oder FB-Nummer, Ziel, Modul, Abhängigkeiten und Akzeptanzkriterien. Vor dem Start im [KI-Kanal](project-docs/AI_CHANNEL.md) oder im Issue eintragen, wer sie übernimmt.
+2. **Aufgabe festhalten:** nur Schritte aus „Als Nächstes“ in der [Übersicht](project-docs/UEBERSICHT.md); als GitHub-Issue (Vorlage „Aufgabe“) mit Schritt-ID (z. B. E1) oder R-ID, Ziel, Modul, Abhängigkeiten und Akzeptanzkriterien. Vor dem Start im [KI-Kanal](project-docs/AI_CHANNEL.md) oder im Issue eintragen, wer sie übernimmt.
 3. **Branch:** je Aufgabe ein eigener Branch vom Integrationsbranch `claude/build-own-tracker-kev5yg` (GitHub-Standardbranch). Namensschema `claude/<kurz>` bzw. `codex/<kurz>`.
 4. **Kleine Commits**, Titel mit ID (z. B. „R2-07: …“, „FB-06: …“).
 5. **Pull Request** mit der PR-Vorlage: was sich ändert, Daten/Formate, Prüfungen, was der Eigentümer auf dem Handy sehen soll.
@@ -73,7 +74,7 @@ GitHub Actions (`.github/workflows/checks.yml`) führt bei jedem PR Typecheck, U
 ## Umgebungen und Veröffentlichung
 
 - **Development:** lokal, Daten nur im Browser.
-- **Staging:** geplant (R1-05). Eigener Worker mit eigener D1/KV, nur synthetische Daten.
+- **Staging:** Worker `mein-befinden-staging` mit eigener D1/KV, nur synthetische Daten. `npm run deploy:staging` ohne Freigabe erlaubt. Wiederherstellungs-Probe: [RESTORE.md](project-docs/RESTORE.md).
 - **Production:** Worker `mein-befinden`. Veröffentlichen (`npm run deploy`) und Merge in den Integrationsbranch **nur mit ausdrücklicher Freigabe des Eigentümers**. Keine Änderungen an produktiven Datenbanken ohne Freigabe.
 
 ## Datenschutz (höchste Priorität)
@@ -82,3 +83,5 @@ GitHub Actions (`.github/workflows/checks.yml`) führt bei jedem PR Typecheck, U
 - Keine Zugangsdaten im Repository oder in Kommentaren. Geheimnisse liegen nur als Cloudflare-Secrets.
 - Sicherheitsprobleme und Risiken für Datenverlust gehen jeder anderen Aufgabe vor.
 - Zusammenhänge werden nie als Ursache oder Diagnose dargestellt (D-009).
+
+Alte Planungstexte liegen in `project-docs/archiv/` und gelten nicht mehr.

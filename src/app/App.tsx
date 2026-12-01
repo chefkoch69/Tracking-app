@@ -2,6 +2,7 @@ import { useStore } from '../state/store';
 import { SyncBadge } from '../platform/cloudSync';
 import { EntryPage } from '../features/entry/EntryPage';
 import { DoctorReport } from '../features/doctor/DoctorReport';
+import { LabsPage } from '../features/labs/LabsPage';
 import { HealthImportPage } from '../features/settings/HealthPanel';
 import { ConfirmHost } from '../components/confirm';
 import { DoodleDefs } from '../components/Doodle';
@@ -13,7 +14,6 @@ import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SettingsPage, SETTINGS_TITLES } from '../features/settings/SettingsPage';
 import { HistoryPage } from '../features/history/HistoryPage';
 import { ImpactsPage } from '../features/history/ImpactsPage';
-import { TrendsPage } from '../features/history/TrendsPage';
 import { ExperimentsPage } from '../features/experiments/ExperimentsPage';
 import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
@@ -74,11 +74,11 @@ export function App() {
       case 'doctor':
         page = <DoctorReport />;
         break;
+      case 'labs':
+        page = <LabsPage />;
+        break;
       case 'impacts':
         page = <ImpactsPage />;
-        break;
-      case 'trends':
-        page = <TrendsPage />;
         break;
       case 'data':
         page = <HistoryPage key={route.day ?? 'all'} day={route.day} />;
@@ -138,8 +138,10 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
       return { title: 'Neuer Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'doctor':
       return { title: 'Arzttermin & Bericht', backLabel: 'Zurück', fallback: '/settings' };
+    case 'labs':
+      return { title: 'Befunde', backLabel: 'Zurück', fallback: '/settings' };
     case 'impacts':
-      return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/trends' };
+      return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/data' };
     case 'health':
       return { title: 'Apple Health', backLabel: 'Zurück', fallback: '/' };
     case 'settings':

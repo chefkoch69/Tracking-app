@@ -58,7 +58,6 @@ const FROM_EMOJI: Record<string, DoodleName> = {
   '📝': 'note', '🚶': 'walk', '🛋': 'bed', '😴': 'bed', '🚻': 'toilet', '⚡': 'zap', '🫃': 'belly', '🤢': 'nausea', '👂': 'ear', '🥱': 'tired',
   '🪫': 'battery', '🥶': 'cold', '🧩': 'puzzle', '✏️': 'note', '❤️': 'heart', '🩺': 'stethoscope', '☁️': 'cloud', '↩︎': 'door', '🔔': 'bell', '👣': 'steps', '🔋': 'battery', '🧪': 'puzzle', '✓': 'check',
 };
-export const doodleFor = (emoji: string): DoodleName | undefined => FROM_EMOJI[emoji];
 
 export function Doodle({ name, size = 28, blob, className = '', title }: { name: DoodleName | string; size?: number; blob?: string; className?: string; title?: string }) {
   const paths = P[name] ?? P[FROM_EMOJI[name] ?? ''] ?? P.note;
