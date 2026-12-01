@@ -25,6 +25,7 @@
 .body-viewer { display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch; }
 .bv-mode { align-self: center; }
 .body3d-panel { display: grid; gap: 0.55rem; }
+.body3d-gesture { margin: 0; color: var(--text); font-size: 0.8rem; text-align: center; }
 .body3d {
   position: relative;
   width: 100%;

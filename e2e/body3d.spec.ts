@@ -89,3 +89,41 @@ test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle',
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
   expect(stored.entries.at(-1).body[0]).toMatchObject({ region: 'zeh-2-l', feature: 'schmerz', score: 6 });
 });
+
+test('Ein Finger dreht die Figur diagonal und von unten', async ({ page }) => {
+  await page.goto('/#/body');
+  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'makehuman');
+  const canvas = page.locator('.body3d canvas');
+  const session = await page.context().newCDPSession(page);
+
+  const drag = async (dx: number, dy: number) => {
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    const start = { x: box.x + box.width / 2, y: box.y + box.height * 0.4 };
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + dx, y: start.y + dy }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const pickAtAngle = async (id: string, yaw: number, pitch: number, label: string) => {
+    const box = (await canvas.boundingBox())!;
+    const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+    const target = new Vector3(0, 0.865, 0);
+    camera.position.copy(target).add(new Vector3(0, Math.sin(pitch) * 4.3 + 0.05, Math.cos(pitch) * 4.3));
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const point = new Vector3(...meshAnchors[id]).applyAxisAngle(new Vector3(0, 1, 0), yaw).project(camera);
+    const ratio = (1 - point.y) / 2;
+    await canvas.evaluate((el, y) => {
+      const rect = el.getBoundingClientRect();
+      window.scrollBy(0, rect.top + y * rect.height - window.innerHeight / 2);
+    }, ratio);
+    const current = (await canvas.boundingBox())!;
+    await page.touchscreen.tap(current.x + (point.x + 1) * current.width / 2, current.y + ratio * current.height);
+    await expect(page.locator('.body-selection')).toHaveText(label);
+  };
+
+  await drag(36, 82);
+  await pickAtAngle('knie-r', 36 * 0.012, 82 * 0.009, 'Knie rechts');
+  await drag(-64, -169);
+  await pickAtAngle('knie-l', -28 * 0.012, -87 * 0.009, 'Knie links');
+});
