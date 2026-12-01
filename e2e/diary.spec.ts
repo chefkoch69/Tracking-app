@@ -193,7 +193,7 @@ test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b,
   await page.getByRole('tab', { name: 'Nach Befund' }).click();
   await expect(page.locator('.labs-report')).toHaveCount(2);
   // Text-Ergebnis und eigener Tab
-  await page.getByRole('link', { name: 'Befunde' }).click();
+  await page.goto('/#/befunde');
   await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
   await sheet.getByLabel('Name 1').fill('Testerreger');
   await sheet.getByLabel('Ergebnis 1').fill('negativ');

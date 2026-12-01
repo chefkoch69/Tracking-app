@@ -142,6 +142,8 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
       return { title: 'Neuer Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'doctor':
       return { title: 'Arzttermin & Bericht', backLabel: 'Zurück', fallback: '/settings' };
+    case 'labs':
+      return { title: 'Befunde', backLabel: 'Zurück', fallback: '/settings' };
     case 'impacts':
       return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/trends' };
     case 'health':

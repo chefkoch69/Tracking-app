@@ -41,12 +41,6 @@
 .labs-grid-row input.bad { border-color: #E06A78; }
 .labs-range { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
 .labs-link-list { margin: 0.3rem 0 0; padding-left: 1.1rem; }
-/* Tab-Leiste mit sechs Bereichen (Befunde als eigener Reiter) */
-@media (max-width: 760px) {
-  .tabbar { grid-template-columns: repeat(6, 1fr) !important; }
-  .tabbar .tab-icon { width: 44px; }
-  .tabbar a { font-size: 0.66rem; }
-}
 .labs-actions { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
 .labs-flagged h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
 .labs-flagged ul { list-style: none; margin: 0 0 0.4rem; padding: 0; }
