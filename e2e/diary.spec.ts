@@ -124,3 +124,86 @@ test('Gefühle auch bei der schnellen Stimmung (Mittag) wählen', async ({ page 
   await expect(page.locator('#dc-mood')).toContainText('ruhig');
   await expect(page.locator('#dc-mood .dc-count')).toHaveText('8');
 });
+
+test('Check-ins auf einem früheren Tag sind kompakt und verwenden dieselbe Stimmungszeile', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 10, 30, 12));
+  await startDiary(page);
+  await page.evaluate(() => {
+    const key = 'byot:data';
+    const data = JSON.parse(localStorage.getItem(key)!);
+    const tracker = data.trackers[0];
+    const event = tracker.fields.find((field: { label: string }) => field.label === 'Was ist passiert?');
+    data.entries.push({
+      id: 'legacy-morning',
+      trackerId: tracker.id,
+      timestamp: new Date(2026, 10, 29, 10, 35).toISOString(),
+      values: { [event.id]: ['aufgestanden'] },
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Tag davor' }).click();
+  await expect(page.locator('.today h1')).toHaveText(/29\. November/);
+
+  const checkins = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await expect(checkins.locator('.cp-body')).toHaveCount(0);
+  await checkins.getByRole('tab', { name: /Morgen.*10:35/ }).click();
+  await expect(checkins.getByText(/Morgen um 10:35 eingetragen/)).toBeVisible();
+
+  await checkins.getByRole('tab', { name: /Mittag.*offen/ }).click();
+  const mood = checkins.getByRole('radiogroup', { name: 'Wie geht’s dir?' });
+  await expect(mood.getByRole('radio')).toHaveCount(5);
+  await mood.getByRole('radio').nth(3).click();
+  await checkins.getByRole('tab', { name: /Abend.*offen/ }).click();
+  await expect(mood.getByRole('radio').nth(3)).toBeChecked();
+  await expect(checkins.getByLabel('Uhrzeit', { exact: true })).toHaveValue('21:00');
+
+  await checkins.getByRole('tab', { name: /Mittag.*offen/ }).click();
+  await checkins.getByLabel('Uhrzeit', { exact: true }).fill('13:20');
+  await checkins.getByRole('button', { name: /Keine Beschwerden/ }).click();
+  await expect(checkins.getByRole('tab', { name: /Mittag.*13:20/ })).toBeVisible();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  expect(stored.entries.some((entry: { timestamp: string }) => entry.timestamp === new Date(2026, 10, 29, 13, 20).toISOString())).toBe(true);
+  expect(stored.days['2026-11-29']?.mood).toBe(4);
+  expect(stored.days['2026-11-30']?.mood).toBeUndefined();
+});
+
+test.describe('Tagebuchdatum', () => {
+  test.use({ timezoneId: 'Europe/Vienna' });
+
+  test('Heute wechselt ab 04:00 und eine bewusste Auswahl bleibt stehen', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-11-30T03:58:00+01:00') });
+    await startDiary(page);
+    const heading = page.locator('.today h1');
+    await expect(heading).toHaveText(/Heute, 29\. November/);
+    await page.clock.fastForward(150_000);
+    await expect(heading).toHaveText(/Heute, 30\. November/);
+
+    await page.getByRole('button', { name: 'Tag davor' }).click();
+    await expect(heading).toHaveText(/29\. November/);
+    await page.clock.setSystemTime(new Date('2026-12-01T04:01:00+01:00'));
+    await page.clock.fastForward(31_000);
+    await expect(heading).toHaveText(/29\. November/);
+    await page.getByRole('button', { name: 'Zurück zu heute' }).click();
+    await expect(heading).toHaveText(/Heute, 1\. Dezember/);
+    await expect(page.getByRole('button', { name: 'Tag danach' })).toBeDisabled();
+  });
+
+  test('Nachtragen erhält das ausgewählte Datum und doppelte Einflüsse bleiben einmal sichtbar', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-30T12:00:00+01:00'));
+    await startDiary(page);
+    await page.getByRole('button', { name: 'Tag davor' }).click();
+    await page.getByRole('button', { name: 'Für diesen Tag nachtragen', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Nachtrag für 29. November 2026' })).toBeVisible();
+    await expect(page.locator('#when')).toHaveValue(/^2026-11-29T/);
+    await page.getByRole('checkbox', { name: 'Stress erlebt' }).check();
+    await page.getByRole('button', { name: 'Speichern & neu', exact: true }).click();
+    await expect(page.locator('#when')).toHaveValue(/^2026-11-29T/);
+    await page.getByRole('checkbox', { name: 'Stress erlebt' }).check();
+    await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(page.locator('.today h1')).toHaveText(/29\. November/);
+    const influences = page.locator('#dc-inf');
+    await expect(influences.locator('.dc-summary')).toHaveText('Stress');
+    await expect(influences.locator('.dc-count')).toHaveText('1');
+  });
+});

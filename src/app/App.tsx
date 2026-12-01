@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore } from '../state/store';
 import { SyncBadge } from '../platform/cloudSync';
 import { EntryPage } from '../features/entry/EntryPage';
@@ -31,6 +32,7 @@ export function App() {
   useWeatherSync();
   useAppBadge();
   const route = useRoute();
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
 
@@ -46,7 +48,7 @@ export function App() {
   } else {
     switch (route.name) {
       case 'dashboard':
-        page = <TodayPage />;
+        page = <TodayPage selectedDay={selectedDay} onSelectDay={setSelectedDay} />;
         break;
       case 'new':
         page = <TrackerBuilder key="new" />;

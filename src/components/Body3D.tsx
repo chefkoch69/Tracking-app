@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import bodyModelUrl from '../assets/body-makehuman.glb?url';
 import type { BodyView } from '../core/body/regions';
 import { regionName } from '../core/body/regions';
+import { ANCHORS, meshAnchors, type V3 } from '../core/body/anchors3d';
+import { isBodyRegionVisible, pickBodyRegion } from '../core/body/pickRegion';
 
 /**
  * 3D-Körper: weich gezeichnete Figur, mit einem Finger drehen, mit zwei Fingern zoomen,
@@ -9,49 +13,30 @@ import { regionName } from '../core/body/regions';
  * leuchtende Punkte. Die Figur schaut nach vorne (+z); ihre rechte Seite liegt bei x < 0.
  */
 
-type V3 = [number, number, number];
-
-/** Ankerpunkte je Körperstelle – Tippen wählt den nächstgelegenen. */
-export const ANCHORS: Record<string, V3> = (() => {
-  const a: Record<string, V3> = {
-    kopf: [0, 1.63, 0.02],
-    hals: [0, 1.47, 0.045],
-    nacken: [0, 1.47, -0.045],
-    oberbauch: [0, 1.1, 0.12],
-    unterbauch: [0, 0.95, 0.12],
-    kreuzbein: [0, 0.9, -0.11],
-  };
-  const pair = (base: string, x: number, y: number, z: number) => {
-    a[`${base}-r`] = [-x, y, z];
-    a[`${base}-l`] = [x, y, z];
-  };
-  pair('schulter', 0.2, 1.38, 0);
-  pair('brust', 0.085, 1.27, 0.12);
-  pair('bauchseite', 0.15, 1.03, 0.03);
-  pair('ruecken-oben', 0.085, 1.3, -0.11);
-  pair('ruecken-mitte', 0.08, 1.12, -0.11);
-  pair('ruecken-unten', 0.08, 0.99, -0.1);
-  pair('gesaess', 0.08, 0.82, -0.11);
-  pair('huefte', 0.155, 0.88, 0);
-  pair('leiste', 0.07, 0.8, 0.09);
-  pair('oberarm', 0.25, 1.24, 0);
-  pair('ellenbogen', 0.272, 1.1, -0.03);
-  pair('unterarm', 0.288, 0.97, 0.01);
-  pair('handgelenk', 0.3, 0.85, 0);
-  pair('hand', 0.3, 0.81, 0.02);
-  pair('finger', 0.302, 0.76, 0.02);
-  pair('oberschenkel', 0.095, 0.65, 0.04);
-  pair('knie', 0.1, 0.47, 0.065);
-  pair('kniekehle', 0.1, 0.47, -0.06);
-  pair('schienbein', 0.1, 0.28, 0.05);
-  pair('wade', 0.1, 0.3, -0.055);
-  pair('knoechel', 0.1, 0.1, 0);
-  pair('fuss', 0.1, 0.045, 0.085);
-  pair('zehen', 0.1, 0.035, 0.16);
-  pair('ferse', 0.1, 0.035, -0.045);
-  pair('fusssohle', 0.1, 0.005, 0.05);
-  return a;
-})();
+function markersOnMesh(model: THREE.Object3D): Record<string, V3> {
+  const points: THREE.Vector3[] = [];
+  model.updateMatrixWorld(true);
+  model.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const positions = object.geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      points.push(new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld));
+    }
+  });
+  return Object.fromEntries(Object.entries(meshAnchors).map(([id, anchor]) => {
+    const target = new THREE.Vector3(...anchor);
+    let point = target;
+    let distance = Infinity;
+    for (const candidate of points) {
+      const current = candidate.distanceToSquared(target);
+      if (current < distance) {
+        distance = current;
+        point = candidate;
+      }
+    }
+    return [id, point.toArray()];
+  }));
+}
 
 const VIEW_ANGLE: Record<BodyView, number> = { front: 0, back: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
 
@@ -145,18 +130,23 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     const FAR = 4.3;
+    const NEAR = 0.75;
     let dist = FAR;
-    const target = new THREE.Vector3(0, 0.86, 0);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2c9, 1.25));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
-    key.position.set(1.5, 2.5, 2.5);
+    const center = new THREE.Vector3(0, 0.82, 0);
+    const target = center.clone();
+    const focus = new THREE.Vector3(0, 1.25, 0);
+    let panY = 0;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2c9, 1.05));
+    const key = new THREE.DirectionalLight(0xfff4e8, 1.8);
+    key.position.set(2.4, 3.2, 1.9);
     scene.add(key);
     const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
     rim.position.set(-2, 1.5, -2);
     scene.add(rim);
 
     const skin = new THREE.MeshPhysicalMaterial({ color: 0xf0ddd0, roughness: 0.55, metalness: 0, sheen: 0.6, sheenColor: new THREE.Color(0xffe6dc), sheenRoughness: 0.5 });
-    const body = buildFigure(skin);
+    let body: THREE.Object3D = buildFigure(skin);
+    let anchors = ANCHORS;
     const root = new THREE.Group();
     root.add(body);
     scene.add(root);
@@ -181,12 +171,27 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     })();
     const markers = new THREE.Group();
     root.add(markers);
-    const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
+    let raf = 0;
+    const invalidate = () => {
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    let currentFills: Body3DProps['fills'];
+    let currentSelection: string[] = [];
+    const clearMarkers = () => {
+      for (const marker of markers.children) {
+        if (marker instanceof THREE.Mesh) marker.geometry.dispose();
+        if (marker instanceof THREE.Mesh || marker instanceof THREE.Sprite) marker.material.dispose();
+      }
       markers.clear();
+    };
+    const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
+      currentFills = f;
+      currentSelection = sel;
+      clearMarkers();
       const dot = (id: string, color: string, r: number, opacity: number) => {
-        const p = ANCHORS[id];
+        const p = anchors[id];
         if (!p) return;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false }));
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: anchors !== ANCHORS }));
         m.position.set(...p);
         m.renderOrder = 2;
         m.userData.region = id;
@@ -194,13 +199,14 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       };
       /** weicher Leuchtfleck wie bei einer Wärmekarte – immer zur Kamera gedreht */
       const glow = (id: string, color: string, strength: number) => {
-        const p = ANCHORS[id];
+        const p = anchors[id];
         if (!p) return;
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.45 + strength * 0.55), depthTest: false, depthWrite: false }));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.45 + strength * 0.55), depthTest: anchors !== ANCHORS, depthWrite: false }));
         const size = 0.13 + strength * 0.09;
         sp.scale.set(size, size, 1);
         sp.position.set(...p);
         sp.renderOrder = 1;
+        sp.userData.region = id;
         markers.add(sp);
       };
       for (const [id, v] of Object.entries(f ?? {})) {
@@ -211,7 +217,38 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         dot(id, '#ffffff', 0.04, 0.95);
         dot(id, '#e8873a', 0.027, 1);
       }
+      invalidate();
     };
+
+    let disposed = false;
+    new GLTFLoader().load(bodyModelUrl, ({ scene: model }) => {
+      if (disposed) {
+        model.traverse((object) => {
+          if (object instanceof THREE.Mesh) {
+            object.geometry.dispose();
+            object.material.dispose();
+          }
+        });
+        return;
+      }
+      anchors = markersOnMesh(model);
+      model.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.material.dispose();
+          object.material = skin;
+        }
+      });
+      root.remove(body);
+      body.traverse((object) => {
+        if (object instanceof THREE.Mesh) object.geometry.dispose();
+      });
+      body = model;
+      root.add(body);
+      setMarkers(currentFills, currentSelection);
+      el.dataset.model = 'makehuman';
+    }, undefined, () => {
+      if (!disposed) el.dataset.model = 'fallback';
+    });
 
     let angle = 0;
     let goal = 0;
@@ -220,6 +257,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       let d = a - (angle % (2 * Math.PI));
       d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
       goal = angle + d;
+      invalidate();
     };
     api.current = { setMarkers, turnTo };
 
@@ -229,6 +267,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      invalidate();
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -241,6 +280,26 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     let dist0 = dist;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'none';
+    const raycaster = new THREE.Raycaster();
+    const hitBody = (x: number, y: number) => {
+      const rect = canvas.getBoundingClientRect();
+      raycaster.setFromCamera(
+        new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2),
+        camera,
+      );
+      return raycaster.intersectObject(body, true)[0];
+    };
+    const focusAt = (x: number, y: number) => {
+      const hit = hitBody(x, y);
+      if (hit) focus.copy(root.worldToLocal(hit.point));
+    };
+    const zoomTo = (distance: number) => {
+      dist = THREE.MathUtils.clamp(distance, NEAR, FAR);
+      if (dist === FAR) {
+        focus.set(0, 1.25, 0);
+        panY = 0;
+      }
+    };
     const onDown = (e: PointerEvent) => {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -248,6 +307,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       if (pointers.size === 2) {
         const [p, q] = [...pointers.values()];
         pinch0 = Math.hypot(p.x - q.x, p.y - q.y);
+        if (dist === FAR) focusAt((p.x + q.x) / 2, (p.y + q.y) / 2);
         dist0 = dist;
         downAt = null;
       }
@@ -259,36 +319,30 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       if (pointers.size === 1) {
         goal += (e.clientX - prev.x) * 0.012;
         angle = goal;
+        if (dist < FAR) panY = THREE.MathUtils.clamp(panY + (e.clientY - prev.y) * dist * 0.002, -focus.y, 1.73 - focus.y);
       } else if (pointers.size === 2 && pinch0) {
         const [p, q] = [...pointers.values()];
-        dist = Math.min(FAR, Math.max(1.3, dist0 * (pinch0 / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)))));
+        zoomTo(dist0 * (pinch0 / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y))));
       }
+      invalidate();
     };
-    const raycaster = new THREE.Raycaster();
     const onUp = (e: PointerEvent) => {
       pointers.delete(e.pointerId);
       const d = downAt;
       downAt = null;
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 600 || !pickRef.current) return;
-      const r = canvas.getBoundingClientRect();
-      raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const hit = raycaster.intersectObjects([body, markers], true)[0];
+      const hit = hitBody(e.clientX, e.clientY);
       if (!hit) return;
       const local = root.worldToLocal(hit.point.clone());
-      let best = '';
-      let bestD = Infinity;
-      for (const [id, p] of Object.entries(ANCHORS)) {
-        const dd = local.distanceTo(new THREE.Vector3(...p));
-        if (dd < bestD) {
-          bestD = dd;
-          best = id;
-        }
-      }
-      if (best) pickRef.current(best);
+      const eye: V3 = [-Math.sin(angle), 0, Math.cos(angle)];
+      const region = pickBodyRegion(anchors, local.toArray(), eye);
+      if (region) pickRef.current(region);
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      dist = Math.min(FAR, Math.max(1.3, dist * (1 + Math.sign(e.deltaY) * 0.08)));
+      if (dist === FAR && e.deltaY < 0) focusAt(e.clientX, e.clientY);
+      zoomTo(dist * (1 + Math.sign(e.deltaY) * 0.08));
+      invalidate();
     };
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -296,21 +350,28 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
-    let raf = 0;
-    const loop = () => {
-      angle += (goal - angle) * 0.18;
+    function loop() {
+      raf = 0;
+      const turning = Math.abs(goal - angle) > 0.001;
+      angle = turning ? angle + (goal - angle) * 0.18 : goal;
       root.rotation.y = angle;
-      // beim Heranzoomen Richtung Oberkörper schauen
-      const zoom = (FAR - dist) / (FAR - 1.3);
-      target.y = 0.82 + zoom * 0.5;
-      camera.position.set(0, target.y + 0.05, dist);
+      const zoom = (FAR - dist) / (FAR - NEAR);
+      target.copy(center).lerp(root.localToWorld(focus.clone()), zoom);
+      target.y = THREE.MathUtils.clamp(target.y + panY, 0, 1.73);
+      camera.position.set(target.x, target.y + 0.05, target.z + dist);
       camera.lookAt(target);
+      const eye: V3 = [-Math.sin(angle), 0, Math.cos(angle)];
+      for (const marker of markers.children) {
+        marker.visible = isBodyRegionVisible(marker.userData.region, eye);
+      }
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(loop);
-    };
-    loop();
+      if (turning) invalidate();
+    }
+    invalidate();
 
     return () => {
+      disposed = true;
+      clearMarkers();
       cancelAnimationFrame(raf);
       ro.disconnect();
       api.current = null;
@@ -318,6 +379,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
+      skin.dispose();
+      shadow.material.dispose();
       glowTex.dispose();
       el.removeChild(canvas);
     };

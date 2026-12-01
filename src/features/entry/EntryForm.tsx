@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { dayKey, toLocalInput } from '../../core/model/dates';
+import { dayKey, parseDayKey, toLocalInput } from '../../core/model/dates';
 import { EntryDayContext } from '../../components/entryContext';
 import { FIELD_TYPES, conditionMet, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
 import { questionFor } from '../../core/diary/moments';
@@ -24,15 +24,13 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
       }),
     ),
   );
-  const [when, setWhen] = useState(() => {
-    if (entry) return toLocalInput(new Date(entry.timestamp));
-    // Nachtragen für einen bestimmten Tag (aus dem Kalender): aktuelle Uhrzeit an diesem Tag.
-    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      const now = new Date();
-      return `${date}T${now.getHours() < 4 ? '12:00' : toLocalInput(now).slice(11)}`;
-    }
-    return toLocalInput(new Date());
-  });
+  const backfillDay = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
+  const defaultWhen = () => {
+    const now = new Date();
+    if (backfillDay) return `${backfillDay}T${now.getHours() < 4 ? '12:00' : toLocalInput(now).slice(11)}`;
+    return toLocalInput(now);
+  };
+  const [when, setWhen] = useState(() => entry ? toLocalInput(new Date(entry.timestamp)) : defaultWhen());
   const [tried, setTried] = useState(false);
   // Ausgeblendete Felder erscheinen nicht im Formular; ihre alten Werte bleiben erhalten.
   // Details nur, wenn ihre Beschwerde angegeben ist (wie beim Eintragen).
@@ -75,7 +73,7 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
     dispatch({ type: 'entry/save', entry: saved });
     if (again) {
       setValues(Object.fromEntries(tracker.fields.map((f) => [f.id, FIELD_TYPES[f.type].emptyValue(f)])));
-      setWhen(toLocalInput(new Date()));
+      setWhen(defaultWhen());
       setTried(false);
       setExpanded({});
       window.scrollTo(0, 0);
@@ -98,6 +96,7 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
           submit(false);
         }}
       >
+        {backfillDay && <h2>Nachtrag für {parseDayKey(backfillDay).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}</h2>}
         <div className="field">
           <label htmlFor="when">Wann?</label>
           <input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />

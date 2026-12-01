@@ -3,7 +3,7 @@ import { Doodle } from '../../components/Doodle';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings, moodPatch } from './MoodFeelings';
 import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
-import { diaryDay } from '../../core/model/dates';
+import { diaryDay, parseDayKey } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -28,6 +28,37 @@ const TILE: Record<string, { icon: string; name: string; color: string }> = {
 };
 export const MOOD_BLOB = ['', '#E06A78', '#EE9A6B', '#E9C35A', '#8DBA5E', '#4FAF92'];
 
+/** Gemeinsame Stimmungszeile im Layout des Mittags-Check-ins. */
+export function CheckinMood({ day }: { day: string }) {
+  const { data, dispatch } = useStore();
+  const note = data.days?.[day];
+  const mood = note?.mood;
+  return (
+    <>
+      <div className="qc-row-head">
+        <span className="qc-label">Stimmung</span>
+      </div>
+      <div className="qc-moods" role="radiogroup" aria-label="Wie geht’s dir?">
+        {MOODS.map((m) => (
+          <button
+            key={m.value}
+            type="button"
+            role="radio"
+            aria-checked={mood === m.value}
+            className={`qc-mood ${mood === m.value ? 'on' : ''}`}
+            style={{ '--cat': MOOD_BLOB[m.value] } as React.CSSProperties}
+            onClick={() => dispatch({ type: 'day/update', date: day, patch: moodPatch(mood, m.value) })}
+          >
+            <Doodle name={`face${m.value}`} size={38} />
+            <small>{m.label}</small>
+          </button>
+        ))}
+      </div>
+      {mood !== undefined && <MoodFeelings day={day} compact />}
+    </>
+  );
+}
+
 /** Vier Stufen – jeder Tipp eine Stufe stärker, nach „stark“ wieder leer. */
 const STEPS = [0.5, 1, 2, 3];
 const STEP_NAME: Record<number, string> = { 0.5: 'sehr leicht', 1: 'leicht', 2: 'mittel', 3: 'stark' };
@@ -42,10 +73,10 @@ const next = (v: number | undefined) => {
  * Jeder Tipp auf eine Kachel = eine Stufe stärker. Details (z. B. die Bauch-Karte)
  * erscheinen sofort unter den Kacheln, sobald eine Beschwerde gewählt ist.
  */
-export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; onSaved: (s: SavedNote) => void; momentKey?: MomentKey }) {
+export function QuickCheck({ tracker, onSaved, momentKey, day = diaryDay(new Date()) }: { tracker: Tracker; onSaved: (s: SavedNote) => void; momentKey?: MomentKey; day?: string }) {
   const { data, dispatch } = useStore();
-  const today = diaryDay(new Date());
-  const mood = data.days?.[today]?.mood;
+  const historical = day !== diaryDay(new Date());
+  const [localTime, setLocalTime] = useState('12:00');
   const [extras, setExtras] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
   const sf = symptomFields(tracker);
@@ -67,7 +98,15 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
   const save = (raw: Record<string, FieldValue>) => {
     const m = momentKey ? momentByKey(momentKey) : undefined;
     const vals = m ? withEvent(tracker, m, raw) : raw;
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: new Date().toISOString(), values: vals };
+    const now = new Date();
+    const timestamp = historical ? parseDayKey(day) : now;
+    if (historical) {
+      if (!localTime) return;
+      const [hours, minutes] = localTime.split(':').map(Number);
+      if (hours < 4) timestamp.setDate(timestamp.getDate() + 1);
+      timestamp.setHours(hours, minutes);
+    }
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: timestamp.toISOString(), values: vals };
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: null });
     setLevels({});
@@ -94,26 +133,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
 
   return (
     <div className="qc" data-dirty={chosen.length > 0 ? 'true' : undefined}>
-      <div className="qc-row-head">
-        <span className="qc-label">Stimmung</span>
-      </div>
-      <div className="qc-moods" role="radiogroup" aria-label="Wie geht’s dir?">
-        {MOODS.map((m) => (
-          <button
-            key={m.value}
-            type="button"
-            role="radio"
-            aria-checked={mood === m.value}
-            className={`qc-mood ${mood === m.value ? 'on' : ''}`}
-            style={{ '--cat': MOOD_BLOB[m.value] } as React.CSSProperties}
-            onClick={() => dispatch({ type: 'day/update', date: today, patch: moodPatch(mood, m.value) })}
-          >
-            <Doodle name={`face${m.value}`} size={38} />
-            <small>{m.label}</small>
-          </button>
-        ))}
-      </div>
-      {mood !== undefined && <MoodFeelings day={today} compact />}
+      <CheckinMood day={day} />
 
       <div className="qc-row-head">
         <span className="qc-label">Beschwerden</span>
@@ -197,12 +217,13 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
       })}
 
       <div className="qc-actions">
+        {historical && <label>Uhrzeit <input type="time" value={localTime} onChange={(event) => setLocalTime(event.target.value)} /></label>}
         {chosen.length > 0 ? (
-          <button type="button" className="btn primary big" onClick={saveChosen}>
+          <button type="button" className="btn primary big" disabled={historical && !localTime} onClick={saveChosen}>
             Speichern
           </button>
         ) : (
-          <button type="button" className="btn big qc-good" onClick={allGood}>
+          <button type="button" className="btn big qc-good" disabled={historical && !localTime} onClick={allGood}>
             ✓ Keine Beschwerden
           </button>
         )}
