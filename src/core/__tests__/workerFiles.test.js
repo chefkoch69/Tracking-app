@@ -107,4 +107,20 @@ describe('Worker: Dokumente (K1c)', () => {
     const up = await go('POST', '/api/file', { body: PDF, headers: { 'content-type': 'application/pdf', 'x-file-name': encodeURIComponent('../../a<b>\n.pdf') } });
     expect((await up.json()).name).toBe('.. .. a b .pdf');
   });
+
+  it('langer Name mit Emoji an der Schnittstelle: kein halbes Zeichen, Datei bleibt abrufbar', async () => {
+    const { go, login, env } = await setup();
+    await login();
+    const name = 'a'.repeat(119) + '📄' + '.pdf';
+    const up = await go('POST', '/api/file', { body: PDF, headers: { 'content-type': 'application/pdf', 'x-file-name': encodeURIComponent(name) } });
+    const meta = await up.json();
+    expect(Array.from(meta.name)).toHaveLength(120);
+    expect(meta.name.endsWith('📄')).toBe(true);
+    expect((await go('GET', `/api/file/${meta.id}`)).status).toBe(200);
+    // alter, kaputter Name im Speicher: Abruf wirft nicht
+    await env.DATA.put('file:' + 'b'.repeat(32), PDF, { metadata: { type: 'application/pdf', name: 'x\ud83d' } });
+    const old = await go('GET', '/api/file/' + 'b'.repeat(32));
+    expect(old.status).toBe(200);
+    expect(old.headers.get('content-disposition')).toContain('Dokument');
+  });
 });

@@ -21,7 +21,9 @@ export function AnamnesisEditor({ value, onChange, refDate, prev, idPrefix }: { 
     const t = o.time ?? time;
     const a = o.approx ?? approx;
     const m = 'mode' in o ? o.mode : mode;
-    const onset = c === 'same' && prev ? { ...prev, ...(m ? { mode: m } : {}) } : c && c !== 'same' ? onsetFrom(c, refDate, { date: d, time: t, approx: a, mode: m }) : undefined;
+    // „wie zuletzt“ übernimmt nur das Datum – plötzlich/allmählich wählt man selbst
+    const base = prev ? { date: prev.date, ...(prev.time ? { time: prev.time } : {}), ...(prev.approx ? { approx: true } : {}) } : undefined;
+    const onset = c === 'same' && base ? { ...base, ...(m ? { mode: m } : {}) } : c && c !== 'same' ? onsetFrom(c, refDate, { date: d, time: t, approx: a, mode: m }) : undefined;
     onChange({ ...value, onset });
   };
   const toggle = (key: 'daytime' | 'worse' | 'better' | 'with', v: string) => {
@@ -41,7 +43,7 @@ export function AnamnesisEditor({ value, onChange, refDate, prev, idPrefix }: { 
       <div className="anam-row">
         <span className="anam-q">Seit wann?</span>
         <div className="chips" role="group" aria-label="Seit wann">
-          {prev && chip(choice === 'same', `wie zuletzt: ${onsetText({ ...prev, mode: undefined }, refDate)}`, () => { setChoice('same'); setOnset('same'); }, 'same')}
+          {prev && chip(choice === 'same', `wie zuletzt: ${onsetText({ ...prev, mode: undefined }, refDate)}`, () => { setChoice('same'); setOnset('same', { mode: undefined }); }, 'same')}
           {([['now', 'gerade eben'], ['today', 'heute'], ['yesterday', 'gestern'], ['date', 'Datum']] as [OnsetChoice, string][]).map(([k, l]) =>
             chip(choice === k, l, () => {
               setChoice(k);

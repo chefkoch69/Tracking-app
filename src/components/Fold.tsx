@@ -6,7 +6,7 @@ import { useState } from 'react';
  */
 const KEY = (id: string) => `byot:fold:${id}`;
 
-export function useFold(id: string, initial = true): [boolean, () => void] {
+export function useFold(id: string, initial = true): [boolean, () => void, (open: boolean) => void] {
   const [open, setOpen] = useState(() => {
     try {
       const v = localStorage.getItem(KEY(id));
@@ -15,6 +15,14 @@ export function useFold(id: string, initial = true): [boolean, () => void] {
       return initial;
     }
   });
+  const set = (next: boolean) => {
+    try {
+      localStorage.setItem(KEY(id), next ? '1' : '0');
+    } catch {
+      /* egal */
+    }
+    setOpen(next);
+  };
   const toggle = () =>
     setOpen((o) => {
       try {
@@ -24,7 +32,8 @@ export function useFold(id: string, initial = true): [boolean, () => void] {
       }
       return !o;
     });
-  return [open, toggle];
+  // dritter Wert: zielgenau öffnen/schließen (ohne veralteten Zustand, z. B. aus Ereignis-Rückrufen)
+  return [open, toggle, set];
 }
 
 /** Pfeil-Knopf neben einer Überschrift. */

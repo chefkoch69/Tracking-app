@@ -25,7 +25,10 @@ describe('K1c: Dokumente', () => {
   });
   it('Einlesen verwirft Unvollständiges; Reihenfolge je Ereignis bleibt', () => {
     expect(cleanDocs([doc('a'), { id: 'kurz', name: 'x' }, doc('b', { kind: 'quatsch' as DocFile['kind'] })]).map((d) => d.id[0])).toEqual(['a']);
-    expect(docsOf([doc('a'), doc('b')], [doc('b').id, 'fehlt', doc('a').id]).map((d) => d.id[0])).toEqual(['b', 'a']);
+    expect(docsOf([doc('a'), doc('b')], [doc('b').id, 'kaputt', doc('a').id]).map((d) => d.id[0])).toEqual(['b', 'a']);
+    // Angaben fehlen (älterer App-Stand hat sie beim Abgleich nicht gekannt): Datei bleibt erreichbar
+    expect(docsOf([], [doc('c').id])).toEqual([expect.objectContaining({ id: doc('c').id, name: 'Dokument', kind: 'other' })]);
+    expect(sizeText(0)).toBe('Größe unbekannt');
   });
   it('alte Daten ohne Dokumente bleiben lesbar; Speichern und Sync je ID', () => {
     expect(fromCloud({ v: 1, trackers: [], reminders: {}, profile: null, health: {} }, []).docs).toEqual([]);

@@ -1,4 +1,4 @@
-import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
+import { addDays, DAY_START_HOUR, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData, FieldValue, HistoryEvent, LabValue, Tracker } from '../model/types';
 import { lastSymptomOnset, observationDetails, onsetText } from '../body/anamnesis';
 import { fuzzyKey } from '../body/history';
@@ -98,7 +98,7 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
         const d = entryDay(x.timestamp);
         if (typeof v === 'number' && v > base && d >= since && d <= to && (!first || d < first)) first = d;
       }
-      const endRef = new Date(parseDayKey(to).getTime() + 86400000 - 1);
+      const endRef = new Date(parseDayKey(to).getTime() + 86400000 + DAY_START_HOUR * 3600000 - 1);
       const onset = lastSymptomOnset(data.entries, r.field.id, endRef);
       return {
         first,
@@ -116,7 +116,7 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     .slice(0, 6);
 
   // Körperstellen: Tage je Stelle und Merkmal
-  const refEnd = new Date(parseDayKey(to).getTime() + 86400000 - 1);
+  const refEnd = new Date(parseDayKey(to).getTime() + 86400000 + DAY_START_HOUR * 3600000 - 1);
   const spotMap = new Map<string, { region: string; feature: string; days: Set<string>; max?: number; derived: boolean; latest?: ReturnType<typeof observationsOf>[number]; onsetObs?: ReturnType<typeof observationsOf>[number] }>();
   // observationsOf liefert neueste zuerst
   for (const o of observationsOf(trackers, entries)) {

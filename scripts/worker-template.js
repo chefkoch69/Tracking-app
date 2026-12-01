@@ -536,7 +536,18 @@ const fileName = (raw) => {
   } catch {
     n = '';
   }
-  return n.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'Dokument';
+  // nach Zeichen kürzen (nicht nach UTF-16-Einheiten), damit kein halbes Emoji übrig bleibt
+  const clean = Array.from(n.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').trim()).slice(0, 120).join('');
+  // einzelne (unpaarige) Surrogate entfernen – vollständige Emojis bleiben
+  return clean.replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '') || 'Dokument';
+};
+/** Content-Disposition, das nie wirft (auch bei kaputten Namen aus älteren Uploads). */
+const disposition = (name) => {
+  try {
+    return `inline; filename*=UTF-8''${encodeURIComponent(name || 'Dokument')}`;
+  } catch {
+    return "inline; filename*=UTF-8''Dokument";
+  }
 };
 
 async function handleFile(request, env, url) {
@@ -565,7 +576,7 @@ async function handleFile(request, env, url) {
     return new Response(r.value, {
       headers: {
         'content-type': type,
-        'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(meta.name || 'Dokument')}`,
+        'content-disposition': disposition(meta.name),
         'cache-control': 'private, no-store',
         ...SECURITY,
       },

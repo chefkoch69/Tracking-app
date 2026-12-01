@@ -27,8 +27,9 @@ export function guessKind(type: string, name: string): DocFile['kind'] {
   return type.startsWith('image/') ? 'photo' : 'other';
 }
 
-/** „840 KB“ · „2,4 MB“ */
+/** „840 KB“ · „2,4 MB“ (0 = unbekannt) */
 export function sizeText(bytes: number): string {
+  if (!bytes) return 'Größe unbekannt';
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
 }
@@ -52,8 +53,14 @@ export function cleanDocs(raw: unknown): DocFile[] {
   });
 }
 
-/** Dokumente eines Ereignisses in der gespeicherten Reihenfolge (fehlende IDs werden übersprungen). */
+/**
+ * Dokumente eines Ereignisses in der gespeicherten Reihenfolge. Fehlen die Angaben zu einer ID
+ * (z. B. weil ein älterer App-Stand auf einem anderen Gerät sie beim Abgleich nicht kannte),
+ * bleibt die Datei trotzdem erreichbar – als „Dokument“ ohne Typ.
+ */
 export function docsOf(all: DocFile[] | undefined, ids: string[] | undefined): DocFile[] {
   const by = new Map((all ?? []).map((d) => [d.id, d]));
-  return (ids ?? []).map((id) => by.get(id)).filter((d): d is DocFile => !!d);
+  return (ids ?? [])
+    .filter((id) => /^[0-9a-f]{32}$/.test(id))
+    .map((id) => by.get(id) ?? { id, name: 'Dokument', type: 'application/octet-stream', size: 0, kind: 'other' as const, addedAt: '' });
 }

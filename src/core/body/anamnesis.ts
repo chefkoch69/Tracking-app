@@ -1,4 +1,4 @@
-import { addDays, dayKey, parseDayKey } from '../model/dates';
+import { addDays, dayKey, diaryDay, parseDayKey } from '../model/dates';
 import type { BodyObservation, Entry, Onset, SymptomDetail } from '../model/types';
 import { regionName } from './regions';
 
@@ -45,9 +45,9 @@ export function onsetFrom(choice: OnsetChoice, ref: Date, opts: { date?: string;
   return { date, ...(time ? { time } : {}), ...(opts.approx && choice === 'date' ? { approx: true } : {}), ...(opts.mode ? { mode: opts.mode } : {}) };
 }
 
-/** Ganze Tage zwischen Beginn und Bezugstag. */
+/** Ganze Tage zwischen Beginn und Bezugstag (Tagebuch-Tag: bis 4 Uhr zählt noch der Vortag). */
 export function onsetDays(o: Onset, ref: Date): number {
-  return Math.round((parseDayKey(dayKey(ref)).getTime() - parseDayKey(o.date).getTime()) / 86400000);
+  return Math.round((parseDayKey(diaryDay(ref)).getTime() - parseDayKey(o.date).getTime()) / 86400000);
 }
 
 /** „seit heute 14:20“ · „seit gestern“ · „seit 28.11. (4 Tage)“ · „seit ca. 3.10. (8 Wochen)“ */
@@ -111,14 +111,22 @@ export function hasDetail(d: SymptomDetail | undefined): boolean {
   return !!d && (!!d.onset || !!d.pattern || !!d.daytime?.length || !!d.worse?.length || !!d.better?.length || !!d.with?.length || !!d.context?.length);
 }
 
-/** Beginn der letzten Angabe zu diesem Beschwerde-Feld (Eintrag höchstens 60 Tage alt). */
+/**
+ * Beginn der letzten Angabe zu diesem Beschwerde-Feld – nur solange die Beschwerde anhält:
+ * nicht mehr, wenn danach „keine“ (0) eingetragen wurde oder sie seit mehr als 3 Tagen nicht mehr
+ * eingetragen ist (dann ist es vermutlich eine neue Episode). Höchstens 60 Tage alt.
+ */
 export function lastSymptomOnset(entries: Entry[], fieldId: string, ref: Date): Onset | undefined {
   const iso = ref.toISOString();
-  const hit = entries
-    .filter((e) => e.symptomDetails?.[fieldId]?.onset && e.timestamp <= iso)
-    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+  const mine = entries.filter((e) => e.timestamp <= iso);
+  const hit = mine.filter((e) => e.symptomDetails?.[fieldId]?.onset).sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
   if (!hit) return undefined;
-  return (ref.getTime() - new Date(hit.timestamp).getTime()) / 86400000 <= 60 ? hit.symptomDetails![fieldId].onset : undefined;
+  if ((ref.getTime() - new Date(hit.timestamp).getTime()) / 86400000 > 60) return undefined;
+  const later = mine.filter((e) => e.timestamp > hit.timestamp);
+  if (later.some((e) => e.values?.[fieldId] === 0)) return undefined;
+  const lastSeen = [hit, ...later.filter((e) => typeof e.values?.[fieldId] === 'number' && (e.values[fieldId] as number) > 0)].map((e) => e.timestamp).sort().pop()!;
+  if ((ref.getTime() - new Date(lastSeen).getTime()) / 86400000 > 3) return undefined;
+  return hit.symptomDetails![fieldId].onset;
 }
 
 /** Leere Angaben entfernen (nichts Leeres speichern). */

@@ -297,13 +297,25 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
     await edit.getByRole('button', { name: 'Speichern' }).click();
     await expect(tl.getByRole('button', { name: /Schlüsselbein/ })).toContainText('📎 1 Dokument');
     expect(deleted).toEqual(['2'.padStart(32, 'a')]);
+    // nach dem Ansehen eines Dokuments lässt sich die Seite wieder scrollen (Prüfung #64, Fund 1)
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+
+    // frisch hochgeladen, mit ✕ entfernt, dann gespeichert → Datei wird gelöscht (keine Waisen)
+    await tl.getByRole('button', { name: /Schlüsselbein/ }).click();
+    await edit.getByLabel('Datei wählen').setInputFiles({ name: 'Versehen.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(edit.locator('.hist-doc')).toHaveCount(2);
+    await edit.getByRole('button', { name: 'Versehen.pdf entfernen' }).click();
+    await edit.getByRole('button', { name: 'Speichern' }).click();
+    await expect.poll(() => deleted.length).toBe(2);
+    const docs2 = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).docs.map((d: { name: string }) => d.name));
+    expect(docs2).toEqual(['Arztbrief Unfallchirurgie.pdf']);
 
     // neues Ereignis mit Upload, dann abbrechen → Datei wird wieder gelöscht
     await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
     await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Foto.pdf', mimeType: 'application/pdf', buffer: pdf });
     await expect(sheet.locator('.hist-doc')).toHaveCount(1);
     await sheet.getByRole('button', { name: 'Schließen' }).click();
-    await expect.poll(() => deleted.length).toBe(2);
+    await expect.poll(() => deleted.length).toBe(3);
   });
 });
 

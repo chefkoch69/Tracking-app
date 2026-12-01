@@ -197,13 +197,19 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
   const [busy, setBusy] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<DocFile | null>(null);
+  // geänderte Art erst beim Speichern übernehmen (Abbrechen verwirft sie)
+  const [kinds, setKinds] = useState<Record<string, DocFile['kind']>>({});
   const fileInput = useRef<HTMLInputElement>(null);
+  // Formular geschlossen? Dann werden noch laufende Uploads nach Abschluss gleich wieder gelöscht.
+  const closed = useRef(false);
   const usedElsewhere = (id: string) => (data.history ?? []).some((h) => h.id !== event?.id && h.docIds?.includes(id));
   const dropDoc = (id: string) => {
     dispatch({ type: 'doc/delete', id });
     void deleteDoc(id);
   };
   const cancel = () => {
+    // auch während eines Uploads: was danach noch fertig wird, löscht addFiles gleich wieder
+    closed.current = true;
     for (const id of fresh) dropDoc(id);
     onClose();
   };
@@ -214,6 +220,10 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
     for (const f of Array.from(files)) {
       try {
         const up = await uploadDoc(f);
+        if (closed.current) {
+          void deleteDoc(up.id);
+          continue;
+        }
         const d: DocFile = { ...up, ...(start?.precision === 'day' ? { date: start.date } : {}) };
         dispatch({ type: 'doc/add', doc: d });
         setDocIds((ids) => [...ids, d.id]);
@@ -229,7 +239,8 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
   const ready = !!title.trim() && !!start && !badEnd;
 
   const save = () => {
-    if (!ready || !start) return;
+    if (!ready || !start || busy) return;
+    closed.current = true;
     const now = new Date().toISOString();
     dispatch({
       type: 'history/save',
@@ -250,8 +261,10 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
         updatedAt: now,
       },
     });
-    // vom Ereignis entfernte Dokumente löschen, wenn kein anderes Ereignis sie nutzt
-    for (const id of event?.docIds ?? []) if (!docIds.includes(id) && !usedElsewhere(id)) dropDoc(id);
+    // geänderte Art übernehmen
+    for (const d of docsOf(data.docs, docIds)) if (kinds[d.id] && kinds[d.id] !== d.kind) dispatch({ type: 'doc/add', doc: { ...d, kind: kinds[d.id] } });
+    // entfernte Dokumente löschen (gespeicherte und frisch hochgeladene), wenn kein anderes Ereignis sie nutzt
+    for (const id of new Set([...(event?.docIds ?? []), ...fresh])) if (!docIds.includes(id) && !usedElsewhere(id)) dropDoc(id);
     onClose();
   };
 
@@ -364,7 +377,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
                   <small className="muted">{sizeText(d.size)}</small>
                 </span>
               </button>
-              <select aria-label={`Art von ${d.name}`} value={d.kind} onChange={(e) => dispatch({ type: 'doc/add', doc: { ...d, kind: e.target.value as DocFile['kind'] } })}>
+              <select aria-label={`Art von ${d.name}`} value={kinds[d.id] ?? d.kind} onChange={(e) => setKinds((k) => ({ ...k, [d.id]: e.target.value as DocFile['kind'] }))}>
                 {DOC_KINDS.map((k) => (
                   <option key={k.id} value={k.id}>{k.label}</option>
                 ))}
@@ -380,18 +393,20 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           <small className="muted">Bis 10 MB je Datei. Fotos werden verkleinert. Die Dateien liegen in deinem Online-Speicher und sind nur nach deiner Anmeldung abrufbar.</small>
         </fieldset>
 
-        <button type="button" className="btn primary big" disabled={!ready} onClick={save}>
-          {ready ? 'Speichern' : !title.trim() ? 'Kurz beschreiben' : !start ? 'Jahr angeben' : 'Datum prüfen'}
+        <button type="button" className="btn primary big" disabled={!ready || busy} onClick={save}>
+          {busy ? 'Wird hochgeladen …' : ready ? 'Speichern' : !title.trim() ? 'Kurz beschreiben' : !start ? 'Jahr angeben' : 'Datum prüfen'}
         </button>
         {event && (
           <button
             type="button"
             className="btn ghost danger"
+            disabled={busy}
             onClick={async () => {
               const n = docIds.length;
               if (await askConfirm(`„${event.title}“ aus der Vorgeschichte löschen?${n ? ` Die ${n === 1 ? 'zugehörige Datei wird' : `${n} zugehörigen Dateien werden`} ebenfalls gelöscht.` : ''}`, { okLabel: 'Löschen', danger: true })) {
+                closed.current = true;
                 dispatch({ type: 'history/delete', id: event.id });
-                for (const id of new Set([...docIds, ...(event.docIds ?? [])])) if (!usedElsewhere(id)) dropDoc(id);
+                for (const id of new Set([...docIds, ...(event.docIds ?? []), ...fresh])) if (!usedElsewhere(id)) dropDoc(id);
                 onClose();
               }
             }}
@@ -414,8 +429,9 @@ function DocViewer({ doc, onClose }: { doc: DocFile; onClose: () => void }) {
     let alive = true;
     fetchDoc(doc.id)
       .then((b) => {
+        if (!alive) return; // schon geschlossen – keine Objekt-Adresse anlegen
         u = URL.createObjectURL(b);
-        if (alive) setUrl(u);
+        setUrl(u);
       })
       .catch((e) => alive && setError(e instanceof Error ? e.message : 'Die Datei ließ sich nicht laden.'));
     return () => {
@@ -434,13 +450,19 @@ function DocViewer({ doc, onClose }: { doc: DocFile; onClose: () => void }) {
           <p className="warn" role="alert">{error}</p>
         ) : !url ? (
           <p className="muted">Wird geladen …</p>
-        ) : doc.type.startsWith('image/') ? (
-          <img src={url} alt={doc.name} className="doc-img" />
         ) : (
-          <div className="doc-actions">
-            <a className="btn primary big" href={url} target="_blank" rel="noopener">PDF öffnen</a>
-            <a className="btn" href={url} download={doc.name}>Speichern</a>
-          </div>
+          <>
+            {/* nur Formate, die jeder Browser anzeigen kann; HEIC & Co. zum Öffnen/Speichern */}
+            {['image/jpeg', 'image/png', 'image/webp'].includes(doc.type) && <img src={url} alt={doc.name} className="doc-img" />}
+            <div className="doc-actions">
+              {!['image/jpeg', 'image/png', 'image/webp'].includes(doc.type) && (
+                <a className="btn primary big" href={url} target="_blank" rel="noopener">
+                  {doc.type === 'application/pdf' ? 'PDF öffnen' : 'Öffnen'}
+                </a>
+              )}
+              <a className="btn" href={url} download={doc.name}>Speichern</a>
+            </div>
+          </>
         )}
       </div>
     </Sheet>

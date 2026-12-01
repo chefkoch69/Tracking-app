@@ -1,5 +1,5 @@
 import { lastSymptomOnset, onsetText } from '../body/anamnesis';
-import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
+import { addDays, DAY_START_HOUR, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData, Tracker } from '../model/types';
 import { moodScoreOf } from './mood';
 import { symptomFields } from './moments';
@@ -78,7 +78,8 @@ export function dayOverview(data: Pick<AppData, 'entries' | 'health' | 'days'>, 
           else break;
         }
         // B3: angegebener Beginn („seit 27.11.“) hat Vorrang vor der gezählten Serie
-        const endOfDay = new Date(parseDayKey(day).getTime() + 86400000 - 1);
+        // Ende des Tagebuch-Tags (nächster Tag 4 Uhr) – Einträge kurz nach Mitternacht zählen noch dazu
+        const endOfDay = new Date(parseDayKey(day).getTime() + 86400000 + DAY_START_HOUR * 3600000 - 1);
         const onset = lastSymptomOnset(data.entries, f.id, endOfDay);
         return { fieldId: f.id, label: f.label, level: today[f.id], streak, ...(onset ? { since: onsetText(onset, endOfDay) } : {}) };
       })

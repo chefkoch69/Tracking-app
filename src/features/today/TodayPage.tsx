@@ -246,10 +246,10 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const [saved, setSaved] = useState<SavedNote | null>(null);
   const [undone, setUndone] = useState(false);
   const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
-  const [logOpen, toggleLog] = useFold('eintragen');
+  const [logOpen, toggleLog, setLogOpen] = useFold('eintragen');
 
   const pick = (t: Tab) => {
-    if (!logOpen) toggleLog();
+    setLogOpen(true);
     setTab(t);
     setEditing(false);
     setSaved(null);

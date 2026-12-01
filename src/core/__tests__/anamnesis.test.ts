@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Entry } from '../model/types';
 import { cleanDetail, detailParts, lastOnset, lastSymptomOnset, observationDetails, onsetDays, onsetFrom, onsetText } from '../body/anamnesis';
 
 const ref = new Date(2026, 11, 1, 14, 20); // 1.12.2026, 14:20
@@ -76,11 +77,15 @@ describe('B3: jede Beschwerde genau (ohne Körperstelle)', () => {
     expect(cleanDetail({ worse: [], better: [] })).toBeUndefined();
     expect(cleanDetail({ pattern: 'constant', episode: 'hours', daytime: [] })).toEqual({ pattern: 'constant' });
   });
-  it('„wie zuletzt“: Beginn der letzten Angabe zu diesem Feld, höchstens 60 Tage alt', () => {
-    const e = (id: string, day: number, onset?: { date: string }) => ({ id, trackerId: 't', timestamp: new Date(2026, 10, day, 12).toISOString(), values: {}, ...(onset ? { symptomDetails: { kopf: { onset } } } : {}) });
-    const entries = [e('a', 20, { date: '2026-11-19' }), e('b', 28, { date: '2026-11-27' }), e('c', 30)];
+  it('„wie zuletzt“: Beginn nur, solange die Beschwerde anhält', () => {
+    const e = (id: string, day: number, v: number | undefined, onset?: { date: string }): Entry => ({ id, trackerId: 't', timestamp: new Date(2026, 10, day, 12).toISOString(), values: v === undefined ? {} : { kopf: v }, ...(onset ? { symptomDetails: { kopf: { onset } } } : {}) });
+    const entries = [e('a', 20, 2, { date: '2026-11-19' }), e('b', 28, 2, { date: '2026-11-27' }), e('c', 30, 1)];
     expect(lastSymptomOnset(entries, 'kopf', ref)).toEqual({ date: '2026-11-27' });
     expect(lastSymptomOnset(entries, 'bauch', ref)).toBeUndefined();
+    // danach „keine“ eingetragen → vorbei
+    expect(lastSymptomOnset([...entries, e('d', 30, 0)], 'kopf', ref)).toBeUndefined();
+    // seit mehr als 3 Tagen nicht mehr eingetragen → neue Episode
+    expect(lastSymptomOnset([e('a', 20, 2, { date: '2026-11-19' })], 'kopf', ref)).toBeUndefined();
     expect(lastSymptomOnset(entries, 'kopf', new Date(2027, 1, 15))).toBeUndefined();
   });
 });
