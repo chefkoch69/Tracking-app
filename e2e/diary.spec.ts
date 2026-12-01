@@ -133,6 +133,8 @@ test('Schlaf, Einfluss mit Stärke und Messwert eintragen (Stufe 2)', async ({ p
   await expect(page.locator('.sheet').getByRole('button', { name: 'Kaffee: mittel' })).toBeVisible();
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(page.locator('#dc-inf')).toContainText('Kaffee (mittel)');
+});
+
 test('Gefühle auch bei der schnellen Stimmung (Mittag) wählen', async ({ page }) => {
   await startDiary(page);
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
