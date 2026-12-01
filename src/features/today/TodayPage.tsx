@@ -139,14 +139,23 @@ export function TodayPage() {
       {mainTracker?.quick && <LogCard key={`log-${day}`} tracker={mainTracker} now={now} day={day} isToday={isToday} checks={dayCheckins(mainTracker, data.entries, day)} />}
       {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 
-      {mainTracker?.quick ? <DayCards key={day} tracker={mainTracker} day={day} /> : <DashboardCards cards={[]} day={day} />}
+      {mainTracker?.quick ? (
+        <section className="my-day" aria-labelledby="my-day-title">
+          <h2 id="my-day-title" className="my-day-title">{isToday ? 'Mein Tag' : 'Dieser Tag'}</h2>
+          <DayStory trackers={active} main={mainTracker} day={day} isToday={isToday} />
+          <h3 className="my-day-sub">Tageswerte</h3>
+          <DayCards key={day} tracker={mainTracker} day={day} />
+        </section>
+      ) : (
+        <DashboardCards cards={[]} day={day} />
+      )}
 
       <DayClose day={day} />
 
       {isToday && [0, 1].includes(now.getDay()) && <WeekReviewCard />}
 
 
-      <TodayTimeline trackers={active} now={now} main={mainTracker} day={day} />
+      {!mainTracker?.quick && <TodayTimeline trackers={active} now={now} main={mainTracker} day={day} />}
 
       <RunningExperiments />
 
@@ -341,11 +350,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
             {title} {isToday ? 'heute' : 'an diesem Tag'} um <b>{at(doneEntry)}</b> eingetragen
           </span>
         </p>
-        <ul className="entry-list">
-          <EntryRow tracker={tracker} entry={doneEntry} />
-        </ul>
-        <button type="button" className="btn primary big" onClick={() => setEditing(true)}>
-          Bearbeiten
+        <button type="button" className="btn small" onClick={() => setEditing(true)}>
+          Ändern
         </button>
       </div>
     );
@@ -462,6 +468,9 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           </div>
         </div>
         <div className="cp-body">{body}</div>
+        <div className="cp-foot">
+          <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit oder alle Felder ›</button>
+        </div>
       </section>
 
       {(data.bodyFavorites ?? []).length > 0 && (
@@ -475,9 +484,6 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
         </section>
       )}
 
-      <div className="more-links-row">
-        <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit / alle Felder</button>
-      </div>
     </>
   );
 }
@@ -517,6 +523,42 @@ function AppointmentHint({ now }: { now: Date }) {
       </span>
       <span aria-hidden>›</span>
     </button>
+  );
+}
+
+/**
+ * „Mein Tag“: alle Einträge des Tages in zeitlicher Reihenfolge – wie eine Tagebuchseite
+ * (Funktionsplan 2a). Antippen öffnet den Eintrag zum Ändern.
+ */
+function DayStory({ trackers, main, day, isToday }: { trackers: Tracker[]; main: Tracker; day: string; isToday: boolean }) {
+  const { data } = useStore();
+  const [showAll, setShowAll] = useState(false);
+  const items = data.entries
+    .filter((e) => entryDay(e.timestamp) === day && !e.daily)
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    .flatMap((e) => {
+      const t = trackers.find((x) => x.id === e.trackerId);
+      return t ? [{ e, t }] : [];
+    });
+  const rhythm = items.length > 1 ? dayRhythm(main, data.entries, parseDayKey(day)) : null;
+  if (!items.length)
+    return <p className="my-day-empty muted">{isToday ? 'Noch nichts eingetragen – oben bei „Eintragen“ anfangen.' : 'An diesem Tag gibt es noch keine Einträge mit Uhrzeit.'}</p>;
+  const shown = showAll || items.length <= 6 ? items : items.slice(-6);
+  return (
+    <div className="my-day-story">
+      {rhythm && <DayRhythmChart rhythm={rhythm} onPick={(id) => navigate(`/t/${main.id}/entry/${id}`)} />}
+      {shown.length < items.length && (
+        <button type="button" className="btn ghost small show-more" onClick={() => setShowAll(true)}>
+          {items.length - shown.length} frühere Einträge zeigen
+        </button>
+      )}
+      <ul className="entry-list my-day-list">
+        {shown.map(({ e, t }) => (
+          <EntryRow key={e.id} tracker={t} entry={e} showTracker={trackers.length > 1} />
+        ))}
+      </ul>
+      <button type="button" className="linkish my-day-all" onClick={() => navigate(`/data?d=${day}`)}>Ganzer Tag als Tabelle ›</button>
+    </div>
   );
 }
 
