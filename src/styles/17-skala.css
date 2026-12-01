@@ -1,0 +1,33 @@
+/* ---------- E1: eine Skala-Taste für alles (LevelButtons) ---------- */
+.lv-row { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 6px; width: 100%; }
+.lv-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 58px; padding: 6px 2px; border-radius: 14px; cursor: pointer; font: inherit;
+  background: color-mix(in srgb, var(--lv) 7%, var(--soft-card, #fff));
+  border: 1.5px solid color-mix(in srgb, var(--lv) 35%, transparent);
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--lv) 25%, transparent);
+  color: var(--soft-ink, #1f2b4d);
+  transition: transform 0.08s ease;
+}
+.lv-row.big .lv-btn { min-height: 66px; }
+.lv-btn:active { transform: translateY(2px); box-shadow: none; }
+.lv-btn .lv-sign { display: flex; align-items: center; justify-content: center; min-height: 26px; color: var(--lv); }
+.lv-btn .lv-sign b { font: 800 1.15rem var(--hand, inherit); }
+.lv-btn small { font-size: 0.68rem; font-weight: 700; line-height: 1.1; text-align: center; color: color-mix(in srgb, var(--lv) 55%, var(--soft-ink, #1f2b4d)); overflow-wrap: anywhere; }
+.lv-btn.on { background: var(--lv); border-color: transparent; box-shadow: 0 3px 0 color-mix(in srgb, var(--lv) 70%, #000); }
+.lv-btn.on .lv-sign, .lv-btn.on small { color: #fff; }
+.lv-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--lv) 60%, #000); outline-offset: 2px; }
+.lv-dots { display: inline-flex; gap: 3px; align-items: center; }
+.lv-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+.lv-dot.empty { width: 12px; height: 12px; background: transparent; border: 2px solid currentColor; }
+/* Feld mit Skala: Beschriftung links, Tasten darunter (ganze Breite) */
+.lv-field { display: flex; flex-direction: column; gap: 0.35rem; }
+.lv-field > .lv-name { font-weight: 700; }
+/* Beschwerde-Zeilen (Morgen/Abend/Eintragen): Name links, 5 kompakte Tasten rechts */
+.cs-row { grid-template-columns: minmax(0, 1fr) auto; }
+.cs-name { overflow-wrap: normal; hyphens: manual; word-break: normal; }
+.cs-steps .lv-row.compact { grid-template-columns: repeat(var(--n, 5), 38px); gap: 4px; width: auto; }
+.lv-row.compact .lv-btn { min-height: 42px; padding: 0; border-radius: 11px; }
+.lv-row.compact .lv-dot { width: 6px; height: 6px; }
+.lv-row.compact .lv-dots { gap: 2px; }
+.lv-row.compact .lv-dot.empty { width: 10px; height: 10px; }

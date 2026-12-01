@@ -110,7 +110,8 @@ export const MOMENTS: Moment[] = [
       { label: 'Gleich aufgestanden?', extra: true },
       { label: 'Wecker gestellt auf', extra: true },
     ],
-    symptoms: 'main',
+    // E1: Beschwerden haben ihren Ort bei Mittag/Zwischendurch; morgens nur auf Wunsch
+    symptoms: 'optional',
     event: 'aufgestanden',
     wake: true,
   },
@@ -159,7 +160,8 @@ export const MOMENTS: Moment[] = [
       { label: 'Was getrunken?', ask: 'Vor dem Schlafen noch etwas getrunken?' },
       { label: 'Wecker gestellt auf', ask: 'Worauf stellst du den Wecker?', extra: true },
     ],
-    symptoms: 'main',
+    // E1: abends nur auf Wunsch (Stimmung des Tages steht oben)
+    symptoms: 'optional',
     event: 'schlafen gegangen',
   },
   {

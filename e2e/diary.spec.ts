@@ -83,14 +83,13 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   await expect(rightKnee).toHaveClass(/\bhas\b/);
 });
 
-test('Stimmung 1–10 mit Gefühl eintragen (FB-02)', async ({ page }) => {
+test('Stimmung mit Gefühl eintragen (FB-02, E1: dieselbe Skala-Taste)', async ({ page }) => {
   await startDiary(page);
   await page.locator('#dc-mood .dc-head').click();
-  await page.getByRole('radio', { name: 'Stimmung 7 von 10' }).click();
+  await page.locator('.sheet').getByRole('radio', { name: 'Stimmung: gut' }).click();
   await page.locator('.sheet').getByRole('button', { name: 'müde', exact: true }).click();
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(page.locator('#dc-mood')).toContainText('gut · müde');
-  await expect(page.locator('#dc-mood .dc-count')).toHaveText('7');
 });
 
 test('Beschwerde mit Körperstelle öffnet den Körper (FB-03, S-03)', async ({ page }) => {
@@ -139,12 +138,11 @@ test('Gefühle auch bei der schnellen Stimmung (Mittag) wählen', async ({ page 
   await startDiary(page);
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
   await log.getByRole('tab', { name: /Mittag/ }).click();
-  await log.getByRole('radio', { name: /^gut$/ }).click();
+  await log.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
   await log.getByRole('button', { name: 'ruhig', exact: true }).click();
   await expect(log.getByRole('button', { name: 'ruhig', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // Karte „Stimmung“ zeigt denselben Wert (gut = 8) und das Gefühl
-  await expect(page.locator('#dc-mood')).toContainText('ruhig');
-  await expect(page.locator('#dc-mood .dc-count')).toHaveText('8');
+  // Karte „Stimmung“ zeigt denselben Wert und das Gefühl
+  await expect(page.locator('#dc-mood')).toContainText('gut · ruhig');
 });
 
 test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag (FB-01)', async ({ page }) => {
@@ -153,15 +151,15 @@ test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
   await expect(log.getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
   await log.getByRole('tab', { name: /Mittag/ }).click();
-  await log.getByRole('radio', { name: /^eher schlecht$/ }).click();
+  await log.getByRole('radio', { name: 'Wie geht’s dir?: eher schlecht' }).click();
   await log.getByRole('button', { name: 'müde', exact: true }).click();
   await log.locator('.qc-tile').first().click();
   await log.getByRole('button', { name: /Speichern/ }).first().click();
-  await expect(page.locator('#dc-mood .dc-count')).toHaveText('4');
+  await expect(page.locator('#dc-mood')).toContainText('eher schlecht');
   await expect(log.getByText(/an diesem Tag|Steht jetzt bei diesem Tag/).first()).toBeVisible();
   // Heute bleibt unberührt
   await page.getByRole('button', { name: 'Zurück zu heute' }).click();
-  await expect(page.locator('#dc-mood .dc-count')).toHaveCount(0);
+  await expect(page.locator('#dc-mood')).not.toContainText('eher schlecht');
 });
 
 test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b, synthetische Werte)', async ({ page }) => {
@@ -281,4 +279,23 @@ test('Arztbericht ohne „Arztzettel mit Claude“ (D-014)', async ({ page }) =>
   await page.goto('/#/arzt');
   await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
   await expect(page.getByText('Arztzettel mit Claude')).toHaveCount(0);
+});
+
+test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async ({ page }) => {
+  await startDiary(page);
+  await page.getByRole('tab', { name: /Morgen/ }).click();
+  // Schlaf: Gesichter mit Wörtern
+  const sleep = page.getByRole('radiogroup', { name: 'Schlafqualität' });
+  await expect(sleep.locator('.lv-btn')).toHaveCount(5);
+  await sleep.getByRole('radio', { name: 'Schlafqualität: gut' }).click();
+  await expect(sleep.getByRole('radio', { name: 'Schlafqualität: gut' })).toHaveAttribute('aria-checked', 'true');
+  // Beschwerde-Zeile: dieselbe Taste, kompakt
+  const nose = page.getByRole('radiogroup', { name: 'Nase zu' });
+  await expect(nose.locator('.lv-btn')).toHaveCount(5);
+  // keine alte Zahlen-Legende mehr
+  await expect(page.getByText('0 keine · ½ sehr leicht')).toHaveCount(0);
+  // Abend: Tag insgesamt mit derselben Taste, Beschwerden nur auf Wunsch
+  await page.getByRole('tab', { name: /Abend/ }).click();
+  await expect(page.getByRole('radiogroup', { name: 'Wie war der Tag?' }).locator('.lv-btn')).toHaveCount(5);
+  await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toBeVisible();
 });

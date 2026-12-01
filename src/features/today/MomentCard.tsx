@@ -186,7 +186,6 @@ export function MomentCard({
                 ) : (
                   <>
                     {m.fields.length > 0 || m.wake ? <h3 className="mc-sub">Wie geht’s dir?</h3> : null}
-                    <p className="core-legend">0 keine · ½ sehr leicht · 1 leicht · 2 mittel · 3 schwer</p>
                     {symptomRows(main)}
                     {more.length > 0 &&
                       (moreOpen ? (
