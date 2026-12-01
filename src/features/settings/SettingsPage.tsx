@@ -190,6 +190,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </SettingsGroup>
 
       <SettingsGroup title="Arzt">
+        <Row icon="🧪" title="Befunde" text={(data.labs ?? []).length ? `${(data.labs ?? []).length} Laborwerte · Ampel und Verlauf` : 'Laborbefunde ansehen'} href="/befunde" />
         <Row icon="🩺" title="Arzttermin & Bericht" text={appt ? `Termin am ${parseDayKey(appt).toLocaleDateString('de-DE')}` : 'Bericht mit allen Einträgen'} href="/arzt" />
       </SettingsGroup>
 

@@ -8,6 +8,7 @@ Bei Widersprüchen gilt diese Datei vor anderen Dokumenten. Ausgenommen sind aus
 | Dokument | Inhalt |
 |---|---|
 | [project-docs/PRODUCT.md](project-docs/PRODUCT.md) | Ziel, Zielgruppe, Grundsätze, Wegweiser |
+| [project-docs/FUNKTIONSINVENTAR.md](project-docs/FUNKTIONSINVENTAR.md) | **alle Funktionen: Soll, Stand, Entscheidung, Reihenfolge** |
 | [project-docs/FUNKTIONSPLAN.md](project-docs/FUNKTIONSPLAN.md) | Funktionsblöcke (FB-xx) und Abläufe (S-xx) der Oberfläche |
 | [project-docs/ROADMAP.md](project-docs/ROADMAP.md) | Phasen 1–7, Status je Aufgabe (R-IDs), nächste Aufgaben mit Akzeptanzkriterien |
 | [project-docs/ARCHITECTURE.md](project-docs/ARCHITECTURE.md) | Module, Datenmodell, stabile IDs, Umgebungen, Sicherheit |
