@@ -201,3 +201,17 @@
   :root:not([data-theme="light"]) :is(.card, .composer, .reminder-card, .sheet) { background: #fff; border: 0; box-shadow: none; }
   .tabbar { display: none !important; }
 }
+
+/* H2 (Rückmeldung 01.12.): Kopf von „Heute“ als eine schmale Zeile, kein Wochenstreifen */
+.page.today > .today-head { padding: 0.5rem max(16px, calc(50vw - 480px + 16px)) 0.2rem !important; min-height: 0 !important; margin-bottom: 0.2rem !important; }
+.page.today > .today-head + * { margin-top: 0.4rem !important; }
+.page.today .day-nav { display: flex; align-items: center; gap: 10px; }
+.page.today .day-nav h1 { flex: 1; display: flex; align-items: baseline; gap: 10px; font-size: 1.5rem; margin: 0; text-align: left; }
+.page.today .day-nav h1 small { font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+.page.today .day-nav .dn-btn { width: 40px; height: 40px; min-width: 40px; font-size: 1.2rem; }
+.page.today .day-nav h1 { order: -1; }
+.tw-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.tw-tile { min-height: 84px !important; padding: 8px 10px !important; }
+.tw-top { margin: 0.2rem 0 0.8rem; }
+.tw-tile > b { font-size: 0.8rem; }
+.page.today { row-gap: 10px !important; }
