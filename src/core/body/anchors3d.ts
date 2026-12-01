@@ -1,3 +1,5 @@
+import { FOOT_DETAILS } from './regions';
+
 export type V3 = [number, number, number];
 
 /** Ankerpunkte je Körperstelle – Tippen wählt den nächstgelegenen. */
@@ -39,6 +41,9 @@ export const ANCHORS: Record<string, V3> = (() => {
   pair('zehen', 0.1, 0.035, 0.16);
   pair('ferse', 0.1, 0.035, -0.045);
   pair('fusssohle', 0.1, 0.005, 0.05);
+  for (const [id, , parent] of FOOT_DETAILS) {
+    for (const side of ['r', 'l']) a[`${id}-${side}`] = a[`${parent}-${side}`];
+  }
   return a;
 })();
 
@@ -80,8 +85,24 @@ export const meshAnchors: Record<string, V3> = (() => {
   pair('wade', 1.89, -5.5, -0.66);
   pair('knoechel', 2.27, -7.45, 0.17);
   pair('fuss', 2.16, -7.92, 1.55);
-  pair('zehen', 2.1, -8.0, 2.87);
+  pair('zehen', 2.14, -8.00, 1.91);
   pair('ferse', 2.24, -8.02, -0.25);
   pair('fusssohle', 2.24, -8.16, 1.1);
+  // Positionen in GLB-Einheiten, an der Oberfläche des linken Fußes kalibriert.
+  const feet: Record<string, V3> = {
+    achillessehne: [0.231, 0.097, -0.035],
+    innenknoechel: [0.203, 0.090, 0.020],
+    aussenknoechel: [0.261, 0.087, 0.009],
+    fussballen: [0.222, 0.007, 0.151],
+    'zeh-1': [0.1997, 0.0145, 0.1985],
+    'zeh-2': [0.2240, 0.0155, 0.1982],
+    'zeh-3': [0.2403, 0.0174, 0.1891],
+    'zeh-4': [0.2519, 0.0149, 0.1734],
+    'zeh-5': [0.2698, 0.0129, 0.1622],
+  };
+  for (const [id, [x, y, z]] of Object.entries(feet)) {
+    anchors[`${id}-l`] = [x, y, z];
+    anchors[`${id}-r`] = [-x, y, z];
+  }
   return anchors;
 })();

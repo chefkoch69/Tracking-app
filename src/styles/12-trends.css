@@ -39,7 +39,7 @@
 .body3d.loading { animation: b3pulse 1.2s ease-in-out infinite; }
 @keyframes b3pulse { 50% { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .body3d.loading { animation: none; } }
-.body3d-controls { display: flex; justify-content: center; gap: 0.4rem; }
+.body3d-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
 .body3d-control {
   min-width: 44px;
   min-height: 44px;
@@ -53,3 +53,7 @@
   cursor: pointer;
 }
 .body3d-control:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.body3d-control[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-2); }
+.body3d-details summary { padding: 0.65rem; cursor: pointer; }
+.body3d-details .body3d-controls { justify-content: flex-start; }

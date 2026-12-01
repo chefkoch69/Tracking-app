@@ -46,3 +46,46 @@ test('3D-Modell lädt und unterscheidet rechts, links und die Rückseite', async
   await page.getByRole('tab', { name: 'Hinten', exact: true }).click();
   await tap('kniekehle-l', Math.PI, 'Kniekehle links');
 });
+
+test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Los geht’s' }).click();
+  const start = page.getByRole('button', { name: 'Tagebuch starten' });
+  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
+  await start.click();
+  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'makehuman');
+
+  await page.getByRole('button', { name: 'Beine', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Beine', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Linker Fuß', exact: true }).click();
+  const canvas = page.locator('.body3d canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  const target = new Vector3(0.23, 0.105, 0.085);
+  camera.position.copy(target).add(new Vector3(0, Math.sin(0.52) * 0.68 + 0.05, Math.cos(0.52) * 0.68));
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  const point = new Vector3(...meshAnchors['zeh-1-l']).project(camera);
+  await canvas.evaluate((el, y) => {
+    const rect = el.getBoundingClientRect();
+    window.scrollBy(0, rect.top + y * rect.height - window.innerHeight / 2);
+  }, (1 - point.y) / 2);
+  const current = (await canvas.boundingBox())!;
+  await page.touchscreen.tap(current.x + (point.x + 1) * current.width / 2, current.y + (1 - point.y) * current.height / 2);
+  await expect(page.locator('.body-selection')).toHaveText('Großer Zeh links');
+
+  await page.getByText('Genaue Stelle auswählen', { exact: true }).click();
+  await page.getByRole('button', { name: 'Zweiter Zeh links', exact: true }).click();
+  await expect(page.locator('.body-selection')).toHaveText('Zweiter Zeh links');
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: 'Schmerz', exact: true }).click();
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  await flow.getByRole('button', { name: '6', exact: true }).click();
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).first().click();
+  await expect(page.getByText(/Gespeichert um/)).toBeVisible();
+  await expect(page.locator('.body-selection')).toHaveText('Zweiter Zeh links');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  expect(stored.entries.at(-1).body[0]).toMatchObject({ region: 'zeh-2-l', feature: 'schmerz', score: 6 });
+});

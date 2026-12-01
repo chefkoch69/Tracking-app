@@ -1,7 +1,9 @@
+import { isFootDetail } from './regions';
+
 type Point = readonly [number, number, number];
 
-const frontOnly = /^(hals|brust|oberbauch|unterbauch|leiste|knie|schienbein|zehen)(-|$)/;
-const backOnly = /^(nacken|ruecken|kreuzbein|gesaess|kniekehle|wade|ferse|fusssohle)(-|$)/;
+const frontOnly = /^(hals|brust|oberbauch|unterbauch|leiste|knie|schienbein|zehen|zeh)(-|$)/;
+const backOnly = /^(nacken|ruecken|kreuzbein|gesaess|kniekehle|wade|ferse|fusssohle|achillessehne)(-|$)/;
 
 /** Blendet die abgewandte Seite bei eindeutiger Blickrichtung aus. */
 function facesViewer(id: string, eye: Point): boolean {
@@ -20,11 +22,13 @@ export function isBodyRegionVisible(id: string, eye: Point): boolean {
 }
 
 /** Der Treffer liegt auf der Figur. Für paarige Regionen entscheidet ihre Körperhälfte. */
-export function pickBodyRegion(anchors: Record<string, Point>, point: Point, eye: Point): string | undefined {
+export function pickBodyRegion(anchors: Record<string, Point>, point: Point, eye: Point, detail = false): string | undefined {
   const [x, y, z] = point;
   let closest: string | undefined;
   let distance = Infinity;
   for (const [id, [ax, ay, az]] of Object.entries(anchors)) {
+    if (isFootDetail(id) && !detail) continue;
+    if (detail && /^(zehen|knoechel)-/.test(id)) continue;
     if (!facesViewer(id, eye)) continue;
     if (x > 0.015 && id.endsWith('-r')) continue;
     if (x < -0.015 && id.endsWith('-l')) continue;

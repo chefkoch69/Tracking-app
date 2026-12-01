@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import bodyModelUrl from '../assets/body-makehuman.glb?url';
 import type { BodyView } from '../core/body/regions';
-import { regionName } from '../core/body/regions';
+import { FOOT_DETAILS, regionName } from '../core/body/regions';
 import { ANCHORS, meshAnchors, type V3 } from '../core/body/anchors3d';
 import { isBodyRegionVisible, pickBodyRegion } from '../core/body/pickRegion';
 
@@ -109,9 +109,12 @@ export interface Body3DProps {
   view?: BodyView;
 }
 
+type Closeup = 'legs' | 'left-foot' | 'right-foot';
+
 export default function Body3D({ fills = {}, selected, onPick, view = 'front' }: Body3DProps) {
+  const [closeup, setCloseup] = useState<Closeup | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void } | null>(null);
+  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void } | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
 
@@ -130,12 +133,14 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     const FAR = 4.3;
-    const NEAR = 0.75;
+    const NEAR = 0.39;
     let dist = FAR;
     const center = new THREE.Vector3(0, 0.865, 0);
     const target = center.clone();
     const focus = center.clone();
     let panY = 0;
+    let pitch = 0;
+    let fixedFocus = false;
     scene.add(new THREE.HemisphereLight(0xffffff, 0x8794b0, 1.2));
     const key = new THREE.DirectionalLight(0xfff8ef, 1.65);
     key.position.set(2.4, 3.2, 1.9);
@@ -290,13 +295,19 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     };
     const focusAt = (x: number, y: number) => {
       const hit = hitBody(x, y);
-      if (hit) focus.copy(root.worldToLocal(hit.point));
+      if (hit) {
+        focus.copy(root.worldToLocal(hit.point));
+        fixedFocus = true;
+        panY = 0;
+      }
     };
     const zoomTo = (distance: number) => {
       dist = THREE.MathUtils.clamp(distance, NEAR, FAR);
       if (dist === FAR) {
         focus.copy(center);
         panY = 0;
+        pitch = 0;
+        fixedFocus = false;
       }
     };
     api.current = {
@@ -305,10 +316,26 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       zoom(direction) {
         const selectedAnchor = anchors[currentSelection.at(-1) ?? ''];
         if (dist === FAR && direction > 0) {
-          if (selectedAnchor) focus.set(...selectedAnchor);
+          if (selectedAnchor) {
+            focus.set(...selectedAnchor);
+            fixedFocus = true;
+          }
           else focus.copy(center);
         }
         zoomTo(dist * (direction > 0 ? 0.72 : 1 / 0.72));
+        invalidate();
+      },
+      closeup(area) {
+        const legs = area === 'legs';
+        focus.set(legs ? 0 : area === 'left-foot' ? 0.23 : -0.23, legs ? 0.47 : 0.105, legs ? 0.02 : 0.085);
+        panY = 0;
+        pitch = legs ? 0 : 0.52;
+        fixedFocus = true;
+        zoomTo(legs ? 2.05 : 0.68);
+        invalidate();
+      },
+      tilt(direction) {
+        pitch = THREE.MathUtils.clamp(pitch + direction * 0.32, -0.92, 0.95);
         invalidate();
       },
       reset() {
@@ -358,8 +385,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       }
       if (!hit) return;
       const local = root.worldToLocal(hit.point.clone());
-      const eye: V3 = [-Math.sin(angle), 0, Math.cos(angle)];
-      const region = pickBodyRegion(anchors, local.toArray(), eye);
+      const eye: V3 = [-Math.sin(angle), Math.sin(pitch), Math.cos(angle)];
+      const region = pickBodyRegion(anchors, local.toArray(), eye, anchors !== ANCHORS && dist <= 0.95);
       if (region) pickRef.current(region);
     };
     const onWheel = (e: WheelEvent) => {
@@ -381,11 +408,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       angle = turning ? angle + (goal - angle) * 0.18 : goal;
       root.rotation.y = angle;
       const zoom = (FAR - dist) / (FAR - NEAR);
-      target.copy(center).lerp(root.localToWorld(focus.clone()), zoom);
+      target.copy(center).lerp(root.localToWorld(focus.clone()), fixedFocus ? 1 : zoom);
       target.y = THREE.MathUtils.clamp(target.y + panY, 0, 1.73);
-      camera.position.set(target.x, target.y + 0.05, target.z + dist);
+      camera.position.set(target.x, target.y + Math.sin(pitch) * dist + 0.05, target.z + Math.cos(pitch) * dist);
       camera.lookAt(target);
-      const eye: V3 = [-Math.sin(angle), 0, Math.cos(angle)];
+      const eye: V3 = [-Math.sin(angle), Math.sin(pitch), Math.cos(angle)];
       for (const marker of markers.children) {
         marker.visible = isBodyRegionVisible(marker.userData.region, eye);
       }
@@ -420,14 +447,43 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     api.current?.turnTo(VIEW_ANGLE[view]);
   }, [view]);
 
+  const footSide = closeup === 'left-foot' ? 'l' : closeup === 'right-foot' ? 'r' : undefined;
+  const chooseCloseup = (area: Closeup) => {
+    setCloseup(area);
+    api.current?.closeup(area);
+  };
   return (
     <div className="body3d-panel">
       <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+      <div className="body3d-controls" role="group" aria-label="Ausschnitt der 3D-Figur">
+        <button type="button" className="body3d-control" aria-pressed={closeup === 'legs'} onClick={() => chooseCloseup('legs')}>Beine</button>
+        <button type="button" className="body3d-control" aria-pressed={closeup === 'left-foot'} onClick={() => chooseCloseup('left-foot')}>Linker Fuß</button>
+        <button type="button" className="body3d-control" aria-pressed={closeup === 'right-foot'} onClick={() => chooseCloseup('right-foot')}>Rechter Fuß</button>
+      </div>
       <div className="body3d-controls" role="group" aria-label="Zoom der 3D-Figur">
         <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
-        <button type="button" className="body3d-control" onClick={() => api.current?.reset()}>Ganze Figur</button>
+        <button type="button" className="body3d-control" onClick={() => { setCloseup(null); api.current?.reset(); }}>Ganze Figur</button>
         <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
       </div>
+      {footSide && (
+        <>
+          <div className="body3d-controls" role="group" aria-label="Blickwinkel auf den Fuß">
+            <button type="button" className="body3d-control" onClick={() => api.current?.tilt(1)}>Mehr von oben</button>
+            <button type="button" className="body3d-control" onClick={() => api.current?.tilt(-1)}>Mehr von unten</button>
+          </div>
+          {onPick && (
+            <details className="body3d-details">
+              <summary>Genaue Stelle auswählen</summary>
+              <div className="body3d-controls" role="group" aria-label="Stellen am Fuß">
+                {['fuss', 'ferse', 'fusssohle', ...FOOT_DETAILS.map(([id]) => id)].map((base) => {
+                  const id = `${base}-${footSide}`;
+                  return <button type="button" className="body3d-control" key={id} aria-pressed={sel.includes(id)} onClick={() => onPick(id)}>{regionName(id)}</button>;
+                })}
+              </div>
+            </details>
+          )}
+        </>
+      )}
     </div>
   );
 }
