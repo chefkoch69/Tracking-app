@@ -246,6 +246,17 @@ test('Muskelansicht lädt separat und bleibt beim Wechsel im Speicher', async ({
   await expect(figure).toHaveAttribute('data-layer', 'muscles');
   await expect(page.getByRole('link', { name: 'Écorché · Lizenz', exact: true })).toBeVisible();
   expect(muscleRequests).toBe(1);
+  const canvas = figure.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
+  camera.updateMatrixWorld();
+  const chest = new Vector3(0.077, 1.28, 0.10).project(camera);
+  await page.touchscreen.tap(box.x + (1 + chest.x) * box.width / 2, box.y + (1 - chest.y) * box.height / 2);
+  await expect(page.locator('.body-selection')).toHaveText('Brust links');
+
   await page.getByRole('button', { name: 'Knochen & Gelenke' }).click();
   await expect(figure).toHaveAttribute('data-layer', 'skeleton');
   await page.getByRole('button', { name: 'Muskeln', exact: true }).click();
