@@ -66,7 +66,7 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 ### B. Verstehen
 | # | Funktion | Stand | Entscheidung |
 |---|---|---|---|
-| B1 | Verlauf | 🟡 | **E2** |
+| B1 | Verlauf | ✅ neu (E2, #48) | fertig |
 | B2 | Trends | ❌ leer/aussagelos | **entfernt** (Eigentümer 01.12.: „keine halben Sachen“); Kurven kommen in E2 in den Verlauf |
 | B3 | Wirkungen | 🟡 braucht viele Tage; Beschwerden zählen an eingetragenen Tagen ohne Wert jetzt als 0 | im Verlauf, nicht ausbauen |
 | B4 | Ausprobieren | ❔ kaum genutzt | 🧊 |
@@ -99,7 +99,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 |---|---|---|
 | ✅ **E1a** | **Ein Skala-System** (#44): eine gemeinsame Skala-Taste für alle Bewertungen – gleich große Tasten, Farben rot → grün, Gesichter fürs Befinden (Stimmung, Tag, Schlaf, Energie), Punkte für Beschwerden (keine = grün, stark = rot), Wörter statt Zahlen. Gespeicherte Werte unverändert. Morgen und Abend fragen Beschwerden nur noch auf Wunsch ab. | erledigt, Unit- und Browser-Tests |
 | ✅ **E1b** | **Ein Ort fürs Befinden** (#46): Karten „Stimmung“ und „Beschwerden“ in „Mein Tag“ tragen nicht mehr selbst ein. „Stimmung“ führt oben zu „Eintragen“ (Mittag, sonst Beschwerde); „Beschwerden“ zeigt die Liste, „Am Körper“ und „ohne Körperstelle“ → „Eintragen“. Eintragen-Seite heißt jetzt Morgen/Abend wie auf „Heute“. | erledigt, Browser-Tests |
-| **E2** | **Verlauf neu.** Liste der Tagebuchseiten, je Tag ein Farbstreifen fürs Befinden, die Beschwerden als Symbole, antippen öffnet „Mein Tag“ des Tages. Monat als farbiger Kalender. Darüber drei feste Kurven (Befinden, Beschwerden, Schlaf); bei zu wenig Daten ein Hinweis, wie viele Tage fehlen. | Eine Woche zurück ist mit einem Blick erkennbar. |
+| ✅ **E2** | **Verlauf neu** (#48): oben drei feste Kurven der letzten 30 Tage (Befinden, Beschwerden, Schlaf) mit Hinweis, wie viele Tage noch fehlen; darunter die Tage als Zeilen (Farbe und Gesicht = Befinden, Punkte = Beschwerden wie auf den Tasten). Tag antippen öffnet „Heute“ an diesem Tag (Mein Tag, nachtragen). Monat in denselben Farben. „Auswertung“ sammelt Wochenvergleich, Was auffällt und Wirkungen. Stress-Filter, Linien-Knäuel und die zweite Tagesseite sind weg. | erledigt, Unit- und Browser-Tests |
 | A5 | 3D-Körper | Codex, #27 |
 | C1 | Arztbericht kürzen (1 Seite) | nach E2 |
 
@@ -183,7 +183,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | Kein einheitliches System | ✅ E1a (#44) eine Skala-Taste überall, E1b (#46) ein Ort fürs Eintragen |
 | Band oben immer noch milchig | ✅ #42: Band kräftig ohne Schleier, Wochentage als klare Felder, Wolken auch im Verlauf weg |
 | Beschwerde nicht eingetragen = 0 | ✅ #42: an Tagen mit Eintrag zählt eine fehlende Beschwerde als 0 (Wirkungen, Beschwerde-Verlauf); Tage ganz ohne Eintrag bleiben Lücken |
-| Verlauf bringt wenig | E2 |
+| Verlauf bringt wenig | ✅ E2 (#48): Kurven, Tage als Zeilen, Tag öffnet „Heute“ |
 | Trends sinnlos | ✅ #42: Reiter entfernt; Wirkungen über Verlauf erreichbar |
 | Befunde nicht drin | Datei einlesen (Einstellungen → Befunde → „Befund-Datei einlesen“) |
 | Arzttermin & Bericht unfertig | eingefroren bis E2 |

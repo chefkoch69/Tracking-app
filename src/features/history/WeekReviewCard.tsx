@@ -62,12 +62,12 @@ export function WeekReviewCard() {
       {(r.best || r.worst) && (
         <p className="wk-days-line">
           {r.best && (
-            <button className="linkish" onClick={() => navigate(`/data?d=${r.best}`)}>
+            <button className="linkish" onClick={() => navigate(`/?d=${r.best}`)}>
               Bester Tag: {weekday(r.best)}
             </button>
           )}
           {r.worst && r.worst !== r.best && (
-            <button className="linkish" onClick={() => navigate(`/data?d=${r.worst}`)}>
+            <button className="linkish" onClick={() => navigate(`/?d=${r.worst}`)}>
               Schwerster Tag: {weekday(r.worst)}
             </button>
           )}

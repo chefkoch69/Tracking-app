@@ -46,7 +46,7 @@ export function App() {
   } else {
     switch (route.name) {
       case 'dashboard':
-        page = <TodayPage />;
+        page = <TodayPage key={route.day ?? 'heute'} initialDay={route.day} />;
         break;
       case 'new':
         page = <TrackerBuilder key="new" />;
@@ -81,7 +81,7 @@ export function App() {
         page = <ImpactsPage />;
         break;
       case 'data':
-        page = <HistoryPage key={route.day ?? 'all'} day={route.day} />;
+        page = <HistoryPage />;
         break;
       case 'health':
         page = <HealthImportPage payload={route.payload} />;
@@ -129,7 +129,7 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'entry':
       return { title: route.entryId ? 'Eintrag bearbeiten' : 'Neuer Eintrag', backLabel: 'Zurück', fallback: '/' };
     case 'data':
-      return route.day ? { title: 'Tag', backLabel: 'Zurück', fallback: '/data' } : null;
+      return null;
     case 'tracker':
       return { title: trackerName ?? 'Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'edit':
