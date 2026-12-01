@@ -237,7 +237,7 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
                 {(['front', 'back'] as const)
                   .filter((v) => body.some((o) => regionById(o.region)?.views.includes(v)))
                   .map((v) => (
-                    <BodyFigure key={v} view={v} selected={body.map((o) => o.region)} size="small" />
+                    <BodyFigure key={v} sides={[v]} selected={body.map((o) => o.region)} size="small" />
                   ))}
               </div>
               <ul className="sp-body-list">

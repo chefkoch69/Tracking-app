@@ -255,7 +255,7 @@ Jeder Ordner durchgesehen und – wo der Bauplan es vorsieht – erweitert. Alle
 | Bereich | Kandidat | Lizenz | Entscheidung |
 |---|---|---|---|
 | Beschwerde erfassen | SOCRATES (ärztliches Schmerz-Schema) | frei | **übernommen** in B2 |
-| 2D-Körperkarte | Feldraster der Stanford **CHOIR Body Map** (74 Felder); Formen aus `react-muscle-highlighter` (MIT) oder `body-muscles` (Apache-2.0); Umrisse Servier Medical Art (CC BY 4.0) | frei, Namensnennung | **K2**: Raster als Vorbild, Formen übernehmen, unsere Region-IDs bleiben |
+| 2D-Körperkarte | Feldraster der Stanford **CHOIR Body Map** (74 Felder); Formen aus `react-muscle-highlighter` (MIT) oder `body-muscles` (Apache-2.0); Umrisse Servier Medical Art (CC BY 4.0) | frei, Namensnennung | **K2** gebaut: Formen aus `body-muscles` übernommen, vorne+hinten nebeneinander, Region-IDs bleiben |
 | 3D-Körper | BodyParts3D ist laut DBCLS seit 02/2025 **CC BY 4.0** (vorher CC BY-SA) – unsere Fassung prüfen; Auswahl per Teil-Index wie „Human Atlas“ (MIT); leichter Körper aus MakeHuman (CC0) | frei | **K3**: Lizenz klären, Auswahl verbessern, leichte Figur prüfen |
 | Verlauf | **uPlot** (MIT, ~22 KB, Lücken eingebaut); Kalender/Sparklines eigenes SVG | frei | **V2** |
 | Arztbericht | Aufbau wie Megrim/Headi (GPL bzw. MIT – nur als Vorbild); Gliederung nach FHIR IPS; FHIR-Export später | – | **A2** gebaut (Termin, „Was ich sagen will“, Fragen abhaken, Vorgeschichte im Bericht) |
