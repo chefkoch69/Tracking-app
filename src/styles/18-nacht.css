@@ -187,3 +187,17 @@
 :root:not([data-theme="light"]) .page.today .ws-ring { background: rgba(255, 255, 255, 0.05) !important; }
 :root:not([data-theme="light"]) .tabbar a.active .tab-icon { background: transparent; }
 :root:not([data-theme="light"]) .tabbar a { margin: 4px 2px; padding-inline: 2px; min-width: 0; font-size: 0.8rem; }
+
+/* Druck: immer hell und schwarz auf weiß (das Nacht-Design gilt nur am Bildschirm) */
+@media print {
+  :root:not([data-theme="light"]) {
+    --bg: #fff; --paper: #fff; --surface: #fff; --surface-2: #f1f1f1; --surface-3: #e6e6e6;
+    --text: #000; --muted: #444; --outline: #777; --border: #bbb; --primary: #11615a; --accent: #11615a;
+    --soft-bg: #fff; --soft-card: #fff; --soft-ink: #000; --soft-muted: #444; --soft-line: #bbb;
+    --calm-band: #f1f1f1; --calm-band-text: #000; --calm-line: #bbb; --n-line: #bbb; --n-text: #000; --n-muted: #444;
+    color-scheme: light;
+  }
+  :root:not([data-theme="light"]) body { background: #fff; color: #000; }
+  :root:not([data-theme="light"]) :is(.card, .composer, .reminder-card, .sheet) { background: #fff; border: 0; box-shadow: none; }
+  .tabbar { display: none !important; }
+}

@@ -1,0 +1,24 @@
+/* C1: Arztbericht auf einer Seite („Auf einen Blick“), Anhang nur auf Wunsch */
+.one-page { display: flex; flex-direction: column; }
+.op-lead { margin: 0 0 0.2rem; }
+.op-curves { display: flex; flex-direction: column; gap: 0.45rem; }
+.op-curves h3 { margin-bottom: 0.1rem; }
+.report-table.op-table { min-width: 0; table-layout: auto; }
+.op-table tbody th { width: auto; }
+.op-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1.4rem; }
+.op-list { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.op-note { margin-top: 1rem; }
+.report-appendix { margin-top: 2rem; padding-top: 1rem; border-top: 2px dashed var(--outline); }
+.report-appendix-title { margin: 0; }
+
+@media print {
+  /* Seite 1 hochkant (Arzt liest wie einen Brief), Anhang mit breiten Tabellen quer */
+  @page { size: A4 portrait; margin: 12mm; }
+  @page wide { size: A4 landscape; margin: 12mm; }
+  .report-appendix { page: wide; }
+  .op-lead { margin-top: 0.4rem; }
+  .one-page .report-section { margin-top: 0.7rem; break-inside: avoid; }
+  .one-page .curve-svg { height: 34px; }
+  .one-page .op-table { font-size: 0.8rem; }
+  .report-appendix { break-before: page; border-top: 0; margin-top: 0; }
+}

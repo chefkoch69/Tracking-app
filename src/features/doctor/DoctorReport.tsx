@@ -9,6 +9,7 @@ import { factorInsights, trendInsights } from '../../core/analysis/insights';
 import { inRange, reportText, symptomSummary } from '../../core/analysis/report';
 import { useStore } from '../../state/store';
 import { ReportActions } from './ReportActions';
+import { OnePageSummary } from './OnePageSummary';
 import { ReportSheet } from '../builder/views/ReportSheet';
 import { appointmentLabel, questionList } from '../../core/diary/feedback';
 import { useDictation } from '../../platform/useDictation';
@@ -27,6 +28,8 @@ export function DoctorReport() {
   const [excluded, setExcluded] = useState<Set<string>>(() => new Set(withData.filter((t) => t.demo && withData.some((x) => !x.demo)).map((t) => t.id)));
   const [showHealth, setShowHealth] = useState(true);
   const [showInsights, setShowInsights] = useState(true);
+  // C1: Standard ist eine Seite; die ausführlichen Tabellen nur auf Wunsch
+  const [showAppendix, setShowAppendix] = useState(false);
   const sheet = useRef<HTMLElement>(null);
 
   const trackers = withData.filter((t) => !excluded.has(t.id));
@@ -100,6 +103,10 @@ export function DoctorReport() {
             </label>
           ))}
           <label className="switch small">
+            <input type="checkbox" checked={showAppendix} onChange={(e) => setShowAppendix(e.target.checked)} />
+            <span>📎 Anhang mit allen Tabellen</span>
+          </label>
+          <label className="switch small">
             <input type="checkbox" checked={showHealth} onChange={(e) => setShowHealth(e.target.checked)} />
             <span>❤️ Gesundheitsdaten</span>
           </label>
@@ -140,6 +147,11 @@ export function DoctorReport() {
           </section>
         )}
 
+        <OnePageSummary trackers={trackers} from={from} to={to} />
+
+        {showAppendix && (
+        <div className="report-appendix">
+        <h2 className="report-appendix-title">Anhang</h2>
         {summary.length > 0 && (
           <section className="report-section">
             <h3>Übersicht</h3>
@@ -255,8 +267,11 @@ export function DoctorReport() {
           </section>
         )}
 
+        </div>
+        )}
+
         {!trackers.some((t) => inRange(entriesOf(t, data.entries), from, to).length) && <p className="muted">Keine Einträge im gewählten Zeitraum.</p>}
-        <p className="report-foot muted small">Erstellt am {new Date().toLocaleDateString('de-DE')} mit „Build Your Own Tracker“. Selbst erfasste Angaben.</p>
+        <p className="report-foot muted small">Erstellt am {new Date().toLocaleDateString('de-DE')} mit „Mein Befinden“. Selbst erfasste Angaben.</p>
       </article>
     </div>
   );
