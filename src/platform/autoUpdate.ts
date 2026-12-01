@@ -23,6 +23,37 @@ function busy(): boolean {
   return !!document.querySelector('[data-dirty="true"]');
 }
 
+/** Gibt es auf dem Server eine neuere Fassung? null = nicht prüfbar (offline, ohne Anmeldung, Test). */
+export async function serverHasNewer(): Promise<boolean | null> {
+  const mine = current();
+  if (!mine) return null;
+  try {
+    const res = await fetch('./', { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
+    if (!res.ok) return null;
+    const latest = scriptName(await res.text());
+    return latest ? latest !== mine : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Zwischenspeicher leeren, Service Worker aktualisieren und neu laden – holt sicher die neueste Fassung. */
+export async function hardReload(): Promise<void> {
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k)));
+  } catch {
+    /* ohne Cache-Zugriff */
+  }
+  try {
+    const regs = await navigator.serviceWorker?.getRegistrations();
+    await Promise.all((regs ?? []).map((r) => r.update().catch(() => undefined)));
+  } catch {
+    /* ohne Service Worker */
+  }
+  window.location.reload();
+}
+
 let last = 0;
 async function check() {
   if (Date.now() - last < 60 * 1000) return;

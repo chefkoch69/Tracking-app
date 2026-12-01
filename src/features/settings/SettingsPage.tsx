@@ -9,7 +9,8 @@ import { WeatherCard } from './WeatherCard';
 import { dayKey, parseDayKey } from '../../core/model/dates';
 import { saveFile } from '../../platform/save';
 import { askConfirm } from '../../components/confirm';
-import { IS_WORKER } from '../../app/env';
+import { APP_VERSION, IS_WORKER } from '../../app/env';
+import { hardReload, serverHasNewer } from '../../platform/autoUpdate';
 import { emptyData, exportJson, normalize } from '../../core/model/storage';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
@@ -187,7 +188,36 @@ export function SettingsPage({ sub }: { sub?: string }) {
         <Row icon="☁️" title="Daten & Sicherung" text={`${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'} · ${online ? 'online gespeichert' : 'auf diesem Gerät'}`} href="/settings/data" />
         {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
       </SettingsGroup>
+
+      <VersionCard />
     </div>
+  );
+}
+
+/** Welche Fassung läuft hier – und gibt es eine neuere? „App neu laden“ holt sie sicher. */
+function VersionCard() {
+  const [state, setState] = useState<'checking' | 'current' | 'newer' | 'unknown'>('checking');
+  useEffect(() => {
+    let alive = true;
+    void serverHasNewer().then((n) => alive && setState(n === null ? 'unknown' : n ? 'newer' : 'current'));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const built = new Date(APP_VERSION.built).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return (
+    <section className={`card version-card ${state}`} aria-label="App-Version">
+      <div>
+        <b>Version {APP_VERSION.sha}</b>
+        <small className="muted">vom {built}</small>
+        <small className={state === 'newer' ? 'version-newer' : 'muted'}>
+          {state === 'checking' ? 'prüfe …' : state === 'current' ? '✓ neueste Fassung' : state === 'newer' ? 'Neue Fassung verfügbar' : 'Stand nicht prüfbar (offline?)'}
+        </small>
+      </div>
+      <button type="button" className={`btn ${state === 'newer' ? 'primary' : ''}`} onClick={() => void hardReload()}>
+        App neu laden
+      </button>
+    </section>
   );
 }
 

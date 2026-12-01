@@ -382,3 +382,9 @@
 .vl-readout span { grid-column: 1; }
 .vl-readout .btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 .vl-readout .muted.small { grid-column: 1 / -1; }
+
+/* ---------- Versionsanzeige unter „Mehr“ ---------- */
+.version-card { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-top: 0.5rem; }
+.version-card > div { display: grid; gap: 0.1rem; }
+.version-card .version-newer { color: #f5c46b; font-weight: 800; }
+.version-card.newer { border-color: rgba(245, 196, 107, 0.5); }
