@@ -21,7 +21,8 @@ export function severityColor(t: number): string {
   const i = Math.min(1, Math.floor(x));
   const f = x - i;
   const [a, b] = [stops[i], stops[i + 1]];
-  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(' ')})`;
+  // mit Kommas: versteht auch die 3D-Figur (THREE.Color), nicht nur CSS
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(', ')})`;
 }
 
 /**

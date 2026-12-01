@@ -113,6 +113,11 @@ test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page
 
   await bar.getByRole('link', { name: 'Mehr' }).click();
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
+  // Versionsanzeige: welche Fassung läuft, ist sie die neueste, „App neu laden“
+  const version = page.getByRole('region', { name: 'App-Version' });
+  await expect(version).toContainText(/Version [0-9a-f]{7}|Version lokal/);
+  await expect(version).toContainText('✓ neueste Fassung');
+  await expect(version.getByRole('button', { name: 'App neu laden' })).toBeVisible();
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/mehr.png`, fullPage: true });
   for (const [row, heading] of [
     ['Befunde', 'Befunde'],

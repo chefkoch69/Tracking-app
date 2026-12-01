@@ -12,7 +12,7 @@ import { ANCHORS, meshAnchors, type V3 } from '../core/body/anchors3d';
 import { isBodyRegionVisible, pickBodyRegion } from '../core/body/pickRegion';
 
 /**
- * 3D-Körper: weich gezeichnete Figur, mit einem Finger drehen, mit zwei Fingern zoomen,
+ * 3D-Körper (K3: Aussehen „digitaler Zwilling“): mit einem Finger drehen, mit zwei Fingern zoomen,
  * antippen wählt die nächstgelegene Körperstelle. Markierungen (gewählt, eingetragen) als
  * leuchtende Punkte. Die Figur schaut nach vorne (+z); ihre rechte Seite liegt bei x < 0.
  */
@@ -52,6 +52,44 @@ function markersOnMesh(model: THREE.Object3D): Record<string, V3> {
     }
     return [id, point.toArray()];
   }));
+}
+
+/**
+ * K3 – „digitaler Zwilling“: dunkles Türkis mit leuchtendem Rand (Fresnel), passend zum Nacht-Design.
+ * Beleuchtung im Blickraum, damit die Figur beim Drehen gleichmäßig plastisch bleibt.
+ */
+function twinMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBase: { value: new THREE.Color('#174a5e') },
+      uRim: { value: new THREE.Color('#5ff3e6') },
+      uLight: { value: new THREE.Vector3(0.35, 0.75, 0.55).normalize() },
+    },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying float vY;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        vY = (modelMatrix * vec4(position, 1.0)).y;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uBase; uniform vec3 uRim; uniform vec3 uLight;
+      varying vec3 vN; varying vec3 vV; varying float vY;
+      void main() {
+        vec3 n = normalize(vN);
+        if (!gl_FrontFacing) n = -n;
+        float ndv = clamp(dot(n, normalize(vV)), 0.0, 1.0);
+        float fres = pow(1.0 - ndv, 2.6);
+        float lam = clamp(dot(n, uLight), 0.0, 1.0);
+        vec3 c = uBase * (0.38 + 0.8 * lam) + uRim * fres * 1.15;
+        // feine waagrechte Linien wie bei einem Scan
+        c += uRim * 0.035 * smoothstep(0.92, 1.0, sin(vY * 380.0));
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
 }
 
 const VIEW_ANGLE: Record<BodyView, number> = { front: 0, back: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
@@ -175,7 +213,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     rim.position.set(-2, 1.5, -2);
     scene.add(rim);
 
-    const skin = new THREE.MeshPhysicalMaterial({ color: 0xc98d72, roughness: 0.84, metalness: 0, sheen: 0.22, sheenColor: 0xf2ad90 });
+    const skin = twinMaterial();
     let body: THREE.Object3D = buildFigure(skin);
     let anchors = ANCHORS;
     let activeLayer: Layer = 'surface';
@@ -186,15 +224,19 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       return model ? [model] : [];
     });
     let highlighted: THREE.Mesh | undefined;
-    const highlight = new THREE.MeshStandardMaterial({ color: 0xe9a04e, roughness: 0.65 });
+    const highlight = new THREE.MeshStandardMaterial({ color: 0x2ee6d6, emissive: 0x0b5f58, roughness: 0.5 });
     const root = new THREE.Group();
     root.add(body);
     scene.add(root);
-    // Bodenschatten
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 40), new THREE.MeshBasicMaterial({ color: 0x1f2b4d, transparent: true, opacity: 0.08 }));
+    // Boden: leuchtender Ring statt Schatten (Nacht-Design)
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 48), new THREE.MeshBasicMaterial({ color: 0x2ee6d6, transparent: true, opacity: 0.07, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = -0.005;
     scene.add(shadow);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.285, 0.3, 64), new THREE.MeshBasicMaterial({ color: 0x2ee6d6, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = -0.004;
+    scene.add(ring);
 
     // runde, weich auslaufende Textur für die Leuchtflecken
     const glowTex = (() => {
@@ -240,11 +282,12 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         markers.add(m);
       };
       /** weicher Leuchtfleck wie bei einer Wärmekarte – immer zur Kamera gedreht */
-      const glow = (id: string, color: string, strength: number) => {
+      const glow = (id: string, color: string, strength: number, additive = false) => {
         const p = anchors[id];
         if (!p) return;
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.45 + strength * 0.55), depthTest: anchors !== ANCHORS, depthWrite: false }));
-        const size = 0.13 + strength * 0.09;
+        // Stärke-Farben normal gemischt (rot bleibt rot); nur die Auswahl leuchtet additiv
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.55 + strength * 0.45), depthTest: anchors !== ANCHORS, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+        const size = 0.15 + strength * 0.1;
         sp.scale.set(size, size, 1);
         sp.position.set(...p);
         sp.renderOrder = 1;
@@ -256,8 +299,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         dot(id, v.color, 0.016, 0.95);
       }
       for (const id of sel) {
-        dot(id, '#ffffff', 0.04, 0.95);
-        dot(id, '#e8873a', 0.027, 1);
+        glow(id, '#2ee6d6', 0.9, true);
+        dot(id, '#eaf6f9', 0.03, 0.95);
+        dot(id, '#2ee6d6', 0.02, 1);
       }
       invalidate();
     };
@@ -627,6 +671,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       });
       skin.dispose();
       shadow.material.dispose();
+      ring.material.dispose();
       glowTex.dispose();
       el.removeChild(canvas);
     };
@@ -653,13 +698,22 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
   };
   return (
     <div className="body3d-panel">
-      <div className="body3d-controls" role="group" aria-label="Anatomie-Ebene">
-        <button type="button" className="body3d-control" aria-pressed={layer === 'surface'} onClick={() => selectLayer('surface')}>Oberfläche</button>
-        <button type="button" className="body3d-control" aria-pressed={layer === 'skeleton'} onClick={() => selectLayer('skeleton')}>Knochen &amp; Gelenke</button>
-        <button type="button" className="body3d-control" aria-pressed={layer === 'muscles'} onClick={() => selectLayer('muscles')}>Muskeln</button>
-        <button type="button" className="body3d-control" aria-pressed={layer === 'combined'} onClick={() => selectLayer('combined')}>Muskeln + Knochen</button>
+      <div className="body3d-controls body3d-layers" role="group" aria-label="Anatomie-Ebene">
+        <button type="button" className="body3d-control" aria-label="Oberfläche" aria-pressed={layer === 'surface'} onClick={() => selectLayer('surface')}>Körper</button>
+        <button type="button" className="body3d-control" aria-label="Muskeln" aria-pressed={layer === 'muscles'} onClick={() => selectLayer('muscles')}>Muskeln</button>
+        <button type="button" className="body3d-control" aria-label="Knochen & Gelenke" aria-pressed={layer === 'skeleton'} onClick={() => selectLayer('skeleton')}>Knochen</button>
+        <button type="button" className="body3d-control" aria-label="Muskeln + Knochen" aria-pressed={layer === 'combined'} onClick={() => selectLayer('combined')}>Beides</button>
       </div>
-      <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+      <div className="body3d-stage">
+        <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+        <p className="body3d-gesture body3d-hint" aria-hidden>Drehen mit einem Finger · Zoomen mit zwei</p>
+        <div className="body3d-controls body3d-zoom" role="group" aria-label="Zoom der 3D-Figur">
+          <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
+          <button type="button" className="body3d-control" aria-label="Ganze Figur" onClick={() => { setCloseup(null); api.current?.reset(); }}>⤢</button>
+          <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
+        </div>
+        <a className="body3d-license" href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a>
+      </div>
       {pending && <p role="status">Anatomiemodell wird geladen …</p>}
       {surfaceError && (
         <p role="alert" className="body3d-error">
@@ -668,20 +722,13 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         </p>
       )}
       {failedLayer && <p role="status">{failedLayer === 'skeleton' ? 'Das Knochenmodell' : 'Das Muskelmodell'} konnte nicht geladen werden.</p>}
-      <p className="body3d-gesture"><a href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a></p>
-      <p className="body3d-gesture">Mit einem Finger frei drehen · mit zwei Fingern zoomen und verschieben</p>
-      <div className="body3d-controls" role="group" aria-label="Ausschnitt der 3D-Figur">
+      <div className="body3d-controls body3d-areas" role="group" aria-label="Ausschnitt der 3D-Figur">
         {layers[layer].includes('skeleton') && status.skeleton === 'ready' && (
           <button type="button" className="body3d-control" aria-pressed={closeup === 'spine'} onClick={() => chooseCloseup('spine')}>Wirbelsäule</button>
         )}
         <button type="button" className="body3d-control" aria-pressed={closeup === 'legs'} onClick={() => chooseCloseup('legs')}>Beine</button>
         <button type="button" className="body3d-control" aria-pressed={closeup === 'left-foot'} onClick={() => chooseCloseup('left-foot')}>Linker Fuß</button>
         <button type="button" className="body3d-control" aria-pressed={closeup === 'right-foot'} onClick={() => chooseCloseup('right-foot')}>Rechter Fuß</button>
-      </div>
-      <div className="body3d-controls" role="group" aria-label="Zoom der 3D-Figur">
-        <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
-        <button type="button" className="body3d-control" onClick={() => { setCloseup(null); api.current?.reset(); }}>Ganze Figur</button>
-        <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
       </div>
       {footSide && (
         <>
