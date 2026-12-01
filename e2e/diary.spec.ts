@@ -225,3 +225,12 @@ test('Heute als Tagebuchseite: Eintrag erscheint einmal unter „Mein Tag“ (Fu
   await expect(log.locator('.entry-row')).toHaveCount(0);
   await expect(myDay.getByRole('heading', { name: 'Tageswerte' })).toBeVisible();
 });
+
+test('Morgen ist kurz: Wichtiges oben, Rest unter „Mehr Angaben“ (Funktionsinventar A1)', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('tab', { name: /Morgen/ }).click();
+  await expect(log.locator('.mc-field-wrap', { hasText: 'Wecker' })).toHaveCount(0);
+  await log.getByRole('button', { name: /Mehr Angaben/ }).click();
+  await expect(log.locator('.mc-field-wrap', { hasText: 'Wecker' }).first()).toBeVisible();
+});
