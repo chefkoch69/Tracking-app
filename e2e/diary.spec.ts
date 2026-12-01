@@ -146,3 +146,20 @@ test('Gefühle auch bei der schnellen Stimmung (Mittag) wählen', async ({ page 
   await expect(page.locator('#dc-mood')).toContainText('ruhig');
   await expect(page.locator('#dc-mood .dc-count')).toHaveText('8');
 });
+
+test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag (FB-01)', async ({ page }) => {
+  await startDiary(page);
+  await page.getByRole('button', { name: 'Tag davor' }).click();
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await expect(log.getByRole('heading', { name: /^Nachtragen für/ })).toBeVisible();
+  await log.getByRole('tab', { name: /Mittag/ }).click();
+  await log.getByRole('radio', { name: /^eher schlecht$/ }).click();
+  await log.getByRole('button', { name: 'müde', exact: true }).click();
+  await log.locator('.qc-tile').first().click();
+  await log.getByRole('button', { name: /Speichern/ }).first().click();
+  await expect(page.locator('#dc-mood .dc-count')).toHaveText('4');
+  await expect(log.getByText(/an diesem Tag|Steht jetzt bei diesem Tag/).first()).toBeVisible();
+  // Heute bleibt unberührt
+  await page.getByRole('button', { name: 'Zurück zu heute' }).click();
+  await expect(page.locator('#dc-mood .dc-count')).toHaveCount(0);
+});

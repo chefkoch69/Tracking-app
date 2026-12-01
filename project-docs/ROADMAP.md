@@ -49,7 +49,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R3-02 | Einklappbare Tageskarten | ✅ | |
 | R3-03 | Individuelle Kartenanordnung, ein-/ausblenden | ✅ | „Karten anpassen“ |
 | R3-04 | Karten hinzufügen/bearbeiten (eigene Tracker als Karte) | 🟡 | eigene Tracker werden Karten; Kartentyp-Editor offen |
-| R3-05 | Wochenkalender und Datumsnavigation | 🟡 | Band oben, Wischen, ‹ ›; Tageswechsel 04:00 und Nachtragen abnehmen → #21 |
+| R3-05 | Wochenkalender und Datumsnavigation | 🟡 | Band oben, Wischen, ‹ ›; Vortag mit Morgen · Mittag · Abend zum Nachtragen (Einträge landen am gewählten Tag); Tageswechsel 04:00 abnehmen → #21 |
 | R3-06 | Fortschrittsanzeige | ➖ | auf Wunsch des Eigentümers entfernt; „Tag abschließen“ zeigt offene Karten (FB-10) |
 | R3-07 | Schnellaktionen und Favoriten | ✅ | Zwischendurch-Knöpfe, Körper-Favoriten |
 | R3-08 | Einheitliches Designsystem | ✅ | [DESIGN.md](DESIGN.md) (#18) |
