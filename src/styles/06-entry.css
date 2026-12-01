@@ -63,7 +63,7 @@
   .brand-text { font-size: 0.95rem; }
   main { padding-bottom: calc(var(--nav-space) + 2.5rem); }
   .tabbar {
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px;
     position: fixed; z-index: 25; left: 0; right: 0; bottom: 0;
     padding: 6px max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
     background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -73,7 +73,7 @@
   body.typing .tabbar { display: none; }
   .tabbar a {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    min-height: 54px; padding-bottom: 4px; text-decoration: none; color: var(--muted);
+    min-width: 0; min-height: 54px; padding-bottom: 4px; text-align: center; text-decoration: none; color: var(--muted);
     font-size: 0.7rem; font-weight: 650; letter-spacing: 0.01em; -webkit-tap-highlight-color: transparent;
   }
   .tab-icon { display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px; transition: background 0.15s; }
