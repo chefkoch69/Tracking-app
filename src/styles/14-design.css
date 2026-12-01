@@ -110,3 +110,13 @@
 .cp-foot .linkish { font-size: 0.85rem; }
 .cp-summary { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
 .cp-summary .cp-summary-head { margin: 0; }
+
+/* ---------- Rückmeldung 01.12.: Band ohne Nebel, weniger Leerraum, farbige Gesichter ---------- */
+.page > .page-head, .page.today > .today-head { background: linear-gradient(180deg, var(--band-1), var(--band-2)) !important; }
+.page > .page-head::before, .page > .page-head::after { display: none !important; }
+.page.today .cp-body { padding: 0.7rem 1rem; gap: 0.6rem; }
+.page.today .cp-summary { flex-direction: row; padding: 0.2rem 0; }
+.page.today .cp-foot { padding: 0 1rem 0.6rem; }
+.mood-btn .doodle { color: var(--cat, currentColor); }
+.mood-btn.on { background: color-mix(in srgb, var(--cat) 22%, var(--soft-card, #fff)); border-color: var(--cat); }
+.mood-btn small { color: color-mix(in srgb, var(--cat) 70%, var(--soft-ink, #1f2b4d)); }

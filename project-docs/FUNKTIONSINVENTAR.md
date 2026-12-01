@@ -53,11 +53,26 @@ Stand: 01.12.2026. Auslöser war die Kritik des Eigentümers: „So viele Funkti
 | D5 | Erinnerungen (Push) | sanft erinnern | da | ❔ | prüfen |
 | D6 | Felder und Tracker selbst bauen | eigene Messgrößen | da | 🟡 mächtig, aber kompliziert | einfrieren, nicht ausbauen |
 
+## Rückmeldung des Eigentümers 01.12. (nach dem Durchgehen der App)
+
+| Punkt | Befund | Erledigt / geplant |
+|---|---|---|
+| Band oben „nebelig“ | Wolken-Schleier im Farbband | ✅ entfernt (alle Seiten) |
+| Zu viel Leerraum beim Eintragen | Abstände in der Karte „Eintragen“ | ✅ verringert |
+| „Wie war dein Tag insgesamt?“ Gesichter grau | Abend-Gesichter ohne Farbe | ✅ farbig wie beim Mittag |
+| **Kein einheitliches System** | Stimmung 1–10, Beschwerden 0–3, Energie 1–5, Gesichter 1–5 – überall anders | **nächster Punkt (E1):** eine Skala-Darstellung für alles (gleiche Tasten, gleiche Farben grün → rot, Gesichter wo es um Befinden geht); Datenwerte bleiben, nur die Darstellung wird einheitlich |
+| Verlauf bringt wenig | schlecht gestaltet | danach (E2): Verlauf = Liste der Tagebuchseiten mit Stimmungsfarbe und Beschwerden |
+| Trends funktioniert nicht | leer/aussagelos | danach (E3): wenige feste Kurven (Stimmung, Beschwerden, Schlaf) statt Baukasten |
+| Befunde nicht drin | Datei muss einmal eingelesen werden | Eigentümer: Einstellungen → Befunde → „Befund-Datei einlesen“ |
+| Arzttermin & Bericht | Zukunftsprojekt, unfertig | eingefroren bis E1–E3 fertig |
+
 ## Reihenfolge (eine Funktion nach der anderen)
 
-1. **A1** Morgen und Abend kurz und gut, wie Mittag.
-2. **A2** Jede Zwischendurch-Taste prüfen und reparieren.
-3. **A3/A4** Ein Ort für Tageswerte und Stimmung.
+1. ✅ **A1** Morgen und Abend kurz.
+2. ✅ **A2** Zwischendurch-Tasten.
+3. **E1** Ein einheitliches Skala-System auf „Heute“ (inkl. A3/A4: ein Ort für Tageswerte und Stimmung).
+4. **E2** Verlauf neu.
+5. **E3** Trends vereinfachen.
 4. **A5** 3D-Körper (Codex, #27).
 5. **C1** Arztbericht kürzen.
 

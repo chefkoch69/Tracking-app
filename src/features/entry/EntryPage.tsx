@@ -19,6 +19,9 @@ import {
 } from '../../core/fields/fieldTypes';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { MoodFeelings, moodPatch } from '../today/MoodFeelings';
+
+/** Gesichter überall in denselben Farben wie beim Mittag (rot → grün). */
+const MOOD_FACE_COLOR = ['', '#E06A78', '#EE9A6B', '#E9C35A', '#8DBA5E', '#4FAF92'];
 import { MOODS, dayRhythm, entryFeedback, levelText, type ValueChange } from '../../core/diary/feedback';
 import { isFoodField } from '../../core/analysis/foodGroups';
 import {
@@ -677,6 +680,7 @@ export function DayMoodControl({ day }: { day: string }) {
             role="radio"
             aria-checked={mood === m.value}
             className={`mood-btn ${mood === m.value ? 'on' : ''}`}
+            style={{ '--cat': MOOD_FACE_COLOR[m.value] } as React.CSSProperties}
             onClick={() => dispatch({ type: 'day/update', date: day, patch: moodPatch(mood, m.value) })}
           >
             <Doodle name={`face${m.value}`} size={32} />
