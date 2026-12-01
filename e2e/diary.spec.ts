@@ -337,7 +337,7 @@ test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf �
   await expect(page.locator('#dc-mood')).toContainText('eher schlecht');
 });
 
-test('D-016: Heute zeigt Übersicht, Beschwerdeliste und führt zu den bestehenden Abläufen', async ({ page }) => {
+test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste darunter (Rückmeldung 01.12.)', async ({ page }) => {
   await startDiary(page);
   await page.evaluate(() => {
     const key = 'byot:data';
@@ -346,21 +346,26 @@ test('D-016: Heute zeigt Übersicht, Beschwerdeliste und führt zu den bestehend
     const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
     const at = (o: number) => { const x = new Date(); x.setDate(x.getDate() - o); x.setHours(12, 0, 0, 0); return x.toISOString(); };
     d.entries.push({ id: 'syn-1', trackerId: t.id, timestamp: at(1), values: { [id('Kopfschmerz')]: 1 } });
-    d.entries.push({ id: 'syn-0', trackerId: t.id, timestamp: at(0), values: { [id('Kopfschmerz')]: 2 }, body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }] });
+    d.entries.push({ id: 'syn-0', trackerId: t.id, timestamp: at(0), values: { [id('Kopfschmerz')]: 2 } });
     localStorage.setItem(key, JSON.stringify(d));
   });
   await page.reload();
-  const hero = page.getByRole('region', { name: 'Mein Befinden' });
-  await expect(hero).toContainText('am stärksten Kopfschmerz (mittel)');
+  // Datum nur einmal: kein Wochenstreifen, keine „wach seit“-Zeile
+  await expect(page.locator('.week-strip, .band-line')).toHaveCount(0);
+  const tiles = page.getByLabel('Tageswerte');
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  const tilesBox = (await tiles.boundingBox())!;
+  const logBox = (await log.boundingBox())!;
+  expect(tilesBox.y).toBeLessThan(logBox.y);
+  await expect(tiles.getByRole('button', { name: /Schlaf/ })).toBeVisible();
+  await expect(tiles.getByRole('button', { name: /Energie/ })).toBeVisible();
   const list = page.getByRole('region', { name: 'Beschwerden' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(list).toContainText('seit 2 Tagen');
-  // keine waagrechte Verschiebung auf dem Handy
+  expect((await list.boundingBox())!.y).toBeGreaterThan(logBox.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: /Beschwerde eintragen/ }).click();
+  await tiles.getByRole('button', { name: /Beschwerden/ }).click();
   await expect(page.getByRole('button', { name: /^Kopfschmerz/ }).first()).toBeVisible();
-  await page.getByRole('button', { name: /Körperkarte öffnen/ }).first().click();
-  await expect(page).toHaveURL(/#\/body/);
 });
 
 test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ page }) => {
