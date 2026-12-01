@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
-import { FEELINGS, MOOD_COLORS, MOOD_WORD, faceOf, moodFromScore, moodScoreOf } from '../../core/diary/mood';
+import { MOOD_COLORS, MOOD_WORD, faceOf, moodFromScore, moodScoreOf } from '../../core/diary/mood';
 import { BodyFlow } from '../body/BodyFlow';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
@@ -17,6 +17,7 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
+import { MoodFeelings } from './MoodFeelings';
 
 /**
  * „Heute“ als Tageskarten: Stimmung, Beschwerden, Einflüsse, Schlaf, Energie, Messwerte, Notiz.
@@ -313,22 +314,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             </div>
           ))}
         </div>
-        <h4 className="sheet-sub">Gefühle <small className="muted">(optional)</small></h4>
-        <div className="chips feelings">
-          {[...new Set([...FEELINGS, ...(note?.feelings ?? [])])].map((f) => {
-            const on = !!note?.feelings?.includes(f);
-            return (
-              <button key={f} type="button" className={`chip ${on ? 'active' : ''}`} aria-pressed={on} onClick={() => {
-                const cur = note?.feelings ?? [];
-                dispatch({ type: 'day/update', date: day, patch: { feelings: on ? cur.filter((x) => x !== f) : [...cur, f] } });
-              }}>{f}</button>
-            );
-          })}
-          <button type="button" className="chip" aria-label="Eigenes Gefühl hinzufügen" onClick={() => {
-            const v = window.prompt('Eigenes Gefühl')?.trim();
-            if (v) dispatch({ type: 'day/update', date: day, patch: { feelings: [...new Set([...(note?.feelings ?? []), v])] } });
-          }}>＋</button>
-        </div>
+        <MoodFeelings day={day} />
         <NoteBox value={note?.moodNote ?? ''} placeholder="Notiz zur Stimmung …" onSave={(v) => dispatch({ type: 'day/update', date: day, patch: { moodNote: v } })} />
       </DayCard>,
 
