@@ -1,0 +1,221 @@
+# Mein Befinden – Bauplan (Stand 01.12.2026)
+
+> **Zuerst lesen.** Die Richtung und die Etappen stehen im [MASTERPLAN](MASTERPLAN.md). Dieser Bauplan ist
+> die **Detailplanung für Etappe 2 („Getting Real“)**: Reiter, jede Seite von oben nach unten, jeder Knopf
+> und wohin er führt, Daten, Reihenfolge, Abnahme. Er gilt vor älteren Plänen (`UEBERSICHT.md`, `ROADMAP.md`).
+> Wer baut, setzt ihn Schritt für Schritt um und weicht nur nach Rückfrage beim Eigentümer ab.
+> Verantwortungsstufe: **1 – nur der Eigentümer**.
+
+---
+
+## 0. Wofür die App da ist (der Maßstab für jede Entscheidung)
+
+1. **Beschwerden schnell festhalten** – in unter 30 Sekunden, auch an schlechten Tagen.
+2. **Sehen, wie es mir geht** – Schlaf, Energie, Beschwerden, über Tage und Monate.
+3. **Meinen Körper als Akte haben** – was jetzt weh tut und was früher war (z. B. Schlüsselbeinbruch 2018 mit Befunden, MRT, Arztbriefen).
+4. **Beim Arzt mit Daten kommen** – eine Seite, oder gezielt freigeben.
+
+Alles, was keinem dieser vier Ziele dient, kommt unter „Mehr“ oder fällt weg.
+
+**Regeln, die immer gelten (Rückmeldungen des Eigentümers):**
+- Jede Information **genau einmal** pro Bildschirm (kein doppeltes Datum, keine doppelten Werte).
+- **Ein Ort** zum Eintragen pro Sache; **eine** Skala (einfache Gesichter fürs Befinden, Punkte für Beschwerden).
+- Ein Tag mit Einträgen, aber ohne eine Beschwerde, zählt als **0**.
+- **Keine halben Sachen**: ein Schritt ist erst fertig, wenn er live ist und der Eigentümer „passt“ sagt.
+- Echte Gesundheitsdaten **nie** ins Repository; nur synthetische Testdaten (D-013).
+- Keine Diagnosen, keine Ursachen-Behauptungen (D-009).
+
+---
+
+## 1. Grundgerüst
+
+### 1.1 Fünf Reiter (unten, gleich breit, immer sichtbar außer beim Tippen)
+
+| # | Reiter | Symbol | Frage, die er beantwortet |
+|---|---|---|---|
+| 1 | **Heute** | Sonne | Wie geht es mir heute – und eintragen |
+| 2 | **Verlauf** | Kurve | Wie ging es mir in den letzten Wochen |
+| 3 | **Körper** | Figur | Wo tut es weh – jetzt und früher |
+| 4 | **Arzt** | Stethoskop | Was nehme ich zum Termin mit |
+| 5 | **Mehr** | drei Punkte | Befunde, Armband, Wirkungen, Einstellungen |
+
+### 1.2 Seiten-Landkarte (alle Wege)
+
+```
+Heute ─┬─ Kachel Schlaf ──────────► Fenster „Schlaf“
+       ├─ Kachel Energie ─────────► Fenster „Energie“
+       ├─ Kachel Beschwerden ─────► Eintragen › Beschwerde
+       ├─ Eintragen (Morgen · Mittag · Abend · Zwischendurch)
+       ├─ Beschwerde in der Liste ► Körper › Jetzt (Stelle gewählt)
+       └─ Eintrag in „Mein Tag“ ──► Eintrag bearbeiten
+Verlauf ┬─ Tag antippen ──────────► Heute an diesem Tag
+        └─ „Was auffällt“ ────────► Mehr › Wirkungen
+Körper ─┬─ Jetzt ─ Stelle ────────► Stellen-Fenster ─► Beschwerde hier eintragen
+        └─ Vorgeschichte ─ Stelle ► Ereignis ─► Dokumente
+Arzt ───┬─ Fragen · Termin · Bericht (Drucken/PDF)
+        └─ Auswahl & Vorschau ────► Export (Etappe 3; Online-Freigabe erst nach Tor G5)
+Mehr ───┬─ Befunde ───────────────► Vergleich · Wert-Verlauf
+        ├─ Armband & Schlaf ──────► Zepp/Amazfit-Import · Apple Health
+        ├─ Wirkungen · Ausprobieren
+        └─ Einstellungen: Felder · Erinnerungen · Daten & Sicherung · Abmelden
+```
+
+### 1.3 Seitenaufbau (für jede Seite gleich)
+
+- **Kopf:** Titel links (28 px, fett). Höchstens **ein** Knopf rechts. Kein farbiges Band, keine zweite Zeile außer wo unten genannt.
+- **Inhalt:** Karten untereinander, Abstand 12 px, Seitenrand 16 px.
+- **Unten:** Tab-Leiste. Fenster („Sheets“) kommen von unten, mit Griff, Titel, ✕, großem „Fertig“.
+- **Leer-Zustand:** jede Karte sagt in einem Satz, was hier erscheint, und bietet den einen passenden Knopf.
+
+### 1.4 Aussehen (Design-System, eine Datei)
+
+- Dunkles Design (D-016): Hintergrund `#061421`, Karte `#0d2234`→`#12293d`, Linie `rgba(94,234,222,.16)`,
+  Akzent Türkis `#2ee6d6`, Text `#eaf6f9`, gedämpft `#8fa9ba`. Schrift Nunito, keine Handschrift.
+- Stärke-Farben (rot → grün) wie bisher (`levelLook.ts`).
+- Druck und Export: schwarz auf weiß.
+- **Eine** Stil-Datei `src/styles/app.css` mit Abschnitten (Grundlagen · Rahmen · Bausteine · Seiten). Die
+  heutigen 18 Schichten werden darin zusammengeführt (S1).
+
+---
+
+## 2. Seite für Seite (von oben nach unten)
+
+### 2.1 Heute
+
+| # | Element | Inhalt | Antippen |
+|---|---|---|---|
+| 1 | **Kopf** | „Heute“ + „Di., 1. Dezember“ in einer Zeile, rechts ‹ › (› aus, wenn heute). Anderer Tag: „Montag“ + „30. November“ und Knopf „Zurück zu heute“. Wischen links/rechts wechselt den Tag. Zwischen 0 und 4 Uhr ein kleiner Satz „zählt noch zum Vortag“. | ‹ › = Tag wechseln |
+| 2 | **Drei Kacheln** | Schlaf (Stunden, Pfeil zum Vortag, Quelle Armband/von Hand) · Energie (x/5) · Beschwerden (stärkste heute als Wort, Pfeil zum Vortag) | Schlaf/Energie → Fenster zum Eintragen · Beschwerden → Eintragen › Beschwerde |
+| 3 | **Eintragen** | Drei große Felder Morgen · Mittag · Abend (je „offen“ oder „✓ 07:40“). Darunter „Zwischendurch“: Beschwerde · Essen · Medizin · Was hilft · Toilette · Messen · Erzählen. Offen ist automatisch der passende Zeitpunkt; ist alles erledigt, steht nur „Alles eingetragen ✓“. | öffnet den Ablauf direkt in der Karte |
+| 4 | **Beschwerden heute** | Zeilen: Name · Punkte · „seit 3 Tagen“ · Körperstelle (falls bekannt). Leer: „Keine Beschwerden eingetragen“. | Zeile → Körper › Jetzt mit dieser Stelle |
+| 5 | **Mein Tag** | Zeitleiste aller Einträge des Tages (Uhrzeit · kurzer Text). Darunter nur die Karten, die **nicht** oben schon stehen: Stimmung & Gefühle, Einflüsse, Messwerte, Toilette, Notiz. | Eintrag → bearbeiten |
+| 6 | **Tag abschließen** | Schalter „Alles Wichtige ist eingetragen“ | an/aus |
+
+**Fällt weg auf Heute:** Wochenstreifen, „wach seit …“, große Übersichtskarte, Schlaf- und Energie-Karte in „Mein Tag“ (stehen oben), Wochenrückblick (→ Verlauf), laufende Versuche (→ Mehr › Ausprobieren), Termin-Hinweis (→ Arzt).
+
+### 2.2 Verlauf
+
+| # | Element | Inhalt |
+|---|---|---|
+| 1 | **Kopf** | „Verlauf“ · rechts Zeitraum 7 T / **30 T** / 90 T |
+| 2 | **Kurven** | Befinden · Beschwerden · Schlaf · Energie (+ Schritte, wenn Armband). Je Kurve ein Wort („meist gut“) und Ø. Lücken bleiben Lücken; eingetragener Tag ohne Beschwerde = 0. Zu wenig Daten: „Noch N Tage, dann …“ |
+| 3 | **Was auffällt** | höchstens 3 Sätze aus „Wirkungen“ (z. B. „An Tagen mit < 6 h Schlaf öfter Kopfschmerz“), Knopf „Alle Wirkungen“ → Mehr › Wirkungen |
+| 4 | **Wochenrückblick** | nur montags oben: diese Woche gegen letzte Woche |
+| 5 | **Tage / Monat** | Umschalter. Tage: je Zeile Gesicht · Datum · Beschwerden als Punkte; antippen → Heute an diesem Tag. Monat: Kalender, Farbe = Befinden |
+| 6 | **Unten** | „Alle Einträge als Tabelle & Export“ |
+
+### 2.3 Körper
+
+**Kopf:** „Körper“ · Umschalter **Jetzt | Vorgeschichte**.
+
+**Jetzt**
+| # | Element | Inhalt |
+|---|---|---|
+| 1 | **3D-Figur** | volle Breite, ~60 % der Höhe; drehen, zoomen. Darunter klein: Ebene Oberfläche · Knochen · Muskeln. „Flach“ nur als Rückfall, wenn 3D nicht geht (mit sichtbarem Grund). |
+| 2 | **Zeitraum** | Chips Heute · 7 T · **30 T** · Alles. Stellen leuchten in Stärke-Farbe. |
+| 3 | **Stellen-Fenster** (nach Antippen) | Name der Stelle · letzte Einträge (Datum, Art, Stärke) · Knopf „Beschwerde hier eintragen“ |
+| 4 | **Knopf unten** | „＋ Beschwerde eintragen“ → Ablauf: Wo → (Bauch: Schema 1–6) → Was → Wie stark → Wie fühlt es sich an → Wann/wodurch → Was noch → Notiz |
+| 5 | **Häufigste Stellen** | Liste der 5 häufigsten Stellen im Zeitraum |
+
+**Vorgeschichte** (neu, K1b/K1c)
+| # | Element | Inhalt |
+|---|---|---|
+| 1 | **3D-Figur** | Markierungen für frühere Ereignisse (eigene Farbe, z. B. violett); 2D als Rückfall |
+| 2 | **Zeitachse** | alle Ereignisse nach Jahr, auch die **ohne Körperstelle** (die erscheinen nur hier): „ca. 2018 · Schlüsselbein rechts · Bruch · Patient, nicht bestätigt · 3 Dokumente“ |
+| 3 | **Ereignis-Fenster** | Typ (Verletzung · Operation · Erkrankung · Untersuchung · Behandlung) · Körperstelle + Seite (optional) · Beginn und Ende mit **Genauigkeit** (Tag · Monat · Jahr · „ca.“) · Status (aktiv · abgeheilt · chronisch · unbekannt) · Quelle (Patient · Arzt · Dokument) · Verifikation (ärztlich bestätigt · nicht bestätigt) · Titel · Notiz · verknüpfte Befunde und Dokumente (verknüpft, nicht kopiert) |
+| 4 | **Knopf** | „＋ Ereignis hinzufügen“ → Typ → Stelle (oder „keine Stelle“) → Wann (mit Genauigkeit) → Titel → Quelle → optional Dokumente |
+
+Patientenangabe, ärztlich bestätigter Befund und Vermutung sind **immer sichtbar getrennt** (Kennzeichen an jedem Ereignis).
+
+### 2.4 Arzt
+
+| # | Element | Inhalt |
+|---|---|---|
+| 1 | **Kopf** | „Arzt“ · darunter nächster Termin („Do., 11. Dez., Dr. …“ oder „Termin eintragen“) |
+| 2 | **Meine Fragen** | Liste, hinzufügen, abhaken; landet oben im Bericht |
+| 3 | **Bericht** | Vorschau „Auf einen Blick“ (fertig, C1) · Zeitraum 14/30/90 T · Drucken/PDF · Als Datei · Text kopieren · Anhang auf Wunsch |
+| 4 | **Auswahl & Vorschau** (Etappe 3, Tor G3) | vor dem Export wählen: Zeitraum, Inhalt (Bericht · Befunde · Vorgeschichte), Vorschau. **Online-Freigabe an Ärzte (A1) erst nach Tor G5** (Masterplan, Etappe 3 „Nicht tun“). |
+
+### 2.5 Mehr
+
+| Gruppe | Zeilen |
+|---|---|
+| **Gesundheitsdaten** | Befunde (Labor) · Armband & Schlaf · Wirkungen · Ausprobieren |
+| **Einstellungen** | Felder anpassen · Erinnerungen · Daten & Sicherung · Abmelden |
+
+**Befunde** (L1): oben Liste der Befunde (Datum · Labor · Zahl der Werte · „3 auffällig“). Darunter **Vergleich**:
+Tabelle Wert · Mai · Nov · Pfeil (besser/schlechter/gleich) · Referenz des Labors · eigener Kommentar;
+Filter „nur auffällige / nur veränderte / alle“; Gruppen (Leber, Blutfette, Eisen, Blutbild, Niere, Schilddrüse, Vitamine, Sonstige).
+Wert antippen → Kurve über alle Befunde mit Referenzband. Einlesen: Befund-Datei oder Tabelle (CSV).
+Nicht vergleichbare Werte (z. B. eGFR mit neuer Formel) sind gekennzeichnet.
+
+**Armband & Schlaf:** Zepp/Amazfit-Export einlesen (gibt es schon), Apple-Health-Kurzbefehl. Prüfen (Etappe 3c): automatische Übernahme über Apple Health als Brücke (Zepp → Apple Health → Kurzbefehl), da Zepp keine offene Schnittstelle hat.
+
+---
+
+## 3. Daten (was neu ist)
+
+| Neu | Form | Wo | Schritt |
+|---|---|---|---|
+| Vorgeschichte | `history: { id, type, regions?[], side?, start: { date, precision: 'day'\|'month'\|'year', approx? }, end?, status, source: 'patient'\|'doctor'\|'document', verified, title, note?, docIds[], labIds[] }[]` – bewusst so geschnitten, dass es später ein **HealthEvent** (Masterplan 3a) wird | wie `labs` als ID-Liste im Meta-Dokument, Sync mit Merge nach ID | K1b |
+| Dokumente | Datei (Foto/PDF, ≤ 10 MB) + `docs: { id, name, type, size, date, kind }[]` | Datei privat im vorhandenen KV hinter der Anmeldung, nie im Repository; Liste im Meta-Dokument. **Vorher Erklärung an den Eigentümer** (Masterplan 0.4: was, warum, Kosten, Risiko, Alternativen) | K1c |
+| Freigaben | – | **nicht in Etappe 2** (erst nach Tor G5) | – |
+| Bauch-Felder | `BodyObservation.zones?` | erledigt (B1) | – |
+
+Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt).
+
+---
+
+## 4. Code-Aufbau (wohin was kommt)
+
+| Bereich | Datei(en) |
+|---|---|
+| Reiter, Wege | `src/app/Nav.tsx` (5 Reiter), `src/app/router.ts` (`/`, `/verlauf`, `/koerper`, `/arzt`, `/mehr`, Unterseiten `/mehr/befunde` …; alte Wege leiten weiter) |
+| Heute | `features/today/TodayPage.tsx` (nur Reihenfolge), `TodayOverview.tsx` (Kacheln, Liste), `DayCards.tsx` (ohne Schlaf/Energie) |
+| Verlauf | `features/history/HistoryPage.tsx` |
+| Körper | `features/body/BodyPage.tsx` (Jetzt), neu `features/body/HistoryTab.tsx` (Vorgeschichte) |
+| Arzt | `features/doctor/DoctorReport.tsx` → Reiter (N1); Auswahl & Vorschau später (Etappe 3) |
+| Mehr | neu `features/more/MorePage.tsx`; Befunde `features/labs/LabsPage.tsx` + neu `LabsCompare.tsx`; Einstellungen bleiben in `features/settings/*` |
+| Fachlogik | `core/labs/compare.ts` (L1), `core/body/history.ts` (K1b) – je mit Unit-Tests |
+| Aussehen | `src/styles/app.css` (S1) |
+
+---
+
+## 5. Reihenfolge Etappe 2 (Masterplan-Reihenfolge; jeder Schritt: Entwurf → Freigabe → Bau → Tests → Staging → „#NN freigeben“ → live)
+
+| Schritt | Masterplan | Was | Abnahme |
+|---|---|---|---|
+| ✅ H2 | 1 | Heute aufräumen (ein Datum, Kacheln oben, Eintragen darunter) | live (#53) |
+| ⏳ #56 | – | Tab-Leiste gleich breit; 3D startet in 3D und zeigt Ladefehler | wartet auf Freigabe |
+| ✅ **K1a** | 2 | **Körper › Jetzt** (gebaut, in #56) wie 2.3 (3D sicher sichtbar, Stellen-Fenster, Zeitraum, häufigste Stellen) und Umschalter Jetzt/Vorgeschichte | Test: Stelle → Fenster → eintragen |
+| ✅ **K1b** | 2 | **Vorgeschichte** (gebaut, in #56; Dokumente folgen mit K1c): Datenmodell `history` (mit Genauigkeit, Quelle, Verifikation), Zeitachse, Markierungen am Körper, Ereignis anlegen/bearbeiten | **Tor G1**: alte Verletzung mit ungefährem Datum erscheint in Zeitachse und Körper; Ereignis ohne Stelle nur in der Zeitachse; Quelle sichtbar; Unit- und Browser-Tests; Migrationstest |
+| **K1c** | 2 | **Dokumente** an Ereignissen (Foto/PDF), Befunde verknüpfen | nach Erklärung und Zustimmung; Datei nur nach Anmeldung abrufbar (Test) |
+| ✅ **N1** | 3 | **5 Reiter** (gebaut, in #56) Heute · Verlauf · Körper · Arzt · Mehr; „Mehr“ mit Befunden, Armband, Wirkungen, Ausprobieren, Einstellungen; alte Links leiten weiter | jede Seite aus 1.2 in ≤ 2 Tipps; Test je Reiter |
+| ✅ **L1** | (Wunsch) | **Mehr › Befunde** (gebaut, in #56): Vergleich zweier Befunde wie 2.5 | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
+| **S1** | – | Aussehen: 18 Stil-Dateien → `app.css`, ohne sichtbare Änderung | Bildvergleich aller Seiten vorher/nachher |
+| **V2** | 3 | **Verlauf** wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
+| **R1-08 · R2-07 · R2-05 · R2-04** | 4 | Sicherheitsnetz: CI als Merge-Bedingung, feste Feld-Schlüssel, wöchentlicher Export nach außen, Health-Eingang härten | je eigener Test; **Tor G1**: Export und Wiederherstellung mit synthetischen Daten geprüft |
+
+Danach: **Tor G1** prüfen → Etappe 3 (HealthEvent, Arzt-Demonstrator, Native-Entscheidung) laut Masterplan.
+Armband-Automatik (Zepp → Apple Health → Kurzbefehl) ist eine Infrastrukturfrage und kommt mit Etappe 3c (native App).
+
+## 6. Warum es bisher durcheinander ging – und was jetzt anders ist
+
+| Bisher | Ab jetzt |
+|---|---|
+| Wünsche einzeln umgesetzt, ohne Gesamtbild | dieser Bauplan ist das Gesamtbild; jede Änderung muss hineinpassen |
+| drei Designs übereinander, 18 Stil-Dateien | ein Design, eine Datei (S1) |
+| Fertiges lag in PRs, für den Eigentümer nicht sichtbar | jeder Schritt endet live; der Eigentümer sieht vorher ein Bild |
+| zwei KIs bauten gleichzeitig an „Heute“ | eine KI baut (Claude), Codex prüft nur (Masterplan W1) |
+| Fehler auf dem Handy blieben unsichtbar (3D) | Ladefehler werden angezeigt; Staging-Prüfung mit Anmeldung vor jedem Release |
+
+## 7. Offener Stand
+
+- **#56** (offen, wartet auf „#56 freigeben“): Tab-Leiste gleich breit; 3D startet wieder in 3D und zeigt Ladefehler; MASTERPLAN und dieser Bauplan;
+  dazu auf Wunsch des Eigentümers („mach weiter“) **K1a** Körper › Jetzt, **K1b** Vorgeschichte, **L1** Befunde-Vergleich, **N1** fünf Reiter.
+  Tor G1 (Teil Vorgeschichte): ungefähres Ereignis erscheint in Zeitachse und am Körper, Ereignis ohne Stelle nur in der Zeitachse, Quelle sichtbar – Unit-, Migrations- und Browser-Tests grün.
+- **Nächste Schritte:** K1c Dokumente (erst Erklärung an den Eigentümer, Masterplan 0.4) → S1 eine Stil-Datei → V2 Verlauf → Sicherheitsnetz.
+- **Hinweis Regionen:** Schlüsselbein und Schulterblatt gehören zur Stelle „Schulter“ (wie bei den 3D-Knochen, `skeletonRegions.ts`). Eine eigene Region käme nur mit 2D-Form und 3D-Anker (D-017).
+- **Masterplan W1–W6**: Entscheidungen des Eigentümers offen (Vorschläge im Masterplan, Abschnitt 5).
+- **Befunde Mai + Nov 2026**: Datei liegt beim Eigentümer (nicht im Repository). Einlesen: Einstellungen → Befunde → Datei einlesen.
+- Eigentümer-Aufgaben: GitHub Pages abschalten · Cloudflare-Git-Verknüpfung „tracking-app“ trennen · alte PRs #16, #24, #45, #50 schließen.

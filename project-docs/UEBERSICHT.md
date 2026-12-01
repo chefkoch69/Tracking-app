@@ -95,6 +95,8 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 
 ## 4. Als Nächstes (eine nach der anderen)
 
+> **Ab 01.12. abends gilt:** Richtung und Etappen im [MASTERPLAN](MASTERPLAN.md), Reihenfolge und Details für Etappe 2 im [Bauplan](NEUSTART.md) (Abschnitt 5). In #56 zusätzlich gebaut: **K1a, K1b, L1, N1** (Stand siehe Abschnitt 8). Nächster Schritt danach: **K1c Dokumente** (erst Erklärung). Die Tabelle unten ist der bisherige Verlauf.
+
 | Schritt | Was | Fertig, wenn … |
 |---|---|---|
 | ✅ **E1a** | **Ein Skala-System** (#44): eine gemeinsame Skala-Taste für alle Bewertungen – gleich große Tasten, Farben rot → grün, Gesichter fürs Befinden (Stimmung, Tag, Schlaf, Energie), Punkte für Beschwerden (keine = grün, stark = rot), Wörter statt Zahlen. Gespeicherte Werte unverändert. Morgen und Abend fragen Beschwerden nur noch auf Wunsch ab. | erledigt, Unit- und Browser-Tests |
@@ -103,9 +105,9 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | ✅ A5 | **3D-Körper** (#45 → #49): Oberfläche, Knochen und Muskeln, nach der Anmeldung aus dem KV-Speicher | veröffentlicht 01.12. |
 | ✅ **D1** | **Nacht-Design** (D-016, #51): ganze App dunkelblau/türkis, „Heute“ mit Übersicht nach der Vorlage | veröffentlicht 01.12. |
 | ✅ **C1** | **Arztbericht auf einer Seite:** Kopf, Fragen, drei Kurven, häufigste Beschwerden (Tage, meist, stärkste, ggü. davor), Körperstellen, Medikamente, auffällige Laborwerte (Referenz des Labors). Alle Tabellen nur als Anhang auf Wunsch. Druck hochkant, Anhang quer. | Druck ergibt genau eine Seite (Browser-Test) |
-| **H2** | **Heute aufräumen** (Rückmeldung 01.12.): Datum nur einmal (eine Zeile), kein Wochenstreifen, keine „wach seit“-Zeile; Schlaf · Energie · Beschwerden als Kacheln ganz oben, direkt darunter „Eintragen“, danach die Beschwerdeliste | Browser-Test H2 |
-| K1 | **Mein Körper**: Körperansicht mit „Jetzt“ und „Vorgeschichte“ (z. B. Schlüsselbeinbruch 2018 an der Körperstelle, mit Befunden, MRT, Arztbriefen); von dort neue Beschwerde eintragen; Seite im Nacht-Design ordnen | Plan mit dem Eigentümer abstimmen |
-| N1 | **Fünf Reiter** unten (Vorschlag: Heute · Verlauf · Körper · Arzt · Einstellungen), Platz gleichmäßig | nach K1 |
+| ✅ **H2** | **Heute aufräumen** (Rückmeldung 01.12.): Datum nur einmal (eine Zeile), kein Wochenstreifen, keine „wach seit“-Zeile; Schlaf · Energie · Beschwerden als Kacheln ganz oben, direkt darunter „Eintragen“, danach die Beschwerdeliste | Browser-Test H2 |
+| ✅ K1a/K1b | **Mein Körper**: Körperansicht mit „Jetzt“ und „Vorgeschichte“ (z. B. Schlüsselbeinbruch 2018 an der Körperstelle, mit Befunden, MRT, Arztbriefen); von dort neue Beschwerde eintragen; Seite im Nacht-Design ordnen | Plan mit dem Eigentümer abstimmen |
+| ✅ N1 | **Fünf Reiter** unten: Heute · Verlauf · Körper · Arzt · Mehr, gleich breit | in #56 |
 | V2 | **Verlauf** lebendiger und „fertig“ | nach N1 |
 | A1 | **Arzt-Freigabe**: Daten vor dem Termin gezielt freigeben (Zeitraum, nur lesen, läuft ab) | Sicherheitskonzept zuerst (Datenschutz) |
 | F1 | **Armband/Fitness** (z. B. Amazfit): Schlaf und Fitness übernehmen | Möglichkeiten prüfen |
@@ -222,4 +224,27 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | `package.json` | Schriften Caveat, Montserrat, Playfair | installiert, aber nie geladen | ✅ entfernt |
 | `project-docs` | Dokumente | aufgeräumt, Archiv | ✅ |
 
-**Ziel-Struktur der App:** eine App (Cloudflare-Worker), vier Reiter (Heute · Verlauf · Körper · Einstellungen), ein Eingabeweg je Sache.
+**Ziel-Struktur der App:** eine App (Cloudflare-Worker), fünf Reiter (Heute · Verlauf · Körper · Arzt · Mehr), ein Eingabeweg je Sache.
+
+
+## 8. Ordner-Durchsicht und Ausbau (01.12. abends, Etappe 2)
+
+Jeder Ordner durchgesehen und – wo der Bauplan es vorsieht – erweitert. Alles in #56, wartet auf Freigabe.
+
+| Ordner | Erweitert | Nachweis |
+|---|---|---|
+| `src/core/model` | `HistoryEvent` mit ungefährem Datum (`FuzzyDate`: Tag · Monat · Jahr · „ca.“), Quelle, ärztlich bestätigt, Status, verknüpfte Befunde; `AppData.history` optional; Speichern, Einlesen, Cloud und Zusammenführen nach ID | `history.test.ts` (Migration alter Daten, Sync zweier Geräte) |
+| `src/core/body` | neu `history.ts`: Datum als Text („ca. 2018“, „seit März 2020“), Zeitachse nach Jahren, Ereignisse je Körperstelle, Prüfung beim Einlesen, Ende-vor-Beginn | 11 Unit-Tests |
+| `src/core/labs` | neu `compare.ts`: zwei Befunde Wert für Wert, Gruppen (Blutbild, Entzündung, Leber, Niere, Blutfette, Zucker, Eisen, Schilddrüse, Vitamine, Mineralstoffe), „näher an / weiter von der Norm“, nicht vergleichbar (Einheit, „neue Formel“), Filter | `labsCompare.test.ts` (7 Tests) |
+| `src/state` | Aktionen `history/save`, `history/delete` | über Browser-Tests |
+| `src/app` | fünf Reiter (Heute · Verlauf · Körper · Arzt · Mehr), Adresse `/mehr`, `/body?v=vorgeschichte`; Arzt ist Hauptseite ohne Zurück-Leiste | `koerper.spec.ts` N1 |
+| `src/features/body` | Kopf mit Umschalter **Jetzt / Vorgeschichte**; Jetzt: Figur, Zeitraum als Knöpfe, Stellen-Fenster, „＋ Beschwerde eintragen“, häufigste Stellen mit Balken; neu `HistoryTab.tsx`: violette Markierungen, Zeitachse, Ereignis anlegen/bearbeiten/löschen | `koerper.spec.ts` |
+| `src/features/labs` | dritte Ansicht **Vergleich** (`LabsCompare.tsx`), öffnet sich automatisch ab zwei Befunden; Wert antippen → Verlauf des Werts | `befunde.spec.ts` |
+| `src/features/settings` | Hauptseite heißt **Mehr**: Gesundheitsdaten (Befunde, Vorgeschichte, Armband & Schlaf, Wirkungen, Ausprobieren) und Einstellungen; Zeilen sind echte Links | `koerper.spec.ts` N1 |
+| `src/features/doctor` | Überschrift „Arzt“ (Reiter) | `diary.spec.ts` |
+| `src/styles` | Abschnitte K1a/K1b und L1 in `18-nacht.css`; Bestätigungsfragen liegen über offenen Fenstern (vorher verdeckt – Fehler gefunden und behoben) | Browser-Test „Ereignis löschen“ |
+| `e2e` | neu `koerper.spec.ts` (3 Abläufe), `befunde.spec.ts` | 38 Browser-Tests grün |
+| `project-docs` | Bauplan-Stand, diese Übersicht, ARCHITECTURE (Daten), DECISIONS D-017/D-018, KI-Kanal M-023 | – |
+| `scripts`, `public` | durchgesehen, keine Änderung nötig (Vorgeschichte liegt im vorhandenen Meta-Dokument, kein neuer Speicher) | – |
+
+**Bewusst noch nicht:** Dokumente (Fotos/PDF) an Ereignissen – das ist neue Infrastruktur (Dateien im Speicher) und braucht vorher die Erklärung an den Eigentümer (Masterplan 0.4, Schritt K1c).

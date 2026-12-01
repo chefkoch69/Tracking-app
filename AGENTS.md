@@ -8,6 +8,8 @@ Bei Widersprüchen gilt diese Datei vor anderen Dokumenten. Ausgenommen sind aus
 | Dokument | Inhalt |
 |---|---|
 | [project-docs/PRODUCT.md](project-docs/PRODUCT.md) | Ziel, Zielgruppe, Grundsätze, Wegweiser |
+| [project-docs/MASTERPLAN.md](project-docs/MASTERPLAN.md) | **Richtung: fünf Etappen, Tore, Verantwortungsstufen, Leitplanken** |
+| [project-docs/NEUSTART.md](project-docs/NEUSTART.md) | **Bauplan Etappe 2: Reiter, jede Seite im Detail, Daten, Reihenfolge** |
 | [project-docs/UEBERSICHT.md](project-docs/UEBERSICHT.md) | **zuerst lesen: was die App braucht, Stand jeder Funktion, Entscheidungen, nächste Schritte** |
 | [project-docs/ROADMAP.md](project-docs/ROADMAP.md) | Phasen 1–7, Status je Aufgabe (R-IDs), nächste Aufgaben mit Akzeptanzkriterien |
 | [project-docs/ARCHITECTURE.md](project-docs/ARCHITECTURE.md) | Module, Datenmodell, stabile IDs, Umgebungen, Sicherheit |

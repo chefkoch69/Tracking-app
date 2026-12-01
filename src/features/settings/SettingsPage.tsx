@@ -16,14 +16,14 @@ import { navigate } from '../../app/router';
 
 export const SETTINGS_TITLES: Record<string, string> = {
   tracker: 'Felder & Tracker',
-  health: 'Aufstehzeit & Armband',
+  health: 'Armband & Schlaf',
   data: 'Daten & Sicherung',
   reminders: 'Erinnerungen',
 };
 
 /**
- * Einstellungen: eine kurze, gegliederte Liste. Alles mit Erklärungen liegt eine Ebene tiefer,
- * damit die Hauptseite übersichtlich bleibt.
+ * N1 – „Mehr“: Gesundheitsdaten (Befunde, Vorgeschichte, Armband, Wirkungen, Ausprobieren) und
+ * Einstellungen. Alles mit Erklärungen liegt eine Ebene tiefer, damit die Seite übersichtlich bleibt.
  */
 export function SettingsPage({ sub }: { sub?: string }) {
   const { data, dispatch } = useStore();
@@ -162,32 +162,28 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const healthStatus = lastHealth
     ? `Verbunden · zuletzt ${lastHealth.date === dayKey(new Date()) ? 'heute' : parseDayKey(lastHealth.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}`
     : 'Noch nicht verbunden';
-  const appt = data.profile?.appointment;
+
+  const history = data.history ?? [];
+  const labs = data.labs ?? [];
+  const tries = (data.experiments ?? []).filter((x) => x.status === 'running').length;
 
   return (
-    <div className="page">
+    <div className="page more-page">
       <header className="page-head">
-        <h1>Einstellungen</h1>
+        <h1>Mehr</h1>
       </header>
 
-      <SettingsGroup title="Tagebuch">
+      <SettingsGroup title="Gesundheitsdaten">
+        <Row icon="🧪" title="Befunde" text={labs.length ? `${labs.length} Laborwerte · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
+        <Row icon="body" title="Vorgeschichte" text={history.length ? `${history.length} ${history.length === 1 ? 'Ereignis' : 'Ereignisse'} · frühere Verletzungen, Operationen` : 'Frühere Verletzungen, Operationen, Erkrankungen'} href="/body?v=vorgeschichte" />
+        <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
+        <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
+        <Row icon="sprout" title="Ausprobieren" text={tries ? `${tries} laufend` : 'Etwas gezielt testen, z. B. weniger Kaffee'} href="/try" />
+      </SettingsGroup>
+
+      <SettingsGroup title="Einstellungen">
         {main && <Row icon="✏️" title="Felder anpassen" text={`Was „${main.name}“ abfragt`} href={`/t/${main.id}/edit`} />}
-      </SettingsGroup>
-
-      <SettingsGroup title="Nicht vergessen">
         <Row icon="🔔" title="Erinnerungen" text="Sanfte Erinnerung, wenn du eine Weile nichts eingetragen hast" href="/settings/reminders" />
-      </SettingsGroup>
-
-      <SettingsGroup title="Verbindungen">
-        <Row icon="❤️" title="Aufstehzeit & Armband" text={healthStatus} href="/settings/health" />
-      </SettingsGroup>
-
-      <SettingsGroup title="Arzt">
-        <Row icon="🧪" title="Befunde" text={(data.labs ?? []).length ? `${(data.labs ?? []).length} Laborwerte · Ampel und Verlauf` : 'Laborbefunde ansehen'} href="/befunde" />
-        <Row icon="🩺" title="Arzttermin & Bericht" text={appt ? `Termin am ${parseDayKey(appt).toLocaleDateString('de-DE')}` : 'Bericht mit allen Einträgen'} href="/arzt" />
-      </SettingsGroup>
-
-      <SettingsGroup title="Daten">
         <Row icon="☁️" title="Daten & Sicherung" text={`${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'} · ${online ? 'online gespeichert' : 'auf diesem Gerät'}`} href="/settings/data" />
         {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
       </SettingsGroup>
@@ -237,7 +233,7 @@ function SettingsGroup({ title, children }: { title: string; children: React.Rea
   );
 }
 
-const ROW_COLOR: Record<string, string> = { '✏️': '#E8835F', '🔔': '#F0B43C', '❤️': '#E06A78', '🩺': '#4FAF92', '☁️': '#5E9FD8', '↩︎': '#A584D6' };
+const ROW_COLOR: Record<string, string> = { body: '#a78bfa', chart: '#2ee6d6', sprout: '#4FAF92', '🧪': '#F0B43C', '✏️': '#E8835F', '🔔': '#F0B43C', '❤️': '#E06A78', '🩺': '#4FAF92', '☁️': '#5E9FD8', '↩︎': '#A584D6' };
 
 function Row({ icon, title, text, href, link }: { icon: string; title: string; text?: string; href?: string; link?: string }) {
   const inner = (
@@ -257,8 +253,8 @@ function Row({ icon, title, text, href, link }: { icon: string; title: string; t
       </a>
     );
   return (
-    <button className="set-row" onClick={() => href && navigate(href)}>
+    <a className="set-row" href={href ? `#${href}` : undefined}>
       {inner}
-    </button>
+    </a>
   );
 }

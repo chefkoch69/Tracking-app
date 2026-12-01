@@ -173,7 +173,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     conflictsRef.current = next;
     setConflicts(next);
     if (!saveConflicts(next))
-      setState({ status: 'error', message: 'Abweichende Fassungen konnten auf diesem Gerät nicht dauerhaft gespeichert werden (Speicher voll?). Bitte unter Einstellungen → Daten als Datei sichern.' });
+      setState({ status: 'error', message: 'Abweichende Fassungen konnten auf diesem Gerät nicht dauerhaft gespeichert werden (Speicher voll?). Bitte unter Mehr → Daten & Sicherung als Datei sichern.' });
   };
   const dismiss = (id: string) => {
     const next = conflictsRef.current.filter((c) => c.id !== id);
@@ -231,7 +231,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         status: 'synced',
         lastSaved: new Date(),
         ...(conflictCount
-          ? { message: `Auf einem anderen Gerät wurde gleichzeitig etwas geändert – zusammengeführt. ${conflictCount} Stelle(n) zum Prüfen unter Einstellungen → Daten.` }
+          ? { message: `Auf einem anderen Gerät wurde gleichzeitig etwas geändert – zusammengeführt. ${conflictCount} Stelle(n) zum Prüfen unter Mehr → Daten & Sicherung.` }
           : {}),
       });
     } catch (e) {
@@ -326,7 +326,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
             setState({
               status: 'error',
               message:
-                'Abgleich angehalten: Die Sicherung deines lokalen Stands konnte auf diesem Gerät nicht gespeichert werden (Speicher voll?). Dein lokaler Stand bleibt unverändert. Bitte unter Einstellungen → Daten als Datei sichern und erneut versuchen.',
+                'Abgleich angehalten: Die Sicherung deines lokalen Stands konnte auf diesem Gerät nicht gespeichert werden (Speicher voll?). Dein lokaler Stand bleibt unverändert. Bitte unter Mehr → Daten & Sicherung als Datei sichern und erneut versuchen.',
             });
             return;
           }
@@ -472,7 +472,7 @@ function metaLabel(key: string): string {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(rest) ? ` ${new Date(rest).toLocaleDateString('de-DE')}` : '';
   const names: Record<string, string> = {
     health: 'Gesundheitsdaten', days: 'Tagesnotiz/Stimmung', weather: 'Wetter', reminders: 'Erinnerungen', trackers: 'Tagebuch-Einstellungen',
-    experiments: 'Ausprobieren', labs: 'Laborwert', bodyFeatures: 'Körper-Merkmal', bodyFavorites: 'Körper-Favorit', profile: 'Profil', weatherLoc: 'Wetter-Ort',
+    experiments: 'Ausprobieren', labs: 'Laborwert', history: 'Vorgeschichte', bodyFeatures: 'Körper-Merkmal', bodyFavorites: 'Körper-Favorit', profile: 'Profil', weatherLoc: 'Wetter-Ort',
   };
   return `${names[top] ?? top}${day}`;
 }

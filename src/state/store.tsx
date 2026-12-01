@@ -3,7 +3,7 @@ import { emptyData, localStorageAdapter, type StorageAdapter } from '../core/mod
 import { correctEntry } from '../core/diary/autocorrect';
 import { mergeHealth } from '../core/diary/health';
 import { mergeTrackers } from '../core/fields/trackerEdit';
-import type { AppData, DayNote, Entry, Experiment, HealthDay, Profile, ReminderState, Tracker } from '../core/model/types';
+import type { AppData, DayNote, Entry, Experiment, HealthDay, HistoryEvent, Profile, ReminderState, Tracker } from '../core/model/types';
 
 export type Action =
   | { type: 'tracker/save'; tracker: Tracker }
@@ -27,7 +27,9 @@ export type Action =
   | { type: 'day/update'; date: string; patch: DayNote }
   | { type: 'bodyFavorite/toggle'; region: string; feature: string }
   | { type: 'bodyFeature/add'; id: string; label: string }
-  | { type: 'meta/patch'; patch: Partial<Pick<AppData, 'weather' | 'weatherLoc' | 'labs'>> };
+  | { type: 'meta/patch'; patch: Partial<Pick<AppData, 'weather' | 'weatherLoc' | 'labs'>> }
+  | { type: 'history/save'; event: HistoryEvent }
+  | { type: 'history/delete'; id: string };
 
 function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   const i = list.findIndex((x) => x.id === item.id);
@@ -143,6 +145,10 @@ export function reducer(state: AppData, action: Action): AppData {
       return (state.bodyFeatures ?? []).some((f) => f.id === action.id) ? state : { ...state, bodyFeatures: [...(state.bodyFeatures ?? []), { id: action.id, label: action.label }] };
     case 'meta/patch':
       return { ...state, ...action.patch };
+    case 'history/save':
+      return { ...state, history: upsert(state.history ?? [], action.event) };
+    case 'history/delete':
+      return { ...state, history: (state.history ?? []).filter((x) => x.id !== action.id) };
     case 'day/update': {
       const cur = { ...(state.days?.[action.date] ?? {}), ...action.patch };
       const empty = cur.mood === undefined && cur.moodScore === undefined && !cur.feelings?.length && !cur.moodNote?.trim() && cur.energy === undefined && cur.sleepHours === undefined && !Object.keys(cur.strength ?? {}).length && !cur.note?.trim() && !cur.closed;

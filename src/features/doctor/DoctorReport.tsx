@@ -59,8 +59,8 @@ export function DoctorReport() {
     <div className="page">
       <section className="hero-band compact no-print">
         <div className="hero-inner">
-          <h1>Arzttermin</h1>
-          <p className="hero-lead">Alles für den Arztbesuch: Termin, deine Fragen und der Bericht mit allen Einträgen.</p>
+          <h1>Arzt</h1>
+          <p className="hero-lead">Termin, deine Fragen und der Bericht zum Mitnehmen.</p>
         </div>
       </section>
 

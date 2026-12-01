@@ -356,3 +356,21 @@ test('B1: Bauch über die Körperkarte fragt das Lokalisationsschema 1–6 ab', 
   const observation = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1).body[0]);
   expect(observation).toMatchObject({ region: 'oberbauch', feature: 'schmerz', score: 5, zones: ['2', '6'] });
 });
+
+test.describe(() => {
+  // Der Service Worker würde die abgefangene Anfrage sonst selbst erledigen
+  test.use({ serviceWorkers: 'block' });
+  test('3D-Modell lädt nicht: sichtbarer Hinweis statt stiller Ersatzfigur', async ({ page }) => {
+    await page.route('**/*.glb', (route) => route.abort());
+    await page.goto('/#/body');
+    await expect(page.getByRole('alert')).toContainText('3D-Modell konnte auf diesem Gerät nicht geladen werden');
+    await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'fallback');
+  });
+});
+
+test('früher gewähltes „Flach“ startet einmalig wieder in 3D', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('byot:body-mode', 'flat'));
+  await page.goto('/#/body');
+  await expect(page.getByRole('tab', { name: '3D' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'aligned');
+});

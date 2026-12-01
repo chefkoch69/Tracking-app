@@ -279,6 +279,8 @@ export interface AppData {
   weatherLoc?: { lat: number; lon: number; name?: string } | null;
   /** Blutwerte und andere Laborwerte vom Arzt. */
   labs?: LabValue[];
+  /** Vorgeschichte: frühere Verletzungen, Operationen, Erkrankungen … (K1b). */
+  history?: HistoryEvent[];
 }
 
 export interface WeatherDay {
@@ -323,4 +325,43 @@ export interface LabValue {
   /** weitere Bereiche mit Quelle (Leitlinie, Land, Arzt) – die Labor-Referenz bleibt maßgeblich */
   targets?: LabTarget[];
   note?: string;
+}
+
+/** Art eines früheren Ereignisses (Vorgeschichte). */
+export type HistoryType = 'injury' | 'surgery' | 'illness' | 'exam' | 'treatment';
+/** Wie genau ein Datum bekannt ist – ungefähre Angaben bleiben ungefähr (Masterplan). */
+export type DatePrecision = 'day' | 'month' | 'year';
+
+export interface FuzzyDate {
+  /** YYYY, YYYY-MM oder YYYY-MM-DD – passend zur Genauigkeit */
+  date: string;
+  precision: DatePrecision;
+  /** „ca.“ – der Wert ist geschätzt */
+  approx?: boolean;
+}
+
+/**
+ * Ein Ereignis der Vorgeschichte, z. B. „ca. 2018 Schlüsselbein rechts gebrochen“.
+ * Bewusst so geschnitten, dass es später ein HealthEvent (Masterplan 3a) wird.
+ * Patientenangabe, ärztlich bestätigt und Vermutung bleiben über `source` und `verified` getrennt.
+ */
+export interface HistoryEvent {
+  id: string;
+  type: HistoryType;
+  /** Körperstellen (Region-IDs); fehlt = Ereignis ohne Stelle, erscheint nur in der Zeitachse */
+  regions?: string[];
+  start: FuzzyDate;
+  end?: FuzzyDate;
+  status: 'active' | 'healed' | 'chronic' | 'unknown';
+  /** Woher die Angabe stammt */
+  source: 'patient' | 'doctor' | 'document';
+  /** ärztlich bestätigt */
+  verified: boolean;
+  title: string;
+  note?: string;
+  /** verknüpfte Dokumente (K1c) und Laborwerte – nur IDs, nichts wird kopiert */
+  docIds?: string[];
+  labIds?: string[];
+  createdAt: string;
+  updatedAt: string;
 }

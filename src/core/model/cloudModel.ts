@@ -1,3 +1,4 @@
+import { cleanHistory } from '../body/history';
 import { weekKey } from './dates';
 import type { AppData, Entry } from './types';
 
@@ -22,6 +23,7 @@ export interface CloudMeta {
   weather?: NonNullable<AppData['weather']>;
   weatherLoc?: AppData['weatherLoc'];
   labs?: NonNullable<AppData['labs']>;
+  history?: NonNullable<AppData['history']>;
 }
 
 export interface CloudWeek {
@@ -58,6 +60,7 @@ export function toCloud(data: AppData): { meta: CloudMeta; weeks: Map<string, Cl
     weather: data.weather ?? {},
     weatherLoc: data.weatherLoc ?? null,
     labs: data.labs ?? [],
+    history: data.history ?? [],
   });
   const weeks = new Map<string, CloudWeek>();
   for (const e of data.entries) {
@@ -99,6 +102,7 @@ export function fromCloud(meta: Partial<CloudMeta> | undefined, weeks: Partial<C
     weather: meta?.weather ?? {},
     weatherLoc: meta?.weatherLoc ?? null,
     labs: meta?.labs ?? [],
+    history: cleanHistory(meta?.history),
     entries,
   };
 }

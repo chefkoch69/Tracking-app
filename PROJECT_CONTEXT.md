@@ -217,7 +217,7 @@ src/
   - Tokens → Layout → Controls → … → `09-sketch-premium.css` (Handschrift, ruhige Pastellkacheln);
   - → **`10-soft.css`** (aktuell): blau-violettes **Farbband oben** mit Verlauf und Wolken, kühl-helle Fläche, **weiße Karten mit weichem Schatten**, Pillen-Knöpfe, Türkis als Akzent (`--soft-accent`).
 - **Dunkelmodus** über `prefers-color-scheme` und `data-theme`.
-- **Navigation:** Tab-Leiste unten (Heute, Verlauf, Körper, Ausprobieren, Einstellungen). Unterseiten haben eine „Zurück“-Leiste.
+- **Navigation:** Tab-Leiste unten (Heute, Verlauf, Körper, Arzt, Mehr – D-018). Unterseiten haben eine „Zurück“-Leiste.
 - **Designhistorie:**
   - Der Nutzer empfand frühe Entwürfe als „KI-mäßig“ und den Handschrift-Sticker-Stil als „unchillig“.
   - Danach kam der ruhige Modus. Später wünschte sich der Nutzer, ihn mit dem Look von Bearable zu kombinieren (Farbband, Karten).

@@ -250,7 +250,7 @@ function TimeOfDay({ tracker }: { tracker: Tracker }) {
         </>
       ) : wake.used === 0 ? (
         <div className="empty-chart">
-          Noch keine Aufstehzeiten. Tippe morgens auf der Übersicht auf „Ich bin aufgestanden“ oder übernimm die Daten aus Apple Health (Einstellungen).
+          Noch keine Aufstehzeiten. Tippe morgens auf der Übersicht auf „Ich bin aufgestanden“ oder übernimm die Daten aus Apple Health (Mehr → Armband & Schlaf).
         </div>
       ) : (
         <>

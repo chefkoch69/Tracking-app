@@ -69,7 +69,7 @@ export function App() {
         page = <ExperimentsPage />;
         break;
       case 'body':
-        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}`} region={route.region} feature={route.feature} />;
+        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}|${route.past ? 'v' : ''}`} region={route.region} feature={route.feature} past={route.past} />;
         break;
       case 'doctor':
         page = <DoctorReport />;
@@ -137,15 +137,17 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'new':
       return { title: 'Neuer Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'doctor':
-      return { title: 'Arzttermin & Bericht', backLabel: 'Zurück', fallback: '/settings' };
+      return null;
     case 'labs':
-      return { title: 'Befunde', backLabel: 'Zurück', fallback: '/settings' };
+      return { title: 'Befunde', backLabel: 'Mehr', fallback: '/mehr' };
     case 'impacts':
-      return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/data' };
+      return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/mehr' };
+    case 'try':
+      return { title: 'Ausprobieren', backLabel: 'Mehr', fallback: '/mehr' };
     case 'health':
       return { title: 'Apple Health', backLabel: 'Zurück', fallback: '/' };
     case 'settings':
-      return route.sub ? { title: SETTINGS_TITLES[route.sub] ?? 'Einstellungen', backLabel: 'Zurück', fallback: '/settings' } : null;
+      return route.sub ? { title: SETTINGS_TITLES[route.sub] ?? 'Mehr', backLabel: 'Mehr', fallback: '/mehr' } : null;
     default:
       return null;
   }

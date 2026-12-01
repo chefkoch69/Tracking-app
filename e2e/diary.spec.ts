@@ -261,7 +261,7 @@ test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Fu
 test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung 01.12.)', async ({ page }) => {
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
-  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Einstellungen']);
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Arzt', 'Mehr']);
   await page.goto('/#/trends');
   await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
 });
@@ -283,7 +283,7 @@ test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', as
 test('Arztbericht ohne „Arztzettel mit Claude“ (D-014)', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/arzt');
-  await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Arzt', level: 1 })).toBeVisible();
   await expect(page.getByText('Arztzettel mit Claude')).toHaveCount(0);
 });
 
@@ -414,4 +414,14 @@ test('Drucken im Nacht-Design: schwarze Schrift auf weißem Papier', async ({ pa
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(color).toBe('rgb(0, 0, 0)');
   expect(bg).toBe('rgb(255, 255, 255)');
+});
+
+test('Tab-Leiste: alle Reiter gleich breit über die ganze Breite', async ({ page }) => {
+  await startDiary(page);
+  const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link');
+  const n = await tabs.count();
+  const widths = await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  const right = await tabs.nth(n - 1).evaluate((e) => e.getBoundingClientRect().right);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
+  expect(right).toBeGreaterThan(390 - 20);
 });
