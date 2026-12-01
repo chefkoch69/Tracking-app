@@ -19,6 +19,21 @@ const both = (base: string, label: string, group: Region['group'], views: BodyVi
   { id: `${base}-l`, label: `${label} links`, group, side: 'l', views },
 ];
 
+/** Feinregionen sind zusätzliche IDs. Die bisherigen Fußregionen bleiben erhalten. */
+export const FOOT_DETAILS = [
+  ['achillessehne', 'Achillessehne', 'knoechel', ['back']],
+  ['innenknoechel', 'Innenknöchel', 'knoechel', ['front', 'back']],
+  ['aussenknoechel', 'Außenknöchel', 'knoechel', ['front', 'back']],
+  ['fussballen', 'Fußballen', 'fusssohle', ['front']],
+  ['zeh-1', 'Großer Zeh', 'zehen', ['front']],
+  ['zeh-2', 'Zweiter Zeh', 'zehen', ['front']],
+  ['zeh-3', 'Mittlerer Zeh', 'zehen', ['front']],
+  ['zeh-4', 'Vierter Zeh', 'zehen', ['front']],
+  ['zeh-5', 'Kleiner Zeh', 'zehen', ['front']],
+] as const satisfies readonly (readonly [string, string, string, readonly BodyView[]])[];
+const footDetailIds = new Set<string>(FOOT_DETAILS.map(([id]) => id));
+export const isFootDetail = (id: string) => footDetailIds.has(id.slice(0, -2));
+
 export const REGIONS: Region[] = [
   { id: 'kopf', label: 'Kopf', group: 'Kopf & Hals', side: 'm', views: ['front', 'back'] },
   { id: 'hals', label: 'Hals', group: 'Kopf & Hals', side: 'm', views: ['front'] },
@@ -51,6 +66,7 @@ export const REGIONS: Region[] = [
   ...both('zehen', 'Zehen', 'Füße', ['front']),
   ...both('ferse', 'Ferse', 'Füße', ['back']),
   ...both('fusssohle', 'Fußsohle', 'Füße', ['back']),
+  ...FOOT_DETAILS.flatMap(([id, label, , views]) => both(id, label, 'Füße', [...views])),
 ];
 
 export const regionById = (id: string) => REGIONS.find((r) => r.id === id);
@@ -67,7 +83,7 @@ export function viewsOf(id: string): BodyView[] {
   const v: BodyView[] = [...r.views];
   const base = id.replace(/-(r|l)$/, '');
   if (id === 'kopf' || id === 'hals' || id === 'nacken') v.push('right', 'left');
-  else if (SIDE_BASES.includes(base)) v.push(r.side === 'r' ? 'right' : 'left');
+  else if (SIDE_BASES.includes(base) || footDetailIds.has(base)) v.push(r.side === 'r' ? 'right' : 'left');
   return v;
 }
 /** Wandelt eine Stärke 0–10 in die vier Stufen um (0 = keine Stufe). */

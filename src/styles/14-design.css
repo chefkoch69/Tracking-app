@@ -135,8 +135,46 @@
 .page.today .ws-day.future small, .page.today .ws-day:disabled small { color: rgba(255, 255, 255, 0.55); }
 
 /* ---------- 3D-Körper: feste Höhe. Ohne sie wuchs die Zeichenfläche endlos (ResizeObserver-Schleife) ---------- */
-.body3d { position: relative; width: 100%; height: min(72vh, 600px); overflow: hidden; border-radius: 18px; }
-.body3d > canvas { display: block; position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
-.body3d-hint { background: transparent !important; position: absolute; top: 0.4rem; left: 0.6rem; right: 0.6rem; margin: 0; z-index: 1; pointer-events: none; font-size: 0.8rem; opacity: 0.75; }
+/* 3D-Körper */
+.body-viewer { display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch; }
+.bv-mode { align-self: center; }
+.body3d-panel { display: grid; gap: 0.55rem; }
+.body3d-gesture { margin: 0; color: var(--text); font-size: 0.8rem; text-align: center; }
+.body3d {
+  position: relative;
+  width: 100%;
+  height: min(54vh, 460px);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 48% 32%, var(--surface), var(--surface-2));
+  border: 1px solid var(--soft-line);
+  overflow: hidden;
+}
+.body3d canvas { width: 100% !important; height: 100% !important; display: block; cursor: grab; }
+.body3d canvas:active { cursor: grabbing; }
+.body3d.loading { animation: b3pulse 1.2s ease-in-out infinite; }
+@keyframes b3pulse { 50% { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .body3d.loading { animation: none; } }
+.body3d-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.body3d-control {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, var(--surface));
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.body3d-control:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.body3d-control[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-2); }
+.body3d-details summary { padding: 0.65rem; cursor: pointer; }
+.body3d-details .body3d-controls { justify-content: flex-start; }
+
+.bfl-options { display: grid; gap: 0.65rem; }
+.bfl-options .chip, .bfl-options input, .bfl-options > .btn { min-height: 44px; }
+.bfl-options > .btn { justify-self: start; }
 .body-viewer { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; width: 100%; align-self: stretch; }
 .body-viewer > .bv-mode { align-self: center; }

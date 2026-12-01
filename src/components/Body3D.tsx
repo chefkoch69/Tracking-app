@@ -1,8 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import skeletonUrl from '../assets/skeleton-ecorche.glb?url';
+import muscleUrl from '../assets/muscles-ecorche.glb?url';
+import { skeletonRegion } from '../core/body/skeletonRegions';
+import bodyModelUrl from '../assets/body-aligned.glb?url';
 import type { BodyView } from '../core/body/regions';
-import { regionName } from '../core/body/regions';
-import { ANCHORS } from '../core/body/anchors3d';
+import { FOOT_DETAILS, regionName } from '../core/body/regions';
+import { ANCHORS, meshAnchors, type V3 } from '../core/body/anchors3d';
+import { isBodyRegionVisible, pickBodyRegion } from '../core/body/pickRegion';
 
 /**
  * 3D-Körper: weich gezeichnete Figur, mit einem Finger drehen, mit zwei Fingern zoomen,
@@ -10,7 +17,42 @@ import { ANCHORS } from '../core/body/anchors3d';
  * leuchtende Punkte. Die Figur schaut nach vorne (+z); ihre rechte Seite liegt bei x < 0.
  */
 
-type V3 = [number, number, number];
+type AtlasLayer = 'skeleton' | 'muscles';
+type Layer = 'surface' | AtlasLayer | 'combined';
+type AtlasStatus = 'loading' | 'ready' | 'error';
+
+const atlas = { skeleton: skeletonUrl, muscles: muscleUrl };
+const layers: Record<Layer, AtlasLayer[]> = {
+  surface: [],
+  skeleton: ['skeleton'],
+  muscles: ['muscles'],
+  combined: ['skeleton', 'muscles'],
+};
+
+function markersOnMesh(model: THREE.Object3D): Record<string, V3> {
+  const points: THREE.Vector3[] = [];
+  model.updateMatrixWorld(true);
+  model.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const positions = object.geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      points.push(new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld));
+    }
+  });
+  return Object.fromEntries(Object.entries(meshAnchors).map(([id, anchor]) => {
+    const target = new THREE.Vector3(...anchor);
+    let point = target;
+    let distance = Infinity;
+    for (const candidate of points) {
+      const current = candidate.distanceToSquared(target);
+      if (current < distance) {
+        distance = current;
+        point = candidate;
+      }
+    }
+    return [id, point.toArray()];
+  }));
+}
 
 const VIEW_ANGLE: Record<BodyView, number> = { front: 0, back: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
 
@@ -83,9 +125,16 @@ export interface Body3DProps {
   view?: BodyView;
 }
 
+type Closeup = 'legs' | 'left-foot' | 'right-foot' | 'spine';
+
 export default function Body3D({ fills = {}, selected, onPick, view = 'front' }: Body3DProps) {
+  const [layer, setLayer] = useState<Layer>('surface');
+  const [status, setStatus] = useState<Partial<Record<AtlasLayer, AtlasStatus>>>({});
+  const [failedLayer, setFailedLayer] = useState<AtlasLayer>();
+  const pending = layers[layer].some((part) => status[part] !== 'ready');
+  const [closeup, setCloseup] = useState<Closeup | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void } | null>(null);
+  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void; setLayer: (layer: Layer) => void } | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
 
@@ -99,23 +148,43 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       el.dataset.failed = 'true';
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
     const FAR = 4.3;
+    const NEAR = 0.39;
     let dist = FAR;
-    const target = new THREE.Vector3(0, 0.86, 0);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2c9, 1.25));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
-    key.position.set(1.5, 2.5, 2.5);
+    const center = new THREE.Vector3(0, 0.865, 0);
+    const target = center.clone();
+    const focus = center.clone();
+    const pan = new THREE.Vector3();
+    let renderedPixelRatio = 0;
+    let pitch = 0;
+    let fixedFocus = false;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8794b0, 1.2));
+    const key = new THREE.DirectionalLight(0xfff8ef, 1.65);
+    key.position.set(2.4, 3.2, 1.9);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.42);
+    fill.position.set(-2.2, 0.8, 2.4);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xe0edff, 1.05);
     rim.position.set(-2, 1.5, -2);
     scene.add(rim);
 
-    const skin = new THREE.MeshPhysicalMaterial({ color: 0xf0ddd0, roughness: 0.55, metalness: 0, sheen: 0.6, sheenColor: new THREE.Color(0xffe6dc), sheenRoughness: 0.5 });
-    const body = buildFigure(skin);
+    const skin = new THREE.MeshPhysicalMaterial({ color: 0xc98d72, roughness: 0.84, metalness: 0, sheen: 0.22, sheenColor: 0xf2ad90 });
+    let body: THREE.Object3D = buildFigure(skin);
+    let anchors = ANCHORS;
+    let activeLayer: Layer = 'surface';
+    const models: Partial<Record<AtlasLayer, THREE.Object3D>> = {};
+    const loading = new Set<AtlasLayer>();
+    const activeModels = () => layers[activeLayer].flatMap((part) => {
+      const model = models[part];
+      return model ? [model] : [];
+    });
+    let highlighted: THREE.Mesh | undefined;
+    const highlight = new THREE.MeshStandardMaterial({ color: 0xe9a04e, roughness: 0.65 });
     const root = new THREE.Group();
     root.add(body);
     scene.add(root);
@@ -140,12 +209,29 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     })();
     const markers = new THREE.Group();
     root.add(markers);
-    const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
+    let raf = 0;
+    const invalidate = () => {
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    let currentFills: Body3DProps['fills'];
+    let currentSelection: string[] = [];
+    let zoomSelected = false;
+    const clearMarkers = () => {
+      for (const marker of markers.children) {
+        if (marker instanceof THREE.Mesh) marker.geometry.dispose();
+        if (marker instanceof THREE.Mesh || marker instanceof THREE.Sprite) marker.material.dispose();
+      }
       markers.clear();
+    };
+    const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
+      currentFills = f;
+      if (sel.at(-1) !== currentSelection.at(-1)) zoomSelected = true;
+      currentSelection = sel;
+      clearMarkers();
       const dot = (id: string, color: string, r: number, opacity: number) => {
-        const p = ANCHORS[id];
+        const p = anchors[id];
         if (!p) return;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false }));
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: anchors !== ANCHORS }));
         m.position.set(...p);
         m.renderOrder = 2;
         m.userData.region = id;
@@ -153,13 +239,14 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       };
       /** weicher Leuchtfleck wie bei einer Wärmekarte – immer zur Kamera gedreht */
       const glow = (id: string, color: string, strength: number) => {
-        const p = ANCHORS[id];
+        const p = anchors[id];
         if (!p) return;
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.45 + strength * 0.55), depthTest: false, depthWrite: false }));
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.45 + strength * 0.55), depthTest: anchors !== ANCHORS, depthWrite: false }));
         const size = 0.13 + strength * 0.09;
         sp.scale.set(size, size, 1);
         sp.position.set(...p);
         sp.renderOrder = 1;
+        sp.userData.region = id;
         markers.add(sp);
       };
       for (const [id, v] of Object.entries(f ?? {})) {
@@ -170,7 +257,100 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         dot(id, '#ffffff', 0.04, 0.95);
         dot(id, '#e8873a', 0.027, 1);
       }
+      invalidate();
     };
+
+    let disposed = false;
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(bodyModelUrl, ({ scene: model }) => {
+      if (disposed) {
+        model.traverse((object) => {
+          if (object instanceof THREE.Mesh) {
+            object.geometry.dispose();
+            object.material.dispose();
+          }
+        });
+        return;
+      }
+      // BodyParts3D 4.0 export origins differ by 21.4 mm along the front axis.
+      model.position.z = 0.0214;
+      anchors = markersOnMesh(model);
+      model.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.material.dispose();
+          object.material = skin;
+        }
+      });
+      root.remove(body);
+      body.traverse((object) => {
+        if (object instanceof THREE.Mesh) object.geometry.dispose();
+      });
+      body = model;
+      root.add(body);
+      body.visible = activeModels().length === 0;
+      setMarkers(currentFills, currentSelection);
+      el.dataset.model = 'aligned';
+    }, undefined, () => {
+      if (!disposed) el.dataset.model = 'fallback';
+    });
+
+    const refreshLayer = () => {
+      const visibleModels = activeModels();
+      body.visible = visibleModels.length === 0;
+      markers.visible = body.visible;
+      for (const model of Object.values(models)) model.visible = visibleModels.includes(model);
+      el.dataset.layer = visibleModels.length === layers[activeLayer].length ? activeLayer : 'surface';
+      invalidate();
+    };
+
+    const loadModel = (next: AtlasLayer) => {
+      if (models[next] || loading.has(next)) return;
+      loading.add(next);
+      setStatus((previous) => ({ ...previous, [next]: 'loading' }));
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(atlas[next], ({ scene: model }) => {
+        if (disposed) {
+          disposeAtlas(model);
+          return;
+        }
+        model.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          object.userData.atlasMaterial = object.material;
+          object.userData.atlasLayer = next;
+        });
+        models[next] = model;
+        root.add(model);
+        loading.delete(next);
+        setStatus((previous) => ({ ...previous, [next]: 'ready' }));
+        refreshLayer();
+      }, undefined, () => {
+        if (disposed) return;
+        loading.delete(next);
+        setStatus((previous) => ({ ...previous, [next]: 'error' }));
+        if (layers[activeLayer].includes(next)) {
+          activeLayer = 'surface';
+          setFailedLayer(next);
+          setLayer('surface');
+        }
+        refreshLayer();
+      });
+    };
+
+    const setModelLayer = (next: Layer) => {
+      activeLayer = next;
+      setFailedLayer(undefined);
+      layers[next].forEach(loadModel);
+      refreshLayer();
+    };
+
+    function disposeAtlas(model: THREE.Object3D) {
+      const materials = new Set<THREE.Material>();
+      model.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return;
+        object.geometry.dispose();
+        const material = object.userData.atlasMaterial ?? object.material;
+        for (const item of Array.isArray(material) ? material : [material]) materials.add(item);
+      });
+      materials.forEach((material) => material.dispose());
+    }
 
     let angle = 0;
     let goal = 0;
@@ -179,8 +359,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       let d = a - (angle % (2 * Math.PI));
       d = ((d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
       goal = angle + d;
+      invalidate();
     };
-    api.current = { setMarkers, turnTo };
 
     const resize = () => {
       const w = el.clientWidth;
@@ -188,6 +368,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      invalidate();
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -196,87 +377,251 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     // --- Gesten: ziehen = drehen, zwei Finger/Mausrad = zoomen, tippen = wählen
     const pointers = new Map<number, { x: number; y: number }>();
     let downAt: { x: number; y: number; t: number } | null = null;
-    let pinch0 = 0;
-    let dist0 = dist;
+    let pinch: { separation: number; anchor: THREE.Vector3 } | null = null;
+    let pinchPending = false;
+    let multiTouch = false;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'none';
+    const raycaster = new THREE.Raycaster();
+    const updateCamera = () => {
+      root.rotation.y = angle;
+      const zoom = (FAR - dist) / (FAR - NEAR);
+      target.copy(center).lerp(root.localToWorld(focus.clone()), fixedFocus ? 1 : zoom);
+      target.add(pan);
+      camera.position.set(target.x, target.y + Math.sin(pitch) * dist + 0.05, target.z + Math.cos(pitch) * dist);
+      camera.lookAt(target);
+      root.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+    };
+    const screenPoint = (x: number, y: number) => {
+      const rect = canvas.getBoundingClientRect();
+      return new THREE.Vector2((x - rect.left) / rect.width * 2 - 1, 1 - (y - rect.top) / rect.height * 2);
+    };
+    const hitBody = (x: number, y: number) => {
+      raycaster.setFromCamera(screenPoint(x, y), camera);
+      const visibleModels = activeModels();
+      return raycaster.intersectObjects(visibleModels.length ? visibleModels : [body], true)[0];
+    };
+    const zoomAnchor = (x: number, y: number) => {
+      updateCamera();
+      const hit = hitBody(x, y);
+      if (hit) return root.worldToLocal(hit.point);
+      // A pinch can start in empty space, such as between the legs.
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
+        camera.getWorldDirection(new THREE.Vector3()), target,
+      );
+      const point = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+      return point && root.worldToLocal(point);
+    };
+    const zoomAround = (distance: number, anchor: THREE.Vector3, x: number, y: number) => {
+      dist = THREE.MathUtils.clamp(distance, NEAR, FAR);
+      updateCamera();
+      const worldAnchor = root.localToWorld(anchor.clone());
+      const projected = worldAnchor.clone().applyMatrix4(camera.matrixWorldInverse);
+      const screen = screenPoint(x, y);
+      const halfHeight = -projected.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      if (halfHeight <= 0) return;
+      const shift = new THREE.Vector3(
+        projected.x - screen.x * halfHeight * camera.aspect,
+        projected.y - screen.y * halfHeight,
+        0,
+      );
+      // Keep the new zoom point as the rotation pivot without moving it on screen.
+      focus.copy(anchor);
+      zoomSelected = false;
+      fixedFocus = true;
+      pan.copy(target).sub(worldAnchor).add(shift.applyQuaternion(camera.quaternion));
+    };
+    const resetCamera = () => {
+      dist = FAR;
+      focus.copy(center);
+      pan.set(0, 0, 0);
+      pitch = 0;
+      fixedFocus = false;
+    };
+    const zoomTo = (distance: number) => {
+      dist = THREE.MathUtils.clamp(distance, NEAR, FAR);
+      if (dist === FAR) resetCamera();
+    };
+    api.current = {
+      setMarkers,
+      turnTo,
+      setLayer: setModelLayer,
+      zoom(direction) {
+        const selectedAnchor = anchors[currentSelection.at(-1) ?? ''];
+        if (zoomSelected && selectedAnchor && direction > 0) {
+          focus.set(...selectedAnchor);
+          pan.set(0, 0, 0);
+          fixedFocus = true;
+        }
+        zoomTo(dist * (direction > 0 ? 0.72 : 1 / 0.72));
+        invalidate();
+      },
+      closeup(area) {
+        zoomSelected = false;
+        const foot = area === 'left-foot' || area === 'right-foot';
+        const spine = area === 'spine';
+        const footX = 0.11;
+        if (foot) focus.set(area === 'left-foot' ? footX : -footX, 0.075, 0.07);
+        else focus.set(0, spine ? 1.22 : 0.47, spine ? -0.05 : 0.02);
+        pan.set(0, 0, 0);
+        pitch = foot ? 0.52 : 0;
+        fixedFocus = true;
+        zoomTo(foot ? 0.68 : spine ? 1.48 : 2.05);
+        invalidate();
+      },
+      tilt(direction) {
+        pitch = THREE.MathUtils.clamp(pitch + direction * 0.32, -1.32, 1.32);
+        invalidate();
+      },
+      reset() {
+        zoomTo(FAR);
+        invalidate();
+      },
+    };
     const onDown = (e: PointerEvent) => {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
-      if (pointers.size === 2) {
-        const [p, q] = [...pointers.values()];
-        pinch0 = Math.hypot(p.x - q.x, p.y - q.y);
-        dist0 = dist;
+      if (pointers.size >= 2) {
+        multiTouch = true;
         downAt = null;
+        beginPinch();
       }
+    };
+    const beginPinch = () => {
+      pinchPending = false;
+      if (pointers.size !== 2) {
+        pinch = null;
+        return;
+      }
+      goal = angle;
+      const [p, q] = [...pointers.values()];
+      const anchor = zoomAnchor((p.x + q.x) / 2, (p.y + q.y) / 2);
+      pinch = anchor && { anchor, separation: Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)) };
     };
     const onMove = (e: PointerEvent) => {
       const prev = pointers.get(e.pointerId);
       if (!prev) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 1) {
-        goal += (e.clientX - prev.x) * 0.012;
+      if (pointers.size === 1 && !multiTouch) {
+        const start = downAt;
+        if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+        downAt = null;
+        goal += (e.clientX - (start?.x ?? prev.x)) * 0.012;
         angle = goal;
-      } else if (pointers.size === 2 && pinch0) {
-        const [p, q] = [...pointers.values()];
-        dist = Math.min(FAR, Math.max(1.3, dist0 * (pinch0 / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)))));
+        pitch = THREE.MathUtils.clamp(pitch + (e.clientY - (start?.y ?? prev.y)) * 0.009, -1.32, 1.32);
+      } else if (pointers.size === 2 && pinch) {
+        pinchPending = true;
       }
+      invalidate();
     };
-    const raycaster = new THREE.Raycaster();
-    const onUp = (e: PointerEvent) => {
+    const applyPinch = () => {
+      if (!pinchPending || !pinch || pointers.size !== 2) return;
+      pinchPending = false;
+      // Both touch pointers can move in the same frame.
+      const [p, q] = [...pointers.values()];
+      const separation = Math.max(1, Math.hypot(p.x - q.x, p.y - q.y));
+      zoomAround(dist * pinch.separation / separation, pinch.anchor, (p.x + q.x) / 2, (p.y + q.y) / 2);
+      pinch.separation = separation;
+    };
+    const endPointer = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return;
+      applyPinch();
       pointers.delete(e.pointerId);
+      if (pointers.size === 0) multiTouch = false;
+      beginPinch();
+    };
+    const onUp = (e: PointerEvent) => {
+      endPointer(e);
       const d = downAt;
       downAt = null;
+      if (Math.abs(goal - angle) > 0.01) return;
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 600 || !pickRef.current) return;
-      const r = canvas.getBoundingClientRect();
-      raycaster.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const hit = raycaster.intersectObjects([body, markers], true)[0];
-      if (!hit) return;
-      const local = root.worldToLocal(hit.point.clone());
-      let best = '';
-      let bestD = Infinity;
-      for (const [id, p] of Object.entries(ANCHORS)) {
-        const dd = local.distanceTo(new THREE.Vector3(...p));
-        if (dd < bestD) {
-          bestD = dd;
-          best = id;
+      updateCamera();
+      let hit = hitBody(e.clientX, e.clientY);
+      if (!hit && e.pointerType === 'touch') {
+        // Wenige Bildpunkte Spielraum an schmalen Konturen, etwa bei Fingern oder Zehen.
+        for (const [dx, dy] of [[0, -4], [-4, 0], [4, 0], [0, 4], [0, -8], [-8, 0], [8, 0], [0, 8]]) {
+          hit = hitBody(e.clientX + dx, e.clientY + dy);
+          if (hit) break;
         }
       }
-      if (best) pickRef.current(best);
+      if (!hit) return;
+      const local = root.worldToLocal(hit.point.clone());
+      const eye: V3 = [-Math.sin(angle), Math.sin(pitch), Math.cos(angle)];
+      const part = hit.object.userData.atlasLayer;
+      const name = hit.object.userData.name ?? hit.object.name;
+      const boneRegion = part === 'skeleton' ? skeletonRegion(name, local.x < 0, eye[2] < 0) : undefined;
+      const region = boneRegion ?? pickBodyRegion(part ? meshAnchors : anchors, local.toArray(), eye, anchors !== ANCHORS && dist <= 0.95);
+      if (!region) return;
+      if (part && hit.object instanceof THREE.Mesh) {
+        if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
+        highlighted = hit.object;
+        highlighted.material = highlight;
+        invalidate();
+      }
+      pickRef.current(region);
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      dist = Math.min(FAR, Math.max(1.3, dist * (1 + Math.sign(e.deltaY) * 0.08)));
+      const pixels = e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientHeight : 1);
+      const distance = THREE.MathUtils.clamp(dist * Math.exp(THREE.MathUtils.clamp(pixels, -240, 240) * 0.00085), NEAR, FAR);
+      if (distance === dist) return;
+      const anchor = zoomAnchor(e.clientX, e.clientY);
+      if (anchor) zoomAround(distance, anchor, e.clientX, e.clientY);
+      invalidate();
     };
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerup', onUp);
-    canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+    canvas.addEventListener('pointercancel', (e) => {
+      downAt = null;
+      endPointer(e);
+    });
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
-    let raf = 0;
-    const loop = () => {
-      angle += (goal - angle) * 0.18;
-      root.rotation.y = angle;
-      // beim Heranzoomen Richtung Oberkörper schauen
-      const zoom = (FAR - dist) / (FAR - 1.3);
-      target.y = 0.82 + zoom * 0.5;
-      camera.position.set(0, target.y + 0.05, dist);
-      camera.lookAt(target);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function loop() {
+      raf = 0;
+      applyPinch();
+      const turning = !reduceMotion.matches && Math.abs(goal - angle) > 0.001;
+      angle = turning ? angle + (goal - angle) * 0.18 : goal;
+      updateCamera();
+      const maxPixels = 1_800_000;
+      const ratio = Math.min(window.devicePixelRatio, dist < 1.6 ? 2.5 : 2, Math.sqrt(maxPixels / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
+      if (ratio !== renderedPixelRatio) {
+        renderer.setPixelRatio(ratio);
+        renderedPixelRatio = ratio;
+      }
+      const eye: V3 = [-Math.sin(angle), Math.sin(pitch), Math.cos(angle)];
+      for (const marker of markers.children) {
+        marker.visible = isBodyRegionVisible(marker.userData.region, eye);
+      }
       renderer.render(scene, camera);
-      raf = requestAnimationFrame(loop);
-    };
-    loop();
+      if (turning) invalidate();
+    }
+    invalidate();
 
     return () => {
+      disposed = true;
+      clearMarkers();
       cancelAnimationFrame(raf);
       ro.disconnect();
       api.current = null;
+      for (const model of Object.values(models)) {
+        root.remove(model);
+        disposeAtlas(model);
+      }
+      highlight.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
+      skin.dispose();
+      shadow.material.dispose();
       glowTex.dispose();
       el.removeChild(canvas);
     };
@@ -291,9 +636,61 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     api.current?.turnTo(VIEW_ANGLE[view]);
   }, [view]);
 
+  const selectLayer = (value: Layer) => {
+    setLayer(value);
+    api.current?.setLayer(value);
+  };
+
+  const footSide = closeup === 'left-foot' ? 'l' : closeup === 'right-foot' ? 'r' : undefined;
+  const chooseCloseup = (area: Closeup) => {
+    setCloseup(area);
+    api.current?.closeup(area);
+  };
   return (
-    <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`}>
-      <p className="body3d-hint">Ziehen zum Drehen · zwei Finger zum Zoomen · tippen, wo es ist</p>
+    <div className="body3d-panel">
+      <div className="body3d-controls" role="group" aria-label="Anatomie-Ebene">
+        <button type="button" className="body3d-control" aria-pressed={layer === 'surface'} onClick={() => selectLayer('surface')}>Oberfläche</button>
+        <button type="button" className="body3d-control" aria-pressed={layer === 'skeleton'} onClick={() => selectLayer('skeleton')}>Knochen &amp; Gelenke</button>
+        <button type="button" className="body3d-control" aria-pressed={layer === 'muscles'} onClick={() => selectLayer('muscles')}>Muskeln</button>
+        <button type="button" className="body3d-control" aria-pressed={layer === 'combined'} onClick={() => selectLayer('combined')}>Muskeln + Knochen</button>
+      </div>
+      <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+      {pending && <p role="status">Anatomiemodell wird geladen …</p>}
+      {failedLayer && <p role="status">{failedLayer === 'skeleton' ? 'Das Knochenmodell' : 'Das Muskelmodell'} konnte nicht geladen werden.</p>}
+      <p className="body3d-gesture"><a href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a></p>
+      <p className="body3d-gesture">Mit einem Finger frei drehen · mit zwei Fingern zoomen und verschieben</p>
+      <div className="body3d-controls" role="group" aria-label="Ausschnitt der 3D-Figur">
+        {layers[layer].includes('skeleton') && status.skeleton === 'ready' && (
+          <button type="button" className="body3d-control" aria-pressed={closeup === 'spine'} onClick={() => chooseCloseup('spine')}>Wirbelsäule</button>
+        )}
+        <button type="button" className="body3d-control" aria-pressed={closeup === 'legs'} onClick={() => chooseCloseup('legs')}>Beine</button>
+        <button type="button" className="body3d-control" aria-pressed={closeup === 'left-foot'} onClick={() => chooseCloseup('left-foot')}>Linker Fuß</button>
+        <button type="button" className="body3d-control" aria-pressed={closeup === 'right-foot'} onClick={() => chooseCloseup('right-foot')}>Rechter Fuß</button>
+      </div>
+      <div className="body3d-controls" role="group" aria-label="Zoom der 3D-Figur">
+        <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
+        <button type="button" className="body3d-control" onClick={() => { setCloseup(null); api.current?.reset(); }}>Ganze Figur</button>
+        <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
+      </div>
+      {footSide && (
+        <>
+          <div className="body3d-controls" role="group" aria-label="Blickwinkel auf den Fuß">
+            <button type="button" className="body3d-control" onClick={() => api.current?.tilt(1)}>Mehr von oben</button>
+            <button type="button" className="body3d-control" onClick={() => api.current?.tilt(-1)}>Mehr von unten</button>
+          </div>
+          {onPick && (
+            <details className="body3d-details">
+              <summary>Genaue Stelle auswählen</summary>
+              <div className="body3d-controls" role="group" aria-label="Stellen am Fuß">
+                {['fuss', 'ferse', 'fusssohle', ...FOOT_DETAILS.map(([id]) => id)].map((base) => {
+                  const id = `${base}-${footSide}`;
+                  return <button type="button" className="body3d-control" key={id} aria-pressed={sel.includes(id)} onClick={() => onPick(id)}>{regionName(id)}</button>;
+                })}
+              </div>
+            </details>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@
 // über den Worker, also erst nach der Anmeldung.
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const root = 'dist';
 const TYPES = {
@@ -61,3 +62,8 @@ const externalFiles = Object.entries(files).filter(([, f]) => f.external).map(([
 writeFileSync('dist-worker/static-files.json', JSON.stringify(externalFiles, null, 2));
 const external = externalFiles.length;
 console.log(`dist-worker/worker.js – ${Object.keys(files).length} Dateien (${external} statisch), ${(worker.length / 1024).toFixed(0)} KB`);
+
+// Schutz vor zu großem Skript (kostenloser Tarif: 3 MB komprimiert) – Idee aus #45
+const compressedBytes = gzipSync(worker).byteLength;
+console.log(`Worker gzip: ${compressedBytes} Bytes`);
+if (compressedBytes > 3_000_000) throw new Error('Das Worker-Skript überschreitet das komprimierte Limit von 3 MB.');

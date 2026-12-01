@@ -18,6 +18,46 @@ const VIEWS: { key: BodyView; label: string }[] = [
 ];
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
 
+function withCustom(values: string[], draft: string): string[] {
+  const clean = draft.trim();
+  return clean && !values.some((value) => value.toLocaleLowerCase('de-DE') === clean.toLocaleLowerCase('de-DE'))
+    ? [...values, clean]
+    : values;
+}
+
+function ObservationOptions({ options, selected, onToggle, draft, setDraft, add, label, placeholder }: {
+  options: string[];
+  selected: string[];
+  onToggle: (value: string) => void;
+  draft: string;
+  setDraft: (value: string) => void;
+  add: () => void;
+  label: string;
+  placeholder: string;
+}) {
+  return (
+    <div className="bfl-options">
+      <div className="chips">
+        {[...new Set([...options, ...selected])].map((value) => (
+          <button key={value} type="button" className={`chip ${selected.includes(value) ? 'active' : ''}`} aria-pressed={selected.includes(value)} onClick={() => onToggle(value)}>
+            {value}
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        <span>{label}</span>
+        <input value={draft} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && draft.trim()) {
+            e.preventDefault();
+            add();
+          }
+        }} />
+      </label>
+      <button type="button" className="btn small" disabled={!draft.trim()} onClick={add}>Hinzufügen</button>
+    </div>
+  );
+}
+
 /**
  * Eine Beschwerde an einer Körperstelle Schritt für Schritt eintragen:
  * Wo → Was → Wie stark (0–10) → Wie fühlt es sich an → Wann/wodurch → Was noch → Notiz & Schub.
@@ -44,7 +84,9 @@ export function BodyFlow({
   const [score, setScore] = useState<number | undefined>();
   const [quality, setQuality] = useState<string[]>([]);
   const [why, setWhy] = useState<string[]>([]);
+  const [whyDraft, setWhyDraft] = useState('');
   const [withs, setWiths] = useState<string[]>([]);
+  const [withDraft, setWithDraft] = useState('');
   const [note, setNote] = useState('');
   const [flare, setFlare] = useState(false);
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
@@ -66,6 +108,8 @@ export function BodyFlow({
       t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
       dispatch({ type: 'tracker/save', tracker: t });
     }
+    const context = withCustom(why, whyDraft);
+    const companions = withCustom(withs, withDraft);
     const body: BodyObservation[] = regions.map((region) => {
       const o: BodyObservation = { region, feature: feature! };
       if (score !== undefined && f?.graded !== false) {
@@ -74,8 +118,8 @@ export function BodyFlow({
         if (l !== undefined) o.level = l;
       }
       if (quality.length) o.quality = quality;
-      if (why.length) o.context = why;
-      if (withs.length) o.with = withs;
+      if (context.length) o.context = context;
+      if (companions.length) o.with = companions;
       if (note.trim()) o.note = note.trim();
       return o;
     });
@@ -179,26 +223,19 @@ export function BodyFlow({
       )}
 
       {step === 'why' && (
-        <div className="chips">
-          {[...CONTEXTS, ...TRIGGERS].map((c) => (
-            <button key={c} type="button" className={`chip ${why.includes(c) ? 'active' : ''}`} onClick={() => toggle(why, setWhy, c)}>
-              {c}
-            </button>
-          ))}
-        </div>
+        <ObservationOptions
+          options={[...CONTEXTS, ...TRIGGERS]} selected={why} onToggle={(value) => toggle(why, setWhy, value)}
+          label="Eigener Umstand oder Auslöser" placeholder="z. B. im Sitzen bei Büroarbeit"
+          draft={whyDraft} setDraft={setWhyDraft} add={() => { setWhy(withCustom(why, whyDraft)); setWhyDraft(''); }}
+        />
       )}
 
       {step === 'with' && (
-        <>
-          <p className="muted small">Beschwerden kommen selten allein – das hilft später beim Arzt.</p>
-          <div className="chips">
-            {COMPANIONS.map((c) => (
-              <button key={c} type="button" className={`chip ${withs.includes(c) ? 'active' : ''}`} onClick={() => toggle(withs, setWiths, c)}>
-                {c}
-              </button>
-            ))}
-          </div>
-        </>
+        <ObservationOptions
+          options={COMPANIONS} selected={withs} onToggle={(value) => toggle(withs, setWiths, value)}
+          label="Eigene Begleitbeschwerde" placeholder="z. B. Kribbeln in der Hand"
+          draft={withDraft} setDraft={setWithDraft} add={() => { setWiths(withCustom(withs, withDraft)); setWithDraft(''); }}
+        />
       )}
 
       {step === 'note' && (
@@ -230,7 +267,7 @@ export function BodyFlow({
               <button type="button" className="btn ghost" onClick={save}>Speichern</button>
             )}
             <button type="button" className="btn primary" disabled={!canNext} onClick={() => go(1)}>
-              {step === 'where' || step === 'what' || (step === 'strength' && score !== undefined) || (step === 'quality' && quality.length) || (step === 'why' && why.length) || (step === 'with' && withs.length) ? 'Weiter' : 'Überspringen'}
+              {step === 'where' || step === 'what' || (step === 'strength' && score !== undefined) || (step === 'quality' && quality.length) || (step === 'why' && (why.length || whyDraft.trim())) || (step === 'with' && (withs.length || withDraft.trim())) ? 'Weiter' : 'Überspringen'}
             </button>
           </span>
         )}

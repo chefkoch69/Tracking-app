@@ -166,6 +166,9 @@ describe('Worker-Anmeldung (T-003)', () => {
     const app = await go('GET', '/');
     expect(app.status).toBe(200);
     expect(app.headers.get('content-security-policy')).toMatch(/connect-src 'self' https:\/\/api\.open-meteo\.com/);
+    // 3D-Modelle brauchen WebAssembly (Meshopt), aber kein eval für JavaScript
+    expect(app.headers.get('content-security-policy')).toMatch(/script-src 'self' 'wasm-unsafe-eval'(;|$)/);
+    expect(app.headers.get('content-security-policy')).not.toMatch(/'unsafe-eval'/);
     await env.DATA.put('auth:healthkey', await sha('hk-123'));
     expect((await go('POST', '/api/wake', undefined, { authorization: 'Bearer hk-123' })).status).toBe(200);
     expect((await go('POST', '/api/wake?key=falsch')).status).toBe(401);
