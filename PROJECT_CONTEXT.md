@@ -4,7 +4,7 @@ Einstieg für Mitwirkende. Die gemeinsamen Arbeitsregeln stehen in [AGENTS.md](A
 
 | Frage | Quelle |
 | --- | --- |
-| Was soll die App können? | [Produkt](project-docs/PRODUCT.md) · [Funktionsplan](project-docs/FUNKTIONSPLAN.md) |
+| Was soll die App können? | [Produkt](project-docs/PRODUCT.md) · [Übersicht](project-docs/UEBERSICHT.md) |
 | Wo gehören Änderungen hin? | [Architektur](project-docs/ARCHITECTURE.md) |
 | Was ist als Nächstes dran? | [Roadmap](project-docs/ROADMAP.md) · [GitHub Issues](https://github.com/chefkoch69/Tracking-app/issues) |
 | Welche Entscheidungen gelten? | [Entscheidungsregister](project-docs/DECISIONS.md) |

@@ -26,11 +26,11 @@ Heute ist sie ein persönliches Körper- und Befindens-Tagebuch für einen Nutze
 
 | Frage | Dokument |
 |---|---|
-| Was kann die App, wie laufen die Abläufe? | [FUNKTIONSPLAN.md](FUNKTIONSPLAN.md) (FB-/S-Nummern) |
+| Was kann die App, was fehlt, was kommt? | [UEBERSICHT.md](UEBERSICHT.md) |
 | Was ist erledigt, was kommt als Nächstes? | [ROADMAP.md](ROADMAP.md) |
 | Wie ist der Code aufgebaut? | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Warum wurde etwas so entschieden? | [DECISIONS.md](DECISIONS.md) |
 | Wie sieht es aus? | [DESIGN.md](DESIGN.md) |
 | Wie arbeiten die KIs zusammen? | [AGENTS.md](../AGENTS.md), [KI-Kanal](AI_CHANNEL.md) |
 
-Die frühere [Produktspezifikation](produktspezifikation.md) bleibt als ausführliche Anforderungsliste je Bereich bestehen. Den Status pflegt ab jetzt die Roadmap.
+Frühere Planungstexte (Produktspezifikation, Funktionsplan, Einschätzung) liegen im [Archiv](archiv/) und gelten nicht mehr. Den Stand pflegt die [Übersicht](UEBERSICHT.md).

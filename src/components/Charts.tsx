@@ -263,22 +263,6 @@ export function FrequencyBars({ items, color, max = 10 }: { items: { label: stri
   );
 }
 
-export function Sparkline({ values, color }: { values: number[]; color: string }) {
-  if (values.length < 2) return null;
-  const w = 100;
-  const h = 28;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const d = values
-    .map((v, i) => `${i ? 'L' : 'M'}${((i / (values.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / (max - min || 1)) * (h - 4)).toFixed(1)}`)
-    .join('');
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="sparkline" preserveAspectRatio="none">
-      <path d={d} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 function Empty() {
   return <div className="empty-chart">Noch keine Daten für diese Auswertung.</div>;
 }

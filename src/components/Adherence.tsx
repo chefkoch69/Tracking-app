@@ -21,17 +21,6 @@ export function trackerDayState(tracker: Tracker, entries: Entry[], day: Date, n
   return slots.some((s) => s.windowEnd <= now) ? 'missed' : 'pending';
 }
 
-/** Kombinierter Status über mehrere Tracker. */
-export function combinedDayState(trackers: Tracker[], entries: Entry[], day: Date, now: Date): DayState {
-  const states = trackers.map((t) => trackerDayState(t, entries, day, now)).filter((s) => s !== 'none');
-  if (startOfDay(day) > now) return 'future';
-  if (!states.length) return 'none';
-  if (states.every((s) => s === 'done')) return 'done';
-  if (states.some((s) => s === 'done' || s === 'partial')) return 'partial';
-  if (states.some((s) => s === 'missed')) return 'missed';
-  return 'pending';
-}
-
 const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
 export function WeekStrip({ state, now, onPick }: { state: (d: Date) => DayState; now: Date; onPick?: (key: string) => void }) {

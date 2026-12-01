@@ -1,57 +1,11 @@
 import { useEffect, useState } from 'react';
-import { dayKey, formatDay, parseDayKey } from '../../core/model/dates';
+import { formatDay, parseDayKey } from '../../core/model/dates';
 import { parseHealthText } from '../../core/diary/health';
 import type { HealthDay } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { askConfirm, notify } from '../../components/confirm';
 import { copyText } from '../../platform/save';
 import { IS_ARTIFACT, IS_WORKER } from '../../app/env';
-
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-
-/** Kompakter Tagesstatus im Kopfbereich: Aufstehzeit, wach seit, Schlaf, Schritte. */
-export function WakeChip({ now, buttons = true }: { now: Date; buttons?: boolean }) {
-  const { data, dispatch } = useStore();
-  const key = dayKey(now);
-  const today = data.health?.[key];
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(today?.wake ?? hhmm(now));
-  const save = (wake: string) => {
-    dispatch({ type: 'health/upsert', days: [{ date: key, wake, source: today?.source === 'health' ? 'health' : 'manual' }] });
-    setEditing(false);
-  };
-
-  if (editing) {
-    return (
-      <div className="wake-chip">
-        <label htmlFor="wake-edit">Aufgestanden um</label>
-        <input id="wake-edit" type="time" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <button className="btn small white" onClick={() => draft && save(draft)}>Speichern</button>
-        <button className="btn small outline-white" onClick={() => setEditing(false)}>Abbrechen</button>
-      </div>
-    );
-  }
-  if (!today?.wake) {
-    if (!buttons) return null;
-    return (
-      <div className="wake-chip">
-        <button className="btn small white" onClick={() => save(hhmm(new Date()))}>☀ Ich bin aufgestanden</button>
-        <button className="btn small outline-white" onClick={() => { setDraft('07:00'); setEditing(true); }}>Andere Uhrzeit</button>
-      </div>
-    );
-  }
-  return (
-    <div className="wake-chip">
-      <button className="wake-pill" onClick={() => { setDraft(today.wake!); setEditing(true); }} title="Aufstehzeit ändern">
-        ☀ Aufgestanden {today.wake}
-      </button>
-      {today.sleepHours !== undefined && <span className="wake-pill static">☾ {today.sleepHours.toLocaleString('de-DE')} h Schlaf</span>}
-      {today.steps !== undefined && <span className="wake-pill static">👣 {today.steps.toLocaleString('de-DE')} Schritte</span>}
-      {today.exerciseMin !== undefined && <span className="wake-pill static">🏃 {today.exerciseMin} min Training</span>}
-      {today.weight !== undefined && <span className="wake-pill static">⚖ {today.weight.toLocaleString('de-DE')} kg</span>}
-    </div>
-  );
-}
 
 const EXAMPLE = 'BYOT-HEALTH {"date":"2026-11-23","wake":"06:42","schlaf":450,"steps":4512,"kcal":380,"training":25,"gewicht":71.8,"fett":0.22}';
 
