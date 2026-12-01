@@ -1,0 +1,217 @@
+# Mein Befinden – Übersicht (zuerst lesen)
+
+Stand: 01.12.2026. Diese Datei ist **der eine Ort**, an dem steht, was die App ist, was sie kann, was fehlt und was als Nächstes kommt. Sie ersetzt das frühere Funktionsinventar. Ältere Planungstexte liegen in [`archiv/`](archiv/) und gelten nicht mehr.
+
+**Regel:** Es wird immer nur **eine** Funktion bearbeitet, bis sie fertig ist. Neue Funktionen kommen erst hinzu, wenn die Liste „Als Nächstes“ leer ist. Streichen geschieht nur mit Zustimmung des Eigentümers.
+
+---
+
+## 1. Was ein Gesundheits-Tagebuch wirklich braucht
+
+Ein Tagebuch für chronische Beschwerden hat genau eine Aufgabe: **Wie ging es mir, und was ist dabei passiert?** Daraus folgen sieben Fähigkeiten, nicht mehr:
+
+| # | Fähigkeit | Warum | In der App |
+|---|---|---|---|
+| 1 | **Schnell eintragen** (unter 1 Minute am Tag) | Wenn Eintragen nervt, gibt es nichts auszuwerten. | Heute → Eintragen |
+| 2 | **Ein Maß fürs Befinden** – immer gleich dargestellt | Nur gleiche Skalen lassen sich vergleichen und merken. | E1 (als Nächstes) |
+| 3 | **Ereignisse mit Uhrzeit**: Beschwerde, Essen, Medizin, Toilette, Messwert | Zusammenhänge entstehen aus der zeitlichen Reihenfolge. | Zwischendurch ✅ |
+| 4 | **Die Tagebuchseite**: alles vom Tag, in Reihenfolge | Erinnern und Korrigieren. | Heute → Mein Tag |
+| 5 | **Zurückblättern**: Tage als Liste oder Kalender, auf einen Blick farbig | „Wie war die letzte Woche?“ | Verlauf (E2) |
+| 6 | **Wenige klare Kurven**: Befinden, Beschwerden, Schlaf | Entwicklung über Wochen sehen. | im Verlauf (E2); der Reiter „Trends“ ist entfernt |
+| 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Einstellungen → Arzt (später) |
+
+Dazu kommt das Unsichtbare: **Daten sind sicher** (Sync, Sicherung, Wiederherstellung) – das ist fertig und geprüft.
+
+Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-Import, Wirkungs-Statistik) ist **Zugabe**. Es bleibt, wird aber nicht ausgebaut, bis 1–7 sitzen.
+
+---
+
+## 2. Die App heute – Seite für Seite
+
+| Tab | Was drauf ist | Bewertung |
+|---|---|---|
+| **Heute** | Wochenleiste · Karte „Eintragen“ (Morgen/Mittag/Abend, 6 Zwischendurch-Tasten, Stimmung, Beschwerde-Kacheln) · „Mein Tag“ (Ablauf + **Tageswerte** zum Bearbeiten) · „Tag abschließen“ | 🟡 Stimmung und Beschwerden lassen sich **zweimal** auf derselben Seite eintragen (oben und in den Tageswerten). Skalen sehen überall anders aus. |
+| **Verlauf** | Link „Wirkungen“ · Reiter Tage / Monat / Was auffällt · Filter | 🟡 Dreifach-Reiter, Tage nicht auf einen Blick farbig → E2 |
+| **Körper** | Beschwerde eintragen · Figur 3D/flach · Wärmekarte · Zeitraffer | 🟡 funktioniert, 3D-Figur einfach → Codex (#27) |
+| **Einstellungen** | Felder · Erinnerungen · Aufstehzeit & Armband · Befunde · Arzttermin & Bericht · Daten & Sicherung | ✅ geordnet |
+
+**Verborgene zweite Eingabewege** (das ist die Hauptursache für das Durcheinander):
+
+| Weg | Wo | Zukunft |
+|---|---|---|
+| Seite „Was möchtest du eintragen?“ (`#/now`) | „Andere Uhrzeit“, Erinnerungen | bleibt nur als „Andere Uhrzeit“, gleiche Begriffe wie Heute (Morgen statt „Aufgestanden“) |
+| Formular „alle Felder“ (`#/entry`) | „Andere Uhrzeit oder alle Felder“ | nur noch zum Bearbeiten eines Eintrags |
+| Tageswerte-Karten | Mein Tag | nur anzeigen, „Ändern“ öffnet denselben Eintrag (E1) |
+| Erzählen | Zwischendurch | bleibt (ein Weg für Leute, die lieber sprechen) |
+| Körper → Beschwerde eintragen | Körper-Tab | bleibt, gleicher Ablauf wie Zwischendurch → Beschwerde |
+
+---
+
+## 3. Funktionsliste mit Entscheidung
+
+**Bewertung:** ✅ fertig und geprüft · 🟡 geht, aber umständlich · ❌ geht nicht wie gewünscht · ❔ lange nicht geprüft · 🧊 eingefroren
+
+### A. Tagebuch führen
+| # | Funktion | Stand | Entscheidung |
+|---|---|---|---|
+| A1 | Morgen · Mittag · Abend | ✅ kurz, Rest unter „Mehr Angaben“ (#39) | fertig |
+| A2 | Zwischendurch (6 Tasten) | ✅ alle geprüft (#40) | fertig |
+| A3 | Mein Tag | 🟡 Tageswerte sind zweite Eingabe | **E1** |
+| A4 | Stimmung 1–10 mit Gefühlen | 🟡 an drei Stellen | **E1** |
+| A5 | Beschwerde am Körper | 🟡 | Codex #27 |
+| A6 | Schlaf, Energie, Einflüsse, Messwerte | ✅ | behalten |
+| A7 | Tag abschließen | 🟡 sagt nicht, was fehlt | nach E2 |
+| A8 | Erzählen | ❔ | prüfen in E1 |
+
+### B. Verstehen
+| # | Funktion | Stand | Entscheidung |
+|---|---|---|---|
+| B1 | Verlauf | 🟡 | **E2** |
+| B2 | Trends | ❌ leer/aussagelos | **entfernt** (Eigentümer 01.12.: „keine halben Sachen“); Kurven kommen in E2 in den Verlauf |
+| B3 | Wirkungen | 🟡 braucht viele Tage; Beschwerden zählen an eingetragenen Tagen ohne Wert jetzt als 0 | im Verlauf, nicht ausbauen |
+| B4 | Ausprobieren | ❔ kaum genutzt | 🧊 |
+| B5 | Körper-Wärmekarte, Zeitraffer | 🟡 | mit A5 |
+
+### C. Arzt
+| # | Funktion | Stand | Entscheidung |
+|---|---|---|---|
+| C1 | Arztbericht | 🟡 sehr lang | 🧊 bis E2, dann kürzen |
+| C2 | Arztzettel mit Claude | ❌ geht nur in der claude.ai-Vorschau | **Streichen vorgeschlagen** (wartet auf Zustimmung) |
+| C3 | Befunde | ✅ Seite da; Werte kommen über die Befund-Datei | Eigentümer liest die Datei einmal ein |
+
+Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesener Wert ist gefährlich). Claude liest Fotos im Chat ab und erstellt eine Befund-Datei; später optional „Text einfügen“ (R5-12).
+
+### D. Daten und Verbindungen
+| # | Funktion | Stand | Entscheidung |
+|---|---|---|---|
+| D1 | Sync, Anmeldung | ✅ Tests, Staging, Wiederherstellung | behalten |
+| D2 | Sicherung als Datei | ✅ sichert vor dem Ersetzen | behalten |
+| D3 | Apple Health, Zepp | ❔ | prüfen, wenn genutzt |
+| D4 | Wetter | ✅ | behalten |
+| D5 | Erinnerungen (Push) | ❔ | prüfen nach E2 |
+| D6 | Eigene Felder und Tracker | 🟡 mächtig, kompliziert | 🧊 |
+
+---
+
+## 4. Als Nächstes (eine nach der anderen)
+
+| Schritt | Was | Fertig, wenn … |
+|---|---|---|
+| **E1** | **Ein Skala-System und ein Ort fürs Befinden.** Eine gemeinsame Skala-Taste für alle Bewertungen: 5 gleich große Tasten, Farben rot → grün (bei Beschwerden: keine = grün, sehr stark = rot), Gesichter nur bei Befinden/Stimmung. Gespeicherte Werte bleiben gleich (Stimmung 1–10, Beschwerden 0–3, Energie 1–5), nur die Anzeige wird einheitlich. Tageswerte in „Mein Tag“ nur noch anzeigen; „Ändern“ öffnet denselben Eintrag. Eintragen-Seite nutzt dieselben Begriffe wie Heute. | Auf „Heute“ sieht jede Bewertung gleich aus; Stimmung und Beschwerden gibt es nur noch an einer Eingabestelle; Browser-Test prüft das. |
+| **E2** | **Verlauf neu.** Liste der Tagebuchseiten, je Tag ein Farbstreifen fürs Befinden, die Beschwerden als Symbole, antippen öffnet „Mein Tag“ des Tages. Monat als farbiger Kalender. Darüber drei feste Kurven (Befinden, Beschwerden, Schlaf); bei zu wenig Daten ein Hinweis, wie viele Tage fehlen. | Eine Woche zurück ist mit einem Blick erkennbar. |
+| A5 | 3D-Körper | Codex, #27 |
+| C1 | Arztbericht kürzen (1 Seite) | nach E2 |
+
+---
+
+## 5. Fünfzig Fragen und Antworten
+
+**Zweck und Nutzer**
+1. *Wofür ist die App?* – Damit der Eigentümer festhält, wie es ihm geht und was passiert ist, und das später sich selbst und dem Arzt zeigen kann.
+2. *Für wen?* – Für eine Person mit chronischen Beschwerden und oft wenig Energie. Andere Nutzer sind kein aktuelles Ziel.
+3. *Was ist die eine wichtigste Funktion?* – Schnell und gleichförmig eintragen. Alles andere lebt davon.
+4. *Wie lange darf Eintragen dauern?* – Morgens und abends je unter 30 Sekunden, zwischendurch ein Tipp plus Stärke.
+5. *Was darf die App nie tun?* – Diagnosen stellen, Ursachen behaupten, Daten verlieren, Gesundheitsdaten weitergeben.
+
+**Eintragen**
+6. *Wie viele Wege zum Eintragen gibt es?* – Heute sechs (Heute-Karte, Tageswerte, Eintragen-Seite, Alle-Felder-Formular, Erzählen, Körper). Das ist die Hauptursache für das Durcheinander.
+7. *Wie viele sollen es sein?* – Einer pro Sache: Heute-Karte fürs Regelmäßige, Zwischendurch fürs Einzelne, Erzählen als Alternative. Körper führt in denselben Beschwerde-Ablauf.
+8. *Braucht es Morgen, Mittag und Abend?* – Ja. Drei feste Zeitpunkte geben vergleichbare Tage.
+9. *Warum steht Stimmung zweimal auf Heute?* – Historisch gewachsen: oben die schnelle Eingabe, unten die Tageswerte-Karte. E1 behebt das.
+10. *Welche Skala für Stimmung?* – Gespeichert 1–10 (D-008), gezeigt als 5 Gesichter. Bleibt.
+11. *Welche Skala für Beschwerden?* – Gespeichert 0–3 (leicht bis stark), gezeigt künftig mit derselben Taste wie alle anderen Skalen, farbig grün → rot.
+12. *Warum nicht alles auf 1–10 umstellen?* – Weil vorhandene Daten dann umgerechnet werden müssten. Einheitlich muss die **Anzeige** sein, nicht die Zahl.
+13. *Wo braucht es Gesichter?* – Nur wo es ums Befinden geht (Stimmung, Tag insgesamt). Bei Beschwerden Punkte/Stärke, sonst wirkt es kindlich.
+14. *Was ist mit Uhrzeit?* – Jedes Ereignis hat eine Uhrzeit, rückwirkende Einträge landen am richtigen Tag (✅ #37).
+15. *Kann man einen vergessenen Tag nachtragen?* – Ja, Wochenleiste antippen (✅).
+16. *Was passiert, wenn eine Beschwerde an einem Tag fehlt?* – Hat man an dem Tag irgendetwas eingetragen, zählt sie als 0 (keine Beschwerde). Nur Tage ganz ohne Eintrag bleiben Lücken, denn dort weiß die App nichts.
+17. *Ist „Erzählen“ nötig?* – Als Alternative ja; ob die Erkennung zuverlässig ist, wird in E1 geprüft.
+18. *Braucht es „Tag abschließen“?* – Nur wenn es sagt, was fehlt. Sonst ist es ein überflüssiger Schalter. Nach E2.
+
+**Tagebuchseite und Rückblick**
+19. *Was ist „Mein Tag“?* – Die Tagebuchseite: alle Einträge in Zeitfolge plus Zusammenfassung.
+20. *Soll man dort eintragen?* – Nein, nur lesen und gezielt ändern. Eintragen passiert oben.
+21. *Was soll der Verlauf zeigen?* – Tage untereinander, jeder mit Befindens-Farbe und Beschwerden – wie ein Tagebuch zum Blättern.
+22. *Braucht es einen Monatskalender?* – Ja, farbig; schnellster Überblick über schlechte Phasen.
+23. *Wohin mit „Was auffällt“?* – Bleibt im Verlauf, wird in E2 Teil der Kurven.
+24. *Wo sind die Wirkungen?* – Im Verlauf, oben verlinkt.
+
+**Auswerten**
+25. *Was ist mit Trends?* – Der Reiter war leer und ohne klare Idee, er ist entfernt. Die wichtigen Kurven kommen in den Verlauf.
+26. *Welche Kurven braucht es?* – Befinden, Beschwerden (Summe/Stärkste), Schlaf. Mehr nur auf Wunsch.
+27. *Ab wann sind Wirkungen sinnvoll?* – Mit etwa 3–4 Wochen Daten; vorher klar sagen „noch X Tage“.
+28. *Wie werden Zusammenhänge formuliert?* – Als Beobachtung mit Fallzahl („an 6 von 9 Tagen“), nie als Ursache (D-009).
+29. *Braucht es „Ausprobieren“?* – Selten genutzt; einfrieren, nicht löschen.
+30. *Braucht es die Körper-Wärmekarte?* – Ja, sie ist bei Schmerzen die verständlichste Auswertung.
+
+**Arzt und Befunde**
+31. *Was braucht der Arzt?* – Eine Seite: Zeitraum, Verlauf Befinden/Beschwerden, häufigste Beschwerden mit Stelle, Medikamente, eigene Fragen, auffällige Laborwerte.
+32. *Ist der jetzige Bericht gut?* – Zu lang. Kürzen nach E2.
+33. *Braucht es den „Arztzettel mit Claude“?* – Nein, er funktioniert in der echten App nicht. Streichen vorgeschlagen.
+34. *Wie kommen Befunde in die App?* – Über die Befund-Datei (D-013); einlesen ergänzt, ersetzt nie.
+35. *Welche Grenzwerte gelten?* – Die des Labors; weitere Bereiche nur mit Quelle (D-012).
+36. *Foto-Erkennung?* – Nicht in der App; zu fehleranfällig bei medizinischen Werten.
+
+**Daten und Sicherheit**
+37. *Sind die Daten sicher?* – Ja: Sync mit Revisionen, automatische Sicherung, Wiederherstellung geprüft auf Staging.
+38. *Was, wenn das Handy weg ist?* – Anmelden auf neuem Gerät, Daten kommen vom Server.
+39. *Kann etwas überschrieben werden?* – Einlesen einer Sicherung legt vorher eine Sicherung an (✅ #37).
+40. *Wo liegen echte Gesundheitsdaten?* – Nur auf dem Gerät und im eigenen Cloudflare-Konto, nie in GitHub.
+
+**Technik und Ordnung**
+41. *Ist der Code sauber?* – Weitgehend: klare Ordner (core/features/platform), 166 Unit-Tests, 12 Browser-Tests, kaum toter Code.
+42. *Was ist unordentlich?* – Die Oberfläche (mehrere Eingabewege, uneinheitliche Skalen) und die Dokumente (15 Dateien, teils doppelt).
+43. *Was wird mit den Dokumenten gemacht?* – Diese Übersicht ist der Einstieg. Alte Planungstexte (Einschätzung, Produktspezifikation, Funktionsplan) liegen im Archiv.
+44. *Was ist mit 16 CSS-Dateien?* – Historisch geschichtet. Wird nicht auf einmal umgebaut (Risiko fürs Design), sondern bei jedem Schritt aufgeräumt.
+45. *Braucht es den Tracker-Baukasten?* – Er ist die technische Grundlage („Mein Befinden“ ist ein Tracker). Die Oberfläche dafür bleibt eingefroren.
+46. *Wer macht was?* – Claude: Tagebuch, Auswertung, Daten, Worker. Codex: 3D-Körper (#27).
+47. *Wie wird veröffentlicht?* – Nur nach „#NN freigeben“ durch den Eigentümer.
+48. *Was ist mit den „Build failed“-Mails?* – Kommen von einer alten Cloudflare-Git-Verbindung „tracking-app“; der Eigentümer trennt sie im Cloudflare-Dashboard.
+49. *Was bleibt offen beim Eigentümer?* – Befund-Datei einlesen, Cloudflare-Git-Verbindung trennen, alte PRs #24 und #16 schließen, Zustimmung zu C2 (streichen).
+50. *Woran merkt man, dass das Projekt „ordentlich“ ist?* – Jede Sache hat genau einen Ort in der App und eine Zeile in dieser Übersicht; die Liste „Als Nächstes“ wird kürzer statt länger.
+
+---
+
+## 6. Rückmeldung des Eigentümers 01.12.
+
+| Punkt | Erledigt / geplant |
+|---|---|
+| Band oben „nebelig“ | ✅ #41 |
+| Zu viel Leerraum beim Eintragen | ✅ #41 |
+| Abend-Gesichter grau | ✅ #41 |
+| Kein einheitliches System | E1 |
+| Band oben immer noch milchig | ✅ #42: Band kräftig ohne Schleier, Wochentage als klare Felder, Wolken auch im Verlauf weg |
+| Beschwerde nicht eingetragen = 0 | ✅ #42: an Tagen mit Eintrag zählt eine fehlende Beschwerde als 0 (Wirkungen, Beschwerde-Verlauf); Tage ganz ohne Eintrag bleiben Lücken |
+| Verlauf bringt wenig | E2 |
+| Trends sinnlos | ✅ #42: Reiter entfernt; Wirkungen über Verlauf erreichbar |
+| Befunde nicht drin | Datei einlesen (Einstellungen → Befunde → „Befund-Datei einlesen“) |
+| Arzttermin & Bericht unfertig | eingefroren bis E2 |
+
+---
+
+## 7. Ordner-Durchsicht (01.12.)
+
+| Ordner | Inhalt | Befund | Erledigt / Vorschlag |
+|---|---|---|---|
+| `src/app` | Rahmen, Navigation, Router | klar; 4 Reiter | ✅ |
+| `src/core` (6 Unterordner) | Fachlogik ohne React | sauber getrennt, kein React-Import, gut getestet | ✅ |
+| `src/core/diary` | 15 Dateien | zwei Sprach-Erkenner (`diary/speech.ts`, `body/speech.ts`) | lassen, sind verschieden (Tagebuch / Körper) |
+| `src/state` | ein Store | gut | ✅ |
+| `src/platform` | Sync, Push, Health, Wetter | gemischt: reine Logik und React-Hooks | später: Hooks nach `src/app/hooks` (kein Nutzen für den Eigentümer, nur bei Anlass) |
+| `src/components` | gemeinsame Bausteine | 2 Bausteine greifen auf den Store zu (`fieldInputs`, `entryViews`) | hinnehmbar |
+| `src/features/today` | Heute | größte Dateien (`TodayPage` 600, `DayCards` 635 Zeilen), doppelte Eingabe | **E1** baut das um und verkleinert |
+| `src/features/entry` | zweite Eintragen-Seite | doppelter Weg | **E1**: nur noch „andere Uhrzeit“ |
+| `src/features/history` | Verlauf, Wirkungen | Trends entfernt ✅ | **E2** |
+| `src/features/body` | Körper | **Fehler: 3D-Fläche wuchs endlos** (Seite wurde immer länger) | ✅ repariert, Browser-Test |
+| `src/features/builder` | Tracker-Baukasten | groß (`TrackerBuilder` 590 Zeilen), selten genutzt | 🧊 |
+| `src/features/doctor`, `labs`, `settings`, `experiments` | Arzt, Befunde, Einstellungen, Ausprobieren | in Ordnung | 🧊 / ✅ |
+| `src/styles` | 15 CSS-Dateien, in Schichten übereinander | **151 Regeln für Klassen, die es nicht mehr gibt** | ✅ entfernt (Bildvergleich aller Seiten hell/dunkel: unverändert) |
+| `e2e` | 14 Browser-Tests | gut | ✅ |
+| `scripts` | Worker, Build, Staging-Probe | gut | ✅ |
+| `public` | Symbole, Manifest, Service Worker | gut | ✅ |
+| `docs/` | **alte Web-App-Version für GitHub Pages** (Stand 30.11.) | zweite, veraltete App im Netz; Daten dort nur im Browser – Verwechslungsgefahr | **Vorschlag: abschalten** (wartet auf Zustimmung) |
+| `dist-artifact`, `build:artifact` | Vorschau für claude.ai | nur für „Arztzettel mit Claude“ nötig | **Vorschlag: mit C2 streichen** (wartet auf Zustimmung) |
+| `package.json` | Schriften Caveat, Montserrat, Playfair | installiert, aber nie geladen | mit dem nächsten Schritt entfernen |
+| `project-docs` | Dokumente | aufgeräumt, Archiv | ✅ |
+
+**Ziel-Struktur der App:** eine App (Cloudflare-Worker), vier Reiter (Heute · Verlauf · Körper · Einstellungen), ein Eingabeweg je Sache.

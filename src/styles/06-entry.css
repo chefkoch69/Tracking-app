@@ -2,16 +2,6 @@
 /* ---------- Abschnitte (Jetzt & Formulare) ---------- */
 .quick-form { display: flex; flex-direction: column; gap: 0.7rem; }
 .quick-group { padding: 0; overflow: hidden; }
-.quick-group-head {
-  width: 100%; display: flex; align-items: center; gap: 0.6rem; background: none; border: 0; cursor: pointer;
-  font: inherit; color: var(--text); padding: 0.95rem 1.1rem; text-align: left;
-}
-.qg-title { font-weight: 700; font-size: 1.02rem; flex: 1; }
-.qg-chevron {
-  width: 1.8rem; height: 1.8rem; border-radius: 50%; display: grid; place-items: center;
-  background: var(--surface-2); color: var(--primary); font-weight: 700; font-size: 1.1rem;
-}
-.quick-group.open .quick-group-head { border-bottom: 1px solid var(--border); }
 .quick-group .quick-field { padding: 0.9rem 1.1rem 0.4rem; margin: 0; border-bottom: 1px solid var(--border); }
 .quick-group .quick-field:last-child { border-bottom: 0; padding-bottom: 1rem; }
 .quick-save {
@@ -30,7 +20,6 @@
 
 /* Überschriften im Stil der Referenz: Serif nur für große Titel */
 .section-head h2, .card > h2:first-child { font-family: var(--display); font-weight: 700; font-size: 1.35rem; letter-spacing: 0; }
-.quick-or { font-family: var(--display); font-size: 1.2rem; color: var(--text); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .none-line { margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--muted); }
@@ -46,10 +35,6 @@
 .legend-chip i { width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid; display: inline-block; }
 .trend-range { margin-top: 0.7rem; }
 .pill.bad-pill { background: var(--bad-bg); color: var(--bad); }
-
-.doctor-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.doctor-card h2 { margin: 0 0 0.2rem; }
-.doctor-card p { margin: 0; }
 .report .trend-card { box-shadow: none; border: 1px solid var(--border); margin-bottom: 0.8rem; }
 
 .measure-table tbody tr { cursor: pointer; }
@@ -109,9 +94,6 @@
 /* ---------- Eintragen: Zeitwahl, Modus, Rückmeldung ---------- */
 .time-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .time-chips .chip.on-hero { font-weight: 650; }
-.mode-switch { align-self: flex-start; }
-.mode-switch button { padding: 0.5rem 1.1rem; font-size: 0.95rem; }
-@media (max-width: 760px) { .mode-switch { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; } .mode-switch button { min-height: 42px; } }
 
 .saved-card {
   background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--good) 45%, var(--border));
@@ -173,29 +155,11 @@
 @media (max-width: 420px) { .rh-row { grid-template-columns: 5.2rem 1fr; } .rh-label { font-size: 0.72rem; } }
 
 /* ---------- Arzttermin, Fragen, Fortschritt ---------- */
-.appt-card { display: flex; flex-direction: column; gap: 0.8rem; }
-.appt-card.active { border: 1.5px solid color-mix(in srgb, var(--primary) 28%, var(--border)); }
-.appt-head { display: flex; gap: 0.85rem; align-items: center; }
-.appt-head h2 { margin: 0 0 0.15rem; }
-.appt-head p { margin: 0; }
-.appt-icon { font-size: 1.7rem; width: 3.2rem; height: 3.2rem; border-radius: 16px; display: grid; place-items: center; background: var(--surface-2); flex: none; }
-.appt-count {
-  flex: none; width: 3.6rem; height: 3.6rem; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: var(--primary); color: #fff; line-height: 1;
-}
-.appt-count b { font-size: 1.45rem; font-weight: 800; }
-.appt-count small { font-size: 0.68rem; font-weight: 650; opacity: 0.9; margin-top: 0.15rem; }
-.appt-count .appt-today { font-size: 0.85rem; }
-.appt-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; }
-.appt-checks li { display: flex; gap: 0.5rem; align-items: flex-start; }
-.appt-checks li::before { content: ''; flex: none; width: 1.1rem; height: 1.1rem; margin-top: 0.12rem; border-radius: 50%; border: 2px solid var(--outline); }
-.appt-checks li.done::before { content: '✓'; border-color: var(--good); background: var(--good); color: #fff; font-size: 0.7rem; font-weight: 800; display: grid; place-items: center; }
-.appt-row { display: flex; gap: 0.6rem; align-items: flex-end; flex-wrap: wrap; }
 .appt-date { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; font-weight: 650; }
 .appt-date input { width: auto; min-width: 11rem; }
 .appt-date.compact { margin-left: auto; }
 .appt-date.compact input { min-width: 0; padding-block: 0.5rem; color: var(--muted); }
-@media (max-width: 760px) { .appt-row > .btn { flex: 1 1 auto; } .appt-date.compact { margin-left: 0; } }
+@media (max-width: 760px) { .appt-date.compact { margin-left: 0; } }
 
 .questions-card { display: flex; flex-direction: column; gap: 0.5rem; }
 .questions-head { display: flex; align-items: flex-end; gap: 0.6rem; flex-wrap: wrap; }
@@ -217,12 +181,6 @@
 .tracker-list li:last-child { border-bottom: 0; }
 .tl-name { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .actions.start { justify-content: flex-start; }
-.feedback-card { display: flex; flex-direction: column; gap: 0.5rem; border: 1.5px solid color-mix(in srgb, var(--primary) 25%, var(--border)); }
-.feedback-card h2 { margin: 0; }
-.feedback-card p { margin: 0; }
-.feedback-card .actions { justify-content: flex-start; }
-.feedback-link { text-align: center; margin: 0.4rem 0 0; }
-.feedback-link .linkish { color: var(--primary); font-weight: 650; padding: 0.6rem 0.8rem; }
 @media (max-width: 760px) {
   .hide-mobile { display: none !important; }
   .actions.sticky { flex-wrap: nowrap; }
@@ -276,7 +234,6 @@
 .view-switch { align-self: flex-start; }
 .view-switch button { padding: 0.5rem 1rem; font-size: 0.92rem; }
 @media (max-width: 760px) { .view-switch { align-self: stretch; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; } .view-switch button { min-height: 42px; padding-inline: 0.4rem; } }
-.diary-tracker { display: block; margin: 0.2rem 0 0.15rem; color: var(--muted); font-weight: 650; }
 .diary .day-head small { font-weight: 600; }
 .bridge { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.7rem 0.8rem; border-radius: var(--radius-sm); background: var(--surface-2); }
 .bridge p { margin: 0; }

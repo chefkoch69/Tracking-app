@@ -1,8 +1,10 @@
 # Roadmap – Mein Befinden
 
+> **Was als Nächstes kommt, steht in der [Übersicht](UEBERSICHT.md) (E1, E2, E3 …).** Diese Roadmap ist das Langzeit-Archiv der Phasen 1–7.
+
 Reihenfolge, keine Termine. **Sicherheit und Datenverlust gehen immer vor.** Stand: 30.11.2026, gegen den Code geprüft.
 Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detailabläufe der Oberfläche stehen im
-[Funktionsplan](FUNKTIONSPLAN.md) (FB-/S-Nummern).
+[Funktionsplan](archiv/FUNKTIONSPLAN.md) (FB-/S-Nummern).
 
 **Status:** ✅ erledigt · 🟡 teilweise · ⬜ offen · ➖ bewusst zurückgestellt
 **IDs:** `R<Phase>-<Nr>` – Aufgaben, Issues, Branches und PRs nennen diese ID.

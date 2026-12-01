@@ -12,8 +12,6 @@
 .inf-chips { gap: 0.45rem; }
 .inf-chip { display: inline-flex; align-items: center; gap: 0.4rem; }
 .inf-dots { font-size: 0.6rem; letter-spacing: 1px; color: #7c6fd6; }
-.inf-chip.lvl2 { background: color-mix(in srgb, #7c6fd6 20%, var(--soft-card, #fff)); }
-.inf-chip.lvl3 { background: color-mix(in srgb, #7c6fd6 32%, var(--soft-card, #fff)); }
 .inf-group h4 small { font-weight: 500; font-size: 0.75rem; }
 
 /* FB-08 Messwerte als Liste */

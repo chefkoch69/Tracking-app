@@ -75,20 +75,19 @@ main.has-back .page > .page-head { padding-top: 1rem; }
 .page > .page-head .seg { background: rgba(255, 255, 255, 0.16); }
 .page > .page-head .seg button { color: rgba(255, 255, 255, 0.9); }
 .page > .page-head .seg button.active { background: #fff; color: var(--band-1); }
-.today-date { color: rgba(255, 255, 255, 0.85); }
 
 /* Rücken-Leiste der Unterseiten im Band-Ton */
 .backbar { background: var(--band-1); color: #fff; border-bottom: 0; }
 .backbar .back-btn, .backbar-title { color: #fff; }
 
 /* ---------- Karten ---------- */
-.card, .composer, .quick-check, .saved-card, .region-panel, .body-flow {
+.card, .composer, .saved-card, .region-panel, .body-flow {
   background: var(--soft-card);
   border: 0;
   border-radius: 22px;
   box-shadow: var(--soft-shadow);
 }
-.composer, .quick-check { overflow: hidden; }
+.composer { overflow: hidden; }
 .cp-head, .qc-head { background: var(--calm-band); }
 
 /* ---------- Knöpfe: weiche Pillen ---------- */
@@ -314,54 +313,8 @@ input[type="range"].bfl-range { border: 0 !important; padding: 0 !important; bac
 .today .day-nav .dn-btn:disabled { opacity: 0.5; }
 .today .ws-day { min-height: 48px; }
 .today .ws-ring { width: min(100%, 42px); }
-
-.today .today-voice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.9rem;
-  padding: clamp(1rem, 4vw, 1.45rem);
-  background: color-mix(in srgb, var(--surface) 94%, var(--primary));
-}
-.today .today-voice h2 {
-  margin: 0;
-  font: 800 clamp(1.35rem, 4vw, 1.75rem)/1.15 var(--font);
-  color: var(--text);
-}
-.today .today-voice p { margin: 0.35rem 0 0; color: var(--muted); }
-.today-voice-action {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 58px;
-  padding: 0.5rem 0.85rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: #244d50;
-  color: white;
-  text-align: left;
-  font: 800 1rem/1.25 var(--font);
-  cursor: pointer;
-}
-.today-voice-action:hover { background: #1d3f41; }
-.today-voice-action small { display: block; font-weight: 600; color: #e1efee; }
-.today-voice-icon {
-  display: grid;
-  flex: 0 0 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 50%;
-  background: #ffffff22;
-}
-.today-voice-arrow { margin-inline-start: auto; font-size: 1.45rem; }
 .today .day-progress { padding: 0.8rem 1rem; }
-.today .dp-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-.today .dp-top h2 { margin: 0; font: 800 1rem var(--font); }
-.today .dp-count { color: var(--muted); font-size: 0.83rem; }
 .today .day-progress progress { width: 100%; height: 0.65rem; accent-color: var(--primary); }
-
-@media (min-width: 650px) {
-  .today .today-voice { grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.6fr); align-items: center; }
-}
 
 /* Kompakter Tageswechsel */
 .today .today-head {
@@ -436,13 +389,11 @@ input[type="range"].bfl-range { border: 0 !important; padding: 0 !important; bac
 .body-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 
 /* Anordnung der Tageskarten */
-.dashboard-heading, .dashboard-editor label, .dashboard-order, .dashboard-add {
+.dashboard-editor label, .dashboard-order, .dashboard-add {
   display: flex;
   align-items: center;
   gap: 0.45rem;
 }
-.dashboard-heading { justify-content: space-between; margin-bottom: 0.35rem; }
-.dashboard-heading h2 { margin: 0; font-family: var(--font); }
 .dashboard-editor { margin-bottom: 0.65rem; }
 .dashboard-editor ul { list-style: none; padding: 0; margin: 0 0 0.6rem; }
 .dashboard-editor li {
