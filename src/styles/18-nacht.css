@@ -263,3 +263,31 @@
 
 /* Bestätigungen erscheinen auch über einem offenen Fenster von unten (z. B. „Ereignis löschen“). */
 .dialog-backdrop { z-index: 300; }
+
+/* ---------- L1: Befunde vergleichen ---------- */
+.labs-compare { display: grid; gap: 0.7rem; }
+.lc-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.lc-pick label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); font-weight: 700; }
+.lc-pick select { min-height: 44px; width: 100%; border-radius: 10px; border: 1px solid var(--n-line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.85rem; padding: 0 0.4rem; }
+.lc-sum { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; }
+.lc-sum span { font-size: 0.8rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.lc-sum .lc-closer { color: #5fe0a0; background: rgba(95, 224, 160, 0.12); }
+.lc-sum .lc-further { color: #ff9b8a; background: rgba(255, 155, 138, 0.12); }
+.lc-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.lc-table thead th { text-align: right; color: var(--muted); font-size: 0.78rem; font-weight: 700; padding: 0 0.3rem 0.3rem; }
+.lc-table thead th:first-child { text-align: left; }
+.lc-group th { text-align: left; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--n-teal); padding: 0.7rem 0 0.2rem; border-bottom: 1px solid var(--n-line-soft); }
+.lc-row th, .lc-row td { padding: 0.45rem 0.3rem; border-bottom: 1px solid var(--n-line-soft); vertical-align: top; }
+.lc-row th { text-align: left; font-weight: 700; }
+.lc-row th .linkish { font-weight: 750; text-align: left; padding: 0; min-height: 0; }
+.lc-row th small { display: block; color: var(--muted); font-weight: 500; font-size: 0.75rem; }
+.lc-v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lc-v.out { color: #ffb4a6; font-weight: 800; }
+.lc-change { text-align: center; white-space: nowrap; width: 4.6rem; }
+.lc-change > span { display: block; font-size: 1rem; }
+.lc-change small { display: block; font-size: 0.72rem; color: var(--muted); }
+.lc-change em { display: block; font-style: normal; font-size: 0.66rem; color: var(--muted); white-space: normal; line-height: 1.15; }
+.lc-row.closer .lc-change > span, .lc-row.closer .lc-change em { color: #5fe0a0; }
+.lc-row.further .lc-change > span, .lc-row.further .lc-change em { color: #ff9b8a; }
+.lc-row.not-comparable .lc-change em { color: #f5c46b; }
+@media print { .lc-v.out { color: #000; } .lc-row.closer .lc-change > span, .lc-row.further .lc-change > span { color: #000; } }

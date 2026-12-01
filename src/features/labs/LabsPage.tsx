@@ -21,6 +21,7 @@ import type { LabTarget, LabValue } from '../../core/model/types';
 import { saveFile } from '../../platform/save';
 import { useStore } from '../../state/store';
 import { Sheet } from '../today/DayCards';
+import { LabsCompare } from './LabsCompare';
 
 /**
  * Befunde (Funktionsplan 2b): ganzen Befund auf einmal eintragen oder als Datei einlesen,
@@ -38,7 +39,7 @@ export function LabsPage() {
   const reports = useMemo(() => labReports(labs), [labs]);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<'werte' | 'befunde'>('werte');
+  const [tab, setTab] = useState<'werte' | 'befunde' | 'vergleich'>(() => (labReports(labs).length >= 2 ? 'vergleich' : 'werte'));
   const [msg, setMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const flagged = series.filter((s) => s.status === 'hoch' || s.status === 'niedrig');
@@ -113,9 +114,14 @@ export function LabsPage() {
           <div className="seg small" role="tablist" aria-label="Ansicht">
             <button role="tab" aria-selected={tab === 'werte'} className={tab === 'werte' ? 'active' : ''} onClick={() => setTab('werte')}>Nach Wert</button>
             <button role="tab" aria-selected={tab === 'befunde'} className={tab === 'befunde' ? 'active' : ''} onClick={() => setTab('befunde')}>Nach Befund</button>
+            {reports.length >= 2 && (
+              <button role="tab" aria-selected={tab === 'vergleich'} className={tab === 'vergleich' ? 'active' : ''} onClick={() => setTab('vergleich')}>Vergleich</button>
+            )}
           </div>
 
-          {tab === 'werte' ? (
+          {tab === 'vergleich' && reports.length >= 2 ? (
+            <LabsCompare labs={labs} onOpen={(key) => { setTab('werte'); setOpen(key); }} />
+          ) : tab === 'werte' ? (
             <ul className="labs-series" aria-label="Laborwerte">
               {series.map((s) => (
                 <SeriesRow
