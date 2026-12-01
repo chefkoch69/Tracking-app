@@ -1,3 +1,4 @@
+import { observationDetails } from '../body/anamnesis';
 import { formatValue, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText } from './feedback';
@@ -118,7 +119,7 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
   const body = (entry.body ?? []).map((o) => {
     const lvl = o.score !== undefined ? ` ${o.score}/10` : o.level !== undefined ? ` ${levelName(o.level)}` : '';
     const feat = FEATURES.find((f) => f.id === o.feature)?.label ?? o.feature.replace(/^eigen-/, '').replace(/-/g, ' ');
-    return `${regionName(o.region)}: ${feat}${lvl}${o.quality?.length ? ` · ${o.quality.join(', ')}` : ''}${o.context?.length ? ` · ${o.context.join(', ')}` : ''}${o.with?.length ? ` · dazu: ${o.with.join(', ')}` : ''}${o.note ? ` · „${o.note}“` : ''}`;
+    return [`${regionName(o.region)}: ${feat}${lvl}`, ...observationDetails(o, new Date(entry.timestamp))].join(' · ');
   });
   if (!titles.length && body.length) {
     icon = '🚶';

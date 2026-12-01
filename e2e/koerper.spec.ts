@@ -135,3 +135,53 @@ test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page
   await page.goto('/#/settings');
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
 });
+
+test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Ausstrahlung', async ({ page }) => {
+  await startDiary(page);
+  await page.goto('/#/body?r=nacken&f=schmerz');
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  await expect(flow).toContainText('Nacken · Schmerz');
+  await flow.getByRole('button', { name: '6', exact: true }).click();
+  await expect(flow).toContainText('6/10');
+  await flow.getByRole('button', { name: 'Weiter' }).click();
+  await flow.getByRole('button', { name: 'ziehend' }).click();
+  await flow.getByRole('button', { name: 'Weiter' }).click();
+
+  await expect(flow.getByRole('heading', { name: 'Seit wann?' })).toBeVisible();
+  await flow.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: 'gestern' }).click();
+  await flow.getByLabel(/Uhrzeit/).fill('07:30');
+  await expect(flow.locator('.bfl-hint')).toHaveText('seit gestern 07:30');
+  await flow.getByRole('button', { name: 'plötzlich' }).click();
+  await flow.getByRole('button', { name: 'nach dem Aufwachen' }).click();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/b2-seit-wann.png`, fullPage: true });
+  await flow.getByRole('button', { name: 'Weiter' }).click();
+
+  await expect(flow.getByRole('heading', { name: 'Wie verläuft es?' })).toBeVisible();
+  await flow.getByRole('button', { name: 'kommt und geht' }).click();
+  await flow.getByRole('group', { name: 'Dauer je Episode' }).getByRole('button', { name: 'Minuten' }).click();
+  await flow.getByRole('group', { name: 'Tageszeit' }).getByRole('button', { name: 'morgens' }).click();
+  await flow.getByRole('button', { name: 'Weiter' }).click();
+
+  await flow.getByRole('group', { name: 'Schlimmer bei' }).getByRole('button', { name: 'Bewegung', exact: true }).click();
+  await flow.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Wärme', exact: true }).click();
+  await flow.getByRole('button', { name: 'Weiter' }).click();
+
+  await flow.getByRole('combobox', { name: 'Ausstrahlung hinzufügen' }).selectOption('schulter-r');
+  await flow.getByRole('button', { name: 'Weiter' }).click();
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  const o = stored.entries.at(-1).body[0];
+  expect(o).toMatchObject({ region: 'nacken', feature: 'schmerz', score: 6, quality: ['ziehend'], context: ['nach dem Aufwachen'], onset: { time: '07:30', mode: 'sudden' }, pattern: 'episodes', episode: 'minutes', daytime: ['morgens'], worse: ['Bewegung'], better: ['Wärme'], radiates: ['schulter-r'] });
+
+  // Stellen-Fenster zeigt alles in einer Zeile; nächster Eintrag bietet „wie zuletzt“ an
+  await expect(page.locator('.rp-history')).toContainText('seit gestern 07:30, plötzlich');
+  await expect(page.locator('.rp-history')).toContainText('schlimmer bei Bewegung');
+  await expect(page.locator('.rp-history')).toContainText('strahlt aus in Schulter rechts');
+  await page.getByRole('button', { name: 'Schmerz', exact: true }).first().click();
+  await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
+  await flow.getByRole('button', { name: 'Überspringen' }).click();
+  await expect(flow.getByRole('heading', { name: 'Wie fühlt es sich an?' })).toBeVisible();
+  await flow.getByRole('button', { name: 'Überspringen' }).click();
+  await expect(page.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: /wie zuletzt: seit gestern/ })).toHaveAttribute('aria-pressed', 'true');
+});

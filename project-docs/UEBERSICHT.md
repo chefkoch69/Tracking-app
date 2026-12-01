@@ -229,7 +229,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 
 ## 8. Ordner-Durchsicht und Ausbau (01.12. abends, Etappe 2)
 
-Jeder Ordner durchgesehen und – wo der Bauplan es vorsieht – erweitert. Alles in #56, wartet auf Freigabe.
+Jeder Ordner durchgesehen und – wo der Bauplan es vorsieht – erweitert. Alles in #56, live seit 01.12.
 
 | Ordner | Erweitert | Nachweis |
 |---|---|---|
@@ -248,3 +248,16 @@ Jeder Ordner durchgesehen und – wo der Bauplan es vorsieht – erweitert. Alle
 | `scripts`, `public` | durchgesehen, keine Änderung nötig (Vorgeschichte liegt im vorhandenen Meta-Dokument, kein neuer Speicher) | – |
 
 **Bewusst noch nicht:** Dokumente (Fotos/PDF) an Ereignissen – das ist neue Infrastruktur (Dateien im Speicher) und braucht vorher die Erklärung an den Eigentümer (Masterplan 0.4, Schritt K1c).
+
+
+## 9. Freie Bausteine statt Eigenbau (Recherche 01.12.)
+
+| Bereich | Kandidat | Lizenz | Entscheidung |
+|---|---|---|---|
+| Beschwerde erfassen | SOCRATES (ärztliches Schmerz-Schema) | frei | **übernommen** in B2 |
+| 2D-Körperkarte | Feldraster der Stanford **CHOIR Body Map** (74 Felder); Formen aus `react-muscle-highlighter` (MIT) oder `body-muscles` (Apache-2.0); Umrisse Servier Medical Art (CC BY 4.0) | frei, Namensnennung | **K2**: Raster als Vorbild, Formen übernehmen, unsere Region-IDs bleiben |
+| 3D-Körper | BodyParts3D ist laut DBCLS seit 02/2025 **CC BY 4.0** (vorher CC BY-SA) – unsere Fassung prüfen; Auswahl per Teil-Index wie „Human Atlas“ (MIT); leichter Körper aus MakeHuman (CC0) | frei | **K3**: Lizenz klären, Auswahl verbessern, leichte Figur prüfen |
+| Verlauf | **uPlot** (MIT, ~22 KB, Lücken eingebaut); Kalender/Sparklines eigenes SVG | frei | **V2** |
+| Arztbericht | Aufbau wie Megrim/Headi (GPL bzw. MIT – nur als Vorbild); Gliederung nach FHIR IPS; FHIR-Export später | – | **A2** |
+| Vorbild-Apps | Flaredown, drip, Megrim (alle GPL – Code **nicht** übernehmen) | GPL | nur Vorbild |
+| Vokabular | SNOMED CT / LOINC (Lizenz nötig, nicht ins öffentliche Repo); Schmerzbeschreibungsliste (CC BY-NC-SA) | eingeschränkt | nur Vorbild, eigene Worte |

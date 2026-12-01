@@ -1,3 +1,4 @@
+import { observationDetails } from '../body/anamnesis';
 import { labResultText, labStatus, rangeText } from '../labs/labs';
 import { aggregate, entriesOf } from './analytics';
 import { regionLabel } from '../fields/bodyMaps';
@@ -273,9 +274,8 @@ export function reportText(
           });
         for (const o of e.body ?? []) {
           const lvl = o.score !== undefined ? ` ${o.score}/10` : o.level !== undefined ? ` ${fmtLevel(o.level)}` : '';
-          parts.push(
-            `${regionName(o.region)}: ${featureLabel(o.feature)}${lvl}${o.quality?.length ? ` (${o.quality.join(', ')})` : ''}${o.context?.length ? `, ${o.context.join(', ')}` : ''}${o.with?.length ? `, dazu ${o.with.join(', ')}` : ''}${o.note ? `, „${o.note}“` : ''}`,
-          );
+          const more = observationDetails(o, new Date(e.timestamp));
+          parts.push(`${regionName(o.region)}: ${featureLabel(o.feature)}${lvl}${more.length ? ` (${more.join(', ')})` : ''}`);
         }
         if (e.flare) parts.unshift('SCHUB');
         if (parts.length) lines.push(`  ${formatClock(new Date(e.timestamp))} ${t.name}: ${parts.join('; ')}`);
