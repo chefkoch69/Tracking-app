@@ -81,8 +81,8 @@ export function HistoryTab() {
           </p>
         ) : (
           timeline.map((y) => (
-            <div key={y.year} className="hist-year">
-              <h3>{y.year}</h3>
+            <div key={y.year ?? 'ohne'} className="hist-year">
+              <h3>{y.year ?? 'ohne Jahresangabe'}</h3>
               <ul>
                 {y.events.map((e) => (
                   <li key={e.id}>
@@ -136,7 +136,7 @@ const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 
 /** Datum mit Genauigkeit: Jahr Pflicht, Monat und Tag optional, „ungefähr“ als Haken. */
 function FuzzyInput({ label, value, onChange, optional }: { label: string; value?: FuzzyDate; onChange: (d: FuzzyDate | undefined) => void; optional?: boolean }) {
   const p = value ? fuzzyParts(value) : undefined;
-  const [year, setYear] = useState(p ? String(p.year) : '');
+  const [year, setYear] = useState(p && Number.isFinite(p.year) ? String(p.year) : '');
   const [month, setMonth] = useState(p?.month ? String(p.month) : '');
   const [day, setDay] = useState(p?.day ? String(p.day) : '');
   const [approx, setApprox] = useState(!!value?.approx);

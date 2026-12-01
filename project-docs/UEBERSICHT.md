@@ -111,6 +111,12 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | V2 | **Verlauf** lebendiger und „fertig“ | nach N1 |
 | A1 | **Arzt-Freigabe**: Daten vor dem Termin gezielt freigeben (Zeitraum, nur lesen, läuft ab) | Sicherheitskonzept zuerst (Datenschutz) |
 | F1 | **Armband/Fitness** (z. B. Amazfit): Schlaf und Fitness übernehmen | Möglichkeiten prüfen |
+| 🟡 **AK** | **Arztansicht** `#/arzt/akte` (Ärzteportal, nur Demo-Daten): Patientenkopf mit CAVE, Modi Überblick / Seit letztem Termin / Fachansicht, Körper 2D, Zeitachse (HT-04), sechs Reiter, Druck, „Als Text kopieren“, Sperre. Plan und Datenlücken: [ARZTANSICHT.md](ARZTANSICHT.md) | im PR, wartet auf Review und Freigabe |
+| **P1** | **Allergien erfassen** (Patientenseite): „Keine bekannt“ als eigene Antwort mit Datum · „Ja“ → Stoff, Reaktion, seit wann (auch „Kindheit“) · „Später“ | Arztansicht zeigt „keine bekannt“ und „nicht erfasst“ verschieden; Browser-Test |
+| **P2** | **Aktuelle Medikation** (Patientenseite): Name, Dosis, Dauer/Bedarf, Schema, seit wann, „blutverdünnend“; „nehme keine“; Absetzen mit Grund | Gerinnungshemmer erscheinen im CAVE; Migrationstest |
+| **P3** | **Implantate über die Körperkarte**: Stelle antippen (Seite bestätigen), Art, seit wann, „Ausweis liegt bei …“; „keine Implantate“ | Stelle mit Seite ausgeschrieben in der Arztansicht |
+| **P4** | **Notfallkontakt, Patientenverfügung, Vorsorgevollmacht** als Verweis („liegt bei …“) | drei Zustände: vorhanden · nicht vorhanden · nicht erfasst |
+| P5 | B2-Felder (#57) in der Arztansicht fest verdrahten, sobald #57 gemergt ist (`ObservationAnamnesis` entfällt) | nach Merge von #57 |
 
 ---
 

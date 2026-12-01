@@ -281,6 +281,8 @@ export interface AppData {
   labs?: LabValue[];
   /** Vorgeschichte: frühere Verletzungen, Operationen, Erkrankungen … (K1b). */
   history?: HistoryEvent[];
+  /** Sicherheitsrelevante und weitere Angaben für die Arztansicht (Allergien, Medikation, Implantate …). */
+  clinical?: ClinicalProfile;
 }
 
 export interface WeatherDay {
@@ -331,13 +333,18 @@ export interface LabValue {
 export type HistoryType = 'injury' | 'surgery' | 'illness' | 'exam' | 'treatment';
 /** Wie genau ein Datum bekannt ist – ungefähre Angaben bleiben ungefähr (Masterplan). */
 export type DatePrecision = 'day' | 'month' | 'year';
+/** Noch ungenauer: nur ein Lebensabschnitt („Kindheit“) oder ganz unbekannt – nie auf ein Datum gerundet. */
+export type VaguePrecision = 'phase' | 'unknown';
+export type LifePhase = 'childhood' | 'youth' | 'adulthood';
 
 export interface FuzzyDate {
-  /** YYYY, YYYY-MM oder YYYY-MM-DD – passend zur Genauigkeit */
+  /** YYYY, YYYY-MM oder YYYY-MM-DD – passend zur Genauigkeit; leer bei 'phase' und 'unknown' */
   date: string;
-  precision: DatePrecision;
+  precision: DatePrecision | VaguePrecision;
   /** „ca.“ – der Wert ist geschätzt */
   approx?: boolean;
+  /** Lebensabschnitt bei precision = 'phase' */
+  phase?: LifePhase;
 }
 
 /**
@@ -364,4 +371,223 @@ export interface HistoryEvent {
   labIds?: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Arztansicht: sicherheitsrelevante Angaben mit Herkunft und Dreizustand
+// (erfasst · ausdrücklich verneint · nicht erfasst). Alles optional (D-007).
+// „Nicht erfasst“ ist das Fehlen der Liste UND der Verneinung – nie „keine“.
+// ---------------------------------------------------------------------------
+
+/** Woher eine Angabe stammt. */
+export type ClinicalSource = 'patient' | 'document' | 'doctor' | 'device';
+
+export interface ClinicalOrigin {
+  source: ClinicalSource;
+  /** ärztlich bestätigt (unabhängig davon, wer es eingetragen hat) */
+  verified?: boolean;
+  /** Gerätename bei source = 'device', z. B. „Blutdruckmessgerät Oberarm“ */
+  device?: string;
+  /** true nur, wenn das Gerät als Medizinprodukt validiert ist; sonst Hinweis „nicht medizinisch validiert“ */
+  deviceValidated?: boolean;
+  /** Dokument, aus dem die Angabe stammt (ClinicalProfile.documents) */
+  docId?: string;
+  /** Datum der Angabe YYYY-MM-DD */
+  recordedAt?: string;
+}
+
+/** Ausdrücklich verneint, z. B. „keine Allergien bekannt“ – mit Datum der Angabe. */
+export interface NoneKnown {
+  /** YYYY-MM-DD */
+  at: string;
+  origin: ClinicalOrigin;
+}
+
+export interface Allergy {
+  id: string;
+  /** Stoff, z. B. „Penicillin“ */
+  substance: string;
+  /** Reaktion, wie angegeben, z. B. „Hautausschlag“ */
+  reaction?: string;
+  /** Allergie oder Unverträglichkeit, wie angegeben */
+  kind?: 'allergy' | 'intolerance';
+  since?: FuzzyDate;
+  origin: ClinicalOrigin;
+  note?: string;
+}
+
+export interface Implant {
+  id: string;
+  /** z. B. „Herzschrittmacher“, „Schrauben nach Kreuzband-OP“ */
+  title: string;
+  /** Körperstellen (Region-IDs) */
+  regions?: string[];
+  material?: string;
+  since?: FuzzyDate;
+  /** Wo der Implantatausweis liegt (nur Verweis) */
+  passHeldBy?: string;
+  origin: ClinicalOrigin;
+  note?: string;
+}
+
+export interface Medication {
+  id: string;
+  /** Präparat wie angegeben */
+  name: string;
+  /** Wirkstoff, falls erfasst */
+  substance?: string;
+  /** z. B. „400 mg“ */
+  dose?: string;
+  /** Einnahmeschema, z. B. „1-0-1“ oder „bei Bedarf, höchstens 3× täglich“ */
+  schedule?: string;
+  /** Dauer- oder Bedarfsmedikation */
+  use: 'regular' | 'as-needed';
+  /** Nahrungsergänzungsmittel – werden getrennt gezeigt */
+  supplement?: boolean;
+  /** als Gerinnungshemmer/Blutverdünner angegeben oder dokumentiert */
+  anticoagulant?: boolean;
+  start?: FuzzyDate;
+  /** abgesetzt am (fehlt = aktuell) */
+  end?: FuzzyDate;
+  stopReason?: string;
+  origin: ClinicalOrigin;
+  note?: string;
+}
+
+/** Patientenverfügung, Vorsorgevollmacht, Notfallkontakt – nur als Verweis („liegt bei …“). */
+export interface CareDirective {
+  id: string;
+  kind: 'living-will' | 'power-of-attorney' | 'emergency-contact';
+  /** vorhanden oder ausdrücklich nicht vorhanden */
+  status: 'present' | 'none';
+  /** wo das Dokument liegt bzw. wer es hat */
+  heldBy?: string;
+  /** Notfallkontakt: Name und Beziehung, wie angegeben */
+  contact?: string;
+  /** YYYY-MM-DD der Angabe */
+  at: string;
+  origin: ClinicalOrigin;
+}
+
+/** Verweis auf ein Dokument (Arztbrief, Bildgebung …). Der Inhalt wird nicht kopiert (D-013). */
+export interface DocumentRef {
+  id: string;
+  title: string;
+  kind: 'letter' | 'imaging' | 'lab' | 'surgery-report' | 'other';
+  date: FuzzyDate;
+  facility?: string;
+  regions?: string[];
+  /** wo das Original liegt, z. B. „Ordner zu Hause“, „Hausarztpraxis“ */
+  heldBy?: string;
+  origin: ClinicalOrigin;
+}
+
+/** Physiotherapie, Massage, Osteopathie, Reha, Übungen – mit Wirkung laut Patient. */
+export interface Therapy {
+  id: string;
+  kind: 'physio' | 'massage' | 'osteopathy' | 'rehab' | 'exercise' | 'other';
+  title: string;
+  regions?: string[];
+  start: FuzzyDate;
+  end?: FuzzyDate;
+  /** z. B. „2× pro Woche“ */
+  frequency?: string;
+  provider?: string;
+  sessions?: TherapySession[];
+  origin: ClinicalOrigin;
+}
+
+export interface TherapySession {
+  /** YYYY-MM-DD */
+  date: string;
+  /** subjektive Wirkung laut Patient */
+  effect?: 'better' | 'same' | 'worse' | 'unclear';
+  note?: string;
+}
+
+/** Termin, Krankenhausaufenthalt oder Reha. */
+export interface Encounter {
+  id: string;
+  kind: 'visit' | 'inpatient' | 'rehab';
+  start: FuzzyDate;
+  end?: FuzzyDate;
+  /** wer, z. B. „Orthopädie, Dr. Beispiel“ */
+  who?: string;
+  place?: string;
+  reason?: string;
+  docIds?: string[];
+  origin: ClinicalOrigin;
+}
+
+export interface CareTeamMember {
+  id: string;
+  /** z. B. „Hausärztin“, „Orthopädie“, „Physiotherapie“ */
+  role: string;
+  name: string;
+  place?: string;
+  origin: ClinicalOrigin;
+}
+
+export interface VitalSign {
+  id: string;
+  /** YYYY-MM-DD oder ISO-Zeitstempel */
+  date: string;
+  kind: 'bp' | 'pulse' | 'weight' | 'spo2' | 'temp';
+  value: number;
+  /** zweiter Wert, z. B. diastolischer Blutdruck */
+  value2?: number;
+  unit: string;
+  origin: ClinicalOrigin;
+}
+
+export interface SocialHistory {
+  occupation?: string;
+  /** körperliche Belastung, z. B. „Schichtarbeit“, „schweres Heben“ */
+  load?: string[];
+  sport?: string;
+  smoking?: string;
+  alcohol?: string;
+  /** YYYY-MM-DD der Angabe */
+  at: string;
+  origin: ClinicalOrigin;
+}
+
+/** Familienanamnese – immer Angabe des Patienten. */
+export interface FamilyHistoryItem {
+  id: string;
+  relation: string;
+  condition: string;
+  note?: string;
+  origin: ClinicalOrigin;
+}
+
+export interface PregnancyStatus {
+  status: 'pregnant' | 'not-pregnant';
+  week?: number;
+  /** YYYY-MM-DD der Angabe */
+  at: string;
+  origin: ClinicalOrigin;
+}
+
+export interface ClinicalProfile {
+  allergies?: Allergy[];
+  allergiesNone?: NoneKnown;
+  implants?: Implant[];
+  implantsNone?: NoneKnown;
+  medications?: Medication[];
+  medicationsNone?: NoneKnown;
+  /** ausdrücklich „keine Gerinnungshemmer“ */
+  anticoagulantsNone?: NoneKnown;
+  pregnancy?: PregnancyStatus;
+  directives?: CareDirective[];
+  documents?: DocumentRef[];
+  therapies?: Therapy[];
+  encounters?: Encounter[];
+  careTeam?: CareTeamMember[];
+  vitals?: VitalSign[];
+  social?: SocialHistory;
+  family?: FamilyHistoryItem[];
+  familyNone?: NoneKnown;
+  /** Anlass des Termins in eigenen Worten */
+  visitReason?: string;
 }

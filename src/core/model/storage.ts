@@ -1,4 +1,5 @@
 import { cleanHistory } from '../body/history';
+import { cleanClinical } from '../clinical/clean';
 import { formatValue } from '../fields/fieldTypes';
 import { defaultSchedule } from '../diary/schedule';
 import type { AppData, Entry, FieldDef, Tracker } from './types';
@@ -57,7 +58,8 @@ export function normalize(raw: unknown): AppData {
   const ids = new Set(trackers.map((t) => t.id));
   const entries: Entry[] = r.entries.filter((e) => ids.has(e.trackerId) && typeof e.timestamp === 'string');
   const experiments = Array.isArray(r.experiments) ? r.experiments.filter((x) => x && typeof x.id === 'string' && typeof x.title === 'string') : [];
-  return { version: 1, trackers, entries, reminders: r.reminders ?? {}, profile: r.profile, health: r.health ?? {}, experiments, days: r.days && typeof r.days === 'object' ? r.days : {}, bodyFavorites: Array.isArray(r.bodyFavorites) ? r.bodyFavorites : [], bodyFeatures: Array.isArray(r.bodyFeatures) ? r.bodyFeatures : [], weather: r.weather && typeof r.weather === 'object' ? r.weather : {}, weatherLoc: r.weatherLoc ?? null, labs: Array.isArray(r.labs) ? r.labs : [], history: cleanHistory(r.history) };
+  const clinical = cleanClinical(r.clinical);
+  return { version: 1, trackers, entries, reminders: r.reminders ?? {}, profile: r.profile, health: r.health ?? {}, experiments, days: r.days && typeof r.days === 'object' ? r.days : {}, bodyFavorites: Array.isArray(r.bodyFavorites) ? r.bodyFavorites : [], bodyFeatures: Array.isArray(r.bodyFeatures) ? r.bodyFeatures : [], weather: r.weather && typeof r.weather === 'object' ? r.weather : {}, weatherLoc: r.weatherLoc ?? null, labs: Array.isArray(r.labs) ? r.labs : [], history: cleanHistory(r.history), ...(clinical ? { clinical } : {}) };
 }
 
 export function exportJson(data: AppData): string {

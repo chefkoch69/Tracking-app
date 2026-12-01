@@ -1,4 +1,4 @@
-import type { DatePrecision, FuzzyDate, HistoryEvent, HistoryType } from '../model/types';
+import type { DatePrecision, FuzzyDate, HistoryEvent, HistoryType, LifePhase } from '../model/types';
 
 /**
  * K1b – Vorgeschichte: frühere Verletzungen, Operationen, Erkrankungen, Untersuchungen, Behandlungen.
@@ -48,14 +48,25 @@ export function fuzzyDate(year: number, month?: number, day?: number, approx = f
   return { date: `${y}-${m}-${String(day).padStart(2, '0')}`, precision: 'day', ...(approx ? { approx } : {}) };
 }
 
-/** Teile eines ungefähren Datums (für Formulare). */
+export const LIFE_PHASES: { id: LifePhase; label: string }[] = [
+  { id: 'childhood', label: 'Kindheit' },
+  { id: 'youth', label: 'Jugend' },
+  { id: 'adulthood', label: 'Erwachsenenalter' },
+];
+/** Nur Lebensabschnitt oder ganz unbekannt – ohne Jahr. */
+export const isVague = (d: FuzzyDate) => d.precision === 'phase' || d.precision === 'unknown';
+
+/** Teile eines ungefähren Datums (für Formulare). Ohne Jahr (Kindheit, unbekannt) ist year NaN. */
 export function fuzzyParts(d: FuzzyDate): { year: number; month?: number; day?: number } {
+  if (isVague(d)) return { year: NaN };
   const [y, m, dd] = d.date.split('-').map(Number);
   return { year: y, month: d.precision !== 'year' ? m : undefined, day: d.precision === 'day' ? dd : undefined };
 }
 
 /** „ca. 2018“ · „März 2018“ · „12.03.2018“ */
 export function fuzzyText(d: FuzzyDate): string {
+  if (d.precision === 'unknown') return 'Datum unbekannt';
+  if (d.precision === 'phase') return `${d.approx ? 'ca. ' : ''}${LIFE_PHASES.find((x) => x.id === d.phase)?.label ?? 'Lebensabschnitt unbekannt'}`;
   const p = fuzzyParts(d);
   const core = d.precision === 'year' ? String(p.year) : d.precision === 'month' ? `${MONTHS[(p.month ?? 1) - 1]} ${p.year}` : `${String(p.day).padStart(2, '0')}.${String(p.month).padStart(2, '0')}.${p.year}`;
   return d.approx ? `ca. ${core}` : core;
@@ -68,16 +79,21 @@ export function periodText(e: Pick<HistoryEvent, 'start' | 'end' | 'status'>): s
   return fuzzyText(e.start);
 }
 
-/** Sortierschlüssel: ungenaue Daten zählen zum Anfang ihres Zeitraums. */
-export const fuzzyKey = (d: FuzzyDate) => (d.precision === 'year' ? `${d.date}-00-00` : d.precision === 'month' ? `${d.date}-00` : d.date);
-export const fuzzyYear = (d: FuzzyDate) => Number(d.date.slice(0, 4));
+/**
+ * Sortierschlüssel: ungenaue Daten zählen zum Anfang ihres Zeitraums.
+ * Ohne Jahr (Lebensabschnitt, unbekannt) sortieren sie vor jedes Jahr – also bei „neueste zuerst“ ans Ende.
+ */
+export const fuzzyKey = (d: FuzzyDate) =>
+  d.precision === 'unknown' ? '0000-0' : d.precision === 'phase' ? `0000-${1 + LIFE_PHASES.findIndex((x) => x.id === d.phase)}` : d.precision === 'year' ? `${d.date}-00-00` : d.precision === 'month' ? `${d.date}-00` : d.date;
+/** Jahr der Angabe; null ohne Jahr (Kindheit, unbekannt). */
+export const fuzzyYear = (d: FuzzyDate): number | null => (isVague(d) ? null : Number(d.date.slice(0, 4)));
 
-/** Zeitachse: Jahre absteigend, darin neueste zuerst. Auch Ereignisse ohne Körperstelle. */
-export function historyTimeline(events: HistoryEvent[]): { year: number; events: HistoryEvent[] }[] {
-  const by = new Map<number, HistoryEvent[]>();
+/** Zeitachse: Jahre absteigend, darin neueste zuerst; Angaben ohne Jahr als letzte Gruppe (year = null). */
+export function historyTimeline(events: HistoryEvent[]): { year: number | null; events: HistoryEvent[] }[] {
+  const by = new Map<number | null, HistoryEvent[]>();
   for (const e of events) by.set(fuzzyYear(e.start), [...(by.get(fuzzyYear(e.start)) ?? []), e]);
   return [...by.entries()]
-    .sort((a, b) => b[0] - a[0])
+    .sort((a, b) => (b[0] ?? -1) - (a[0] ?? -1))
     .map(([year, list]) => ({ year, events: list.sort((a, b) => fuzzyKey(b.start).localeCompare(fuzzyKey(a.start)) || a.title.localeCompare(b.title, 'de')) }));
 }
 
@@ -92,9 +108,14 @@ const TYPES = new Set(HISTORY_TYPES.map((t) => t.id));
 const STATUS = new Set(HISTORY_STATUS.map((s) => s.id));
 const SOURCES = new Set(HISTORY_SOURCES.map((s) => s.id));
 const PRECISION: Record<DatePrecision, RegExp> = { year: /^\d{4}$/, month: /^\d{4}-\d{2}$/, day: /^\d{4}-\d{2}-\d{2}$/ };
-const isFuzzy = (d: unknown): d is FuzzyDate => {
+const PHASES = new Set(LIFE_PHASES.map((p) => p.id));
+/** Gültiges ungefähres Datum (auch „Kindheit“ und „unbekannt“). */
+export const isFuzzy = (d: unknown): d is FuzzyDate => {
   const x = d as FuzzyDate;
-  return !!x && typeof x.date === 'string' && x.precision in PRECISION && PRECISION[x.precision].test(x.date);
+  if (!x || typeof x.date !== 'string') return false;
+  if (x.precision === 'unknown') return true;
+  if (x.precision === 'phase') return !!x.phase && PHASES.has(x.phase);
+  return x.precision in PRECISION && PRECISION[x.precision as DatePrecision].test(x.date);
 };
 
 /** Eingelesene/synchronisierte Ereignisse prüfen: Unvollständiges wird verworfen, nichts erfunden. */
@@ -108,7 +129,7 @@ export function cleanHistory(raw: unknown): HistoryEvent[] {
 
 /** Liegt das Ende sicher vor dem Beginn? Verglichen wird nur so genau, wie beide Angaben sind. */
 export function endBeforeStart(start: FuzzyDate, end?: FuzzyDate): boolean {
-  if (!end) return false;
+  if (!end || isVague(start) || isVague(end)) return false;
   const n = Math.min(start.date.length, end.date.length);
   return end.date.slice(0, n) < start.date.slice(0, n);
 }

@@ -1,4 +1,5 @@
 import { cleanHistory } from '../body/history';
+import { cleanClinical } from '../clinical/clean';
 import { weekKey } from './dates';
 import type { AppData, Entry } from './types';
 
@@ -24,6 +25,8 @@ export interface CloudMeta {
   weatherLoc?: AppData['weatherLoc'];
   labs?: NonNullable<AppData['labs']>;
   history?: NonNullable<AppData['history']>;
+  /** Arztansicht: Allergien, Medikation, Implantate … – eine Einheit beim Zusammenführen (nur wenn vorhanden) */
+  clinical?: AppData['clinical'];
 }
 
 export interface CloudWeek {
@@ -61,6 +64,7 @@ export function toCloud(data: AppData): { meta: CloudMeta; weeks: Map<string, Cl
     weatherLoc: data.weatherLoc ?? null,
     labs: data.labs ?? [],
     history: data.history ?? [],
+    clinical: data.clinical,
   });
   const weeks = new Map<string, CloudWeek>();
   for (const e of data.entries) {
@@ -88,6 +92,7 @@ export function fromCloud(meta: Partial<CloudMeta> | undefined, weeks: Partial<C
     }
   }
   const entries: Entry[] = [...byId.values()].map((x) => x.e);
+  const clinical = cleanClinical(meta?.clinical);
   entries.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   return {
     version: 1,
@@ -103,6 +108,7 @@ export function fromCloud(meta: Partial<CloudMeta> | undefined, weeks: Partial<C
     weatherLoc: meta?.weatherLoc ?? null,
     labs: meta?.labs ?? [],
     history: cleanHistory(meta?.history),
+    ...(clinical ? { clinical } : {}),
     entries,
   };
 }
