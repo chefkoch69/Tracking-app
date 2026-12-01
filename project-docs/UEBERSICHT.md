@@ -102,7 +102,13 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | ✅ **E2** | **Verlauf neu** (#48): oben drei feste Kurven der letzten 30 Tage (Befinden, Beschwerden, Schlaf) mit Hinweis, wie viele Tage noch fehlen; darunter die Tage als Zeilen (Farbe und Gesicht = Befinden, Punkte = Beschwerden wie auf den Tasten). Tag antippen öffnet „Heute“ an diesem Tag (Mein Tag, nachtragen). Monat in denselben Farben. „Auswertung“ sammelt Wochenvergleich, Was auffällt und Wirkungen. Stress-Filter, Linien-Knäuel und die zweite Tagesseite sind weg. | erledigt, Unit- und Browser-Tests |
 | ✅ A5 | **3D-Körper** (#45 → #49): Oberfläche, Knochen und Muskeln, nach der Anmeldung aus dem KV-Speicher | veröffentlicht 01.12. |
 | ✅ **D1** | **Nacht-Design** (D-016, #51): ganze App dunkelblau/türkis, „Heute“ mit Übersicht nach der Vorlage | veröffentlicht 01.12. |
-| **C1** | **Arztbericht auf einer Seite:** Kopf, Fragen, drei Kurven, häufigste Beschwerden (Tage, meist, stärkste, ggü. davor), Körperstellen, Medikamente, auffällige Laborwerte (Referenz des Labors). Alle Tabellen nur als Anhang auf Wunsch. Druck hochkant, Anhang quer. | Druck ergibt genau eine Seite (Browser-Test) |
+| ✅ **C1** | **Arztbericht auf einer Seite:** Kopf, Fragen, drei Kurven, häufigste Beschwerden (Tage, meist, stärkste, ggü. davor), Körperstellen, Medikamente, auffällige Laborwerte (Referenz des Labors). Alle Tabellen nur als Anhang auf Wunsch. Druck hochkant, Anhang quer. | Druck ergibt genau eine Seite (Browser-Test) |
+| **H2** | **Heute aufräumen** (Rückmeldung 01.12.): Datum nur einmal (eine Zeile), kein Wochenstreifen, keine „wach seit“-Zeile; Schlaf · Energie · Beschwerden als Kacheln ganz oben, direkt darunter „Eintragen“, danach die Beschwerdeliste | Browser-Test H2 |
+| K1 | **Mein Körper**: Körperansicht mit „Jetzt“ und „Vorgeschichte“ (z. B. Schlüsselbeinbruch 2018 an der Körperstelle, mit Befunden, MRT, Arztbriefen); von dort neue Beschwerde eintragen; Seite im Nacht-Design ordnen | Plan mit dem Eigentümer abstimmen |
+| N1 | **Fünf Reiter** unten (Vorschlag: Heute · Verlauf · Körper · Arzt · Einstellungen), Platz gleichmäßig | nach K1 |
+| V2 | **Verlauf** lebendiger und „fertig“ | nach N1 |
+| A1 | **Arzt-Freigabe**: Daten vor dem Termin gezielt freigeben (Zeitraum, nur lesen, läuft ab) | Sicherheitskonzept zuerst (Datenschutz) |
+| F1 | **Armband/Fitness** (z. B. Amazfit): Schlaf und Fitness übernehmen | Möglichkeiten prüfen |
 
 ---
 
