@@ -215,6 +215,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     };
     let currentFills: Body3DProps['fills'];
     let currentSelection: string[] = [];
+    let zoomSelected = false;
     const clearMarkers = () => {
       for (const marker of markers.children) {
         if (marker instanceof THREE.Mesh) marker.geometry.dispose();
@@ -224,6 +225,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     };
     const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
       currentFills = f;
+      if (sel.at(-1) !== currentSelection.at(-1)) zoomSelected = true;
       currentSelection = sel;
       clearMarkers();
       const dot = (id: string, color: string, r: number, opacity: number) => {
@@ -375,9 +377,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     // --- Gesten: ziehen = drehen, zwei Finger/Mausrad = zoomen, tippen = wählen
     const pointers = new Map<number, { x: number; y: number }>();
     let downAt: { x: number; y: number; t: number } | null = null;
-    let pinch0 = 0;
-    let dist0 = dist;
-    let pinchAnchor: THREE.Vector3 | null = null;
+    let pinch: { separation: number; anchor: THREE.Vector3 } | null = null;
+    let pinchPending = false;
+    let multiTouch = false;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'none';
     const raycaster = new THREE.Raycaster();
@@ -403,17 +405,19 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     const zoomAnchor = (x: number, y: number) => {
       updateCamera();
       const hit = hitBody(x, y);
-      if (hit) return hit.point;
+      if (hit) return root.worldToLocal(hit.point);
       // A pinch can start in empty space, such as between the legs.
       const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(
         camera.getWorldDirection(new THREE.Vector3()), target,
       );
-      return raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+      const point = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+      return point && root.worldToLocal(point);
     };
     const zoomAround = (distance: number, anchor: THREE.Vector3, x: number, y: number) => {
       dist = THREE.MathUtils.clamp(distance, NEAR, FAR);
       updateCamera();
-      const projected = anchor.clone().applyMatrix4(camera.matrixWorldInverse);
+      const worldAnchor = root.localToWorld(anchor.clone());
+      const projected = worldAnchor.clone().applyMatrix4(camera.matrixWorldInverse);
       const screen = screenPoint(x, y);
       const halfHeight = -projected.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       if (halfHeight <= 0) return;
@@ -422,7 +426,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
         projected.y - screen.y * halfHeight,
         0,
       );
-      pan.add(shift.applyQuaternion(camera.quaternion));
+      // Keep the new zoom point as the rotation pivot without moving it on screen.
+      focus.copy(anchor);
+      zoomSelected = false;
+      fixedFocus = true;
+      pan.copy(target).sub(worldAnchor).add(shift.applyQuaternion(camera.quaternion));
     };
     const resetCamera = () => {
       dist = FAR;
@@ -441,17 +449,16 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       setLayer: setModelLayer,
       zoom(direction) {
         const selectedAnchor = anchors[currentSelection.at(-1) ?? ''];
-        if (dist === FAR && direction > 0) {
-          if (selectedAnchor) {
-            focus.set(...selectedAnchor);
-            fixedFocus = true;
-          }
-          else focus.copy(center);
+        if (zoomSelected && selectedAnchor && direction > 0) {
+          focus.set(...selectedAnchor);
+          pan.set(0, 0, 0);
+          fixedFocus = true;
         }
         zoomTo(dist * (direction > 0 ? 0.72 : 1 / 0.72));
         invalidate();
       },
       closeup(area) {
+        zoomSelected = false;
         const foot = area === 'left-foot' || area === 'right-foot';
         const spine = area === 'spine';
         const footX = 0.11;
@@ -476,39 +483,62 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
-      if (pointers.size === 2) {
-        const [p, q] = [...pointers.values()];
-        pinch0 = Math.hypot(p.x - q.x, p.y - q.y);
-        pinchAnchor = zoomAnchor((p.x + q.x) / 2, (p.y + q.y) / 2);
-        dist0 = dist;
+      if (pointers.size >= 2) {
+        multiTouch = true;
         downAt = null;
+        beginPinch();
       }
+    };
+    const beginPinch = () => {
+      pinchPending = false;
+      if (pointers.size !== 2) {
+        pinch = null;
+        return;
+      }
+      goal = angle;
+      const [p, q] = [...pointers.values()];
+      const anchor = zoomAnchor((p.x + q.x) / 2, (p.y + q.y) / 2);
+      pinch = anchor && { anchor, separation: Math.max(1, Math.hypot(p.x - q.x, p.y - q.y)) };
     };
     const onMove = (e: PointerEvent) => {
       const prev = pointers.get(e.pointerId);
       if (!prev) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pointers.size === 1) {
+      if (pointers.size === 1 && !multiTouch) {
         const start = downAt;
         if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
         downAt = null;
         goal += (e.clientX - (start?.x ?? prev.x)) * 0.012;
         angle = goal;
         pitch = THREE.MathUtils.clamp(pitch + (e.clientY - (start?.y ?? prev.y)) * 0.009, -1.32, 1.32);
-      } else if (pointers.size === 2 && pinch0 && pinchAnchor) {
-        const [p, q] = [...pointers.values()];
-        const distance = dist0 * pinch0 / Math.max(1, Math.hypot(p.x - q.x, p.y - q.y));
-        zoomAround(distance, pinchAnchor, (p.x + q.x) / 2, (p.y + q.y) / 2);
+      } else if (pointers.size === 2 && pinch) {
+        pinchPending = true;
       }
       invalidate();
     };
-    const onUp = (e: PointerEvent) => {
+    const applyPinch = () => {
+      if (!pinchPending || !pinch || pointers.size !== 2) return;
+      pinchPending = false;
+      // Both touch pointers can move in the same frame.
+      const [p, q] = [...pointers.values()];
+      const separation = Math.max(1, Math.hypot(p.x - q.x, p.y - q.y));
+      zoomAround(dist * pinch.separation / separation, pinch.anchor, (p.x + q.x) / 2, (p.y + q.y) / 2);
+      pinch.separation = separation;
+    };
+    const endPointer = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return;
+      applyPinch();
       pointers.delete(e.pointerId);
-      pinchAnchor = null;
+      if (pointers.size === 0) multiTouch = false;
+      beginPinch();
+    };
+    const onUp = (e: PointerEvent) => {
+      endPointer(e);
       const d = downAt;
       downAt = null;
       if (Math.abs(goal - angle) > 0.01) return;
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 600 || !pickRef.current) return;
+      updateCamera();
       let hit = hitBody(e.clientX, e.clientY);
       if (!hit && e.pointerType === 'touch') {
         // Wenige Bildpunkte Spielraum an schmalen Konturen, etwa bei Fingern oder Zehen.
@@ -535,7 +565,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      const distance = THREE.MathUtils.clamp(dist * (1 + Math.sign(e.deltaY) * 0.08), NEAR, FAR);
+      const pixels = e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientHeight : 1);
+      const distance = THREE.MathUtils.clamp(dist * Math.exp(THREE.MathUtils.clamp(pixels, -240, 240) * 0.00085), NEAR, FAR);
       if (distance === dist) return;
       const anchor = zoomAnchor(e.clientX, e.clientY);
       if (anchor) zoomAround(distance, anchor, e.clientX, e.clientY);
@@ -545,15 +577,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front' }:
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerup', onUp);
     canvas.addEventListener('pointercancel', (e) => {
-      pointers.delete(e.pointerId);
       downAt = null;
-      pinchAnchor = null;
+      endPointer(e);
     });
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     function loop() {
       raf = 0;
+      applyPinch();
       const turning = !reduceMotion.matches && Math.abs(goal - angle) > 0.001;
       angle = turning ? angle + (goal - angle) * 0.18 : goal;
       updateCamera();

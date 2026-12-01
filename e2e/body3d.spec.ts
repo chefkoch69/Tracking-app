@@ -299,3 +299,45 @@ test('Gemeinsame Anatomie erhält die Fuß-Nahaufnahme beim Ebenenwechsel', asyn
   await expect(figure).toHaveAttribute('data-layer', 'surface');
   await expect(page.getByRole('button', { name: 'Linker Fuß', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('Ein liegen gebliebener Finger dreht die Figur nach dem Zoom nicht', async ({ page }) => {
+  await page.goto('/#/body');
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
+  const canvas = figure.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height * 0.6;
+  // CDP ends all touch contacts together. Send the individual pointer events
+  // to cover lifting one finger while the second one is still on the canvas.
+  const gesture = async (events: [string, number, number, number][]) => {
+    await canvas.evaluate((node, input) => {
+      node.setPointerCapture = () => {};
+      for (const [type, pointerId, clientX, clientY] of input) {
+        node.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', pointerId, clientX, clientY }));
+      }
+    }, events);
+  };
+  const before = await canvas.screenshot();
+  await gesture([
+    ['pointerdown', 1, x - 20, y], ['pointerdown', 2, x + 20, y],
+    ['pointermove', 1, x - 55, y], ['pointermove', 2, x + 55, y],
+    ['pointerup', 1, x - 55, y],
+  ]);
+  const zoomed = await canvas.screenshot();
+  await gesture([['pointermove', 2, x + 80, y + 32], ['pointerup', 2, x + 80, y + 32]]);
+  const after = await canvas.screenshot();
+  const difference = async (first: Buffer, second: Buffer) => page.evaluate(async (images) => {
+    const pixels = await Promise.all(images.map(async (encoded) => {
+      const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    }));
+    return pixels[0].reduce((sum, value, index) => sum + Math.abs(value - pixels[1][index]), 0) / pixels[0].length;
+  }, [first.toString('base64'), second.toString('base64')]);
+  expect(await difference(before, zoomed)).toBeGreaterThan(1);
+  expect(await difference(zoomed, after)).toBeLessThan(0.1);
+});
