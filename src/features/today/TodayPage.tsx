@@ -208,13 +208,17 @@ function LogCard({ tracker, now, day, isToday, checks }: { tracker: Tracker; now
   const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
   const dayName = parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
-    <section className="card log-card" aria-label="Eintragen mit Uhrzeit">
-      <header className="log-card-head">
-        <h2>{isToday ? 'Eintragen mit Uhrzeit' : `Nachtragen für ${dayName}`}</h2>
-        <small className="muted">Morgen {at(checks.morning)} · Mittag {at(checks.midday)} · Abend {at(checks.evening)}</small>
-      </header>
+    <section className="log-card" aria-label="Eintragen mit Uhrzeit">
       <EntryDayProvider day={isToday ? null : day}>
-        <TodayLog key={tracker.id} tracker={tracker} now={now} day={day} isToday={isToday} />
+        <TodayLog
+          key={tracker.id}
+          tracker={tracker}
+          now={now}
+          day={day}
+          isToday={isToday}
+          heading={isToday ? 'Eintragen' : `Nachtragen · ${dayName}`}
+          status={`Morgen ${at(checks.morning)} · Mittag ${at(checks.midday)} · Abend ${at(checks.evening)}`}
+        />
       </EntryDayProvider>
     </section>
   );
@@ -265,7 +269,7 @@ type Tab = CheckinKey | Extra;
  * oben eine einzige Frage (ein Tipp reicht), darunter große Knöpfe für Essen, Medikament,
  * Morgen/Abend. Alles Weitere klappt nur auf, wenn man es antippt.
  */
-function TodayLog({ tracker, now, day, isToday }: { tracker: Tracker; now: Date; day: string; isToday: boolean }) {
+function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }: { tracker: Tracker; now: Date; day: string; isToday: boolean; heading?: string; status?: string }) {
   const { data, dispatch } = useStore();
   const h = now.getHours();
   const today = day;
@@ -415,7 +419,10 @@ function TodayLog({ tracker, now, day, isToday }: { tracker: Tracker; now: Date;
 
       <section className="card composer">
         <div className="cp-head">
-          <h2 className="cp-title">Eintrag erstellen</h2>
+          <div className="cp-titlebar">
+            <h2 className="cp-title">{heading}</h2>
+            {status && <small className="cp-status">{status}</small>}
+          </div>
           <div className="cp-main" role="tablist" aria-label="Die drei Einträge des Tages">
             {MAIN.map((m) => {
               const d = checks[m.key];

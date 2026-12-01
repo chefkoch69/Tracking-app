@@ -65,3 +65,14 @@
 .mood-feelings-label { font-weight: 700; }
 .mood-feelings-label small { font-weight: 500; }
 .mood-feelings.compact .chip { min-height: 38px; padding: 0 0.75rem; }
+
+/* ---------- „Eintragen“ oben auf Heute: eine Karte statt Karte-in-Karte, nicht milchig ---------- */
+.log-card { padding: 0; display: block; }
+.page.today .composer { background: var(--soft-card, #fff); border: 1px solid var(--soft-line, #e6e8f0); border-radius: 22px; box-shadow: 0 1px 2px rgba(31, 43, 77, 0.05), 0 6px 18px rgba(31, 43, 77, 0.06); }
+.page.today .cp-head { background: var(--soft-card, #fff); padding: 1rem 1rem 0.6rem; gap: 0.75rem; border-bottom: 1px solid var(--soft-line, #e6e8f0); }
+.cp-titlebar { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.page.today .cp-title { margin: 0; font-size: 1.35rem; color: var(--soft-ink, #1f2b4d); }
+.cp-status { color: var(--soft-muted, #7a8199); font-size: 0.8rem; }
+.page.today .cp-main button { background: var(--surface-2, #f4f5fa); }
+.page.today > .page-head { padding-bottom: 1rem !important; }
+.page.today > * + * { margin-top: 0.75rem; }
