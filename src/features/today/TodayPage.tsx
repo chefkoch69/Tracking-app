@@ -335,7 +335,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           }}
           onEdit={() => navigate(`/t/${tracker.id}/entry/${saved.entry.id}`)}
         />
-        <p className="muted small">{undone ? 'Nichts gespeichert.' : isToday ? 'Steht jetzt unten unter „Bisher heute“ und im Verlauf.' : 'Steht jetzt bei diesem Tag und im Verlauf.'}</p>
+        <p className="muted small">{undone ? 'Nichts gespeichert.' : isToday ? 'Steht jetzt unten unter „Mein Tag“ und im Verlauf.' : 'Steht jetzt bei diesem Tag und im Verlauf.'}</p>
         <button type="button" className="btn big" onClick={() => setSaved(null)}>
           Fertig
         </button>

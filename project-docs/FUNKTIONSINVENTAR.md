@@ -11,7 +11,7 @@ Stand: 01.12.2026. Auslöser war die Kritik des Eigentümers: „So viele Funkti
 | # | Funktion | Soll | Stand | Bewertung | Entscheidung |
 |---|---|---|---|---|---|
 | A1 | Heute: Eintragen (Morgen · Mittag · Abend) | in 3 Tipps eintragen, wie es geht | Morgen zeigt 4 Kernfragen (Schlaf, Nase zu, Mund trocken, Nasenbluten), Rest unter „Mehr Angaben“; Abend: Stimmung, Handy, Getränk | 🟡 → bitte auf dem Handy prüfen | Rückmeldung des Eigentümers abwarten |
-| A2 | Zwischendurch: Beschwerde, Essen, Medizin, Was hilft, Toilette, Messen | einzelne Ereignisse mit Uhrzeit | da | ❔ nicht alle einzeln geprüft | fertig machen (2.): jede Taste einmal prüfen |
+| A2 | Zwischendurch: Beschwerde, Essen, Medizin, Was hilft, Toilette, Messen | einzelne Ereignisse mit Uhrzeit | alle 6 geprüft: speichern und erscheinen unter „Mein Tag“ (Browser-Test); Medizin fragt nicht mehr doppelt nach „Was hilft“ | ✅ | fertig |
 | A3 | Mein Tag (Tagebuchseite) | alles vom Tag in Reihenfolge, Tageswerte | da | 🟡 die Tageswerte sind eine zweite Eingabe neben A1 | fertig machen (3.): Tageswerte nur anzeigen; Ändern öffnet denselben Eintrag |
 | A4 | Stimmung 1–10 mit Gefühlen | Stimmung und Gefühle festhalten | da, an 3 Stellen (Mittag, Abend, Karte) | 🟡 drei Stellen sind zu viele | mit A3 vereinheitlichen |
 | A5 | Beschwerde am Körper | Stelle antippen, Stärke, Art | da (3D und flach) | 🟡 die 3D-Figur ist einfach | Codex: 3D-Körper (#27); der Ablauf bleibt |
