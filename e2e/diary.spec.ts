@@ -193,3 +193,18 @@ test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b,
   await page.getByRole('tab', { name: 'Nach Befund' }).click();
   await expect(page.locator('.labs-report')).toHaveCount(2);
 });
+
+test('Heute als Tagebuchseite: Eintrag erscheint einmal unter „Mein Tag“ (Funktionsplan 2a)', async ({ page }) => {
+  await startDiary(page);
+  const myDay = page.getByRole('region', { name: 'Mein Tag' });
+  await expect(myDay).toContainText('Noch nichts eingetragen');
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('tab', { name: /Mittag/ }).click();
+  await log.locator('.qc-tile').first().click();
+  await log.getByRole('button', { name: /Speichern/ }).first().click();
+  const fertig = log.getByRole('button', { name: 'Fertig', exact: true });
+  if (await fertig.count()) await fertig.first().click();
+  await expect(myDay.locator('.entry-row')).toHaveCount(1);
+  await expect(log.locator('.entry-row')).toHaveCount(0);
+  await expect(myDay.getByRole('heading', { name: 'Tageswerte' })).toBeVisible();
+});

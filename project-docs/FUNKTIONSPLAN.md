@@ -53,7 +53,7 @@ Ein Tagebuch für Körper und Befinden bei chronischen oder wiederkehrenden Besc
 
 ---
 
-## 2a. Aufbau der Tagebuchseite „Heute“ (Vorschlag 01.12., wartet auf Freigabe)
+## 2a. Aufbau der Tagebuchseite „Heute“ (freigegeben und umgesetzt 01.12.)
 
 **Problem heute:** Auf „Heute“ gibt es zwei Eingabewege nebeneinander. Oben stehen Morgen, Mittag und Abend mit Zwischendurch, unten die Tageskarten (Stimmung, Beschwerden, Schlaf …). Dieselbe Sache lässt sich an zwei Stellen eintragen. Das verstößt gegen „Ein Weg pro Aufgabe“ und wirkt unübersichtlich.
 
@@ -70,7 +70,7 @@ Ein Tagebuch für Körper und Befinden bei chronischen oder wiederkehrenden Besc
 - Am Vortag ist alles gleich, nur heißt es „Nachtragen“ (FB-01).
 - „Verlauf“ zeigt dieselbe Tagebuchseite für jeden Tag.
 
-## 2b. Befunde (Laborwerte) auswerten (Vorschlag 01.12.)
+## 2b. Befunde (Laborwerte) auswerten (freigegeben 01.12.)
 
 - **Ein Befund = ein Termin:** Datum, Praxis oder Labor, dazu mehrere Werte in **einer** Liste eintragen statt einzeln. Referenzbereich und Einheit werden vom Befund übernommen.
 - **Ampel je Wert:** unter, im oder über dem Referenzbereich. Dazu der Abstand in Prozent.
