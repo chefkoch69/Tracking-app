@@ -174,3 +174,14 @@ test('Mein Tag: „1 früheren Eintrag zeigen“ in der Einzahl', async ({ page 
   await seed(page, [8, 9, 10, 11, 12, 13, 14].map((h) => ({ id: `e${h}`, at: [2026, 11, 2, h, 0] as Seed['at'], values: { Müdigkeit: 1 } })));
   await expect(page.locator('section.my-day .show-more')).toHaveText('1 früheren Eintrag zeigen');
 });
+
+test('Morgen und Abend ohne vereinzelte Gruppen-Überschriften', async ({ page }) => {
+  await startDiary(page, '2026-12-02T09:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Morgen/ }).click();
+  await expect(l.getByText('Wie fühlst du dich nach dem Aufstehen?')).toBeVisible();
+  await expect(l.locator('.mc-group')).toHaveCount(0);
+  await l.getByRole('tab', { name: /Abend/ }).click();
+  await expect(l.getByText('Vor dem Schlafen noch etwas getrunken?')).toBeVisible();
+  await expect(l.locator('.mc-group')).toHaveCount(0);
+});

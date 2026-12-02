@@ -179,13 +179,12 @@ export function MomentCard({
             {m.wake && <WakeControl day={today} />}
             {m.key === 'evening' && <DayMoodControl day={today} />}
             {m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={new Date()} />}
-            {momentFields.filter(({ f, extra }) => !extra || showAllFields || !isEmptyValue(values[f.id])).map(({ f, ask }, i, shown) => {
-              const head = f.group && f.group !== shown[i - 1]?.f.group && i > 0 ? <h3 className="mc-sub mc-group">{f.group}</h3> : null;
+            {/* Ohne Gruppen-Überschriften: die Gruppen der Vorlage passen nicht zu den kurzen Moment-Formularen */}
+            {momentFields.filter(({ f, extra }) => !extra || showAllFields || !isEmptyValue(values[f.id])).map(({ f, ask }, _i, shown) => {
               // Beschwerden als Stärke-Zeile (mit ihren Details), Details selbst nicht doppelt
               if (f.type === 'scale' && polarityOf(f) === 'higher-worse')
                 return (
                   <div key={f.id} className="mc-field-wrap">
-                    {head}
                     {symptomRows([f])}
                   </div>
                 );
@@ -197,7 +196,6 @@ export function MomentCard({
               }
               return (
                 <div key={f.id} className="mc-field-wrap">
-                  {head}
                   {field(f, ask)}
                 </div>
               );
