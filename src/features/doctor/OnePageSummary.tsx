@@ -40,32 +40,38 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
       <section className="report-section">
         <h3>Häufigste Beschwerden</h3>
         {p.complaints.length ? (
-          <table className="report-table op-table">
-            <thead>
-              <tr>
-                <th>Beschwerde</th>
-                <th>zuerst</th>
-                <th>an Tagen</th>
-                <th>meist</th>
-                <th>stärkste</th>
-                <th>ggü. davor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.complaints.map((c) => (
-                <tr key={c.label}>
-                  <th>{c.label}</th>
-                  <td>{c.first ? reportDate(c.first) : '–'}</td>
-                  <td>
-                    {c.daysWith} von {c.daysTracked}
-                  </td>
-                  <td>{levelWord(c.typical)}</td>
-                  <td>{levelWord(c.max)}</td>
-                  <td className={c.trend ? `trend ${c.trend}` : ''}>{c.trend === 'better' ? '▼ weniger' : c.trend === 'worse' ? '▲ mehr' : c.trend === 'same' ? '= gleich' : '–'}</td>
+          <div className="op-table-wrap">
+            {/* data-label: auf schmalen Bildschirmen wird jede Zeile zu einer kleinen Karte (21-p6-arzt.css) */}
+            <table className="report-table op-table">
+              <thead>
+                <tr>
+                  <th>Beschwerde</th>
+                  <th>zuerst</th>
+                  <th>an Tagen</th>
+                  <th>meist</th>
+                  <th>stärkste</th>
+                  <th>ggü. davor</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {p.complaints.map((c) => (
+                  <tr key={c.label}>
+                    <th>{c.label}</th>
+                    <td data-label="zuerst" className={c.first ? '' : 'op-none'}>{c.first ? reportDate(c.first) : '–'}</td>
+                    <td data-label="an">
+                      {c.daysWith} von {c.daysTracked}
+                      <span className="op-stack-only"> Tagen</span>
+                    </td>
+                    <td data-label="meist">{levelWord(c.typical)}</td>
+                    <td data-label="stärkste">{levelWord(c.max)}</td>
+                    <td data-label="ggü. davor" className={c.trend ? `trend ${c.trend}` : 'op-none'}>
+                      {c.trend === 'better' ? '▼ weniger' : c.trend === 'worse' ? '▲ mehr' : c.trend === 'same' ? '= gleich' : '–'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <p className="muted">Keine Beschwerden eingetragen.</p>
         )}
