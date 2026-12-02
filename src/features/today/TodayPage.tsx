@@ -386,7 +386,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
 
   return (
     <>
-      <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />
+      {/* Die Nachfrage gilt dem Essen von heute (jetzt) – beim Nachtragen eines anderen Tages nicht zeigen */}
+      {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />}
 
       <section className={`card composer ${logOpen ? '' : 'folded'}`}>
         <div className="cp-head">
