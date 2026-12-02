@@ -309,11 +309,6 @@ export function consistencySeries(tracker: Tracker, entries: Entry[], now = new 
   return out;
 }
 
-export function consistencyScore(tracker: Tracker, entries: Entry[], now = new Date()): number | null {
-  const s = consistencySeries(tracker, entries, now);
-  return s.length ? s[s.length - 1].v : null;
-}
-
 // ---------------------------------------------------------------------------
 // Zeitliche Verteilung (Idee aus Track & Graph: Zeit-Histogramm)
 // ---------------------------------------------------------------------------

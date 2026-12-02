@@ -1,5 +1,5 @@
 import { looksLikeSamples, parseHealthSamples } from './healthSamples';
-import { addDays, atMinutes, dayKey, parseDayKey, parseTime } from '../model/dates';
+import { atMinutes, dayKey, parseDayKey, parseTime } from '../model/dates';
 import { makeField } from '../fields/templates';
 import type { AppData, Entry, FieldDef, HealthDay, Tracker } from '../model/types';
 
@@ -245,27 +245,4 @@ export function healthAsTracker(health: Record<string, HealthDay> | undefined): 
 export function withHealth(data: AppData): { trackers: Tracker[]; entries: Entry[] } {
   const h = healthAsTracker(data.health);
   return h ? { trackers: [...data.trackers, h.tracker], entries: [...data.entries, ...h.entries] } : { trackers: data.trackers, entries: data.entries };
-}
-
-/** Beispiel-Gesundheitsdaten passend zu den Demo-Einträgen. */
-export function demoHealth(days: number, now: Date, rnd: () => number): Record<string, HealthDay> {
-  const out: Record<string, HealthDay> = {};
-  for (let i = days - 1; i >= 0; i--) {
-    const key = dayKey(addDays(now, -i));
-    const wakeMin = 5 * 60 + 45 + Math.floor(rnd() * 50);
-    const sleep = Math.round((5.5 + rnd() * 3) * 4) / 4;
-    out[key] = {
-      date: key,
-      wake: `${String(Math.floor(wakeMin / 60)).padStart(2, '0')}:${String(wakeMin % 60).padStart(2, '0')}`,
-      sleepHours: sleep,
-      steps: i === 0 ? Math.round(1500 + rnd() * 2500) : Math.round(3000 + rnd() * 9000),
-      restingHr: Math.round(54 + rnd() * 12 - (sleep - 7) * 2),
-      activeKcal: Math.round(150 + rnd() * 450),
-      exerciseMin: Math.round(rnd() * 50),
-      weight: Math.round((72 - (days - i) * 0.02 + (rnd() - 0.5) * 0.8) * 10) / 10,
-      bodyFat: Math.round((22 + (rnd() - 0.5) * 1.2) * 10) / 10,
-      source: 'demo',
-    };
-  }
-  return out;
 }

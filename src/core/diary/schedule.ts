@@ -83,16 +83,6 @@ export function dueSlot(tracker: Tracker, entries: Entry[], now: Date): SlotStat
   return current && !current.done ? current : null;
 }
 
-/** Nächster zukünftiger Slot innerhalb der nächsten 8 Tage. */
-export function nextSlot(tracker: Tracker, now: Date): Date | null {
-  for (let i = 0; i < 8; i++) {
-    const day = addDays(startOfDay(now), i);
-    const s = slotsForDay(tracker.schedule, day).find((d) => d.getTime() > now.getTime());
-    if (s) return s;
-  }
-  return null;
-}
-
 export function slotKey(slot: Date): string {
   return slot.toISOString();
 }
