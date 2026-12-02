@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Ein neuer Push auf denselben Branch/PR bricht den älteren, noch laufenden Durchlauf ab.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -19,12 +24,30 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # React-Hook-Regeln: in src/platform und src/state Fehler, sonst Warnungen (V-23)
+      - run: npm run lint
+      # Ungenutzte Exporte, Dateien und Abhängigkeiten (knip): zunächst nur Bericht, bricht nicht ab (V-52)
+      - run: npm run lint:unused
       - run: npm test
+      # dieselben Unit-Tests in der Zeitzone des Eigentümers (Tagesgrenze 4 Uhr, Sommerzeit; V-25)
+      - run: npm run test:tz
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
-      - run: npm run test:e2e
+      # Spuren nur bei Fehlern behalten; sie enthalten ausschließlich synthetische Testdaten.
+      - run: npm run test:e2e -- --trace retain-on-failure
       - uses: actions/upload-artifact@v4
         with:
           name: mein-befinden-web-testbuild
           path: dist/
           retention-days: 7
+      - name: Test-Spuren hochladen (nur bei Fehlern)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      # Live wird die Worker-Variante veröffentlicht (mit Größenprüfung in build-worker.mjs).
+      # Sie wird hier nur gebaut, nicht veröffentlicht. Läuft nach dem Hochladen, weil sie dist/ überschreibt.
+      - run: npm run build:worker

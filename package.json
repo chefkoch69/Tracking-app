@@ -7,18 +7,20 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:worker": "tsc --noEmit && VITE_TARGET=worker vite build && node scripts/build-worker.mjs",
-    "deploy": "npm run build:worker && node scripts/upload-static.mjs && npx --yes wrangler@4.166.0 deploy",
+    "deploy": "node scripts/predeploy-check.mjs && npm run build:worker && node scripts/upload-static.mjs && npx --yes wrangler@4.166.0 deploy",
     "deploy:staging": "npm run build:worker && node scripts/upload-static.mjs --env staging && npx --yes wrangler@4.166.0 deploy --env staging",
     "preview": "vite preview",
     "test": "vitest run src",
+    "test:tz": "TZ=Europe/Berlin vitest run src",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "lint:unused": "knip --no-exit-code",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource/nunito": "^5.3.0",
     "@fontsource/shantell-sans": "^5.3.0",
-    "@types/three": "^0.170.0",
-    "@zip.js/zip.js": "^2.7.45",
+    "@zip.js/zip.js": "^2.25.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "^0.170.0",
@@ -26,11 +28,17 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
+    "@types/node": "^24.19.4",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.170.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "knip": "^6.50.0",
     "typescript": "~5.8.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^6.3.5",
-    "vitest": "^3.1.4"
+    "vitest": "^4.1.12"
   }
 }
