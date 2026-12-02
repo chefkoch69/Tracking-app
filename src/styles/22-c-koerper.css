@@ -1,0 +1,60 @@
+/* =========================================================
+   Anzeige-Durchsicht „Körper“ im hellen Design (D-022):
+   Beschwerde-Ablauf, Stellen-Fenster, 3D-Bedienung, Vorgeschichte, Dokument-Ansicht.
+   Farbregeln nur für <html data-theme="light">; reine Abstands-/Layout-Fehler gelten in beiden Designs.
+   Stärke-Farben bleiben wie sie sind: schlecht links rot → gut rechts grün (D-021).
+   ========================================================= */
+
+/* ---------- Beschwerde-Ablauf ---------- */
+
+/* „Wie stark?“: Ziffern in dunkler Tinte mit dem Farbton der Stufe (mindestens 4,5:1),
+   die Stufen-Farbe selbst steht als Unterkante an jeder Taste. Gewählte Taste: dunkle Schrift
+   auf der Stufen-Farbe wie bei den Skala-Tasten (Weiß hatte auf Orange/Gelb nur 2,3:1). */
+:root[data-theme="light"] .bfl-score-nums .sr-btn:not(.on) {
+  color: color-mix(in srgb, var(--c) 42%, #1f2b4d);
+  border-bottom-color: var(--c);
+  box-shadow: 0 3px 0 var(--c);
+}
+:root[data-theme="light"] .bfl-score-nums .sr-btn.on { color: #141b33; }
+/* große Zahl „7/10“: Farbe kommt als --c. Im hellen Design steht sie als Fläche in genau der Farbe der Figur
+   hinter der dunklen Zahl (wie die gewählte Taste) – orange/gelbe Schrift auf Weiß hatte nur 2,4:1 */
+.bfl-score-head b[style] { color: var(--c); }
+:root[data-theme="light"] .bfl-score-head b[style] { color: #141b33; background: var(--c); border-radius: 14px; padding: 0 0.55rem; }
+
+/* Kopf: Titel in eigener Zeile über die ganze Breite, damit lange Fragen nicht auf drei Zeilen
+   zwischen „Abbrechen“ und Zähler gequetscht werden */
+:root[data-theme="light"] .bfl-head { grid-template-columns: auto 1fr; row-gap: 0.15rem; }
+:root[data-theme="light"] .bfl-head > .muted { justify-self: end; }
+:root[data-theme="light"] .bfl-head h2 { grid-column: 1 / -1; grid-row: 2; font-size: 1.15rem; text-wrap: balance; }
+
+/* Hinweis „seit 20.11. 08:30 …“: dunkleres Türkis (#2f9d91 hatte 3,1:1) */
+:root[data-theme="light"] .bfl-hint { color: #17635b; background: #e6f5f2; }
+
+/* Zurück · Speichern · Überspringen: alle drei Beschriftungen passen ab 375 px in ihre Form */
+:root[data-theme="light"] .bfl-actions .btn { padding-inline: 0.75rem; white-space: nowrap; }
+:root[data-theme="light"] .bfl-actions .btn.ghost { padding-inline: 0.5rem; }
+:root[data-theme="light"] .bfl-actions > .inline { min-width: 0; gap: 0.3rem; }
+
+/* Klebende Leiste sitzt direkt auf der hellen Reiter-Leiste (61 px statt 70 px im Nacht-Design)
+   und hat eine sichtbare Oberkante – kein Streifen mehr, in dem Inhalt zerschnitten durchscheint.
+   Im Fenster (Heute › Beschwerde am Körper) bleibt sie unten am Fenster (17-skala.css). */
+@media (max-width: 760px) {
+  :root[data-theme="light"] .body-page .body-flow { --nav-space: calc(61px + env(safe-area-inset-bottom, 0px)); }
+  :root[data-theme="light"] body.typing .body-page .body-flow { --nav-space: 0px; }
+}
+:root[data-theme="light"] .body-page .bfl-actions {
+  bottom: var(--nav-space, 0px);
+  margin-inline: -1rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid rgba(31, 43, 77, 0.1);
+  box-shadow: 0 -10px 16px -14px rgba(31, 43, 77, 0.35);
+  z-index: 3;
+}
+
+/* „Wo im Bauch?“: auf Touch-Geräten bleibt :hover nach dem Antippen hängen – nur die Auswahl färbt */
+@media (hover: none), (pointer: coarse) {
+  .bfl-zone .bodymap .region.clickable:hover { fill: var(--surface); fill-opacity: 1; }
+  .bfl-zone .bodymap .region.on.clickable:hover { fill: var(--zone-on, #e8835f); fill-opacity: 0.85; }
+}
+/* nach dem Antippen kein schwarzer (vom Umriss abgeschnittener) Fokusrahmen; mit der Tastatur bleibt er */
+.bfl-zone .bodymap g[role="button"]:focus:not(:focus-visible) { outline: none; }
