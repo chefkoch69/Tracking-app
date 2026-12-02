@@ -302,6 +302,15 @@ export function DoctorReport() {
   );
 }
 
+/**
+ * Neuer Termin-Durchgang: abgehakte Fragen wurden beim Termin gestellt und fallen weg,
+ * offene Fragen bleiben für den nächsten Termin stehen.
+ */
+function openQuestionsOnly(profile: Profile | undefined): Partial<Profile> {
+  const done = new Set(profile?.questionsDone ?? []);
+  return { questions: questionList(profile?.questions).filter((q) => !done.has(q)).join('\n'), questionsDone: [] };
+}
+
 /** A2 – Termin oben: Datum, Countdown, bei wem. */
 function AppointmentCard() {
   const { data, dispatch } = useStore();
@@ -309,6 +318,7 @@ function AppointmentCard() {
   const date = data.profile?.appointment;
   const set = (patch: Partial<Profile>) => dispatch({ type: 'profile/update', patch });
   const past = !!date && date < today;
+  const asked = (data.profile?.questionsDone ?? []).filter((q) => questionList(data.profile?.questions).includes(q)).length;
   return (
     <section className={`card no-print doc-appt ${date && !past ? 'set' : ''}`} aria-label="Termin">
       {date && !past ? (
@@ -321,20 +331,24 @@ function AppointmentCard() {
           <div className="doc-appt-edit">
             <label>
               <span className="sr-only">Termin ändern</span>
-              <input type="date" value={date} min={today} onChange={(e) => set({ appointment: e.target.value || undefined })} />
+              {/* leeres Datum (iOS „Löschen“) löscht den Termin nicht nebenbei – dafür gibt es den Knopf */}
+              <input type="date" value={date} min={today} onChange={(e) => e.target.value && set({ appointment: e.target.value })} />
             </label>
-            <button type="button" className="btn ghost small" onClick={() => set({ appointment: undefined, appointmentWith: undefined, questionsDone: [] })}>
+            <button type="button" className="btn ghost small" onClick={() => set({ appointment: undefined, appointmentWith: undefined, ...openQuestionsOnly(data.profile) })}>
               Termin war / löschen
             </button>
           </div>
+          {asked > 0 && <small className="muted">Abgehakte Fragen fallen dabei weg, offene bleiben.</small>}
         </>
       ) : (
         <label className="doc-appt-new">
           <span>
             <b>{past ? 'Nächster Termin?' : 'Nächster Arzttermin'}</b>
             <small className="muted">{past ? `Der letzte war ${appointmentLabel(date!, new Date()).replace('war ', '')}.` : 'Datum eintragen – dann zählt die App die Tage.'}</small>
+            {past && asked > 0 && <small className="muted">Abgehakte Fragen fallen mit dem neuen Termin weg, offene bleiben.</small>}
           </span>
-          <input type="date" min={today} aria-label="Termin" value="" onChange={(e) => e.target.value && set({ appointment: e.target.value, questionsDone: [] })} />
+          {/* neuer Termin: was beim letzten Termin abgehakt wurde, kommt nicht als offene Frage zurück */}
+          <input type="date" min={today} aria-label="Termin" value="" onChange={(e) => e.target.value && set({ appointment: e.target.value, ...openQuestionsOnly(data.profile) })} />
         </label>
       )}
     </section>
