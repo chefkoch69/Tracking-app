@@ -14,6 +14,9 @@ import { hardReload, serverHasNewer } from '../../platform/autoUpdate';
 import { emptyData, exportJson, normalize } from '../../core/model/storage';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
+import { labReports, labSeries } from '../../core/labs/labs';
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const SETTINGS_TITLES: Record<string, string> = {
   tracker: 'Felder & Tracker',
@@ -166,6 +169,8 @@ export function SettingsPage({ sub }: { sub?: string }) {
 
   const history = data.history ?? [];
   const labs = data.labs ?? [];
+  // dieselben Zahlen wie oben auf der Seite „Befunde“: Befunde (Datum + Labor) und verschiedene Werte
+  const labCount = labs.length ? `${plural(labReports(labs).length, 'Befund', 'Befunde')} · ${plural(labSeries(labs).length, 'Wert', 'Werte')}` : '';
   const tries = (data.experiments ?? []).filter((x) => x.status === 'running').length;
 
   return (
@@ -175,7 +180,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </header>
 
       <SettingsGroup title="Gesundheitsdaten">
-        <Row icon="🧪" title="Befunde" text={labs.length ? `${labs.length} Laborwerte · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
+        <Row icon="🧪" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
         <Row icon="body" title="Vorgeschichte" text={history.length ? `${history.length} ${history.length === 1 ? 'Ereignis' : 'Ereignisse'} · frühere Verletzungen, Operationen` : 'Frühere Verletzungen, Operationen, Erkrankungen'} href="/body?v=vorgeschichte&from=mehr" />
         <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
