@@ -1,33 +1,53 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useStore } from '../state/store';
-import { fetchWeather } from './weather';
+import { useSyncStatus } from './cloudSync';
+import { fetchWeather, weatherPastDays } from './weather';
 
 const KEY = 'byot:weather-fetched';
 const EVERY_MS = 6 * 3600 * 1000;
 
-/** Holt das Wetter im Hintergrund (höchstens alle 6 Stunden), sobald ein Ort gewählt ist. */
+/** Merkt sich, wann das Wetter zuletzt geladen wurde (einzige Stelle, die den Zeitstempel schreibt). */
+export function markWeatherFetched(at = Date.now()) {
+  try {
+    localStorage.setItem(KEY, String(at));
+  } catch {
+    /* egal */
+  }
+}
+
+function lastWeatherFetch(): number {
+  try {
+    return Number(localStorage.getItem(KEY) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Holt das Wetter im Hintergrund (höchstens alle 6 Stunden), sobald ein Ort gewählt ist.
+ * Erst, wenn der Abgleich mit dem Online-Speicher steht – und beim Übernehmen wird mit dem
+ * dann aktuellen Wetter zusammengeführt, nicht mit dem Stand beim Start.
+ */
 export function useWeatherSync() {
   const { data, dispatch } = useStore();
+  const sync = useSyncStatus();
+  // Einmal bereit, bleibt bereit: jede Speicherung wechselt kurz auf „saving“.
+  const readyOnce = useRef(false);
+  if (sync.status === 'synced' || sync.status === 'local') readyOnce.current = true;
+  const ready = readyOnce.current;
+  const weatherRef = useRef(data.weather);
+  weatherRef.current = data.weather;
   const loc = data.weatherLoc;
   useEffect(() => {
-    if (!loc) return;
-    let last = 0;
-    try {
-      last = Number(localStorage.getItem(KEY) ?? 0);
-    } catch {
-      /* egal */
-    }
-    if (Date.now() - last < EVERY_MS && Object.keys(data.weather ?? {}).length) return;
+    if (!loc || !ready) return;
+    const have = Object.keys(weatherRef.current ?? {}).length;
+    if (Date.now() - lastWeatherFetch() < EVERY_MS && have) return;
     let cancelled = false;
-    fetchWeather(loc.lat, loc.lon, Object.keys(data.weather ?? {}).length ? 7 : 92)
+    fetchWeather(loc.lat, loc.lon, weatherPastDays(weatherRef.current))
       .then((w) => {
         if (cancelled) return;
-        dispatch({ type: 'meta/patch', patch: { weather: { ...(data.weather ?? {}), ...w } } });
-        try {
-          localStorage.setItem(KEY, String(Date.now()));
-        } catch {
-          /* egal */
-        }
+        dispatch({ type: 'meta/patch', patch: { weather: { ...(weatherRef.current ?? {}), ...w } } });
+        markWeatherFetched();
       })
       .catch(() => {
         /* offline – beim nächsten Öffnen wieder */
@@ -35,7 +55,5 @@ export function useWeatherSync() {
     return () => {
       cancelled = true;
     };
-    // nur bei Ortswechsel neu
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loc?.lat, loc?.lon]);
+  }, [loc?.lat, loc?.lon, ready, dispatch]);
 }

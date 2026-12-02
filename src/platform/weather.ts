@@ -1,4 +1,5 @@
 import type { WeatherDay } from '../core/model/types';
+import { dayKey, parseDayKey } from '../core/model/dates';
 
 /**
  * Wetter über Open-Meteo (kostenlos, ohne Anmeldung). Gesendet werden nur die auf
@@ -55,6 +56,19 @@ export function parseWeather(json: { hourly?: Hourly; daily?: Daily }): Record<s
     if (i > 0 && prev?.pressure !== undefined && out[k].pressure !== undefined) out[k].pressureDelta = Math.round((out[k].pressure! - prev.pressure) * 10) / 10;
   });
   return out;
+}
+
+/**
+ * Wie viele vergangene Tage der Hintergrund-Abruf holen soll: ohne gespeichertes Wetter 92,
+ * sonst ab dem letzten gespeicherten Tag (mindestens 7, höchstens 92) – so bleiben nach einer
+ * längeren Pause keine Lücken.
+ */
+export function weatherPastDays(weather: Record<string, WeatherDay> | undefined, now = new Date()): number {
+  const days = Object.keys(weather ?? {}).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+  const last = days[days.length - 1];
+  if (!last) return 92;
+  const since = Math.round((parseDayKey(dayKey(now)).getTime() - parseDayKey(last).getTime()) / 86_400_000);
+  return Math.max(7, Math.min(92, since + 1));
 }
 
 /** Lädt die letzten `pastDays` Tage und heute. */

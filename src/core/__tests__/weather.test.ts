@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseWeather, roundCoord } from '../../platform/weather';
+import { parseWeather, roundCoord, weatherPastDays } from '../../platform/weather';
 
 describe('Wetter', () => {
   it('Tageswerte + Luftdruck-Änderung', () => {
@@ -17,5 +17,13 @@ describe('Wetter', () => {
   });
   it('Ort wird gerundet', () => {
     expect(roundCoord(48.20849)).toBe(48.2);
+  });
+  it('Hintergrund-Abruf füllt Lücken nach einer Pause (7 bis 92 Tage)', () => {
+    const now = new Date(2026, 10, 20, 10, 0);
+    expect(weatherPastDays(undefined, now)).toBe(92);
+    expect(weatherPastDays({}, now)).toBe(92);
+    expect(weatherPastDays({ '2026-11-19': { date: '2026-11-19' } }, now)).toBe(7);
+    expect(weatherPastDays({ '2026-11-01': { date: '2026-11-01' }, '2026-11-06': { date: '2026-11-06' } }, now)).toBe(15);
+    expect(weatherPastDays({ '2025-01-01': { date: '2025-01-01' } }, now)).toBe(92);
   });
 });
