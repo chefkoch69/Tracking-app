@@ -185,3 +185,16 @@ test('Morgen und Abend ohne vereinzelte Gruppen-Überschriften', async ({ page }
   await expect(l.getByText('Vor dem Schlafen noch etwas getrunken?')).toBeVisible();
   await expect(l.locator('.mc-group')).toHaveCount(0);
 });
+
+test('Nach Mitternacht: Gespeichert ohne fremdes Datum (zählt zum Tagebuch-Tag)', async ({ page }) => {
+  await startDiary(page, '2026-12-03T01:00:00+01:00');
+  await expect(page.locator('.today-head h1')).toContainText('2. Dezember');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Abend/ }).click();
+  await l.getByLabel('Wann hast du das Handy weggelegt?').fill('00:30');
+  await l.locator('.mc-save button[type=submit]').click();
+  const card = l.locator('.saved-card');
+  await expect(card).toContainText('Gespeichert · 01:00');
+  await expect(card).not.toContainText('3.12.2026');
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/p3-nach-mitternacht.png`, fullPage: true });
+});

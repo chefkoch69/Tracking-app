@@ -558,13 +558,14 @@ export function LastMealLine({ tracker, entries, now }: { tracker: Tracker; entr
   );
 }
 
+/** `today` ist der Tagebuch-Tag der Seite: nach Mitternacht (bis 4 Uhr) gehört ein Eintrag noch zum Vortag – ohne Datum. */
 export function SavedCard({ saved, undone, today, onClose, onUndo, onEdit }: { saved: SavedInfo; undone: boolean; today: string; onClose: () => void; onUndo: () => void; onEdit: () => void }) {
   const ts = new Date(saved.entry.timestamp);
   return (
     <section className={`saved-card ${undone ? 'undone' : ''}`} role="status">
       <div className="saved-head">
         <span className="saved-check" aria-hidden>{undone ? '↺' : '✓'}</span>
-        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${formatClock(ts)}${dayKey(ts) !== today ? ` am ${ts.toLocaleDateString('de-DE')}` : ''}`}</strong>
+        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${formatClock(ts)}${entryDay(saved.entry.timestamp) !== today ? ` am ${ts.toLocaleDateString('de-DE')}` : ''}`}</strong>
         <button className="btn ghost small icon-btn" onClick={onClose} aria-label="Rückmeldung schließen">✕</button>
       </div>
       {!undone && (
