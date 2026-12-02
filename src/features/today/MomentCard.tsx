@@ -10,9 +10,8 @@ import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../
 import { AnamnesisEditor } from '../../components/AnamnesisEditor';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
-import { EntryDayContext } from '../../components/entryContext';
 import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
-import { useEntryDay, useEntryTime } from './entryDay';
+import { EntryDayProvider, useEntryDay, useEntryTime } from '../../components/entryContext';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 
 export interface SavedNote {
@@ -175,7 +174,7 @@ export function MomentCard({
             save();
           }}
         >
-          <EntryDayContext.Provider value={today}>
+          <EntryDayProvider day={today}>
             {m.wake && <WakeControl day={today} />}
             {m.key === 'evening' && <DayMoodControl day={today} />}
             {m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={new Date()} />}
@@ -249,7 +248,7 @@ export function MomentCard({
                 )}
               </div>
             )}
-          </EntryDayContext.Provider>
+          </EntryDayProvider>
 
           <div className="mc-save">
             {!editing && (

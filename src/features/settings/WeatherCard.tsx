@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../../state/store';
 import { fetchWeather, findPlace, locateMe } from '../../platform/weather';
+import { markWeatherFetched } from '../../platform/useWeatherSync';
 
 /** Wetter einschalten: Ort per Handy oder per Name. Danach lädt die App das Wetter selbst. */
 export function WeatherCard() {
@@ -17,11 +18,7 @@ export function WeatherCard() {
     try {
       const w = await fetchWeather(l.lat, l.lon, 92);
       dispatch({ type: 'meta/patch', patch: { weatherLoc: l, weather: { ...(data.weather ?? {}), ...w } } });
-      try {
-        localStorage.setItem('byot:weather-fetched', String(Date.now()));
-      } catch {
-        /* egal */
-      }
+      markWeatherFetched();
       setMsg(`Wetter für ${Object.keys(w).length} Tage geladen.`);
     } catch (e) {
       setMsg((e as Error).message);

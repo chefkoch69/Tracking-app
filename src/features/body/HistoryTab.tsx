@@ -26,7 +26,7 @@ import type { DocFile, FuzzyDate, HistoryEvent } from '../../core/model/types';
 import { DOC_ACCEPT, DOC_KINDS, docKindLabel, docsOf, sizeText } from '../../core/docs/documents';
 import { deleteDoc, fetchDoc, uploadDoc, UploadError } from '../../platform/files';
 import { useStore } from '../../state/store';
-import { Sheet } from '../today/DayCards';
+import { Sheet } from '../../components/Sheet';
 
 /** Eigene Farbe für frühere Ereignisse – deutlich anders als die Stärke-Farben von „Jetzt“. */
 export const HISTORY_COLOR = '#a78bfa';
@@ -114,24 +114,6 @@ export function HistoryTab() {
       <p className="muted small body-note">Eigene Angaben, ärztlich bestätigte Befunde und Dokumente sind an jedem Ereignis gekennzeichnet. Die App deutet nichts.</p>
 
       {editing && <HistoryForm event={editing === 'new' ? undefined : editing} presetRegion={editing === 'new' ? region : undefined} onClose={() => setEditing(null)} />}
-    </div>
-  );
-}
-
-export function ViewSeg({ view, onChange }: { view: BodyView; onChange: (v: BodyView) => void }) {
-  const opts: [BodyView, string][] = [
-    ['front', 'Vorne'],
-    ['back', 'Hinten'],
-    ['right', 'Rechts'],
-    ['left', 'Links'],
-  ];
-  return (
-    <div className="seg small" role="tablist" aria-label="Ansicht">
-      {opts.map(([v, label]) => (
-        <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => onChange(v)}>
-          {label}
-        </button>
-      ))}
     </div>
   );
 }

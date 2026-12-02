@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useState, type ReactNode } from 'react';
 import { Doodle } from '../../components/Doodle';
+import { Sheet } from '../../components/Sheet';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
 
@@ -27,13 +27,13 @@ import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
 import { openCompose } from './compose';
+import { fieldByLabel, normLabel } from '../../core/fields/labels';
 
 /**
  * „Heute“ als Tageskarten: Stimmung, Beschwerden, Einflüsse, Schlaf, Energie, Messwerte, Notiz.
  * Alle Karten schreiben in EINEN Tageseintrag (daily) – Zeit-Einträge (Essen, Check-ins) bleiben daneben.
  */
 
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen']);
 
 /** Tageseintrag lesen und ändern (für heute oder einen vergangenen Tag). */
@@ -110,59 +110,6 @@ export function DayCard({
   );
 }
 
-/**
- * Fenster von unten (wie bei Mobil-Apps üblich): Titel, Inhalt, großer „Fertig“-Knopf.
- * Tippen auf den Hintergrund oder ✕ schließt; alles wird beim Antippen sofort gespeichert.
- */
-/** Offene Fenster (oberstes zuletzt): Scrollsperre zählt mit, Escape schließt nur das oberste. */
-const openSheets: { close: () => void }[] = [];
-
-export function Sheet({ title, icon, color, onClose, children, doneLabel = 'Fertig', hideFoot }: { title: string; icon?: string; color?: string; onClose: () => void; children: ReactNode; doneLabel?: string; hideFoot?: boolean }) {
-  // onClose kann sich bei jedem Rendern ändern – über eine Referenz, damit Sperre und Escape-Taste
-  // nicht bei jedem Rendern neu gesetzt werden (sonst blieb die Seite nach verschachtelten Fenstern gesperrt).
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const me = { close: () => closeRef.current() };
-    openSheets.push(me);
-    document.body.style.overflow = 'hidden';
-    const esc = (e: KeyboardEvent) => {
-      // eine offene Bestätigungsfrage fängt Escape selbst ab – das Fenster darunter bleibt offen
-      if (e.key === 'Escape' && openSheets[openSheets.length - 1] === me && !document.querySelector('.dialog-backdrop')) me.close();
-    };
-    window.addEventListener('keydown', esc);
-    return () => {
-      openSheets.splice(openSheets.indexOf(me), 1);
-      if (!openSheets.length) document.body.style.overflow = '';
-      window.removeEventListener('keydown', esc);
-    };
-  }, []);
-  return createPortal(
-    <div className="sheet-layer">
-      <div className="sheet-backdrop" onClick={onClose} aria-hidden />
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} style={{ '--cat': color } as React.CSSProperties}>
-        <div className="sheet-grab" aria-hidden />
-        <header className="sheet-head">
-          {icon && (
-            <span className="sheet-icon">
-              <Doodle name={icon} size={24} />
-            </span>
-          )}
-          <h2>{title}</h2>
-          <button type="button" className="sheet-x" aria-label="Schließen" onClick={onClose}>✕</button>
-        </header>
-        <div className="sheet-body">{children}</div>
-        {!hideFoot && (
-          <footer className="sheet-foot">
-            <button type="button" className="btn primary big" onClick={onClose}>{doneLabel}</button>
-          </footer>
-        )}
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 /** Skala als einheitliche Tastenreihe (E1) – nochmal tippen = leeren. */
 export function ScaleRow({ field, value, onChange }: { field: FieldDef; value: FieldValue | undefined; onChange: (v: number | undefined) => void }) {
   return <LevelButtons label={field.label} levels={scaleLevels(field.config)} polarity={polarityOf(field)} value={typeof value === 'number' ? value : undefined} onChange={onChange} />;
@@ -180,13 +127,13 @@ const EVENING_LABELS = new Set(['handy weggelegt um']);
 export function useSleep(tracker: Tracker, day: string) {
   const { data, dispatch } = useStore();
   const d = useDaily(tracker, day);
-  const fields = SLEEP_LABELS.map((l) => tracker.fields.find((f) => norm(f.label) === norm(l) && !f.hidden)).filter((f): f is FieldDef => !!f);
+  const fields = SLEEP_LABELS.map((l) => fieldByLabel(tracker, l)).filter((f): f is FieldDef => !!f);
   const morning = dayCheckins(tracker, data.entries, day).morning;
   const evening = dayCheckins(tracker, data.entries, dayKey(addDays(parseDayKey(day), -1))).evening;
   const sourceOf = (f: FieldDef): Entry | undefined => {
-    if (EVENING_LABELS.has(norm(f.label))) return evening;
+    if (EVENING_LABELS.has(normLabel(f.label))) return evening;
     // Wecker: heute Morgen angegeben, sonst am Abend davor
-    if (norm(f.label) === 'wecker gestellt auf' && morning?.values[f.id] === undefined && evening?.values[f.id] !== undefined) return evening;
+    if (normLabel(f.label) === 'wecker gestellt auf' && morning?.values[f.id] === undefined && evening?.values[f.id] !== undefined) return evening;
     return morning;
   };
   const valueOf = (f: FieldDef): FieldValue | undefined => sourceOf(f)?.values[f.id] ?? d.entry?.values[f.id];
@@ -200,7 +147,7 @@ export function useSleep(tracker: Tracker, day: string) {
     // alter Wert im Tageseintrag würde sonst widersprechen
     if (d.entry?.values[f.id] !== undefined) d.set({ [f.id]: undefined });
   };
-  const sleepQ = fields.find((f) => norm(f.label) === 'schlafqualität');
+  const sleepQ = fields.find((f) => normLabel(f.label) === 'schlafqualität');
   /** Schlafqualität für die Zusammenfassung – notfalls aus anderen Einträgen mit Uhrzeit */
   const quality = sleepQ ? valueOf(sleepQ) ?? d.value(sleepQ) : undefined;
   return { fields, sleepQ, valueOf, change, quality, d };
@@ -281,7 +228,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const toggle = (id: string) => setOpen((cards) => cards.includes(id) ? cards.filter((card) => card !== id) : [...cards, id]);
   const note = data.days?.[day];
   const health = data.health?.[day];
-  const byLabel = (l: string) => tracker.fields.find((f) => norm(f.label) === norm(l) && !f.hidden);
+  const byLabel = (l: string) => fieldByLabel(tracker, l);
   /** vergangener Tag: „an diesem Tag“ statt „heute“ */
   const isToday = day === diaryDay(new Date());
   const fieldsOf = (labels: string[]) => labels.map(byLabel).filter((f): f is FieldDef => !!f);
@@ -312,18 +259,18 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
       if (typeof v === 'string') return v.split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
       if (Array.isArray(v)) return v;
       return [];
-    }))].filter((x) => !META_EVENTS.has(norm(x)));
+    }))].filter((x) => !META_EVENTS.has(normLabel(x)));
   };
   const evField = byLabel('Was ist passiert?');
   const dailyEvents = (evField && Array.isArray(d.entry?.values[evField.id]) ? (d.entry!.values[evField.id] as string[]) : []) as string[];
   const influence = [
     // ohne die Einflüsse aus „Heute war“ – die zählen schon mit Stärke (dailyEvents), sonst doppelt
-    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(norm(x)) && !dailyEvents.some((y) => norm(y) === norm(x))) },
+    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(normLabel(x)) && !dailyEvents.some((y) => normLabel(y) === normLabel(x))) },
     { key: 'food', label: 'Essen & Trinken', icon: 'plate', items: [...listOf('Was gegessen?'), ...listOf('Was getrunken?')] },
     { key: 'med', label: 'Medikamente', icon: 'pill', items: listOf('Medikamente') },
     { key: 'help', label: 'Was hilft', icon: 'sprout', items: listOf('Maßnahmen') },
   ];
-  const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(norm(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(norm(o)));
+  const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(normLabel(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(normLabel(o)));
   const infCount = influence.reduce((n, g) => n + g.items.length, 0);
   /** Stärke je Einfluss (FB-05): Tippen schaltet aus → wenig → mittel → viel → aus */
   const STRENGTH = ['', 'wenig', 'mittel', 'viel'];
@@ -343,7 +290,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const addInfluence = (label: string) => {
     setAddInf(false);
     if (!evField) return;
-    if (!(evField.config.options ?? []).some((o) => norm(o) === norm(label)))
+    if (!(evField.config.options ?? []).some((o) => normLabel(o) === normLabel(label)))
       dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: tracker.fields.map((f) => (f.id === evField.id ? { ...f, config: { ...f.config, options: [...(f.config.options ?? []), label] } } : f)) } });
     if (!dailyEvents.includes(label)) {
       d.set({ [evField.id]: [...dailyEvents, label] });
@@ -468,7 +415,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <div className="inf-group">
             <h4><Doodle name="zap" size={18} /> {isToday ? 'Heute war' : 'An diesem Tag war'} <small className="muted">(mehrmals tippen = stärker)</small></h4>
             <div className="chips inf-chips">
-              {[...new Set([...evOptions, ...dailyEvents.filter((x) => !META_EVENTS.has(norm(x)))])].map((o) => {
+              {[...new Set([...evOptions, ...dailyEvents.filter((x) => !META_EVENTS.has(normLabel(x)))])].map((o) => {
                 const n = strengthOf(o);
                 return (
                   <button key={o} type="button" className={`chip inf-chip lvl${n} ${n ? 'active' : ''}`} aria-pressed={n > 0} aria-label={n ? `${o}: ${STRENGTH[n]}` : o} onClick={() => cycleEvent(o)}>
@@ -625,18 +572,4 @@ function NoteBox({ value, onSave, placeholder = 'z. B. lange im Zug gesessen, St
       <button type="button" className="btn primary" disabled={v === value} onClick={() => onSave(v)}>Speichern</button>
     </div>
   );
-}
-
-/** Wie viele Karten heute ausgefüllt sind – für den Fortschritt oben. */
-export function dayProgress(tracker: Tracker, entries: Entry[], day: string, days: Record<string, { mood?: number; energy?: number; note?: string }> = {}, sleepHours?: number) {
-  const es = entries.filter((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === day);
-  const has = (pred: (f: FieldDef) => boolean) => tracker.fields.some((f) => !f.hidden && pred(f) && es.some((e) => !isEmptyValue(e.values[f.id])));
-  const parts = [
-    !!days[day]?.mood,
-    has((f) => f.type === 'scale' && polarityOf(f) === 'higher-worse'),
-    has((f) => ['Was gegessen?', 'Was getrunken?', 'Medikamente', 'Maßnahmen'].includes(f.label)),
-    sleepHours !== undefined || has((f) => f.label === 'Schlafqualität'),
-    days[day]?.energy !== undefined,
-  ];
-  return { done: parts.filter(Boolean).length, total: parts.length };
 }

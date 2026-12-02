@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { dayKey, toLocalInput } from '../../core/model/dates';
-import { EntryDayContext } from '../../components/entryContext';
+import { dayKey, diaryDay, toLocalInput } from '../../core/model/dates';
+import { EntryDayProvider } from '../../components/entryContext';
 import { FIELD_TYPES, conditionMet, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
 import { questionFor } from '../../core/diary/moments';
 import { askConfirm } from '../../components/confirm';
@@ -115,7 +115,7 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
             </label>
           </section>
         )}
-        <EntryDayContext.Provider value={when.slice(0, 10)}>
+        <EntryDayProvider day={diaryDay(new Date(when))}>
           {[...groups].map(([name, fields], index) => {
             const count = fields.filter(hasValue).length;
             const open = expanded[name] ?? (entry ? count > 0 : index === 0);
@@ -155,7 +155,7 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
               </section>
             );
           })}
-        </EntryDayContext.Provider>
+        </EntryDayProvider>
         {entry && (
           <button type="button" className="btn ghost danger entry-delete" onClick={remove}>
             Eintrag löschen

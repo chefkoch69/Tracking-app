@@ -15,6 +15,7 @@ import { uid } from '../../core/model/id';
 import type { BodyObservation, Entry, Onset } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { severityColor } from '../../components/fieldInputs';
+import { mainTracker } from '../../core/diary/mainTracker';
 
 type StepKey = 'where' | 'zone' | 'what' | 'strength' | 'quality' | 'onset' | 'course' | 'factors' | 'with' | 'note';
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
@@ -149,7 +150,7 @@ export function BodyFlow({
 
   const save = () => {
     if (!canSave) return;
-    let t = data.trackers.find((x) => x.quick && !x.archived && !x.demo) ?? data.trackers.find((x) => !x.archived);
+    let t = mainTracker(data.trackers);
     if (!t) {
       t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
       dispatch({ type: 'tracker/save', tracker: t });

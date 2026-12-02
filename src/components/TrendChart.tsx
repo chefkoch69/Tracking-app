@@ -116,7 +116,3 @@ export default function TrendChart({
   const present = values.filter((v) => v !== null).length;
   return <div ref={box} className="trend-chart" role="img" aria-label={`${label}: ${present} von ${days.length} Tagen mit Wert`} />;
 }
-
-/** Farbe eines Werts in derselben Leiter (für Text neben der Kurve). */
-export const toneColor = (v: number, min: number, max: number, tone: TrendTone) =>
-  tone === 'neutral' ? NEUTRAL : levelColor(tone === 'good-high' ? (v - min) / (max - min || 1) : 1 - (v - min) / (max - min || 1));

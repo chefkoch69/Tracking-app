@@ -3,6 +3,11 @@ import { diaryDay, parseDayKey } from '../model/dates';
 /** Übliche Uhrzeit je Moment, wenn für einen vergangenen Tag nachgetragen wird. */
 export const MOMENT_HOUR: Record<string, number> = { morning: 8, midday: 13, evening: 21 };
 
+/** Tag, in den eingetragen wird: der gewählte – ohne Wahl der aktuelle Tagebuch-Tag (03:00 → Vortag). */
+export function resolveEntryDay(day: string | null | undefined, now = new Date()): string {
+  return day || diaryDay(now);
+}
+
 /**
  * Zeitpunkt für einen neuen Eintrag (FB-01, Nachtragen).
  * - Heute (oder kein Tag gewählt): jetzt, abzüglich „vor … Minuten“.

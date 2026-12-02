@@ -4,6 +4,10 @@ import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText, symptomWord } from './feedback';
 import { FEATURES, levelName } from '../body/features';
 import { regionName } from '../body/regions';
+import { fieldByLabel, normLabel } from '../fields/labels';
+
+/** Erzählung liest auch ausgeblendete Felder – alte Einträge können dort Werte haben. */
+const byLabel = (t: Tracker, l: string) => fieldByLabel(t, l, { includeHidden: true });
 
 /**
  * Ein Eintrag als lesbare Zeile statt einer Liste von Feldwerten:
@@ -34,8 +38,6 @@ export interface EntryStory {
   body: string[];
 }
 
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
-const byLabel = (t: Tracker, l: string) => t.fields.find((f) => norm(f.label) === norm(l));
 
 const EVENTS: [string, string, string, string?][] = [
   // Ereignis, Symbol, Titel, Feld mit den Details
@@ -83,7 +85,7 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
   for (const [ev, ic, label, detail] of EVENTS) {
     const df = detail ? byLabel(tracker, detail) : undefined;
     const dv = df ? v[df.id] : undefined;
-    const has = events.some((e) => norm(e) === norm(ev)) || (df && typeof dv === 'string' && dv.trim());
+    const has = events.some((e) => normLabel(e) === normLabel(ev)) || (df && typeof dv === 'string' && dv.trim());
     if (!has) continue;
     if (!title) icon = ic;
     if (df && typeof dv === 'string' && dv.trim()) {
@@ -106,7 +108,7 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
     titles.push(`Was hilft: ${(v[help.id] as string).trim()}`);
     used.add(help.id);
   }
-  for (const e of events) if (!EVENTS.some(([ev]) => norm(ev) === norm(e))) titles.push(e);
+  for (const e of events) if (!EVENTS.some(([ev]) => normLabel(ev) === normLabel(e))) titles.push(e);
 
   // Beschwerden mit Details (Felder, die nur bei dieser Beschwerde erscheinen).
   const symptoms: StorySymptom[] = [];

@@ -1,13 +1,12 @@
-import { addDays, atMinutes, dayKey, startOfDay } from './dates';
-import { uid } from './id';
-import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
-import { demoHealth } from '../diary/health';
-import type { Entry, FieldValue, HealthDay, Tracker } from './types';
+import { addDays, atMinutes, dayKey, startOfDay } from '../../model/dates';
+import { uid } from '../../model/id';
+import { TEMPLATES, trackerFromTemplate } from '../../fields/templates';
+import type { Entry, FieldValue, HealthDay, Tracker } from '../../model/types';
 
 const FOODS = ['2 Scheiben Toast mit Käse', '3 Eier', 'Hummus', 'Haferflocken mit Banane', 'Milchkaffee', 'Reis mit Gemüse', 'Nudeln mit Tomatensoße', 'Apfel', 'Joghurt', 'Linsensuppe'];
 
 /**
- * Plausible Beispieldaten (klar als Demo markiert): ein Tracker „Mein Befinden“
+ * Nur für Tests: plausible Beispieldaten (klar als Demo markiert): ein Tracker „Mein Befinden“
  * mit Morgenwerten, Mahlzeiten und Bauch-Episoden – plus Liegestütze als
  * Beispiel für eine Gewohnheit.
  */
@@ -123,4 +122,27 @@ export function generateDemo(days = 60, now = new Date()): { trackers: Tracker[]
   me.name = 'Mein Befinden (Demo)';
   pushups.name = 'Liegestütze (Demo)';
   return { trackers, entries, health };
+}
+
+/** Beispiel-Gesundheitsdaten passend zu den Demo-Einträgen. */
+function demoHealth(days: number, now: Date, rnd: () => number): Record<string, HealthDay> {
+  const out: Record<string, HealthDay> = {};
+  for (let i = days - 1; i >= 0; i--) {
+    const key = dayKey(addDays(now, -i));
+    const wakeMin = 5 * 60 + 45 + Math.floor(rnd() * 50);
+    const sleep = Math.round((5.5 + rnd() * 3) * 4) / 4;
+    out[key] = {
+      date: key,
+      wake: `${String(Math.floor(wakeMin / 60)).padStart(2, '0')}:${String(wakeMin % 60).padStart(2, '0')}`,
+      sleepHours: sleep,
+      steps: i === 0 ? Math.round(1500 + rnd() * 2500) : Math.round(3000 + rnd() * 9000),
+      restingHr: Math.round(54 + rnd() * 12 - (sleep - 7) * 2),
+      activeKcal: Math.round(150 + rnd() * 450),
+      exerciseMin: Math.round(rnd() * 50),
+      weight: Math.round((72 - (days - i) * 0.02 + (rnd() - 0.5) * 0.8) * 10) / 10,
+      bodyFat: Math.round((22 + (rnd() - 0.5) * 1.2) * 10) / 10,
+      source: 'demo',
+    };
+  }
+  return out;
 }

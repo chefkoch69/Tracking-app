@@ -3,6 +3,7 @@ import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { DayNote, Entry, FieldDef, HealthDay, Tracker } from '../model/types';
 import { entriesOf, trackedDays, withQuietDays } from './analytics';
 import { foodGroupsOfList, isFoodField } from './foodGroups';
+import { normLabel } from '../fields/labels';
 
 /**
  * „Wirkungen“: Wie geht es dir an Tagen MIT einem Faktor im Vergleich zu Tagen OHNE ihn –
@@ -49,7 +50,6 @@ export interface WeatherDayLike {
   humidity?: number;
 }
 
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 /** Check-in-Markierungen sind keine Einflüsse. */
 const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen']);
 
@@ -114,9 +114,9 @@ export function factorsOf(
         const food = isFoodField(f);
         const groupName = food ? 'Essen & Trinken' : /medik/i.test(f.label) ? 'Medikamente' : f.label.replace(/\?$/, '');
         for (const c of cats) {
-          if (META_EVENTS.has(norm(c))) continue;
+          if (META_EVENTS.has(normLabel(c))) continue;
           const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : c;
-          add(`${f.id}=${norm(c)}`, label, groupName, k);
+          add(`${f.id}=${normLabel(c)}`, label, groupName, k);
         }
         if (food) for (const g of foodGroupsOfList(cats)) add(`food:${g.key}`, g.label, 'Essen & Trinken', k);
       }

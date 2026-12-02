@@ -1,5 +1,5 @@
-import { aggregate, dailyValues, entriesOf, numericFields, pairMetrics, pearson } from './analytics';
-import { addDays, dayKey, startOfDay, entryDay } from '../model/dates';
+import { aggregate, dailyValues, entriesOf, numericFields, pearson } from './analytics';
+import { addDays, dayKey, diaryDay, parseDayKey, entryDay } from '../model/dates';
 import { fieldSpec, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { HEALTH_TRACKER_ID } from '../diary/health';
 import { GROUP_CAT, foodGroupsOfList, groupByCat, isFoodField } from './foodGroups';
@@ -99,7 +99,7 @@ function dailyMax(f: FieldDef, es: Entry[]): Map<string, number> {
 export function trendInsights(tracker: Tracker, entries: Entry[], now: Date): Insight[] {
   const out: Insight[] = [];
   const es = entriesOf(tracker, entries);
-  const today = startOfDay(now);
+  const today = parseDayKey(diaryDay(now)); // Tagebuch-Tag, wie die Tageswerte
   const k = (o: number) => dayKey(addDays(today, o));
   for (const f of numericFields(tracker)) {
     if (polarityOf(f) === 'neutral' || f.type === 'checkbox') continue;
@@ -146,6 +146,51 @@ export function correlationInsights(trackers: Tracker[], entries: Entry[], minPa
   const nameOf = (m: { t: Tracker; f: FieldDef }) =>
     (labelCount.get(metricLabel(m.f)) ?? 0) > 1 ? `${metricLabel(m.f)} (${m.t.name.replace(/\s*\(Demo\)$/, '')})` : metricLabel(m.f);
   const found: { key: string; insight: Insight }[] = [];
+  // Je Tracker die Einträge und je Messgröße die Werte nur einmal berechnen (statt für jedes Paar neu).
+  // Ergibt dieselben Paare in derselben Reihenfolge wie pairMetrics.
+  const ownOf = new Map<string, Entry[]>();
+  const ownEntries = (t: Tracker) => {
+    let es = ownOf.get(t.id);
+    if (!es) ownOf.set(t.id, (es = entriesOf(t, entries)));
+    return es;
+  };
+  const perEntry = new Map<number, (number | null)[]>();
+  const valuesOf = (i: number) => {
+    let vs = perEntry.get(i);
+    if (!vs) {
+      const { t, f } = metrics[i];
+      const spec = fieldSpec(f);
+      perEntry.set(i, (vs = ownEntries(t).map((e) => spec.toNumber(f, e.values[f.id] ?? null))));
+    }
+    return vs;
+  };
+  const perDay = new Map<number, Map<string, number>>();
+  const dailyOf = (i: number) => {
+    let d = perDay.get(i);
+    if (!d) perDay.set(i, (d = dailyValues(metrics[i].f, ownEntries(metrics[i].t))));
+    return d;
+  };
+  const nextDayOf = new Map<string, string>();
+  const nextDay = (k: string) => {
+    let n = nextDayOf.get(k);
+    if (n === undefined) nextDayOf.set(k, (n = dayKey(addDays(new Date(`${k}T12:00:00`), 1))));
+    return n;
+  };
+  const pairsOf = (i: number, j: number, lag: number): { x: number; y: number }[] => {
+    const out: { x: number; y: number }[] = [];
+    if (metrics[i].t.id === metrics[j].t.id && lag === 0) {
+      const xs = valuesOf(i);
+      const ys = valuesOf(j);
+      for (let k = 0; k < xs.length; k++) if (xs[k] !== null && ys[k] !== null) out.push({ x: xs[k]!, y: ys[k]! });
+      return out;
+    }
+    const db = dailyOf(j);
+    for (const [k, x] of dailyOf(i)) {
+      const y = db.get(lag ? nextDay(k) : k);
+      if (y !== undefined) out.push({ x, y });
+    }
+    return out;
+  };
   for (let i = 0; i < metrics.length; i++) {
     for (let j = 0; j < metrics.length; j++) {
       if (i === j) continue;
@@ -159,12 +204,13 @@ export function correlationInsights(trackers: Tracker[], entries: Entry[], minPa
       const lags = same ? (i < j ? [0] : []) : [0, 1];
       for (const lag of lags) {
         if (!same && lag === 0 && i > j) continue;
-        const p = pairMetrics(trackers, entries, { trackerId: A.t.id, fieldId: A.f.id }, { trackerId: B.t.id, fieldId: B.f.id }, lag);
+        const pairs = pairsOf(i, j, lag);
+        const basis = same && lag === 0 ? 'entry' : 'day';
         // Viele Vergleiche erzeugen Zufallstreffer: über Tracker hinweg und mit Zeitversatz strenger sein.
         const needPairs = same ? minPairs : minPairs + 4;
         const needR = same ? minR : lag ? minR + 0.1 : minR + 0.05;
-        if (p.pairs.length < needPairs) continue;
-        const r = pearson(p.pairs.map((x) => x.x), p.pairs.map((x) => x.y));
+        if (pairs.length < needPairs) continue;
+        const r = pearson(pairs.map((x) => x.x), pairs.map((x) => x.y));
         if (r === null || Math.abs(r) < needR) continue;
         // Messwerte (Raumtemperatur, Schlaf, Schritte …) als mögliche Ursache vorne nennen;
         // mit Zeitversatz bleibt die zeitliche Reihenfolge.
@@ -183,7 +229,7 @@ export function correlationInsights(trackers: Tracker[], entries: Entry[], minPa
             // Verweis auf den eigenen Tracker, nicht auf die (nur berechneten) Gesundheitsdaten.
             trackerId: Y.t.id === HEALTH_TRACKER_ID ? X.t.id : Y.t.id,
             title: `${nameOf(X)} ${changeWord(X.f, xUp)} → ${nameOf(Y)} ${lag ? 'am Folgetag ' : ''}meist ${changeWord(Y.f, yUp)}`,
-            detail: `beobachtet an ${p.pairs.length} ${p.basis === 'entry' ? 'Einträgen' : 'Tagen'} · ${strong ? 'deutlicher' : 'erkennbarer'} Zusammenhang (r = ${num(r, 2)})`,
+            detail: `beobachtet an ${pairs.length} ${basis === 'entry' ? 'Einträgen' : 'Tagen'} · ${strong ? 'deutlicher' : 'erkennbarer'} Zusammenhang (r = ${num(r, 2)})`,
             metric: strong ? 'deutlich' : 'erkennbar',
             tone: 'neutral',
             strength: Math.abs(r),
@@ -245,6 +291,9 @@ function otherPhrase(factor: FieldDef, cat: string): string {
 export function factorInsights(tracker: Tracker, entries: Entry[], minGroup = 3): Insight[] {
   const es = entriesOf(tracker, entries);
   const times = es.map((e) => new Date(e.timestamp).getTime());
+  const dayOf = es.map((e) => entryDay(e.timestamp));
+  // Kategorien je Einflussfaktor und Eintrag hängen nicht vom Zielwert ab – einmal berechnen.
+  const catsCache = new Map<string, string[][]>();
   const W = EFFECT_WINDOW_H * 3600 * 1000;
   const targets = numericFields(tracker).filter((f) => polarityOf(f) !== 'neutral' && f.type !== 'checkbox' && !f.hidden);
   // Mehrfachauswahl in einem Beschwerde-Abschnitt (z. B. „Wo kalt?“ bei „Kälte“) beschreibt die
@@ -254,7 +303,7 @@ export function factorInsights(tracker: Tracker, entries: Entry[], minGroup = 3)
   const isEvent = (f: FieldDef) =>
     !isDescriptor(f) && ((f.type === 'text' && !!f.config.splitList) || f.type === 'multiselect' || f.type === 'checkbox');
   const isAttribute = (f: FieldDef) => f.type === 'select';
-  const dayCount = new Set(es.map((e) => entryDay(e.timestamp))).size;
+  const dayCount = new Set(dayOf).size;
 
   /**
    * family: worüber höchstens eine Aussage gemacht wird; ids: die Einträge, auf denen die Aussage
@@ -266,8 +315,8 @@ export function factorInsights(tracker: Tracker, entries: Entry[], minGroup = 3)
 
   for (const target of targets) {
     const tSpec = fieldSpec(target);
-    const val = (e: Entry) => tSpec.toNumber(target, e.values[target.id] ?? null);
-    const all = es.map(val).filter((v): v is number => v !== null);
+    const vals = es.map((e) => tSpec.toNumber(target, e.values[target.id] ?? null));
+    const all = vals.filter((v): v is number => v !== null);
     if (all.length < minGroup * 2) continue;
     const mean = avg(all);
     const sd = Math.sqrt(avg(all.map((y) => (y - mean) ** 2))) || 1;
@@ -293,15 +342,18 @@ export function factorInsights(tracker: Tracker, entries: Entry[], minGroup = 3)
         // Essen zusätzlich als Gruppen („Milchprodukte“) – die wiederholen sich viel öfter als einzelne Gerichte.
         return food ? [...cats, ...foodGroupsOfList(cats).map((g) => GROUP_CAT + g.key)] : cats;
       };
+      let catsAt = catsCache.get(factor.id);
+      if (!catsAt) catsCache.set(factor.id, (catsAt = es.map(catsOf)));
 
       if (isAttribute(factor)) {
         // Merkmal eines Eintrags (z. B. „nach der Mahlzeit“): nur mit den anderen Angaben
         // DESSELBEN Felds vergleichen – nicht mit allen übrigen Einträgen.
         const groups = new Map<string, { ys: number[]; ids: string[] }>();
-        for (const e of es) {
-          const y = val(e);
+        for (let i = 0; i < es.length; i++) {
+          const e = es[i];
+          const y = vals[i];
           if (y === null) continue;
-          for (const c of catsOf(e)) {
+          for (const c of catsAt[i]) {
             const g = groups.get(c) ?? { ys: [], ids: [] };
             g.ys.push(y);
             g.ids.push(e.id);
@@ -341,21 +393,21 @@ export function factorInsights(tracker: Tracker, entries: Entry[], minGroup = 3)
       const occ: Moment[] = [];
       const withValue: Moment[] = [];
       es.forEach((e, i) => {
-        const cats = catsOf(e);
-        const own = val(e);
+        const cats = catsAt[i];
+        const own = vals[i];
         if (!cats.length && own === null) return;
         const t = times[i];
         let now = own;
-        for (let j = i - 1; now === null && j >= 0 && times[j] >= t - W; j--) now = val(es[j]);
+        for (let j = i - 1; now === null && j >= 0 && times[j] >= t - W; j--) now = vals[j];
         let later: number | null = null;
         let worst: number | null = null;
         for (let j = i + 1; j < es.length && times[j] <= t + W; j++) {
-          const v = val(es[j]);
+          const v = vals[j];
           if (v === null) continue;
           later = v;
           worst = worst === null ? v : Math.max(worst, v);
         }
-        const m = { cats, id: e.id, t, day: entryDay(e.timestamp), own, now, later, worst };
+        const m = { cats, id: e.id, t, day: dayOf[i], own, now, later, worst };
         if (cats.length) occ.push(m);
         if (own !== null) withValue.push(m);
       });

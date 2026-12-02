@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   averageGapMinutes,
   bucketize,
-  consistencyScore,
   consistencySeries,
   symptomTrend,
   timeDistribution,
@@ -17,7 +16,7 @@ import {
 import { atMinutes, weekKey } from '../model/dates';
 import { cloudDiff, fromCloud, sameData, stableStringify, toCloud } from '../model/cloudModel';
 import { dayColumns, dayValue, reportText, symptomSummary } from '../analysis/report';
-import { generateDemo } from '../model/demo';
+import { generateDemo } from './fixtures/demo';
 import { formatShort, formatValue, itemName, listItems, rangeMinutes, scaleLevels, severity, validateValues, withLevels } from '../fields/fieldTypes';
 import { applyUpgrades, hasUpgrades, mergeTrackers, optionRenames, setupState, templateUpgrades } from '../fields/trackerEdit';
 import { reducer } from '../../state/store';
@@ -29,7 +28,7 @@ import { MOMENTS, detailsOf, fieldByLabel, pendingFollowUp, suggestedMoment, sym
 import { experimentDay, experimentEffect } from '../diary/experiments';
 import { appointmentLabel, dayRhythm, daysUntil, entryFeedback, insightReadiness, levelText, questionList } from '../diary/feedback';
 import { healthAsTracker, minutesSinceWake, parseHealthText, sinceWakeDistribution } from '../diary/health';
-import { daySlotStatus, dueSlot, nextSlot, reminderToFire, slotKey, slotMinutesForDay } from '../diary/schedule';
+import { daySlotStatus, dueSlot, reminderToFire, slotKey, slotMinutesForDay, slotsForDay } from '../diary/schedule';
 import { exportCsv, normalize } from '../model/storage';
 import { TEMPLATES, makeField, trackerFromTemplate } from '../fields/templates';
 import type { Entry, FieldValue, Tracker } from '../model/types';
@@ -122,9 +121,9 @@ describe('Zeitplan & Erinnerungen', () => {
     expect(reminderToFire(t, [], { skippedSlot: slot }, at(7, 0))).toBeNull();
   });
 
-  it('findet die nächste Erinnerung', () => {
+  it('plant die Erinnerung am nächsten Tag zur selben Zeit', () => {
     const t = morning();
-    expect(nextSlot(t, at(7, 0))).toEqual(atMinutes(new Date(2026, 10, 24), 6 * 60 + 45));
+    expect(slotsForDay(t.schedule, new Date(2026, 10, 24))).toEqual([atMinutes(new Date(2026, 10, 24), 6 * 60 + 45)]);
   });
 });
 
@@ -285,9 +284,10 @@ describe('Regelmäßigkeit & Zeitverteilung', () => {
 
   it('steigt mit erledigten Tagen und sinkt nur langsam bei einer Lücke', () => {
     const es = Array.from({ length: 30 }, (_, i) => entry(t, at(20, 0, d(-30 + i))));
-    const full = consistencyScore(t, es, at(23, 0, d(-1)))!;
+    const last = (xs: Entry[]) => consistencySeries(t, xs, at(23, 0, d(-1))).at(-1)!.v;
+    const full = last(es);
     expect(full).toBeGreaterThan(0.7);
-    const gap = consistencyScore(t, es.filter((_, i) => i !== 28), at(23, 0, d(-1)))!;
+    const gap = last(es.filter((_, i) => i !== 28));
     expect(gap).toBeLessThan(full);
     expect(full - gap).toBeLessThan(0.1); // eine Lücke wirft nicht alles zurück
     const series = consistencySeries(t, es, at(23, 0, d(-1)));

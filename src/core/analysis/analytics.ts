@@ -1,4 +1,4 @@
-import { addDays, dayKey, monthKey, startOfDay, weekKey, entryDay } from '../model/dates';
+import { addDays, dayKey, diaryDay, monthKey, parseDayKey, startOfDay, weekKey, entryDay } from '../model/dates';
 import { aggregationOf, fieldSpec } from '../fields/fieldTypes';
 import { daySlotStatus } from '../diary/schedule';
 import type { Aggregation, Entry, FieldDef, Tracker } from '../model/types';
@@ -109,7 +109,8 @@ export function fieldStats(field: FieldDef, entries: Entry[], now = new Date()):
   const bestDay = days.reduce<Bucket | null>((b, d) => (!b || d.v > b.v ? d : b), null);
   const bestEntry = pts.reduce<Point | null>((b, p) => (!b || p.v > b.v ? p : b), null);
 
-  const today = startOfDay(now);
+  // „Heute“ ist der Tagebuch-Tag (bis 4 Uhr früh zählt noch der Vortag) – wie auf dem Bildschirm.
+  const today = parseDayKey(diaryDay(now));
   const window = (fromOffset: number, toOffset: number) => {
     const from = dayKey(addDays(today, fromOffset));
     const to = dayKey(addDays(today, toOffset));
@@ -148,7 +149,7 @@ export function frequencies(field: FieldDef, entries: Entry[]): { label: string;
 /** Tage in Folge (bis heute bzw. gestern) mit mindestens einem Eintrag. */
 export function currentStreak(entries: Entry[], now = new Date()): number {
   const days = new Set(entries.map((e) => entryDay(e.timestamp)));
-  let d = startOfDay(now);
+  let d = parseDayKey(diaryDay(now));
   if (!days.has(dayKey(d))) d = addDays(d, -1); // heute noch offen → ab gestern zählen
   let n = 0;
   while (days.has(dayKey(d))) {
@@ -298,20 +299,25 @@ export function consistencySeries(tracker: Tracker, entries: Entry[], now = new 
   if (!own.length) return [];
   const first = startOfDay(new Date(Math.min(...own.map((e) => new Date(e.timestamp).getTime()))));
   const alpha = 1 - 0.5 ** (1 / CONSISTENCY_HALF_LIFE);
+  // Einträge einmal nach Tag gruppieren, statt für jeden Tag alle zu durchsuchen: Erinnerungs-Fenster
+  // liegen innerhalb des Kalendertags, ohne Erinnerung zählt der Tagebuch-Tag.
+  const manual = tracker.schedule.mode === 'manual';
+  const byDay = new Map<string, Entry[]>();
+  for (const e of own) {
+    const k = manual ? entryDay(e.timestamp) : dayKey(new Date(e.timestamp));
+    const list = byDay.get(k);
+    if (list) list.push(e);
+    else byDay.set(k, [e]);
+  }
   let score = 0;
   const out: Bucket[] = [];
   for (let d = first; d <= now; d = addDays(d, 1)) {
-    const c = dayCompletion(tracker, own, d, now);
+    const c = dayCompletion(tracker, byDay.get(dayKey(d)) ?? [], d, now);
     if (c === null) continue;
     score += alpha * (c - score);
     out.push({ key: dayKey(d), v: score, n: 1 });
   }
   return out;
-}
-
-export function consistencyScore(tracker: Tracker, entries: Entry[], now = new Date()): number | null {
-  const s = consistencySeries(tracker, entries, now);
-  return s.length ? s[s.length - 1].v : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -385,7 +391,7 @@ export interface SymptomTrendData {
 
 /** Bewertete Symptome (Skala, höher = schlechter) eines Trackers als Tagesreihen. */
 export function symptomTrend(tracker: Tracker, entries: Entry[], days = 14, now = new Date()): SymptomTrendData {
-  const end = startOfDay(now);
+  const end = parseDayKey(diaryDay(now));
   const keys = Array.from({ length: days }, (_, i) => dayKey(addDays(end, i - days + 1)));
   const wide = Array.from({ length: days + 7 }, (_, i) => dayKey(addDays(end, i - days - 6)));
   const own = entriesOf(tracker, entries);

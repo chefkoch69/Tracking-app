@@ -16,17 +16,11 @@ import { emptyData, exportJson, normalize } from '../../core/model/storage';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
 import { labReports, labSeries } from '../../core/labs/labs';
+import { mainTracker } from '../../core/diary/mainTracker';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** Was „Alle Daten löschen“ wirklich löscht – alles, nicht nur Tracker und Einträge. */
 const ERASE_TEXT = 'Löscht alles: Einträge, Befunde, Vorgeschichte und Dokumente, Name und Geburtsdatum, Termin und Fragen, Armband-Daten und Ausprobieren.';
-
-export const SETTINGS_TITLES: Record<string, string> = {
-  tracker: 'Felder & Tracker',
-  health: 'Armband & Schlaf',
-  data: 'Daten & Sicherung',
-  reminders: 'Erinnerungen',
-};
 
 /**
  * N1 – „Mehr“: Gesundheitsdaten (Befunde, Vorgeschichte, Armband, Wirkungen, Ausprobieren) und
@@ -179,7 +173,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </div>
     );
 
-  const main = data.trackers.find((t) => t.quick && !t.demo && !t.archived);
+  const main = mainTracker(data.trackers);
   const lastHealth = Object.values(data.health ?? {})
     .filter((h) => h.source === 'health')
     .sort((a, b) => b.date.localeCompare(a.date))[0];

@@ -18,6 +18,7 @@ test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück z
   await expect(page).toHaveURL(/#\/t\/[^/]+\/edit$/);
 
   // alle fünf Schritte in einer Reihe (früher brach die Leiste in zwei Zeilen um)
+  await expect(page.locator('ol.stepper li')).toHaveCount(5); // Seite wird bei Bedarf nachgeladen
   const tops = await page.locator('ol.stepper li').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(tops).toHaveLength(5);
   expect(new Set(tops).size).toBe(1);

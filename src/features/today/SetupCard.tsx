@@ -3,6 +3,7 @@ import { TEMPLATES } from '../../core/fields/templates';
 import { setupState } from '../../core/fields/trackerEdit';
 import { useStore } from '../../state/store';
 import { askConfirm } from '../../components/confirm';
+import { mainTracker } from '../../core/diary/mainTracker';
 
 /**
  * „App startklar machen“: räumt Reste aus früheren Versionen und Ausprobier-Phasen
@@ -12,7 +13,7 @@ export function SetupCard() {
   const { data, dispatch } = useStore();
   const [hidden, setHidden] = useState(false);
   const s = setupState(data.trackers, data.entries, TEMPLATES.find((t) => t.key === 'now')!.build());
-  const quick = data.trackers.find((t) => t.quick && !t.demo);
+  const quick = mainTracker(data.trackers);
   const steps = [
     s.upgrade && {
       key: 'up',
