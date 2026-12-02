@@ -167,8 +167,8 @@ export const MOMENTS: Moment[] = [
       { label: 'Was getrunken?', ask: 'Vor dem Schlafen noch etwas getrunken?' },
       { label: 'Wecker gestellt auf', ask: 'Worauf stellst du den Wecker?', extra: true },
     ],
-    // E1: abends nur auf Wunsch (Stimmung des Tages steht oben)
-    symptoms: 'optional',
+    // D-025 (Rückmeldung 02.12.): Beschwerden bei jedem festen Eintrag direkt anwählbar – auch abends
+    symptoms: 'main',
     event: 'schlafen gegangen',
   },
   {
