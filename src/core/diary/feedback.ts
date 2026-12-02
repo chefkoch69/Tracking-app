@@ -222,7 +222,7 @@ export interface DaySummary {
   steps?: number;
   /** Stärkste Beschwerde des Tages. */
   worst?: { label: string; value: number; level: number; text: string };
-  /** Alle Beschwerden des Tages (Tageshöchstwert ≥ 1, auch von der Körperkarte), stärkste zuerst. */
+  /** Alle Beschwerden des Tages (Tageshöchstwert über „keine“, auch von der Körperkarte), stärkste zuerst. */
   symptoms: { label: string; value: number; level: number }[];
 }
 
@@ -246,7 +246,8 @@ export function daySummary(
       const v = e.values[f.id];
       if (typeof v !== 'number') continue;
       const lv = severity(f, v) ?? 0;
-      if (v >= 1 && (!max[f.label] || v > max[f.label].value)) max[f.label] = { value: v, level: lv };
+      // auch ½ („sehr leicht“) – wie Kurve und Monatskalender
+      if (v > (f.config.min ?? 0) && (!max[f.label] || v > max[f.label].value)) max[f.label] = { value: v, level: lv };
       if (lv > 0 && (!worst || lv > worst.level)) worst = { label: f.label, value: v, level: lv, text: levelText(f, v) };
     }
   }

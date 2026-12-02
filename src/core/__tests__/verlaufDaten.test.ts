@@ -107,3 +107,21 @@ describe('Verlauf: Tagesübersicht mit Körper-Beschwerden (Durchsicht 21)', () 
     expect(c.complaints).toEqual([{ label: 'Knie links · Schmerz', values: [0, 3, 0], daysWith: 1 }]);
   });
 });
+
+describe('Verlauf: ½ (sehr leicht) in der Tagesliste (Durchsicht 24)', () => {
+  it('zeigt auch eine sehr leichte Beschwerde', () => {
+    const t = tpl();
+    const kopf = fieldByLabel(t, 'Kopfschmerz')!.id;
+    const s = daySummary([t], [entry(t, '2026-11-20T12:00:00', { [kopf]: 0.5 })], '2026-11-20');
+    expect(s.symptoms.map((x) => [x.label, x.value])).toEqual([['Kopfschmerz', 0.5]]);
+    expect(s.worst?.label).toBe('Kopfschmerz');
+  });
+
+  it('„keine“ bleibt ohne Beschwerde', () => {
+    const t = tpl();
+    const kopf = fieldByLabel(t, 'Kopfschmerz')!.id;
+    const s = daySummary([t], [entry(t, '2026-11-20T12:00:00', { [kopf]: 0 })], '2026-11-20');
+    expect(s.symptoms).toEqual([]);
+    expect(s.worst).toBeUndefined();
+  });
+});
