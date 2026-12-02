@@ -48,3 +48,13 @@
   :root[data-theme="light"] { --nav-space: calc(61px + env(safe-area-inset-bottom, 0px)); }
   :root[data-theme="light"] body.typing { --nav-space: 0px; }
 }
+
+/* Kopf-Karte: Beschriftungen passen in ihre Fläche; ein heller Rand hält Linien vom Text fern */
+:root[data-theme="light"] .headmap .head-label {
+  font-size: 7px;
+  paint-order: stroke;
+  stroke: var(--surface, #fff);
+  stroke-width: 2.4px;
+  stroke-linejoin: round;
+}
+:root[data-theme="light"] .headmap .head-label.on { stroke: none; }

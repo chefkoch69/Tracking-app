@@ -27,7 +27,7 @@ function startView(): View {
   return 'hinten';
 }
 
-/** Fläche: Rechteck (wird an der Kopfform abgeschnitten) mit kurzer Beschriftung. */
+/** Fläche: Rechteck (wird an der Kopfform abgeschnitten) mit kurzer Beschriftung; „\n“ teilt sie in zwei Zeilen. */
 interface Area {
   id: string;
   x: number;
@@ -48,9 +48,9 @@ const PROFILE =
 const TOP = 'M100,30 C140,30 170,64 170,118 C170,170 140,206 100,206 C60,206 30,170 30,118 C30,64 60,30 100,30 Z';
 
 const FRONT: Area[] = [
-  { id: 'top-vr', x: 26, y: 8, w: 50, h: 36, t: 'oben' },
-  { id: 'top-vm', x: 76, y: 8, w: 48, h: 36, t: 'oben' },
-  { id: 'top-vl', x: 124, y: 8, w: 50, h: 36, t: 'oben' },
+  { id: 'top-vr', x: 26, y: 8, w: 50, h: 36, t: 'oben', lx: 64, ly: 34 },
+  { id: 'top-vm', x: 76, y: 8, w: 48, h: 36, t: 'oben', ly: 34 },
+  { id: 'top-vl', x: 124, y: 8, w: 50, h: 36, t: 'oben', lx: 136, ly: 34 },
   { id: 'stirn-r', x: 26, y: 44, w: 50, h: 34, t: 'Stirn' },
   { id: 'stirn-m', x: 76, y: 44, w: 48, h: 34, t: 'Stirn' },
   { id: 'stirn-l', x: 124, y: 44, w: 50, h: 34, t: 'Stirn' },
@@ -61,44 +61,44 @@ const FRONT: Area[] = [
   { id: 'schlaefe-l', x: 148, y: 78, w: 26, h: 34, t: 'Schl.', lx: 158, ly: 92 },
   { id: 'wange-r', x: 26, y: 112, w: 74, h: 44, t: 'Wange', lx: 58, ly: 134 },
   { id: 'wange-l', x: 100, y: 112, w: 74, h: 44, t: 'Wange', lx: 142, ly: 134 },
-  { id: 'kiefer-r', x: 26, y: 156, w: 74, h: 62, t: 'Kiefer', lx: 70, ly: 190 },
-  { id: 'kiefer-l', x: 100, y: 156, w: 74, h: 62, t: 'Kiefer', lx: 130, ly: 190 },
+  { id: 'kiefer-r', x: 26, y: 156, w: 74, h: 62, t: 'Kiefer', lx: 78, ly: 186 },
+  { id: 'kiefer-l', x: 100, y: 156, w: 74, h: 62, t: 'Kiefer', lx: 122, ly: 186 },
 ];
 const BACK: Area[] = [
-  { id: 'top-hl', x: 26, y: 8, w: 50, h: 40, t: 'oben' },
-  { id: 'top-hm', x: 76, y: 8, w: 48, h: 40, t: 'oben' },
-  { id: 'top-hr', x: 124, y: 8, w: 50, h: 40, t: 'oben' },
-  { id: 'hinterkopf-ol', x: 26, y: 48, w: 74, h: 62, t: 'Hinterkopf oben' },
-  { id: 'hinterkopf-or', x: 100, y: 48, w: 74, h: 62, t: 'Hinterkopf oben' },
-  { id: 'hinterkopf-l', x: 26, y: 110, w: 74, h: 106, t: 'Hinterkopf unten', ly: 150 },
-  { id: 'hinterkopf-r', x: 100, y: 110, w: 74, h: 106, t: 'Hinterkopf unten', ly: 150 },
+  { id: 'top-hl', x: 26, y: 8, w: 50, h: 40, t: 'oben', lx: 64, ly: 36 },
+  { id: 'top-hm', x: 76, y: 8, w: 48, h: 40, t: 'oben', ly: 36 },
+  { id: 'top-hr', x: 124, y: 8, w: 50, h: 40, t: 'oben', lx: 136, ly: 36 },
+  { id: 'hinterkopf-ol', x: 26, y: 48, w: 74, h: 62, t: 'Hinterkopf\noben', lx: 66 },
+  { id: 'hinterkopf-or', x: 100, y: 48, w: 74, h: 62, t: 'Hinterkopf\noben', lx: 134 },
+  { id: 'hinterkopf-l', x: 26, y: 110, w: 74, h: 106, t: 'Hinterkopf\nunten', lx: 68, ly: 150 },
+  { id: 'hinterkopf-r', x: 100, y: 110, w: 74, h: 106, t: 'Hinterkopf\nunten', lx: 132, ly: 150 },
 ];
 // Rechte Seite (Gesicht rechts im Bild). Die linke Seite ist das Spiegelbild.
 const SIDE_R: Area[] = [
-  { id: 'top-hr', x: 22, y: 6, w: 54, h: 42, t: 'oben hinten', ly: 34 },
-  { id: 'top-r', x: 76, y: 6, w: 50, h: 42, t: 'oben', ly: 30 },
-  { id: 'top-vr', x: 126, y: 6, w: 64, h: 42, t: 'oben vorne', ly: 34 },
-  { id: 'hinterkopf-or', x: 22, y: 48, w: 54, h: 52, t: 'Hinterkopf' },
+  { id: 'top-hr', x: 22, y: 6, w: 54, h: 42, t: 'oben\nhinten', lx: 63, ly: 40 },
+  { id: 'top-r', x: 76, y: 6, w: 50, h: 42, t: 'oben', ly: 38 },
+  { id: 'top-vr', x: 126, y: 6, w: 64, h: 42, t: 'oben\nvorne', lx: 140, ly: 38 },
+  { id: 'hinterkopf-or', x: 22, y: 48, w: 54, h: 52, t: 'Hinterkopf', lx: 53 },
   { id: 'schlaefe-r', x: 76, y: 48, w: 58, h: 66, t: 'Schläfe', lx: 108, ly: 74 },
   { id: 'stirn-r', x: 134, y: 48, w: 56, h: 38, t: 'Stirn', lx: 156 },
-  { id: 'hinterkopf-r', x: 22, y: 100, w: 54, h: 48, t: 'Hinterkopf' },
-  { id: 'ohr-r', x: 76, y: 100, w: 40, h: 48, t: 'Ohr', lx: 96, ly: 142 },
-  { id: 'auge-r', x: 134, y: 86, w: 56, h: 28, t: 'Auge', lx: 162, ly: 96 },
+  { id: 'hinterkopf-r', x: 22, y: 100, w: 54, h: 48, t: 'Hinterkopf', lx: 51 },
+  { id: 'ohr-r', x: 76, y: 100, w: 40, h: 48, t: 'Ohr', lx: 96, ly: 144 },
+  { id: 'auge-r', x: 134, y: 86, w: 56, h: 28, t: 'Auge', lx: 158, ly: 109 },
   { id: 'wange-r', x: 116, y: 114, w: 74, h: 34, t: 'Wange', lx: 150 },
   { id: 'nacken-r', x: 22, y: 148, w: 116, h: 80, t: 'Nacken', lx: 100, ly: 206 },
   { id: 'kiefer-r', x: 96, y: 148, w: 94, h: 44, t: 'Kiefer', lx: 148, ly: 170 },
 ];
 const SIDE_L: Area[] = SIDE_R.map((a) => ({ ...a, id: a.id.replace(/-r$/, '-l').replace(/^top-(h|v)r$/, 'top-$1l').replace(/^top-r$/, 'top-l').replace(/^hinterkopf-or$/, 'hinterkopf-ol') }));
 const TOP_AREAS: Area[] = [
-  { id: 'top-vl', x: 26, y: 26, w: 51, h: 58, t: 'vorne' },
-  { id: 'top-vm', x: 77, y: 26, w: 46, h: 58, t: 'vorne' },
-  { id: 'top-vr', x: 123, y: 26, w: 51, h: 58, t: 'vorne' },
+  { id: 'top-vl', x: 26, y: 26, w: 51, h: 58, t: 'vorne', lx: 62, ly: 64 },
+  { id: 'top-vm', x: 77, y: 26, w: 46, h: 58, t: 'vorne', ly: 64 },
+  { id: 'top-vr', x: 123, y: 26, w: 51, h: 58, t: 'vorne', lx: 138, ly: 64 },
   { id: 'top-l', x: 26, y: 84, w: 51, h: 66, t: 'seitlich' },
   { id: 'scheitel', x: 77, y: 84, w: 46, h: 66, t: 'Scheitel' },
   { id: 'top-r', x: 123, y: 84, w: 51, h: 66, t: 'seitlich' },
-  { id: 'top-hl', x: 26, y: 150, w: 51, h: 60, t: 'hinten' },
-  { id: 'top-hm', x: 77, y: 150, w: 46, h: 60, t: 'hinten' },
-  { id: 'top-hr', x: 123, y: 150, w: 51, h: 60, t: 'hinten' },
+  { id: 'top-hl', x: 26, y: 150, w: 51, h: 60, t: 'hinten', lx: 62, ly: 170 },
+  { id: 'top-hm', x: 77, y: 150, w: 46, h: 60, t: 'hinten', ly: 170 },
+  { id: 'top-hr', x: 123, y: 150, w: 51, h: 60, t: 'hinten', lx: 138, ly: 170 },
 ];
 
 export function HeadMap({
@@ -157,7 +157,13 @@ export function HeadMap({
         pointerEvents="none"
         className={`head-label ${selected.includes(a.id) ? 'on' : ''}`}
       >
-        {a.t}
+        {a.t.includes('\n')
+          ? a.t.split('\n').map((line, i, all) => (
+              <tspan key={line} x={mirror ? 200 - cx : cx} dy={i === 0 ? `${-(all.length - 1) * 0.55}em` : '1.1em'}>
+                {line}
+              </tspan>
+            ))
+          : a.t}
       </text>
     );
   };
