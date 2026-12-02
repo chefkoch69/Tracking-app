@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import { emptyData } from '../core/model/storage';
-import { localStorageAdapter, type StorageAdapter } from '../platform/localStore';
+import { localStorageAdapter, type LoadProblem, type StorageAdapter } from '../platform/localStore';
 import { correctEntry } from '../core/diary/autocorrect';
 import { mergeHealth } from '../core/diary/health';
 import { mergeTrackers } from '../core/fields/trackerEdit';
@@ -182,9 +182,18 @@ export function reducer(state: AppData, action: Action): AppData {
   }
 }
 
+/** Zustand des Browser-Speichers – damit die Oberfläche Probleme zeigen kann, statt sie still zu verschlucken. */
+export interface StorageHealth {
+  /** Letztes Speichern auf diesem Gerät ist gescheitert (z. B. Speicher voll). */
+  saveFailed: boolean;
+  /** Der gespeicherte Stand ließ sich beim Start nicht lesen (und wurde beiseitegelegt). */
+  loadProblem: LoadProblem | null;
+}
+
 interface Store {
   data: AppData;
   dispatch: (a: Action) => void;
+  storage: StorageHealth;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -196,8 +205,10 @@ function initial(): AppData {
 
 export function StoreProvider({ children, adapter = localStorageAdapter }: { children: ReactNode; adapter?: StorageAdapter }) {
   const [data, dispatch] = useReducer(reducer, undefined, () => adapter.load() ?? initial());
-  useEffect(() => adapter.save(data), [data, adapter]);
-  const value = useMemo(() => ({ data, dispatch }), [data]);
+  const [loadProblem] = useState(() => adapter.loadProblem?.() ?? null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => setSaveFailed(!adapter.save(data)), [data, adapter]);
+  const value = useMemo(() => ({ data, dispatch, storage: { saveFailed, loadProblem } }), [data, saveFailed, loadProblem]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

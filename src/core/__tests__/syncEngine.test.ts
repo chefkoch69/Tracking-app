@@ -125,3 +125,19 @@ describe('Erster Offline-Abgleich: Sicherung muss gelingen, sonst pausieren', ()
     expect(saved.length).toBe(350 + (r.ok ? r.conflicts.length : 0));
   });
 });
+
+// Im echten Ablauf entfernt der lokale Speicher bei unlesbarem Stand „dirty“ und die Basis (platform/localStore.ts),
+// dann übernimmt cloudSync einfach den Online-Stand. Läuft trotzdem der Offline-Abgleich, darf er nichts löschen.
+describe('Erster Abgleich nach unlesbarem lokalem Stand (V-01)', () => {
+  it('leer lokal, keine Basis → Online-Stand gilt, nichts wird gelöscht', () => {
+    const remote = data([entry('e1', 23), entry('e2', 24)]);
+    let backup: AppData | null = null;
+    const r = planOfflineMerge({ local: data([]), remote, base: null, existingConflicts: [], saveBackup: (d) => ((backup = d), true), saveConflicts: () => true });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(ids(r.merged)).toEqual(['e1', 'e2']);
+    // ohne Basis gilt online; die (hier fehlende) lokale Fassung wird nur vorgemerkt, nie als Löschung hochgeladen
+    expect(r.conflicts.every((c) => c.kept === 'remote' && c.other === null)).toBe(true);
+    expect(backup).not.toBeNull();
+  });
+});
