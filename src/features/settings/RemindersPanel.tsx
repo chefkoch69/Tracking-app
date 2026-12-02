@@ -20,7 +20,14 @@ export function RemindersPanel() {
     });
   }, []);
 
-  if (!IS_WORKER) return <p className="muted">Erinnerungen gibt es in der Online-Version der App.</p>;
+  if (!IS_WORKER)
+    return (
+      <section className="card">
+        <h2>Erinnerungen</h2>
+        <p>Erinnerungen gibt es in der Online-Version der App.</p>
+        <p className="muted small">Diese Fassung speichert nur auf diesem Gerät und hat keinen Server, der Erinnerungen schicken könnte.</p>
+      </section>
+    );
   if (!pushSupported() || !isStandalone())
     return (
       <section className="card">
