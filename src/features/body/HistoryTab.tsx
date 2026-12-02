@@ -9,6 +9,7 @@ import {
   historyStatusLabel,
   historyTimeline,
   historyTypeLabel,
+  impossibleDay,
   HISTORY_SOURCES,
   HISTORY_STATUS,
   HISTORY_TYPES,
@@ -134,13 +135,21 @@ export function ViewSeg({ view, onChange }: { view: BodyView; onChange: (v: Body
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
-/** Datum mit Genauigkeit: Jahr Pflicht, Monat und Tag optional, „ungefähr“ als Haken. */
-function FuzzyInput({ label, value, onChange, optional }: { label: string; value?: FuzzyDate; onChange: (d: FuzzyDate | undefined) => void; optional?: boolean }) {
+/**
+ * Datum mit Genauigkeit: Jahr Pflicht, Monat und Tag optional, „ungefähr“ als Haken.
+ * Einen Tag, den es im Monat nicht gibt (31. Februar), meldet sie über `onInvalid` – sonst würde still nur der Monat gespeichert.
+ */
+function FuzzyInput({ label, value, onChange, onInvalid, optional }: { label: string; value?: FuzzyDate; onChange: (d: FuzzyDate | undefined) => void; onInvalid: (bad: boolean) => void; optional?: boolean }) {
   const p = value ? fuzzyParts(value) : undefined;
   const [year, setYear] = useState(p ? String(p.year) : '');
   const [month, setMonth] = useState(p?.month ? String(p.month) : '');
   const [day, setDay] = useState(p?.day ? String(p.day) : '');
   const [approx, setApprox] = useState(!!value?.approx);
+  const badDay = impossibleDay(Number(year), Number(month) || undefined, day);
+  useEffect(() => {
+    onInvalid(badDay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [badDay]);
   const emit = (y: string, m: string, d: string, a: boolean) => onChange(fuzzyDate(Number(y), Number(m) || undefined, Number(d) || undefined, a) ?? undefined);
   const id = label.replace(/\W+/g, '-').toLowerCase();
   return (
@@ -167,6 +176,7 @@ function FuzzyInput({ label, value, onChange, optional }: { label: string; value
           <input inputMode="numeric" maxLength={2} placeholder="–" disabled={!month} value={day} onChange={(e) => { setDay(e.target.value); emit(year, month, e.target.value, approx); }} />
         </label>
       </div>
+      {badDay && <p className="warn small">Diesen Tag gibt es in diesem Monat nicht.</p>}
       <label className="check">
         <input type="checkbox" checked={approx} onChange={(e) => { setApprox(e.target.checked); emit(year, month, day, e.target.checked); }} /> ungefähr („ca.“)
       </label>
@@ -251,7 +261,9 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
     if (fileInput.current) fileInput.current.value = '';
   };
   const badEnd = !!start && endBeforeStart(start, end);
-  const ready = !!title.trim() && !!start && !badEnd;
+  // Tag, den es im Monat nicht gibt (31. Februar) – erst korrigieren, dann speichern
+  const [badDay, setBadDay] = useState({ start: false, end: false });
+  const ready = !!title.trim() && !!start && !badEnd && !badDay.start && !badDay.end;
 
   const save = () => {
     if (!ready || !start || busy) return;
@@ -332,8 +344,8 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           <small className="muted">Schlüsselbein und Schulterblatt gehören zur Stelle „Schulter“.</small>
         </fieldset>
 
-        <FuzzyInput label="Wann?" value={start} onChange={setStart} />
-        <FuzzyInput label="Bis wann?" value={end} onChange={setEnd} optional />
+        <FuzzyInput label="Wann?" value={start} onChange={setStart} onInvalid={(bad) => setBadDay((b) => ({ ...b, start: bad }))} />
+        <FuzzyInput label="Bis wann?" value={end} onChange={setEnd} onInvalid={(bad) => setBadDay((b) => ({ ...b, end: bad }))} optional />
         {badEnd && <p className="warn small">Das Ende liegt vor dem Beginn.</p>}
 
         <fieldset>

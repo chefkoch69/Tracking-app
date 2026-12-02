@@ -48,6 +48,19 @@ export function fuzzyDate(year: number, month?: number, day?: number, approx = f
   return { date: `${y}-${m}-${String(day).padStart(2, '0')}`, precision: 'day', ...(approx ? { approx } : {}) };
 }
 
+/**
+ * Gibt es den eingetippten Tag in diesem Monat nicht (z. B. 31. Februar)? Dann würde aus dem Datum still
+ * nur „Februar“ – das Formular zeigt stattdessen einen Hinweis. Leerer Tag oder kein Monat: kein Problem.
+ * Ist das Jahr (noch) ungültig, zählt der 29. Februar als möglich.
+ */
+export function impossibleDay(year: number, month: number | undefined, day: string): boolean {
+  const text = day.trim();
+  if (!text || !month) return false;
+  const n = Number(text);
+  const y = Number.isInteger(year) && year >= 1900 && year <= 2100 ? year : 2000;
+  return !Number.isInteger(n) || n < 1 || n > new Date(Date.UTC(y, month, 0)).getUTCDate();
+}
+
 /** Teile eines ungefähren Datums (für Formulare). */
 export function fuzzyParts(d: FuzzyDate): { year: number; month?: number; day?: number } {
   const [y, m, dd] = d.date.split('-').map(Number);

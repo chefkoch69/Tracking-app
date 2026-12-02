@@ -427,3 +427,36 @@ test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gl
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
   expect(stored.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
 });
+
+test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht still verwerfen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDiary(page);
+  await page.goto('/#/body?v=vorgeschichte');
+  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+  const tl = page.getByRole('region', { name: 'Zeitachse' });
+
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Fuß umgeknickt');
+  const when = sheet.getByRole('group', { name: /^Wann\?/ });
+  await when.getByRole('textbox', { name: 'Jahr' }).fill('2019');
+  await when.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Feb' });
+  await when.getByRole('textbox', { name: 'Tag' }).fill('31');
+  // 31. Februar: Hinweis statt still „Februar 2019“, Speichern gesperrt
+  await expect(when).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
+  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
+  await shot(page, 'vorgeschichte-tag-pruefen');
+  // auch im Ende
+  const until = sheet.getByRole('group', { name: /^Bis wann\?/ });
+  await until.getByRole('textbox', { name: 'Jahr' }).fill('2019');
+  await until.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Apr' });
+  await until.getByRole('textbox', { name: 'Tag' }).fill('31');
+  await when.getByRole('textbox', { name: 'Tag' }).fill('28');
+  await expect(when).not.toContainText('Diesen Tag gibt es');
+  await expect(until).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
+  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
+  await until.getByRole('textbox', { name: 'Tag' }).fill('30');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tl.getByRole('button', { name: /Fuß umgeknickt/ })).toContainText('28.02.2019 – 30.04.2019');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).history[0]);
+  expect(stored.start).toEqual({ date: '2019-02-28', precision: 'day' });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanHistory, endBeforeStart, fuzzyDate, fuzzyParts, fuzzyText, historyByRegion, historyTimeline, periodText, sourceText } from '../body/history';
+import { cleanHistory, endBeforeStart, fuzzyDate, fuzzyParts, fuzzyText, historyByRegion, historyTimeline, impossibleDay, periodText, sourceText } from '../body/history';
 import { fromCloud, toCloud } from '../model/cloudModel';
 import { mergeData, baseOf } from '../model/syncMerge';
 import { normalize } from '../model/storage';
@@ -35,6 +35,21 @@ describe('Vorgeschichte: ungefähre Daten', () => {
     expect(periodText({ start: { date: '2018', precision: 'year' }, end: { date: '2019', precision: 'year' }, status: 'healed' })).toBe('2018 – 2019');
     expect(periodText({ start: { date: '2020-03', precision: 'month' }, status: 'chronic' })).toBe('seit März 2020');
     expect(periodText({ start: { date: '2018', precision: 'year', approx: true }, status: 'healed' })).toBe('ca. 2018');
+  });
+  it('Durchsicht: einen Tag, den es im Monat nicht gibt, erkennen', () => {
+    expect(impossibleDay(2019, 2, '31')).toBe(true);
+    expect(impossibleDay(2019, 2, '29')).toBe(true);
+    expect(impossibleDay(2020, 2, '29')).toBe(false);
+    expect(impossibleDay(2019, 4, '31')).toBe(true);
+    expect(impossibleDay(2019, 4, '30')).toBe(false);
+    expect(impossibleDay(2019, 4, '0')).toBe(true);
+    expect(impossibleDay(2019, 4, 'x')).toBe(true);
+    // leerer Tag oder kein Monat: ungenaueres Datum, kein Fehler
+    expect(impossibleDay(2019, 2, '')).toBe(false);
+    expect(impossibleDay(2019, undefined, '31')).toBe(false);
+    // Jahr noch nicht fertig getippt: 29. Februar gilt als möglich
+    expect(impossibleDay(20, 2, '29')).toBe(false);
+    expect(impossibleDay(20, 2, '30')).toBe(true);
   });
   it('Ende vor Beginn nur, wenn es sicher davor liegt', () => {
     expect(endBeforeStart({ date: '2018-05', precision: 'month' }, { date: '2018', precision: 'year' })).toBe(false);
