@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import { isEmptyDayNote } from '../core/model/dayNote';
 import { emptyData } from '../core/model/storage';
 import { localStorageAdapter, type LoadProblem, type StorageAdapter } from '../platform/localStore';
 import { correctEntry } from '../core/diary/autocorrect';
@@ -163,9 +164,8 @@ export function reducer(state: AppData, action: Action): AppData {
       };
     case 'day/update': {
       const cur = { ...(state.days?.[action.date] ?? {}), ...action.patch };
-      const empty = cur.mood === undefined && cur.moodScore === undefined && !cur.feelings?.length && !cur.moodNote?.trim() && cur.energy === undefined && cur.sleepHours === undefined && !Object.keys(cur.strength ?? {}).length && !cur.note?.trim() && !cur.closed;
       const days = { ...(state.days ?? {}) };
-      if (empty) delete days[action.date];
+      if (isEmptyDayNote(cur)) delete days[action.date];
       else days[action.date] = cur;
       return { ...state, days };
     }
