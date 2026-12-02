@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Download, Locator, Page } from '@playwright/test';
 
 /**
  * Gemeinsame Helfer für die Browser-Abläufe. Nur synthetische Daten.
@@ -128,4 +128,10 @@ export async function pixelDifference(page: Page, first: Buffer, second: Buffer,
     }));
     return pixels[0].reduce((sum, value, index) => sum + Math.abs(value - pixels[1][index]), 0) / pixels[0].length;
   }, { images: [first.toString('base64'), second.toString('base64')], area });
+}
+
+/** Inhalt einer heruntergeladenen JSON-Datei (z. B. einer Sicherung). */
+export async function downloadJson(download: Download): Promise<any> {
+  const chunks = await (await download.createReadStream()).toArray();
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }

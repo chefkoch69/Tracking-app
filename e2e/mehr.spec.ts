@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { editData, shot, startDiary, stored } from './helpers';
+import { downloadJson, editData, shot, startDiary, stored } from './helpers';
 
-/** Durchsicht „Mehr“: Felder anpassen, Zurück-Leisten, Alles löschen, Ausprobieren – nur synthetische Daten. */
+/** Durchsicht „Mehr“: Felder anpassen, Zurück-Leisten, Sichern und Einlesen, Alles löschen, Ausprobieren – nur synthetische Daten. */
 test.use({ permissions: ['notifications'] });
 
 test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück zu „Mehr“', async ({ page }) => {
@@ -78,9 +78,69 @@ test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeich
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^mein-befinden-vor-dem-loeschen-\d{4}-\d{2}-\d{2}\.json$/);
   // die Sicherung enthält die Befunde, gespeichert ist danach nichts mehr davon
-  const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
+  const saved = await downloadJson(file);
   expect(saved.labs).toHaveLength(1);
   await expect.poll(async () => (await stored(page)).labs ?? []).toEqual([]);
+});
+
+test('Sicherung: als Datei sichern, ändern, wieder einlesen – vorher wird der jetzige Stand gesichert', async ({ page }) => {
+  await startDiary(page);
+  // synthetischer Stand: Einträge, Tageswerte, Befunde, Vorgeschichte und Dokument-Angaben
+  await editData(page, (data, { tracker, fieldId }) => {
+    data.entries.push(
+      { id: 'b1', trackerId: tracker.id, timestamp: '2026-12-01T11:00:00.000Z', values: { [fieldId('Kopfschmerz')]: 2 } },
+      { id: 'b2', trackerId: tracker.id, timestamp: '2026-12-02T08:00:00.000Z', values: { [fieldId('Müdigkeit')]: 1 } },
+    );
+    data.days = { '2026-12-01': { date: '2026-12-01', mood: 3 } };
+    data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
+    data.history = [{ id: 'h1', type: 'injury', title: 'Testereignis', start: { date: '2020', precision: 'year' }, status: 'healed', source: 'patient', verified: false, createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' }];
+    data.docs = [{ id: '0123456789abcdef0123456789abcdef', name: 'Testbefund.pdf', type: 'application/pdf', size: 1200, kind: 'report', addedAt: '2026-11-20T10:00:00.000Z' }];
+  });
+  await page.goto('/#/settings/data');
+  await page.reload();
+  const backup = page.locator('.card', { has: page.getByRole('heading', { name: 'Sichern & übertragen' }) });
+  const before = await stored(page);
+
+  // 1. sichern
+  const saving = page.waitForEvent('download');
+  await backup.getByRole('button', { name: 'Als Datei sichern' }).click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/^tracker-sicherung-\d{4}-\d{2}-\d{2}\.json$/);
+  const saved = await downloadJson(file);
+  for (const key of ['entries', 'days', 'labs', 'history', 'docs'] as const) expect(saved[key]).toEqual(before[key]);
+
+  // 2. ändern: ein Eintrag weg, Tageswert, Befunde, Vorgeschichte und Dokumente leer
+  await editData(page, (data) => {
+    data.entries = data.entries.filter((e: { id: string }) => e.id !== 'b1');
+    data.days = {};
+    data.labs = [];
+    data.history = [];
+    data.docs = [];
+  });
+  await page.reload();
+  await expect(backup).toContainText(`${before.entries.length - 1} Einträge`);
+
+  // 3. einlesen: Rückfrage nennt die Zahlen, vorher wird der jetzige Stand als Datei gesichert
+  const choosing = page.waitForEvent('filechooser');
+  await backup.getByRole('button', { name: 'Sicherung einlesen' }).click();
+  await (await choosing).setFiles(await file.path());
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText(`${before.entries.length} Einträge aus der Datei übernehmen?`);
+  const keeping = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Sichern und übernehmen' }).click();
+  const previous = await keeping;
+  expect(previous.suggestedFilename()).toMatch(/^mein-befinden-vor-dem-einlesen-\d{4}-\d{2}-\d{2}\.json$/);
+  const prev = await downloadJson(previous);
+  expect(prev.entries.map((e: { id: string }) => e.id)).not.toContain('b1');
+  expect(prev.labs).toEqual([]);
+  await expect(backup.locator('.info')).toContainText('Sicherung übernommen');
+
+  // 4. alles wieder da – auch nach dem Neuladen
+  await expect.poll(async () => (await stored(page)).entries.length).toBe(before.entries.length);
+  await page.reload();
+  const after = await stored(page);
+  for (const key of ['entries', 'days', 'labs', 'history', 'docs'] as const) expect(after[key]).toEqual(before[key]);
+  await expect(backup).toContainText(`${before.entries.length} Einträge`);
 });
 
 test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochmal“ behält den alten Versuch', async ({ page }) => {
