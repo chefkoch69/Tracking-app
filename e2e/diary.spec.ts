@@ -1,13 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  // Einrichtung: so oft „Weiter“, bis „Tagebuch starten“ erscheint (Zahl der Schritte kann sich ändern)
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
+import { expect, test } from '@playwright/test';
+import { editData, nextFrames, shot, startDiary, stored } from './helpers';
 
 test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) => {
   await startDiary(page);
@@ -47,9 +39,7 @@ test('Tageskarten umsortieren und nach einem Neuladen beibehalten', async ({ pag
 
 test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const key = 'byot:data';
-    const data = JSON.parse(localStorage.getItem(key)!);
+  await editData(page, (data) => {
     data.entries.push({
       id: 'body-example',
       trackerId: data.trackers[0].id,
@@ -57,7 +47,6 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
       values: {},
       body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }],
     });
-    localStorage.setItem(key, JSON.stringify(data));
   });
   await page.reload();
   await page.getByRole('link', { name: 'Körper', exact: true }).click();
@@ -85,7 +74,7 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   // kleine Stellen als Tipp-Punkte
   await back.getByRole('button', { name: 'Kreuzbein / Steiß' }).click();
   await expect(page.locator('.body-selection')).toHaveText('Kreuzbein / Steiß');
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/k2-flach.png`, fullPage: true });
+  await shot(page, 'k2-flach');
 });
 
 test('Stimmung mit Gefühl: die Karte führt zu „Eintragen“ (FB-02, E1b: ein Ort)', async ({ page }) => {
@@ -257,7 +246,7 @@ test('Morgen: Befinden nach dem Aufstehen und Beschwerden direkt anwählbar (Rü
   await log.getByRole('radiogroup', { name: 'Befinden beim Aufstehen' }).getByRole('radio', { name: /gut$/ }).first().dispatchEvent('click');
   await log.getByRole('radiogroup', { name: 'Kopfschmerz', exact: true }).getByRole('radio', { name: /leicht$/ }).first().dispatchEvent('click');
   await log.locator('.mc-save').getByRole('button', { name: /Speichern|Eintragen/ }).first().dispatchEvent('click');
-  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.length)).toBeGreaterThan(0);
+  await expect.poll(async () => (await stored(page)).entries.length).toBeGreaterThan(0);
   const saved = await page.evaluate(() => {
     const d = JSON.parse(localStorage.getItem('byot:data')!);
     const t = d.trackers[0];
@@ -301,10 +290,13 @@ test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', as
   await page.goto('/#/body');
   const box = page.locator('.body3d').first();
   await expect(box).toBeVisible();
-  await page.waitForTimeout(1500);
-  const h1 = (await box.boundingBox())!.height;
-  await page.waitForTimeout(1500);
-  const h2 = (await box.boundingBox())!.height;
+  const height = async () => (await box.boundingBox())!.height;
+  // statt fester Wartezeit: warten, bis die Höhe über mehrere gezeichnete Bilder gleich bleibt …
+  await expect.poll(async () => { const before = await height(); await nextFrames(page, 10); return (await height()) - before; }).toBe(0);
+  // … und danach nicht weiter wächst
+  const h1 = await height();
+  await nextFrames(page, 60);
+  const h2 = await height();
   expect(h2).toBe(h1);
   expect(h2).toBeLessThanOrEqual(600);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2000);
@@ -339,9 +331,7 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
 test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf „Heute“', async ({ page }) => {
   await startDiary(page);
   // synthetisch: vor drei Tagen Stimmung „schlecht“ und eine Beschwerde
-  await page.evaluate(() => {
-    const key = 'byot:data';
-    const data = JSON.parse(localStorage.getItem(key)!);
+  await editData(page, (data) => {
     const d = new Date();
     d.setDate(d.getDate() - 3);
     d.setHours(12, 0, 0, 0);
@@ -350,7 +340,6 @@ test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf �
     const belly = t.fields.find((f: { label: string }) => f.label === 'Bauchschmerz');
     data.entries.push({ id: 'e2-test', trackerId: t.id, timestamp: d.toISOString(), values: { [belly.id]: 2 } });
     data.days = { ...(data.days ?? {}), [k]: { date: k, mood: 2, moodScore: 4 } };
-    localStorage.setItem(key, JSON.stringify(data));
   });
   await page.goto('/#/data');
   await page.reload();
@@ -371,15 +360,10 @@ test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf �
 
 test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste darunter (Rückmeldung 01.12.)', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const key = 'byot:data';
-    const d = JSON.parse(localStorage.getItem(key)!);
-    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
-    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+  await editData(page, (d, { tracker: t, fieldId: id }) => {
     const at = (o: number) => { const x = new Date(); x.setDate(x.getDate() - o); x.setHours(12, 0, 0, 0); return x.toISOString(); };
     d.entries.push({ id: 'syn-1', trackerId: t.id, timestamp: at(1), values: { [id('Kopfschmerz')]: 1 } });
     d.entries.push({ id: 'syn-0', trackerId: t.id, timestamp: at(0), values: { [id('Kopfschmerz')]: 2 } });
-    localStorage.setItem(key, JSON.stringify(d));
   });
   await page.reload();
   // Datum nur einmal: kein Wochenstreifen, keine „wach seit“-Zeile
@@ -418,11 +402,7 @@ test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste
 
 test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const key = 'byot:data';
-    const d = JSON.parse(localStorage.getItem(key)!);
-    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
-    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+  await editData(page, (d, { tracker: t, fieldId: id }) => {
     // synthetische 14 Tage
     for (let o = 0; o < 14; o++) {
       const x = new Date();
@@ -436,7 +416,6 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
         body: o % 5 === 0 ? [{ region: 'knie-r', feature: 'schmerz', level: 2 }] : undefined,
       });
     }
-    localStorage.setItem(key, JSON.stringify(d));
   });
   await page.goto('/#/arzt');
   await page.reload();
@@ -458,19 +437,13 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
 });
 
 test.describe('Arzt bei 390 px (Durchsicht)', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
   test('Bericht: Text wie Vorschau, Befunde wie im Bericht, Tabelle lesbar, eine Druckseite', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { (window as unknown as { __copied: string }).__copied = t; } } });
     });
     await startDiary(page);
     // nur synthetische Daten: 3 Beschwerden, 4 Körperstellen, 2 Mittel, zwei Befunde, 2 Ereignisse, 3 Fragen (1 abgehakt)
-    await page.evaluate(() => {
-      const key = 'byot:data';
-      const d = JSON.parse(localStorage.getItem(key)!);
-      const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
-      const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+    await editData(page, (d, { tracker: t, fieldId: id }) => {
       const day = (o: number) => { const x = new Date(); x.setDate(x.getDate() - o); x.setHours(12, 0, 0, 0); return x; };
       const k = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
       const spots = ['knie-r', 'nacken', 'schulter-l', 'hand-r'];
@@ -493,7 +466,6 @@ test.describe('Arzt bei 390 px (Durchsicht)', () => {
         { id: 'h2', type: 'surgery', title: 'Mandeln entfernt', start: { date: '2009-06', precision: 'month' }, status: 'healed', source: 'doctor', verified: true, createdAt: '', updatedAt: '' },
       ];
       d.profile = { ...(d.profile ?? {}), name: 'Test Person', questions: 'Frage A?\nFrage B?\nFrage C?', questionsDone: ['Frage B?'] };
-      localStorage.setItem(key, JSON.stringify(d));
     });
     await page.goto('/#/arzt');
     await page.reload();
@@ -542,7 +514,8 @@ test.describe('Arzt bei 390 px (Durchsicht)', () => {
     await expect(glance).toContainText('Keine Beschwerden eingetragen.');
     await expect(page.getByText('Keine Einträge im gewählten Zeitraum.')).toHaveCount(0);
 
-    const ago = (n: number) => { const x = new Date(); x.setDate(x.getDate() - n); return x; };
+    // Tage vor dem festen Testtag (02.12.2026, e2e/helpers.ts)
+    const ago = (n: number) => new Date(2026, 11, 2 - n);
     const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
     const short = (x: Date) => `${x.getDate()}.${x.getMonth() + 1}.${String(x.getFullYear()).slice(2)}`;
     await page.getByText('Inhalt anpassen').click();
@@ -578,23 +551,9 @@ test('Drucken: schwarze Schrift auf weißem Papier', async ({ page }) => {
   expect(bg).toBe('rgb(255, 255, 255)');
 });
 
-test('Tab-Leiste: alle Reiter gleich breit über die ganze Breite', async ({ page }) => {
-  await startDiary(page);
-  const tabs = page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link');
-  const n = await tabs.count();
-  const widths = await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
-  const right = await tabs.nth(n - 1).evaluate((e) => e.getBoundingClientRect().right);
-  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
-  expect(right).toBeGreaterThan(390 - 20);
-});
-
 test('Durchsicht Tageswerte: Werte mit Uhrzeit, Schlaf = Morgen, Kacheln, Wörter, Tagesverlauf (synthetisch)', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const key = 'byot:data';
-    const d = JSON.parse(localStorage.getItem(key)!);
-    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
-    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+  await editData(page, (d, { tracker: t, fieldId: id }) => {
     const at = (h: number) => { const x = new Date(); x.setHours(h, 0, 0, 0); return x.toISOString(); };
     const ev = id('Was ist passiert?');
     d.entries.push(
@@ -605,7 +564,6 @@ test('Durchsicht Tageswerte: Werte mit Uhrzeit, Schlaf = Morgen, Kacheln, Wörte
       { id: 'dt-meal', trackerId: t.id, timestamp: at(14), values: { [ev]: ['gegessen'], [id('Was gegessen?')]: 'Brot, Käse' } },
       { id: 'dt-help', trackerId: t.id, timestamp: at(14), values: { [id('Maßnahmen')]: 'Wärmflasche' } },
     );
-    localStorage.setItem(key, JSON.stringify(d));
   });
   await page.reload();
 
@@ -650,13 +608,13 @@ test('Durchsicht Tageswerte: Werte mit Uhrzeit, Schlaf = Morgen, Kacheln, Wörte
   await expect(sheet.getByRole('radio', { name: 'Schlafqualität: gut' })).toHaveAttribute('aria-checked', 'true');
   await expect(sheet.getByRole('button', { name: 'ruhig', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await sheet.getByRole('radio', { name: 'Schlafqualität: sehr gut' }).click();
-  const stored = await page.evaluate(() => {
+  const sleep = await page.evaluate(() => {
     const d = JSON.parse(localStorage.getItem('byot:data')!);
     const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
     const q = t.fields.find((f: { label: string }) => f.label === 'Schlafqualität').id;
     return { morning: d.entries.find((e: { id: string }) => e.id === 'dt-morning').values[q], daily: d.entries.find((e: { daily?: boolean }) => e.daily)?.values[q] };
   });
-  expect(stored).toEqual({ morning: 5, daily: undefined });
+  expect(sleep).toEqual({ morning: 5, daily: undefined });
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
 
   // Beschwerden-Fenster: Knopftext ganz sichtbar

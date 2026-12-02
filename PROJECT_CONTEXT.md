@@ -39,64 +39,32 @@ Die Projektdokumentation liegt unter `project-docs/`. Es gibt nur noch eine App:
 | UI | React 19, TypeScript 5.8, Hash-Routing (eigener Mini-Router) |
 | Build | Vite 6 (Ziele: normal = lokal, `worker` = Cloudflare) |
 | Tests | Vitest 3, Playwright und Worker-Tests mit lokalem SQLite-Adapter |
-| Hosting | Cloudflare Worker (alle Assets ins Skript eingebettet), Wrangler 4.166.0 per `npx` |
-| Speicher Server | Cloudflare **D1** (SQLite, Tabellen `docs`, `doc_versions`) + **KV** `DATA` (Auth, Health-Eingang, Push-Abos) |
+| Hosting | Cloudflare Worker (App ins Skript eingebettet; große 3D-Modelle im KV, `scripts/upload-static.mjs`), Wrangler 4.166.0 per `npx` |
+| Speicher Server | Cloudflare **D1** (SQLite, Tabellen `docs`, `doc_versions`) + **KV** `DATA` (Anmeldung, Sitzungen, Health-Eingang, Push-Abos, Dokumente, 3D-Modelle) |
 | Speicher Client | `localStorage` (`byot:data`), Sync zum Worker |
 | Push | Web Push mit VAPID (der private Schlüssel ist nur ein Cloudflare-Secret), Cron alle 15 min |
-| Laufzeit-Abhängigkeiten | `react`, `react-dom`, `@zip.js/zip.js` (Zepp-ZIP, lazy geladen), `@fontsource/*` (Shantell Sans, Nunito; weitere Fonts sind installiert, aber ❓ evtl. ungenutzt) |
+| Laufzeit-Abhängigkeiten | `react`, `react-dom`, `three` (3D-Körper, nachgeladen), `uplot` (Kurven im Verlauf), `@zip.js/zip.js` (Zepp-ZIP, nachgeladen), `@fontsource/nunito`, `@fontsource/shantell-sans` |
 | Externe Dienste | Open-Meteo (Wetter + Geokodierung, ohne Schlüssel) |
 
-Kein Backend-Framework, keine UI-Bibliothek, keine Chart-Bibliothek: Diagramme sind eigene SVGs.
+Kein Backend-Framework, keine UI-Bibliothek. Die Kurven im Verlauf zeichnet uPlot, alle anderen Diagramme sind eigene SVGs.
 
 ---
 
 ## 4. Architektur und Ordnerstruktur
 
-```
-index.html, vite.config.ts, tsconfig.json, wrangler.jsonc
-scripts/
-  worker-template.js   Cloudflare Worker: Auth, API, Cron/Push, Auslieferung der App
-  build-worker.mjs     bettet dist-Build in dist-worker/worker.js ein
-src/
-  main.tsx             Einstieg
-  app/                 App.tsx (Seitenwahl, Unterseiten-Leiste), router.ts, Nav.tsx (Tab-Leiste)
-  state/store.tsx      zentraler Reducer + Context (alle Aktionen, Persistenz)
-  core/                reine Logik, framework-frei, getestet
-    model/             types.ts (Datenmodell), dates.ts (Tagebuch-Tag bis 4 Uhr), storage.ts,
-                       cloudModel.ts (Aufteilung in Cloud-Dokumente), demo.ts, id.ts
-    fields/            fieldTypes.ts (Feldtyp-Registry), templates.ts (Vorlage „Mein Befinden“),
-                       trackerEdit.ts (Vorlagen-Upgrades, Zusammenführen), bodyMaps.ts (Bauch/Kopf-Regionen)
-    diary/             moments.ts (Check-ins), speech.ts (Sprach-Parser), story.ts (Eintrag → Text),
-                       feedback.ts, favorites.ts, schedule.ts, health.ts, healthSamples.ts,
-                       zeppImport.ts, autocorrect.ts, experiments.ts, week.ts, library.ts
-    body/              regions.ts, features.ts, observations.ts, speech.ts (Körperkarte)
-    analysis/          analytics.ts, insights.ts, impacts.ts (Wirkungen), report.ts,
-                       doctorSummary.ts, foodGroups.ts
-    __tests__/         core, diary, speech, impacts, weather
-  components/          Doodle (SVG-Icons), fieldInputs (alle Eingabetypen), BodyFigure, HeadMap,
-                       BodyMap, Charts, EntryRow, SearchOrCreate, confirm, …
-  features/
-    today/             TodayPage, QuickCheck, MomentCard, HelperCard, FieldsCard, Onboarding,
-                       SetupCard, DayCards (🚧)
-    entry/             EntryPage, EntryForm, SpeakCard (Erzählen)
-    body/              BodyPage, BodyFlow (Schritt für Schritt)
-    history/           HistoryPage, ImpactsPage, Insights, WeekReviewCard, SymptomTrendCard, DataTable
-    experiments/       ExperimentsPage („Ausprobieren“)
-    doctor/            DoctorReport, ReportActions, LabsCard
-    settings/          SettingsPage, HealthPanel, RemindersPanel, ZeppImport, WeatherCard
-    builder/           TrackerBuilder/TrackerDetail + views (generischer Tracker-Baukasten, Ursprung des Projekts)
-  platform/            Browser/Server-Anbindung: cloudSync, workerDb, healthInbox, pushReminders,
-                       reminders, autoUpdate, autoUpgrade, useDictation, weather, useWeatherSync,
-                       zipRead, save, claudeRuntime
-  styles/              01-tokens … 10-soft.css (Reihenfolge = Überschreibreihenfolge, index.css)
-```
+Ordner, Module und Importregeln stehen **nur** in [ARCHITECTURE.md](project-docs/ARCHITECTURE.md) (eine Quelle).
+Kurz: `src/core/` (Fachlogik ohne React, mit Tests), `src/state/` (Store), `src/platform/` (Speicher, Sync, Push,
+Health, Wetter), `src/features/` (ein Ordner je Bereich: `today`, `entry`, `history`, `body`, `labs`, `doctor`,
+`experiments`, `settings`, `builder`), `src/components/` (gemeinsame UI), `src/app/` (Rahmen, Router, Tab-Leiste),
+`src/styles/` (CSS in fester Reihenfolge), `e2e/` (Playwright), `scripts/` (Worker `worker-template.js`,
+`build-worker.mjs`, `upload-static.mjs`, Staging-Probe).
 
 **Prinzipien:**
 - `core/` ist frei von React und wird getestet. UI-Komponenten rufen nur `core/` und den Store auf.
 - **Ein Tracker für alles:** Die Vorlage „Mein Befinden“ (`templates.ts`, Schlüssel `now`, `quick: true`) enthält alle Felder in Abschnitten (`group`). Neue Felder der Vorlage werden bestehenden Trackern beim Start automatisch hinzugefügt (`autoUpgrade.ts` → `templateUpgrades`).
 - Felder sind **schema-getrieben** (`FieldDef`: type, label, config, group, `showIf`-Bedingung, hidden). Fragen-Texte kommen aus `QUESTIONS` in `moments.ts`.
 - **Tagebuch-Tag** endet um 4 Uhr früh (`DAY_START_HOUR = 4`, `diaryDay`, `entryDay`). Einträge um 0:46 zählen zum Vortag.
-- **Routing:** Hash-Routen, u. a. `#/`, `#/now`, `#/now/talk`, `#/data?d=`, `#/body?r=&f=`, `#/wirkungen`, `#/try`, `#/arzt`, `#/settings/<sub>`, `#/t/<id>/entry/<entryId>`.
+- **Routing:** Hash-Routen (`src/app/router.ts`), u. a. `#/` (Heute, `?d=` für einen Tag), `#/now`, `#/now/talk`, `#/data` (Verlauf), `#/body?r=&f=` (Körper, `&v=vorgeschichte`), `#/arzt`, `#/mehr` und `#/mehr/<sub>`, `#/befunde`, `#/wirkungen`, `#/try`, `#/t/<id>/entry/<entryId>`. Alte Adressen (`#/settings/<sub>`, `#/trends`) leiten weiter.
 
 ---
 
@@ -140,7 +108,7 @@ src/
   - Zeitraum, Übersichtstabelle, Auffälligkeiten, Tagesprotokoll;
   - Körperbeobachtungen, Schübe, Laborwerte, Gesundheitsdaten;
   - Druck/Export;
-- **Laborwerte** mit Normbereich und Markierung „hoch/niedrig“.
+- **Befunde** (Mehr › Befunde): Laborwerte mit dem Referenzbereich des Labors (D-012), Markierung „hoch/niedrig“ und Vergleich zweier Befunde.
 
 **Automatische Daten**
 - **Apple Health** über einen iPhone-Kurzbefehl: POST an `/api/health` mit Health-Schlüssel.
@@ -153,9 +121,9 @@ src/
 
 **Plattform**
 - Passwortschutz und Einrichtungs-Flow (`/setup`, `/login`), Session-Cookie.
-- Cloud-Sync mit Versionen in D1. Automatisches Update der App, aber nicht, solange ein Formular ungespeichert ist (`data-dirty`).
+- Cloud-Sync mit Revisionen und Zusammenführen je Eintrag, frühere Fassungen in D1 (siehe Abschnitt 6). Automatisches Update der App, aber nicht, solange ein Formular ungespeichert ist (`data-dirty`).
 - **Web-Push-Erinnerungen** über einen Cron, App-Badge.
-- **Onboarding** in 3 Schritten für neue Nutzer: Welche Bereiche? Wetter?
+- **Einrichtung** in sechs kurzen Schritten für neue Nutzer: Willkommen, Bereiche, Ausführlichkeit (welche Karten „Heute“ zeigt), Auslöser, Beispiel, Wetter (`features/today/Onboarding.tsx`).
 - **Generischer Tracker-Baukasten** (Ursprung des Projekts, „build-your-own-tracker“): eigene Tracker mit Feldern, Ansichten und Zeitplänen. Er ist weiterhin vorhanden, aber in der Oberfläche nachrangig.
 
 ---
@@ -169,15 +137,18 @@ src/
   - `experiments`, `days: Record<day, DayNote>`
   - `bodyFavorites`, `bodyFeatures`
   - `weather: Record<day, WeatherDay>`, `weatherLoc`, `labs: LabValue[]`
+  - `history: HistoryEvent[]` (Vorgeschichte, K1b), `docs: DocFile[]` (Angaben zu Fotos/PDF, K1c)
 - `Tracker`: id, name, `fields: FieldDef[]`, schedule, views, `quick?`, `demo?`, `archived?`.
 - `FieldDef`:
   - `type`: number, measurement, scale, select, multiselect, checkbox, text, time, timerange, bodymap, …;
   - `label`, `config` (options, min, max, levels, unit, polarity, splitList, aggregation, …);
   - `group`, `showIf` (Bedingung auf ein anderes Feld, auch `equals`), `hidden`, `description`.
-- `Entry`: id, trackerId, timestamp (ISO), `values: Record<fieldId, FieldValue>`, `body?: BodyObservation[]`, `flare?`, `daily?` (🚧).
+- `Entry`: id, trackerId, timestamp (ISO), `values: Record<fieldId, FieldValue>`, `body?: BodyObservation[]`, `flare?`, `daily?` (Tageswerte).
 - `BodyObservation`: region, feature, level (0,5–3), score (0–10), quality[], context[], with[], note.
 - `HealthDay`: wake, sleepStart, sleepHours, steps, restingHr, hrv, activeKcal, exerciseMin, weight, bodyFat, source.
-- `DayNote`: mood (1–5), energy (🚧 1–5), note, closed.
+- `DayNote`: mood (1–5; Tageswert = Abend, sonst Mittag, D-023), moodScore (1–10), moodMidday, moodEvening, feelings, note, energy, sleepHours, strength, closed. Alle Felder optional.
+
+Maßgeblich sind `src/core/model/types.ts` und [ARCHITECTURE.md](project-docs/ARCHITECTURE.md) (Daten, stabile IDs, Umgebungen); hier nur der Überblick.
 
 **Wichtig:** Werte werden über die **Feld-ID** gespeichert. Logik sucht Felder meist über das **Label** (`fieldByLabel`). Ein umbenanntes Label in der Vorlage kann Logik brechen.
 
@@ -186,15 +157,22 @@ src/
   - `diary/meta`: Tracker, Profil, Gesundheit, Wetter usw.;
   - `entries/<Kalenderwoche>`: Einträge je Woche.
 - D1:
-  - `docs(path PK, body, updated_at)`;
-  - `doc_versions(id, path, body, saved_at)` für Wiederherstellung.
-- ❓ Die Konfliktbehandlung bei gleichzeitigem Bearbeiten auf zwei Geräten ist nicht im Detail verifiziert. Vermutlich gilt „letzter Schreiber gewinnt“ je Dokument.
+  - `docs(path PK, body, updated_at, rev, deleted)` – jede Änderung erhöht die Revision; Löschen setzt nur die Löschmarke, damit eine alte Revision nie wieder gültig wird;
+  - `doc_versions(id, path, body, saved_at)` – die letzten 30 Fassungen je Dokument für die Wiederherstellung (`/api/doc/versions`, `/api/doc/restore`).
+- **Gleichzeitiges Bearbeiten auf zwei Geräten** (T-001, `core/model/syncMerge.ts`, `platform/syncEngine.ts`):
+  - Die App schreibt mit der Revision, die sie zuletzt gelesen hat. Ist sie veraltet, antwortet der Worker mit **409** und dem aktuellen Stand.
+  - Die App führt dann **je ID** zusammen: Einträge je Eintrags-ID, Metadaten je Einheit (Tag in `days`/`health`, Tracker, Befund, Ereignis …). Grundlage ist ein Fingerabdruck je Einheit vom letzten gemeinsamen Stand.
+  - Hat nur eine Seite geändert, gilt diese (auch Löschen). Haben beide geändert, gilt das neuere `updatedAt` (bei Löschen gegen Bearbeiten die Bearbeitung); die andere Fassung bleibt als **Konflikt** mit vollem Inhalt erhalten und lässt sich in der App übernehmen.
+  - Beim ersten Abgleich ohne gemeinsamen Stand gilt der Online-Stand; lokal abweichende Fassungen bleiben als Konflikt, und die App sichert vorher den lokalen Stand. Klappt das Sichern nicht, wird pausiert statt ersetzt.
 
 **Worker-API** (`scripts/worker-template.js`), alle Routen unter `/api/` außer Health/Wake hinter dem Login:
 
 | Route | Zweck |
 |---|---|
-| `GET /api/docs`, `GET/PUT/DELETE /api/doc?path=` | Cloud-Dokumente lesen/schreiben/löschen |
+| `GET /api/docs`, `GET/PUT/DELETE /api/doc?path=&rev=` | Cloud-Dokumente lesen/schreiben/löschen; veraltete Revision → 409 mit aktuellem Stand |
+| `GET /api/doc/versions?path=`, `POST /api/doc/restore` | frühere Fassungen anzeigen und zurückholen (mit Revision) |
+| `POST /api/file`, `GET/DELETE /api/file/<id>` | Dokumente (Fotos/PDF ≤ 10 MB) zur Vorgeschichte, nur nach Anmeldung |
+| `GET/DELETE /api/sessions` | angemeldete Geräte anzeigen, überall abmelden |
 | `GET /api/status` | Status/Version |
 | `POST /api/health-key` | Health-Schlüssel erzeugen (Anzeige im UI) |
 | `GET/DELETE /api/health-inbox` | Eingang der Health-Daten |
@@ -211,12 +189,11 @@ src/
 
 - **Sprache:** durchgehend Deutsch, natürliche Fragen („Wie stark?“), kurze Texte.
 - **Leitlinie:** wenig Energie nötig. Ein Tipp statt Formular, Details nur auf Wunsch, große Tippflächen (≥ 44 px), Hinweise wie „Weiß heißt nur ‚nichts eingetragen‘“.
-- **Schriften:** *Shantell Sans* (Handschrift) für Überschriften und Knöpfe, *Nunito* für Fließtext.
+- **Verbindliches Aussehen:** [project-docs/DESIGN.md](project-docs/DESIGN.md) – helles Design (D-022) und eine Richtung für jede Bewertung: links schlecht (rot), rechts gut (grün) (D-021). Die Werte dort sind maßgeblich, hier steht nur der Überblick.
+- **Schriften:** *Shantell Sans* (Handschrift) für Überschriften, Knöpfe, Reiter und Chips, *Nunito* für Fließtext.
 - **Symbole:** eigene „Doodle“-SVG-Icons (`components/Doodle.tsx`), keine Emoji-Abhängigkeit im Kern.
-- **Stil-Ebenen** (`src/styles`), in Reihenfolge:
-  - Tokens → Layout → Controls → … → `09-sketch-premium.css` (Handschrift, ruhige Pastellkacheln);
-  - → **`10-soft.css`** (aktuell): blau-violettes **Farbband oben** mit Verlauf und Wolken, kühl-helle Fläche, **weiße Karten mit weichem Schatten**, Pillen-Knöpfe, Türkis als Akzent (`--soft-accent`).
-- **Dunkelmodus** über `prefers-color-scheme` und `data-theme`.
+- **Stil-Ebenen** (`src/styles`, Reihenfolge in `index.css`; spätere Dateien überschreiben frühere): Tokens → Layout → Controls → … → `10-soft.css` (weiße Karten, Tab-Leiste) → … → `18-nacht.css` (altes Nacht-Design, greift nicht mehr) → **`20-hell.css`** (helles Design: Kopfband Violett → Blau, helle Fläche, dunkle 3D-Bühne, Druck) → `21-*.css` (Durchsichten je Bereich) → `22-*.css` (Lesbarkeit und Anzeige je Bereich).
+- **Kein Dunkelmodus:** `index.html` setzt fest `data-theme="light"`; die App folgt nicht der Systemeinstellung. Dunkel bleibt nur die 3D-Bühne; Druck und Arztbericht sind schwarz auf weiß.
 - **Navigation:** Tab-Leiste unten (Heute, Verlauf, Körper, Arzt, Mehr – D-018). Unterseiten haben eine „Zurück“-Leiste.
 - **Designhistorie:**
   - Der Nutzer empfand frühe Entwürfe als „KI-mäßig“ und den Handschrift-Sticker-Stil als „unchillig“.

@@ -1,13 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { editData, startDiary } from './helpers';
 
 /** Anzeige-Durchsicht im hellen Design (D-022): Arzt, Befunde, Mehr – nur synthetische Daten. */
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
 
 /** Kontrast von Schrift zu (zusammengesetztem) Hintergrund nach WCAG. */
 function contrastOf(page: Page, selector: string) {
@@ -45,8 +39,7 @@ test.describe('Anzeige Arzt und Mehr (375 px, hell)', () => {
 
   test('Befunde-Vergleich lesbar, Arzt-Karten ohne Überstand, Zurück-Leiste und Tabelle ganz', async ({ page }) => {
     await startDiary(page);
-    await page.evaluate(() => {
-      const data = JSON.parse(localStorage.getItem('byot:data')!);
+    await editData(page, (data) => {
       let n = 0;
       const v = (date: string, name: string, value: number, unit: string, low?: number, high?: number) => ({ id: `t${n++}`, date, lab: 'Testlabor', name, value, unit, low, high });
       data.labs = [v('2026-05-10', 'Ferritin', 18, 'ng/ml', 30, 400), v('2026-11-12', 'Ferritin', 26, 'ng/ml', 30, 400), v('2026-05-10', 'LDL-Cholesterin', 150, 'mg/dl', undefined, 115), v('2026-11-12', 'LDL-Cholesterin', 170, 'mg/dl', undefined, 115)];
@@ -60,7 +53,6 @@ test.describe('Anzeige Arzt und Mehr (375 px, hell)', () => {
         d.setDate(d.getDate() - o);
         data.health[key(d)] = { date: key(d), sleepHours: 7, steps: 5000 + o, restingHr: 60, source: 'health' };
       }
-      localStorage.setItem('byot:data', JSON.stringify(data));
     });
 
     await page.goto('/#/befunde');
