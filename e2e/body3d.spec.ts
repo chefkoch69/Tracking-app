@@ -497,3 +497,36 @@ test('Knochen-Markierung verschwindet, wenn die Stelle geschlossen wird', async 
   await expect(figure).toHaveAttribute('data-selected', '');
   await expect.poll(async () => pixelDifference(page, before, await shot(), area)).toBeLessThan(0.5);
 });
+
+test('Ansichts-Knopf folgt, wenn man die Figur mit dem Finger dreht', async ({ page }) => {
+  await page.goto('/#/body');
+  await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'aligned');
+  const canvas = page.locator('.body3d canvas');
+  const session = await page.context().newCDPSession(page);
+  const drag = async (dx: number) => {
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    const start = { x: box.x + box.width / 2 - dx / 2, y: box.y + box.height * 0.4 };
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + dx, y: start.y }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  await expect(tab('Vorne')).toHaveAttribute('aria-selected', 'true');
+  await drag(109); // ≈ 75°
+  await expect(tab('Rechts')).toHaveAttribute('aria-selected', 'true');
+  await drag(109); // ≈ 150°: Rückseite
+  await expect(tab('Hinten')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Vorne')).toHaveAttribute('aria-selected', 'false');
+  // die Figur bleibt dort stehen, wo der Finger sie hingedreht hat (kein Einrasten)
+  const yaw = 218 * 0.012;
+  const box = (await canvas.boundingBox())!;
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
+  camera.updateMatrixWorld();
+  const point = new Vector3(...meshAnchors['kniekehle-l']).applyAxisAngle(new Vector3(0, 1, 0), yaw).project(camera);
+  await page.touchscreen.tap(box.x + (point.x + 1) * box.width / 2, box.y + (1 - point.y) * box.height / 2);
+  await expect(page.locator('.body-selection')).toHaveText('Kniekehle links');
+  await expect(tab('Hinten')).toHaveAttribute('aria-selected', 'true');
+});

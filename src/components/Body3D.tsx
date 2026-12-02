@@ -94,6 +94,12 @@ function twinMaterial(): THREE.ShaderMaterial {
 
 const VIEW_ANGLE: Record<BodyView, number> = { front: 0, back: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
 
+/** Welche Ansicht (Vorne/Hinten/Rechts/Links) liegt einem frei gedrehten Winkel am nächsten? */
+function nearestView(angle: number): BodyView {
+  const gap = (a: number) => Math.abs((((angle - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+  return (Object.keys(VIEW_ANGLE) as BodyView[]).reduce((best, v) => (gap(VIEW_ANGLE[v]) < gap(VIEW_ANGLE[best]) ? v : best));
+}
+
 /** Weiche, menschliche Figur: Rumpf als ein fließender Körper (Drehkörper), verjüngte Glieder. */
 function buildFigure(material: THREE.Material): THREE.Group {
   const g = new THREE.Group();
@@ -189,6 +195,10 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
   const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void; setLayer: (layer: Layer) => void } | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
+  const viewRef = useRef({ view, onView });
+  viewRef.current = { view, onView };
+  /** Ansicht, die die Figur nach dem Drehen mit dem Finger selbst gemeldet hat – dafür nicht noch einmal hindrehen */
+  const reportedView = useRef<BodyView | null>(null);
 
   useEffect(() => {
     const el = host.current;
@@ -455,6 +465,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     let pinch: { separation: number; anchor: THREE.Vector3 } | null = null;
     let pinchPending = false;
     let multiTouch = false;
+    /** mit dem Finger gedreht, seit er aufgesetzt wurde */
+    let rotated = false;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'none';
     const raycaster = new THREE.Raycaster();
@@ -583,6 +595,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
         const start = downAt;
         if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
         downAt = null;
+        rotated = true;
         goal += (e.clientX - (start?.x ?? prev.x)) * 0.012;
         angle = goal;
         pitch = THREE.MathUtils.clamp(pitch + (e.clientY - (start?.y ?? prev.y)) * 0.009, -1.32, 1.32);
@@ -606,6 +619,16 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       pointers.delete(e.pointerId);
       if (pointers.size === 0) multiTouch = false;
       beginPinch();
+      if (pointers.size === 0 && rotated) {
+        rotated = false;
+        // Knopf Vorne/Hinten/Rechts/Links folgt der Drehung – ohne die Figur einrasten zu lassen
+        const next = nearestView(goal);
+        const { view: shown, onView: report } = viewRef.current;
+        if (report && next !== shown) {
+          reportedView.current = next;
+          report(next);
+        }
+      }
     };
     const onUp = (e: PointerEvent) => {
       endPointer(e);
@@ -722,7 +745,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(fills), sel.join('|')]);
   useEffect(() => {
-    api.current?.turnTo(VIEW_ANGLE[view]);
+    const own = reportedView.current === view;
+    reportedView.current = null;
+    if (!own) api.current?.turnTo(VIEW_ANGLE[view]);
   }, [view]);
 
   const selectLayer = (value: Layer) => {
@@ -755,6 +780,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => {
+                  reportedView.current = null;
                   api.current?.turnTo(VIEW_ANGLE[v]);
                   onView(v);
                 }}
