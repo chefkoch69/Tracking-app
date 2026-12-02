@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { cloudDiff, sameData, type CloudWeek } from '../core/model/cloudModel';
 import type { AppData } from '../core/model/types';
+import { exportJson } from '../core/model/storage';
+import { saveFile } from './save';
 import { useStore } from '../state/store';
 import { IS_WORKER } from '../app/env';
 import { createWorkerDb, loginUrl } from './workerDb';
@@ -34,6 +36,9 @@ interface SyncState {
 
 const LOGIN_MESSAGE = 'Anmeldung abgelaufen – bitte neu anmelden. Deine Änderungen bleiben auf diesem Gerät und werden danach hochgeladen.';
 
+/** Wiederherstellungspunkt (ohne Daten): wann und wovor er angelegt wurde. */
+export type RestorePointInfo = { savedAt: string; reason: string };
+
 interface SyncCtx extends SyncState {
   conflicts: SyncConflict[];
   /** Die andere Fassung übernehmen (und den Konflikt als erledigt markieren). */
@@ -42,11 +47,24 @@ interface SyncCtx extends SyncState {
   dismiss(id: string): void;
   /** Abgleich angehalten, weil die lokale Sicherung nicht gespeichert werden konnte */
   paused: boolean;
-  /** lokalen Stand + Konflikte als Datei sichern */
+  /** lokalen Stand + Konflikte (+ Wiederherstellungspunkt) als Datei sichern */
   exportBackup(): void;
+  /** vorhandener Wiederherstellungspunkt auf diesem Gerät (V-07) */
+  restorePoint: RestorePointInfo | null;
+  /** Wiederherstellungspunkt als einlesbare Sicherungsdatei speichern */
+  downloadRestorePoint(): void;
 }
 
-const Ctx = createContext<SyncCtx>({ status: 'local', conflicts: [], takeOther: () => {}, dismiss: () => {}, paused: false, exportBackup: () => {} });
+const Ctx = createContext<SyncCtx>({
+  status: 'local',
+  conflicts: [],
+  takeOther: () => {},
+  dismiss: () => {},
+  paused: false,
+  exportBackup: () => {},
+  restorePoint: null,
+  downloadRestorePoint: () => {},
+});
 export const useSyncStatus = () => useContext(Ctx);
 
 const DIRTY_KEY = 'byot:dirty';
@@ -105,25 +123,60 @@ const saveConflicts = (list: SyncConflict[]): boolean => {
     return false;
   }
 };
-/** Sicherung des lokalen Stands vor einem Abgleich ohne gemeinsamen Stand (Übergang/offline). false = gescheitert. */
+// Wiederherstellungspunkt (V-07): der lokale Stand, bevor er ersetzt wurde – z. B. vor einem Abgleich
+// ohne gemeinsamen Stand (Übergang/offline). Nur der letzte Punkt wird aufgehoben (Platz im Browser).
 export const BACKUP_KEY = 'byot:backup-before-merge';
-const saveBackup = (d: AppData): boolean => {
+const RESTORE_EVENT = 'byot:restore-point';
+type RestorePoint = RestorePointInfo & { data: AppData };
+
+/**
+ * Wiederherstellungspunkt speichern (ersetzt den vorigen). false = gescheitert (z. B. Browser-Speicher
+ * voll) – der Aufrufer muss das melden bzw. anhalten. Wiederverwendbar, z. B. vor dem Einlesen einer Sicherung.
+ */
+export function saveRestorePoint(reason: string, data: AppData): boolean {
   try {
-    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: d }));
-    return true;
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), reason, data }));
   } catch {
-    // z. B. Browser-Speicher voll – dann wird der Abgleich pausiert (planOfflineMerge)
     return false;
   }
-};
-/** Lokalen Stand + offene Konflikte als Datei herunterladen (Ausweg, wenn der Browser-Speicher voll ist). */
+  try {
+    window.dispatchEvent(new Event(RESTORE_EVENT));
+  } catch {
+    /* ohne Fenster (Test) */
+  }
+  return true;
+}
+
+/** Gespeicherten Wiederherstellungspunkt lesen (auch ältere Fassung ohne `reason`). */
+export function loadRestorePoint(): RestorePoint | null {
+  try {
+    const raw = localStorage.getItem(BACKUP_KEY);
+    const p = raw ? (JSON.parse(raw) as Partial<RestorePoint>) : null;
+    if (!p || typeof p.savedAt !== 'string' || !p.data || typeof p.data !== 'object') return null;
+    return { savedAt: p.savedAt, reason: typeof p.reason === 'string' ? p.reason : 'merge', data: p.data };
+  } catch {
+    return null;
+  }
+}
+const restoreInfo = (p: RestorePoint | null): RestorePointInfo | null => (p ? { savedAt: p.savedAt, reason: p.reason } : null);
+
+/** Sicherung vor einem Abgleich ohne gemeinsamen Stand. false = gescheitert → Abgleich wird pausiert (planOfflineMerge). */
+const saveBackup = (d: AppData): boolean => saveRestorePoint('merge', d);
+
+/** Lokalen Stand + offene Konflikte (+ Wiederherstellungspunkt) als Datei sichern (Ausweg, wenn der Browser-Speicher voll ist). */
 const downloadBackup = (d: AppData, conflicts: SyncConflict[]) => {
-  const blob = new Blob([JSON.stringify({ savedAt: new Date().toISOString(), data: d, conflicts }, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `mein-befinden-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const restorePoint = loadRestorePoint();
+  void saveFile(
+    `mein-befinden-sicherung-${new Date().toISOString().slice(0, 10)}.json`,
+    JSON.stringify({ savedAt: new Date().toISOString(), data: d, conflicts, ...(restorePoint ? { restorePoint } : {}) }, null, 1),
+    'application/json',
+  );
+};
+
+/** Wiederherstellungspunkt als normale Sicherungsdatei – lässt sich unter „Sicherung einlesen“ zurückholen. */
+const downloadRestorePoint = () => {
+  const p = loadRestorePoint();
+  if (p) void saveFile(`mein-befinden-wiederherstellungspunkt-${p.savedAt.slice(0, 10)}.json`, exportJson(p.data), 'application/json');
 };
 
 /** Server-Stand aus den Snapshots (Daten und Revisionen stammen aus demselben Abruf). */
@@ -447,8 +500,17 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
+  const [restorePoint, setRestorePoint] = useState<RestorePointInfo | null>(() => restoreInfo(loadRestorePoint()));
+  useEffect(() => {
+    const update = () => setRestorePoint(restoreInfo(loadRestorePoint()));
+    window.addEventListener(RESTORE_EVENT, update);
+    return () => window.removeEventListener(RESTORE_EVENT, update);
+  }, []);
+
   const exportBackup = () => downloadBackup(latest.current, conflictsRef.current);
-  return <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss, paused, exportBackup }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss, paused, exportBackup, restorePoint, downloadRestorePoint }}>{children}</Ctx.Provider>
+  );
 }
 
 const LABEL: Record<SyncStatus, string> = {
@@ -497,7 +559,28 @@ export function SyncInfo() {
         </div>
       )}
       {s.conflicts.length > 0 && <ConflictList />}
+      {s.restorePoint && <RestorePointNote point={s.restorePoint} onSave={s.downloadRestorePoint} />}
     </>
+  );
+}
+
+const RESTORE_REASON: Record<string, string> = {
+  merge: 'bevor er mit dem Online-Stand zusammengeführt wurde',
+  import: 'bevor eine Sicherung eingelesen wurde',
+};
+
+/** Hinweis auf den Wiederherstellungspunkt mit „Als Datei sichern“ (V-07). */
+function RestorePointNote({ point, onSave }: { point: RestorePointInfo; onSave(): void }) {
+  return (
+    <div className="sync-conflicts sync-restore">
+      <p className="small">
+        <b>Sicherung vom {dateDe(point.savedAt)} vorhanden.</b> So sah dein Stand auf diesem Gerät aus, {RESTORE_REASON[point.reason] ?? 'bevor er ersetzt wurde'}. Als
+        Datei gesichert, lässt er sich jederzeit unter „Sicherung einlesen“ zurückholen.
+      </p>
+      <span className="inline">
+        <button type="button" className="btn small" onClick={onSave}>Als Datei sichern</button>
+      </span>
+    </div>
   );
 }
 
