@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDocs, docKindLabel, docProblem, docsOf, guessKind, sizeText } from '../docs/documents';
+import { cleanDocs, cleanTrash, docFromTrash, docKindLabel, docProblem, docsOf, guessKind, sizeText, trashLeftText } from '../docs/documents';
 import { fromCloud, toCloud } from '../model/cloudModel';
 import { baseOf, mergeData } from '../model/syncMerge';
 import { normalize } from '../model/storage';
@@ -61,3 +61,37 @@ describe('Dokumente vorwärtskompatibel (V-32)', () => {
   });
 });
 
+
+describe('V-15: Papierkorb für Dokumente', () => {
+  const id = 'd'.repeat(32);
+  const now = new Date('2026-12-02T12:00:00.000Z');
+  it('Liste vom Worker: Unvollständiges verworfen, neueste zuerst, fehlende Angaben ersetzt', () => {
+    const list = cleanTrash({
+      files: [
+        { id, name: 'Befund.pdf', type: 'application/pdf', size: 900, at: '2026-11-01T08:00:00.000Z', deletedAt: '2026-11-20T08:00:00.000Z', expiresAt: '2026-12-20T08:00:00.000Z' },
+        { id: 'e'.repeat(32), name: '', size: 'x', deletedAt: '2026-11-30T08:00:00.000Z', expiresAt: null },
+        { id: '../auth:pw', name: 'böse' },
+        null,
+      ],
+    });
+    expect(list.map((t) => t.id[0])).toEqual(['e', 'd']);
+    expect(list[0]).toEqual({ id: 'e'.repeat(32), name: 'Dokument', type: 'application/octet-stream', size: 0, deletedAt: '2026-11-30T08:00:00.000Z', expiresAt: null });
+    expect(cleanTrash(null)).toEqual([]);
+    expect(cleanTrash({ files: 'x' })).toEqual([]);
+  });
+  it('Restzeit in Tagen', () => {
+    expect(trashLeftText('2026-12-20T08:00:00.000Z', now)).toBe('noch 18 Tage');
+    expect(trashLeftText('2026-12-03T08:00:00.000Z', now)).toBe('noch 1 Tag');
+    expect(trashLeftText('2026-12-02T08:00:00.000Z', now)).toBe('läuft heute ab');
+    expect(trashLeftText(null, now)).toBe('');
+  });
+  it('Wiederhergestellt: gültige Angaben, Art neu vorgeschlagen, zurück im Tagebuch', () => {
+    const d = docFromTrash({ id, name: 'MRT Knie.pdf', type: 'application/pdf', size: 900, at: '2026-11-01T08:00:00.000Z' }, now);
+    expect(d).toEqual({ id, name: 'MRT Knie.pdf', type: 'application/pdf', size: 900, kind: 'imaging', addedAt: '2026-11-01T08:00:00.000Z' });
+    expect(cleanDocs([d])).toEqual([d]);
+    expect(docFromTrash({ id, name: 'x.jpg', type: 'image/jpeg', size: 1 }, now).addedAt).toBe(now.toISOString());
+    const gone = reducer({ ...empty(), docs: [d] }, { type: 'doc/delete', id });
+    expect(gone.docs).toEqual([]);
+    expect(reducer(gone, { type: 'doc/add', doc: d }).docs).toEqual([d]);
+  });
+});

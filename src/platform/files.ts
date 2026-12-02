@@ -1,4 +1,4 @@
-import { docProblem, guessKind } from '../core/docs/documents';
+import { cleanTrash, docFromTrash, docProblem, guessKind, type TrashFile } from '../core/docs/documents';
 import type { DocFile } from '../core/model/types';
 
 /**
@@ -55,11 +55,43 @@ export async function fetchDoc(id: string): Promise<Blob> {
   return res.blob();
 }
 
-/** Datei im Online-Speicher löschen (Fehler werden ignoriert – die Angaben verschwinden trotzdem). */
+/**
+ * Datei im Online-Speicher löschen (Fehler werden ignoriert – die Angaben verschwinden trotzdem).
+ * Der Worker legt sie 30 Tage in den Papierkorb (V-15).
+ */
 export async function deleteDoc(id: string): Promise<void> {
   try {
     await fetch(`/api/file/${id}`, { method: 'DELETE', credentials: 'same-origin' });
   } catch {
     /* offline – Datei bleibt liegen, ist aber nirgends mehr verknüpft */
   }
+}
+
+/** V-15: Papierkorb (gelöschte Dateien, 30 Tage). Wirft UploadError mit einem verständlichen Satz. */
+export async function listTrash(): Promise<TrashFile[]> {
+  let res: Response;
+  try {
+    res = await fetch('/api/trash', { credentials: 'same-origin', cache: 'no-store' });
+  } catch {
+    throw new UploadError('Keine Verbindung – bitte später nochmal.');
+  }
+  if (res.status === 401) throw new UploadError('Bitte erst anmelden.');
+  if (res.status === 404 || res.status === 405) throw new UploadError('Den Papierkorb gibt es nur in der Online-Version (nach der Anmeldung).');
+  if (!res.ok) throw new UploadError('Der Papierkorb ließ sich nicht laden.');
+  return cleanTrash(await res.json().catch(() => null));
+}
+
+/** Datei aus dem Papierkorb zurückholen; liefert die Angaben fürs Tagebuch. */
+export async function restoreDoc(t: TrashFile): Promise<DocFile> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/file/${t.id}/restore`, { method: 'POST', credentials: 'same-origin' });
+  } catch {
+    throw new UploadError('Keine Verbindung – bitte später nochmal.');
+  }
+  if (res.status === 401) throw new UploadError('Bitte erst anmelden.');
+  if (res.status === 404) throw new UploadError('Diese Datei ist nicht mehr im Papierkorb.');
+  if (!res.ok) throw new UploadError('Wiederherstellen fehlgeschlagen.');
+  const data = (await res.json().catch(() => ({}))) as Partial<TrashFile>;
+  return docFromTrash({ ...t, ...(typeof data.name === 'string' ? { name: data.name } : {}), ...(typeof data.type === 'string' ? { type: data.type } : {}), ...(typeof data.size === 'number' ? { size: data.size } : {}) }, new Date());
 }
