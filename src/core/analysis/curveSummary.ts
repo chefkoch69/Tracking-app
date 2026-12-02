@@ -5,7 +5,8 @@
  * Stufe, die nie eingetragen wurde.
  */
 
-const MOOD_WORDS = ['schlecht', 'eher schlecht', 'okay', 'gut', 'sehr gut'];
+// dieselben Wörter wie auf den Stimmungs-Tasten (MOODS)
+const MOOD_WORDS = ['sehr schlecht', 'schlecht', 'okay', 'gut', 'sehr gut'];
 
 /** Wort für eine Beschwerde-Stufe (Tageshöchstwert 0–3). */
 export function complaintWord(v: number): string {
