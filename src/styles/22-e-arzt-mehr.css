@@ -14,6 +14,9 @@
 :root[data-theme="light"] .lc-row.further .lc-change em { color: #a8321f; }
 :root[data-theme="light"] .lc-row.not-comparable .lc-change em { color: #8a5a00; }
 
+/* Befunde › Wert geöffnet: Labor in eigener Zeile unter dem Datum, ohne hängenden Punkt */
+.labs-detail li > span > small.labs-detail-lab { display: block; }
+
 /* Arzt › Meine Fragen: lange Wörter und Adressen umbrechen, ✕ bleibt immer sichtbar */
 .doc-questions li label { min-width: 0; }
 .doc-questions li label span { min-width: 0; overflow-wrap: anywhere; }

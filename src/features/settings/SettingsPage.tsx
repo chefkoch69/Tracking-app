@@ -186,7 +186,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </header>
 
       <SettingsGroup title="Gesundheitsdaten">
-        <Row icon="🧪" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
+        <Row icon="flask" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
         <Row icon="body" title="Vorgeschichte" text={history.length ? `${history.length} ${history.length === 1 ? 'Ereignis' : 'Ereignisse'} · frühere Verletzungen, Operationen` : 'Frühere Verletzungen, Operationen, Erkrankungen'} href="/body?v=vorgeschichte&from=mehr" />
         <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
@@ -274,12 +274,29 @@ function SettingsGroup({ title, children }: { title: string; children: React.Rea
   );
 }
 
-const ROW_COLOR: Record<string, string> = { body: '#a78bfa', chart: '#2ee6d6', sprout: '#4FAF92', '🧪': '#F0B43C', '✏️': '#E8835F', '🔔': '#F0B43C', '❤️': '#E06A78', '🩺': '#4FAF92', '☁️': '#5E9FD8', '↩︎': '#A584D6' };
+const ROW_COLOR: Record<string, string> = { body: '#a78bfa', chart: '#2ee6d6', sprout: '#4FAF92', flask: '#F0B43C', '✏️': '#E8835F', '🔔': '#F0B43C', '❤️': '#E06A78', '🩺': '#4FAF92', '☁️': '#5E9FD8', '↩︎': '#A584D6' };
+
+/** Laborkolben für „Befunde“ – gleiche Strichführung wie <Doodle> (die gemeinsame Skizze zu 🧪 ist ein Puzzleteil). */
+const FLASK = ['M9.4 3.4c1.7-.1 3.5-.1 5.2 0', 'M10.2 3.6v5.2L5.4 18c-.6 1.2.2 2.6 1.6 2.6h10c1.4 0 2.2-1.4 1.6-2.6l-4.8-9.2V3.6', 'M7.4 14.6c2.9-.5 6.2-.5 9.2 0'];
+function FlaskDoodle({ size }: { size: number }) {
+  return (
+    <svg className="doodle" width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" filter="url(#sketchy)">
+        {FLASK.map((d, i) => (
+          <path key={i} d={d} strokeWidth={1.7} />
+        ))}
+        {FLASK.map((d, i) => (
+          <path key={`b${i}`} d={d} strokeWidth={0.8} opacity={0.35} transform="translate(0.35 -0.3)" />
+        ))}
+      </g>
+    </svg>
+  );
+}
 
 function Row({ icon, title, text, href, link }: { icon: string; title: string; text?: string; href?: string; link?: string }) {
   const inner = (
     <>
-      <span className="set-icon" aria-hidden style={{ '--cat': ROW_COLOR[icon] ?? '#5E9FD8' } as React.CSSProperties}><Doodle name={icon} size={24} /></span>
+      <span className="set-icon" aria-hidden style={{ '--cat': ROW_COLOR[icon] ?? '#5E9FD8' } as React.CSSProperties}>{icon === 'flask' ? <FlaskDoodle size={24} /> : <Doodle name={icon} size={24} />}</span>
       <span className="set-text">
         <strong>{title}</strong>
         {text && <small className="muted">{text}</small>}

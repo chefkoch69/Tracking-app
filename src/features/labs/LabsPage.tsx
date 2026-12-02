@@ -235,7 +235,7 @@ function SeriesRow({ s, open, rowRef, onToggle, onRemove, onTargets }: { s: LabS
               <li key={v.id}>
                 <span>
                   {fmtDate(v.date)}
-                  {v.lab || v.code ? <small className="muted"> · {[v.lab, v.code].filter(Boolean).join(' · ')}</small> : null}
+                  {v.lab || v.code ? <small className="muted labs-detail-lab">{[v.lab, v.code].filter(Boolean).join(' · ')}</small> : null}
                 </span>
                 <StatusValue v={v} />
                 <button type="button" className="linkish labs-del" aria-label={`${s.name} vom ${fmtDate(v.date)} löschen`} onClick={async () => (await askConfirm(`${s.name} vom ${fmtDate(v.date)} löschen?`, { okLabel: 'Löschen' })) && onRemove(v.id)}>×</button>
