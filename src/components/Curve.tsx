@@ -1,8 +1,10 @@
 import { levelColor } from '../core/fields/levelLook';
+import { complaintGoodness } from '../core/analysis/curveSummary';
 
 /** Farben der Kurven: dieselbe Leiter wie die Skala-Tasten (E1). */
 export const moodColor = (m: number) => levelColor((m - 1) / 4);
-export const symptomColor = (v: number) => levelColor(1 - Math.min(3, v) / 3);
+/** Beschwerde 0–3 wie auf den Tasten: keine grün, sehr leicht hellgrün, leicht gelb, mittel orange, stark rot. */
+export const symptomColor = (v: number) => levelColor(complaintGoodness(v));
 
 /** Eine Kurve: Punkte je Tag (Lücken bleiben Lücken), gefärbt mit derselben Leiter wie die Tasten. */
 export function Curve({ label, summary, values, min, max, color, invert }: { label: string; summary: string; values: (number | null)[]; min: number; max: number; color: (v: number) => string; invert?: boolean }) {

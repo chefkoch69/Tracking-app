@@ -1,0 +1,33 @@
+/* =========================================================
+   Durchsicht Verlauf (02.12.): Ablesefeld, Beschwerde-Chips, Monat, Wirkungen, „Was auffällt“.
+   Gilt im hellen Design (D-022) und nachts; nur vorhandene Farben.
+   ========================================================= */
+
+/* Ablesefeld der Kurven: feste Höhe, damit die Kurven beim Antippen nicht springen */
+.vl-readout { height: 6.6rem; min-height: 0; overflow: hidden; align-content: center; box-sizing: border-box; }
+/* Datum und Knopf oben, die Werte darunter über die ganze Breite */
+.vl-readout .btn { grid-column: 2; grid-row: 1; }
+.vl-readout span { grid-column: 1 / -1; }
+.vl-readout span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  line-height: 1.25;
+  font-size: 0.84rem;
+}
+.vl-readout .muted.small { display: block; }
+
+/* Beschwerde-Chips: umbrechen statt abgeschnitten seitlich zu scrollen */
+.vl-complaints { flex-wrap: wrap; overflow: visible; gap: 0.35rem; }
+
+/* Monat: dunkle Zahl auf farbigem Tag (weiß auf Gelb war kaum lesbar) */
+.mg-day.tinted, .mg-day.tinted.has { color: var(--soft-ink); }
+
+/* Wirkungen: Prozent bleibt in einer Zeile neben dem Namen */
+.imp-row-head b { white-space: nowrap; flex-shrink: 0; }
+.imp-last { display: inline-flex; align-items: center; gap: 0.2rem; white-space: nowrap; }
+
+/* „Was auffällt“: Werte ohne eigene Seite sind keine Knöpfe */
+.insight.static { cursor: default; }

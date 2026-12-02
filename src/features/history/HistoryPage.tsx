@@ -1,10 +1,12 @@
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { withHealth } from '../../core/diary/health';
+import { healthWithManual } from '../../core/analysis/manualHealth';
+import { complaintSummary, complaintWord, moodSummary, moodWord } from '../../core/analysis/curveSummary';
 import { computeInsights } from '../../core/analysis/insights';
 import { CURVE_MIN_DAYS, curveAverage, dailyCurves } from '../../core/analysis/curves';
 import { daySummary, insightReadiness, MOODS, type DaySummary } from '../../core/diary/feedback';
 import { moodColor, symptomColor } from '../../components/Curve';
-import { addDays, dayKey, formatDay, parseDayKey, startOfDay, entryDay, diaryDay } from '../../core/model/dates';
+import { addDays, dayKey, formatDay, parseDayKey, entryDay, diaryDay } from '../../core/model/dates';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -26,15 +28,47 @@ const dotsOf = (v: number) => (v <= 0 ? 0 : v < 1 ? 1 : Math.min(4, Math.round(v
 
 function dayTitle(key: string): string {
   const today = diaryDay(new Date());
-  const y = dayKey(addDays(startOfDay(new Date()), -1));
+  // „Gestern“ ist der Tagebuch-Tag davor (der Tag beginnt um 4 Uhr) – nicht der Kalendertag
+  const y = dayKey(addDays(parseDayKey(today), -1));
   if (key === today) return 'Heute';
   if (key === y) return 'Gestern';
   // kurz, damit die Zeile auf dem Handy nicht umbricht
   return parseDayKey(key).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
 }
 
+/** Was der Verlauf sich merkt, damit „Zurück“ von einem Tag wieder genau hierher führt (nur in diesem Tab). */
+interface ViewState {
+  view: 'days' | 'month';
+  range: (typeof RANGES)[number];
+  month: number;
+  days: number;
+  /** nur nach „Tag öffnen“: Scrollposition für die Rückkehr */
+  scrollY?: number;
+}
+const STATE_KEY = 'verlauf:ansicht';
+function readState(): ViewState | null {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(STATE_KEY) ?? 'null') as ViewState | null;
+    return s && (s.view === 'days' || s.view === 'month') && RANGES.includes(s.range) ? s : null;
+  } catch {
+    return null;
+  }
+}
+function writeState(s: ViewState) {
+  try {
+    sessionStorage.setItem(STATE_KEY, JSON.stringify(s));
+  } catch {
+    /* privater Modus: dann eben ohne Merken */
+  }
+}
+/** zuletzt gezeigte Ansicht – wird beim Öffnen eines Tages mit der Scrollposition gespeichert */
+let current: ViewState | null = null;
+
 /** Tag antippen → „Heute“ an diesem Tag (Mein Tag), dort auch nachtragen. */
-const openDay = (k: string) => navigate(k === diaryDay(new Date()) ? '/' : `/?d=${k}`);
+const openDay = (k: string) => {
+  if (current) writeState({ ...current, scrollY: window.scrollY });
+  navigate(k === diaryDay(new Date()) ? '/' : `/?d=${k}`);
+};
 
 /**
  * Verlauf (V2, Bauplan 2.2): Kopf mit Zeitraum 7/30/90 Tage, Kurven (uPlot), „Was auffällt“ (höchstens 3),
@@ -42,16 +76,35 @@ const openDay = (k: string) => navigate(k === diaryDay(new Date()) ? '/' : `/?d=
  */
 export function HistoryPage() {
   const { data } = useStore();
-  const [view, setView] = useState<'days' | 'month'>('days');
-  const [days, setDays] = useState(DAYS);
+  const [saved] = useState(readState);
+  const [view, setView] = useState<'days' | 'month'>(saved?.view ?? 'days');
+  // ältere Tage und Scrollposition nur bei der Rückkehr von einem Tag (dann ist scrollY gesetzt)
+  const [days, setDays] = useState(saved?.scrollY !== undefined ? Math.max(DAYS, saved.days) : DAYS);
+  const [month, setMonth] = useState(saved?.month ?? 0);
   const [table, setTable] = useState(false);
   const trackers = data.trackers.filter((t) => !t.archived);
+  // Schlaf von Hand zählt wie in den Kurven (FB-06)
+  const health = useMemo(() => healthWithManual(data.health, data.days), [data.health, data.days]);
 
   const keys = [...new Set([...data.entries.map((e) => entryDay(e.timestamp)), ...Object.keys(data.days ?? {})])].sort().reverse();
-  const summaries = keys.slice(0, days).map((k) => daySummary(trackers, data.entries, k, data.health, data.days));
+  const summaries = keys.slice(0, days).map((k) => daySummary(trackers, data.entries, k, health, data.days));
 
-  const [range, setRange] = useState<(typeof RANGES)[number]>(30);
-  const monday = new Date().getDay() === 1;
+  const [range, setRange] = useState<(typeof RANGES)[number]>(saved?.range ?? 30);
+  current = { view, range, month, days };
+  useEffect(() => {
+    writeState({ view, range, month, days });
+  }, [view, range, month, days]);
+  useEffect(() => {
+    const y = saved?.scrollY;
+    if (y === undefined) return;
+    // nach dem Zeichnen der Kurven an dieselbe Stelle zurück
+    const t = [0, 120, 400].map((ms) => window.setTimeout(() => window.scrollTo(0, y), ms));
+    return () => t.forEach(window.clearTimeout);
+  }, [saved]);
+  // Montags: Rückblick auf die ganze letzte Woche (Mo–So) statt auf den einen Montag
+  const todayKey = diaryDay(new Date());
+  const monday = parseDayKey(todayKey).getDay() === 1;
+  const lastSunday = useMemo(() => addDays(parseDayKey(todayKey), -1), [todayKey]);
 
   return (
     <div className="page history">
@@ -66,8 +119,8 @@ export function HistoryPage() {
         </div>
       </header>
 
-      {monday && <WeekReviewCard />}
-      <CurvesCard key={range} range={range} />
+      {monday && <WeekReviewCard now={lastSunday} title="Letzte Woche" />}
+      <CurvesCard key={range} range={range} allTracked={keys.length} />
       <NoticeCard />
 
       <div className="seg view-switch" role="tablist" aria-label="Ansicht">
@@ -75,7 +128,7 @@ export function HistoryPage() {
         <button role="tab" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}>Monat</button>
       </div>
 
-      {view === 'month' && <MonthView trackers={trackers} />}
+      {view === 'month' && <MonthView trackers={trackers} health={health} offset={month} setOffset={setMonth} />}
 
       {view === 'days' &&
         (!summaries.length ? (
@@ -104,23 +157,20 @@ export function HistoryPage() {
  * V2 – Kurven über 7/30/90 Tage (uPlot): Befinden, Beschwerden (stärkste oder einzeln), Schlaf,
  * Energie und Schritte (wenn vorhanden). Antippen zeigt den Tag in allen Kurven; „Tag öffnen“ springt hin.
  */
-function CurvesCard({ range }: { range: number }) {
+function CurvesCard({ range, allTracked }: { range: number; allTracked: number }) {
   const { data } = useStore();
   const end = diaryDay(new Date());
   const c = useMemo(() => dailyCurves(data, end, range), [data, end, range]);
   const [complaint, setComplaint] = useState<string | null>(null);
   const [idx, setIdx] = useState<number | null>(null);
-  const missing = Math.max(0, CURVE_MIN_DAYS - c.tracked);
+  // Hinweis nur, solange es insgesamt noch zu wenige Tage gibt – nicht wegen einer Lücke in 7 Tagen
+  const missing = Math.max(0, CURVE_MIN_DAYS - Math.max(c.tracked, allTracked));
   const sym = complaint ? c.complaints.find((x) => x.label === complaint)?.values ?? c.symptoms : c.symptoms;
   const avg = (v: (number | null)[]) => curveAverage(v);
-  const moodAvg = avg(c.mood);
-  const symAvg = avg(sym);
-  const symWord = (v: number) => (v < 0.25 ? 'keine' : v < 0.75 ? 'sehr leicht' : v < 1.5 ? 'leicht' : v < 2.5 ? 'mittel' : 'stark');
-  const moodWord = (v: number) => MOODS[Math.max(0, Math.min(4, Math.round(v) - 1))].label;
   const h = (n: number | null) => (n === null ? '–' : `${fmtLevel(Math.round(n * 10) / 10)} h`);
   type Row = { key: string; label: string; values: (number | null)[]; min: number; max: number; tone: TrendTone; summary: string; at: (v: number) => string; extra?: React.ReactNode };
   const rows: Row[] = [
-    { key: 'mood', label: 'Befinden', values: c.mood, min: 1, max: 5, tone: 'good-high', summary: moodAvg === null ? 'noch keine Werte' : `meist ${moodWord(moodAvg)}`, at: moodWord },
+    { key: 'mood', label: 'Befinden', values: c.mood, min: 1, max: 5, tone: 'good-high', summary: moodSummary(c.mood), at: moodWord },
     {
       key: 'sym',
       label: complaint ?? 'Beschwerden',
@@ -128,8 +178,8 @@ function CurvesCard({ range }: { range: number }) {
       min: 0,
       max: 3,
       tone: 'good-low',
-      summary: symAvg === null ? 'noch keine Werte' : `meist ${symWord(symAvg)}`,
-      at: symWord,
+      summary: complaintSummary(sym),
+      at: complaintWord,
       extra:
         c.complaints.length > 0 ? (
           <div className="chips vl-complaints" role="group" aria-label="Beschwerde wählen">
@@ -235,7 +285,7 @@ function DayRow({ s }: { s: DaySummary }) {
         <span className="vl-top">
           <b>{dayTitle(s.date)}</b>
           <small className="muted">
-            {[s.mood && MOODS[s.mood - 1]?.label, s.sleepHours !== undefined && `☾ ${fmtLevel(s.sleepHours)} h`].filter(Boolean).join(' · ')}
+            {[s.mood && MOODS[s.mood - 1]?.label, s.sleepHours !== undefined && `☾ ${fmtLevel(Math.round(s.sleepHours * 10) / 10)} h`].filter(Boolean).join(' · ')}
           </small>
         </span>
         {shown.length > 0 ? (
@@ -263,9 +313,8 @@ function DayRow({ s }: { s: DaySummary }) {
 }
 
 /** Monatskalender: Farbe = Befinden (sonst stärkste Beschwerde), gleiche Farben wie überall. */
-function MonthView({ trackers }: { trackers: Tracker[] }) {
+function MonthView({ trackers, health, offset, setOffset }: { trackers: Tracker[]; health: ReturnType<typeof healthWithManual>; offset: number; setOffset: (f: (o: number) => number) => void }) {
   const { data } = useStore();
-  const [offset, setOffset] = useState(0);
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
@@ -285,15 +334,15 @@ function MonthView({ trackers }: { trackers: Tracker[] }) {
         ))}
         {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
         {cells.map((k) => {
-          const s = daySummary(trackers, data.entries, k, data.health, data.days);
+          const s = daySummary(trackers, data.entries, k, health, data.days);
           const has = s.entries > 0 || s.mood !== undefined;
           const bg = s.mood ? moodColor(s.mood) : s.worst ? symptomColor(s.worst.value) : undefined;
           return (
             <button
               key={k}
-              className={`mg-day ${k === today ? 'today' : ''} ${has ? 'has' : ''}`}
+              className={`mg-day ${k === today ? 'today' : ''} ${has ? 'has' : ''} ${bg ? 'tinted' : ''}`}
               disabled={k > today}
-              style={bg ? { background: bg, color: '#fff' } : undefined}
+              style={bg ? { background: bg } : undefined}
               onClick={() => openDay(k)}
               aria-label={`${formatDay(parseDayKey(k))}${s.mood ? `, ${MOODS[s.mood - 1].label}` : ''}${s.worst ? `, ${s.worst.label} ${s.worst.text}` : ''}`}
             >
