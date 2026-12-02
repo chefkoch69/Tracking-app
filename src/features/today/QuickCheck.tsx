@@ -31,7 +31,6 @@ const TILE: Record<string, { icon: string; name: string; color: string }> = {
   Erschöpfung: { icon: 'battery', name: 'Erschöpft', color: '#E3A93B' },
   Kälteempfinden: { icon: 'cold', name: 'Kalt', color: '#4FB3C4' },
 };
-export const MOOD_BLOB = ['', '#E06A78', '#EE9A6B', '#E9C35A', '#8DBA5E', '#4FAF92'];
 
 /** Vier Stufen – jeder Tipp eine Stufe stärker, nach „stark“ wieder leer. */
 const STEPS = [0.5, 1, 2, 3];

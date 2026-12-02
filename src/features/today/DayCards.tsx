@@ -626,17 +626,3 @@ function NoteBox({ value, onSave, placeholder = 'z. B. lange im Zug gesessen, St
     </div>
   );
 }
-
-/** Wie viele Karten heute ausgefüllt sind – für den Fortschritt oben. */
-export function dayProgress(tracker: Tracker, entries: Entry[], day: string, days: Record<string, { mood?: number; energy?: number; note?: string }> = {}, sleepHours?: number) {
-  const es = entries.filter((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === day);
-  const has = (pred: (f: FieldDef) => boolean) => tracker.fields.some((f) => !f.hidden && pred(f) && es.some((e) => !isEmptyValue(e.values[f.id])));
-  const parts = [
-    !!days[day]?.mood,
-    has((f) => f.type === 'scale' && polarityOf(f) === 'higher-worse'),
-    has((f) => ['Was gegessen?', 'Was getrunken?', 'Medikamente', 'Maßnahmen'].includes(f.label)),
-    sleepHours !== undefined || has((f) => f.label === 'Schlafqualität'),
-    days[day]?.energy !== undefined,
-  ];
-  return { done: parts.filter(Boolean).length, total: parts.length };
-}

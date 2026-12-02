@@ -118,24 +118,6 @@ export function HistoryTab() {
   );
 }
 
-export function ViewSeg({ view, onChange }: { view: BodyView; onChange: (v: BodyView) => void }) {
-  const opts: [BodyView, string][] = [
-    ['front', 'Vorne'],
-    ['back', 'Hinten'],
-    ['right', 'Rechts'],
-    ['left', 'Links'],
-  ];
-  return (
-    <div className="seg small" role="tablist" aria-label="Ansicht">
-      {opts.map(([v, label]) => (
-        <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => onChange(v)}>
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 /**
