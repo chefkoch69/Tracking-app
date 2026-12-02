@@ -20,9 +20,10 @@ const GROUPS: { key: string; title: string; test: (i: Insight) => boolean }[] = 
 function InsightItem({ i, showTracker }: { i: Insight; showTracker: boolean }) {
   const { data } = useStore();
   const t = data.trackers.find((x) => x.id === i.trackerId);
-  return (
-    <button className={`insight ${i.tone}`} onClick={() => t && navigate(`/t/${t.id}/${i.kind === 'correlation' ? 'compare' : 'stats'}`)}>
-      <span className="insight-icon" aria-hidden>{KIND_ICON[i.kind]}</span>
+  const icon = i.kind === 'trend' && i.direction === 'down' ? '↘' : KIND_ICON[i.kind];
+  const body = (
+    <>
+      <span className="insight-icon" aria-hidden>{icon}</span>
       <span className="insight-body">
         <strong>{i.title}</strong>
         <small>
@@ -31,6 +32,13 @@ function InsightItem({ i, showTracker }: { i: Insight; showTracker: boolean }) {
         </small>
       </span>
       <span className="insight-metric">{i.metric}</span>
+    </>
+  );
+  // Werte ohne eigene Seite (z. B. Schritte und Schlaf aus Health): nur zeigen, nicht als Knopf
+  if (!t) return <div className={`insight static ${i.tone}`}>{body}</div>;
+  return (
+    <button className={`insight ${i.tone}`} onClick={() => navigate(`/t/${t.id}/${i.kind === 'correlation' ? 'compare' : 'stats'}`)}>
+      {body}
     </button>
   );
 }
@@ -63,7 +71,7 @@ export function InsightReadiness({ readiness }: { readiness: Readiness }) {
         <span style={{ width: `${Math.min(100, (readiness.days / readiness.need) * 100)}%` }} />
       </div>
       <p>
-        <b>{readiness.days} von {readiness.need} Tagen</b>
+        <b>{left > 0 ? `${readiness.days} von ${readiness.need} Tagen` : `${readiness.days} Tage eingetragen`}</b>
         {left > 0 ? ` – noch ${left} ${left === 1 ? 'Tag' : 'Tage'} mit Einträgen, dann zeigt die App hier erste Muster.` : ' – noch keine deutlichen Muster. Trag weiter ein, besonders Essen, Medikamente und wie es dir danach geht.'}
       </p>
       <p className="muted small">Hier erscheint zum Beispiel: mögliche Auslöser („Nach Milchkaffee: Bauchschmerz stärker“), was geholfen hat und wie sich Beschwerden entwickeln.</p>

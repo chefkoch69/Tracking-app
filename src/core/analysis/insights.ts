@@ -27,6 +27,8 @@ export interface Insight {
   tone: InsightTone;
   /** 0..1, zum Sortieren. */
   strength: number;
+  /** Nur bei Trends: steigt oder fällt der Wert? (für ↗/↘) */
+  direction?: 'up' | 'down';
 }
 
 const num = (v: number, digits = 1) => v.toLocaleString('de-DE', { maximumFractionDigits: digits });
@@ -115,15 +117,20 @@ export function trendInsights(tracker: Tracker, entries: Entry[], now: Date): In
     const norm = r ? Math.abs(change) / r : b !== 0 ? Math.abs(change / b) : 0;
     if (norm < 0.1) continue;
     const tone = toneFor(f, change);
+    // große Werte (z. B. Schritte) ganz, sonst eine Nachkommastelle; die Kennzahl passt zu den gezeigten Zahlen
+    const digits = Math.max(Math.abs(a), Math.abs(b)) >= 100 ? 0 : 1;
+    const round = (v: number) => Math.round(v * 10 ** digits) / 10 ** digits;
+    const shown = round(a) - round(b);
     out.push({
       id: `trend-${f.id}`,
       kind: 'trend',
       trackerId: tracker.id,
       title: `${metricLabel(f)}: ${changeWord(f, change > 0)} als in den 2 Wochen davor`,
-      detail: `im Schnitt ${num(a)}${unitOf(f)} statt ${num(b)}${unitOf(f)} · ${f.type === 'scale' ? 'Tageshöchstwerte, ' : ''}letzte 14 Tage`,
-      metric: changeMetric(f, change, b),
+      detail: `im Schnitt ${num(a, digits)}${unitOf(f)} statt ${num(b, digits)}${unitOf(f)} · ${f.type === 'scale' ? 'Tageshöchstwerte, ' : ''}letzte 14 Tage`,
+      metric: changeMetric(f, shown === 0 ? change : shown, round(b) || b),
       tone,
       strength: Math.min(1, norm * 1.5),
+      direction: change > 0 ? 'up' : 'down',
     });
   }
   return out;
