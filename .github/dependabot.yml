@@ -1,0 +1,30 @@
+# V-22: Abhängigkeiten monatlich prüfen lassen (Freigabe des Eigentümers 02.12.2026).
+# Je Ökosystem höchstens ein PR mit allen Updates gebündelt, gegen den Integrationsbranch.
+# Jeden PR gibt der Eigentümer einzeln frei; die Prüfungen (checks.yml) laufen wie bei jedem PR.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    target-branch: claude/build-own-tracker-kev5yg
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: deps
+    groups:
+      npm:
+        patterns:
+          - '*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    target-branch: claude/build-own-tracker-kev5yg
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: deps
+    groups:
+      github-actions:
+        patterns:
+          - '*'
