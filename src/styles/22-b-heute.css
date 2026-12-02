@@ -67,3 +67,15 @@
 :root[data-theme="light"] .cs-name { overflow-wrap: break-word; }
 /* Nur der Name entscheidet über den Umbruch, nicht der Hinweis darunter (sonst springt die Zeile beim Antippen) */
 :root[data-theme="light"] .cs-row > .cs-label small { contain: inline-size; }
+
+/* Flache Körperkarte im hellen Design: helle Flächen mit weißen Fugen, Auswahl in Indigo mit klarem Rand
+   (passend zum 3D-Körper); Stärke-Farben bleiben wie sie sind */
+:root[data-theme="light"] .body-figure .bf-region path,
+:root[data-theme="light"] .body-figure .bf-region circle { fill: #d6dbef; stroke: #fff; }
+:root[data-theme="light"] .body-figure .bf-region[data-spot] circle { fill: #c3c9e6; stroke: #fff; stroke-width: 0.3; }
+:root[data-theme="light"] .body-figure .bf-region.clickable:hover :is(path, circle) { fill: #c6cdea; }
+:root[data-theme="light"] .body-figure .bf-decor { fill: #c9cfe8; stroke: #fff; }
+:root[data-theme="light"] .body-figure .bf-region.has :is(path, circle:not(.bf-hit)) { fill: var(--bf); fill-opacity: var(--bf-o); }
+:root[data-theme="light"] .body-figure .bf-region.on :is(path, circle:not(.bf-hit)) { fill: var(--band-1); fill-opacity: 1; stroke: #2b2f8f; stroke-width: 0.4; }
+:root[data-theme="light"] .body-figure .bf-region:focus-visible :is(path, circle:not(.bf-hit)) { stroke: #1f2b4d; stroke-width: 0.5; }
+:root[data-theme="light"] .body-figure .bf-lr { fill: var(--band-1); opacity: 1; }
