@@ -17,6 +17,11 @@ import { severityColor } from '../../components/fieldInputs';
 
 type StepKey = 'where' | 'zone' | 'what' | 'strength' | 'quality' | 'onset' | 'course' | 'factors' | 'with' | 'note';
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
+/**
+ * Farbe einer Stärke 0–10 – dieselbe wie auf der Figur und in „Häufigste Stellen“,
+ * die nach der Stufe (levelFromScore, 0–3) färben. 0 = keine Beschwerde.
+ */
+const SCORE_COLOR = (n: number) => (n === 0 ? '#3bb5aa' : severityColor((levelFromScore(n) ?? 0) / 3));
 
 function withCustom(values: string[], draft: string): string[] {
   const clean = draft.trim();
@@ -239,7 +244,7 @@ export function BodyFlow({
         <div className="bfl-score">
           <div className="bfl-score-head">
             <span>{score === undefined ? 'bitte wählen' : SCORE_WORD(score)}</span>
-            <b style={{ color: score ? severityColor(score / 10) : undefined }}>{score ?? '–'}/10</b>
+            <b style={{ color: score ? SCORE_COLOR(score) : undefined }}>{score ?? '–'}/10</b>
           </div>
           {/* wie überall: schlecht (stark) links, gut (keine) rechts */}
           <input type="range" dir="rtl" min={0} max={10} step={1} value={score ?? 0} aria-label="Stärke von 0 bis 10" onChange={(e) => setScore(Number(e.target.value))} className="bfl-range" />
@@ -250,7 +255,7 @@ export function BodyFlow({
           </div>
           <div className="bfl-score-nums">
             {Array.from({ length: 11 }, (_, i) => 10 - i).map((n) => (
-              <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': n === 0 ? '#3bb5aa' : severityColor(n / 10) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
+              <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': SCORE_COLOR(n) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
                 {n}
               </button>
             ))}
