@@ -1,4 +1,3 @@
-// @ts-ignore – Node-Typen sind im Projekt nicht installiert; läuft nur beim Bauen in Node
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
