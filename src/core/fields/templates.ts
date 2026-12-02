@@ -27,7 +27,7 @@ const ALL_VIEWS: ViewType[] = ['history', 'chart', 'calendar', 'stats', 'daily',
 
 const GRADES = 'Stärkegrade: 0 = keine · 1 = leicht (normale Tätigkeit nicht beeinträchtigt) · 2 = mittel (normale Tätigkeit beeinträchtigt) · 3 = schwer (normaler Tagesablauf nicht mehr möglich)';
 const graded = (label: string) => ({
-  ...makeField('scale', label, { min: 0, max: 3, scaleLabels: ['keine', 'leicht', 'mittel', 'schwer'], polarity: 'higher-worse' }),
+  ...makeField('scale', label, { min: 0, max: 3, scaleLabels: ['keine', 'leicht', 'mittel', 'stark'], polarity: 'higher-worse' }),
   description: GRADES,
 });
 const everyDay = [0, 1, 2, 3, 4, 5, 6];
@@ -50,7 +50,7 @@ const fiveStep = () =>
     { value: 0.5, label: 'sehr leicht' },
     { value: 1, label: 'leicht' },
     { value: 2, label: 'mittel' },
-    { value: 3, label: 'schwer' },
+    { value: 3, label: 'stark' },
   ]);
 /** Bristol-Stuhlformen-Skala */
 export const BRISTOL = ['1 – harte Kügelchen', '2 – hart, klumpig', '3 – rissig, geformt', '4 – glatt, weich', '5 – weiche Stücke', '6 – breiig', '7 – flüssig'];
@@ -237,7 +237,7 @@ export const TEMPLATES: TrackerTemplate[] = [
               { value: 0.5, label: 'sehr leicht' },
               { value: 1, label: 'leicht' },
               { value: 2, label: 'mittel' },
-              { value: 3, label: 'schwer' },
+              { value: 3, label: 'stark' },
             ]),
             polarity: 'higher-worse',
           }),

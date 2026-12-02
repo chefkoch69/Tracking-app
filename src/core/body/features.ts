@@ -55,4 +55,6 @@ export const QUALITIES = ['stechend', 'dumpf', 'brennend', 'pochend', 'einschie�
 /** Mögliche Auslöser (zusätzlich zu CONTEXTS). */
 export const TRIGGERS = ['Stress', 'Wetter', 'Essen', 'wenig Schlaf', 'Sport', 'Medikament', 'Alkohol', 'unbekannt'];
 /** Was gleichzeitig da sein kann. */
-export const COMPANIONS = ['müde', 'übel', 'schwindelig', 'steif', 'benommen', 'kein Appetit', 'licht-/lärmempfindlich', 'schlecht geschlafen', 'gereizt', 'niedergeschlagen', 'Kalte Hände', 'Kalte Füße', 'Mir ist allgemein kalt'];
+// „Kalte Hände/Füße“ entfernt (Wahl des Eigentümers 02.12.): Kälte erfasst das Tagebuch mit „Wo kalt?“ und Seite.
+// Ältere Angaben bleiben als Text lesbar.
+export const COMPANIONS = ['müde', 'übel', 'schwindelig', 'steif', 'benommen', 'kein Appetit', 'licht-/lärmempfindlich', 'schlecht geschlafen', 'gereizt', 'niedergeschlagen', 'Mir ist allgemein kalt'];

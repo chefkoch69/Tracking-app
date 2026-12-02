@@ -408,8 +408,8 @@ function ListEditor({ items, onChange, placeholder }: { items: string[]; onChang
 }
 
 const SCALE_PRESETS: { label: string; levels: ScaleLevel[] }[] = [
-  { label: '0–3 (keine … schwer)', levels: ['keine', 'leicht', 'mittel', 'schwer'].map((label, value) => ({ value, label })) },
-  { label: '0–3 mit „sehr leicht“', levels: [{ value: 0, label: 'keine' }, { value: 0.5, label: 'sehr leicht' }, { value: 1, label: 'leicht' }, { value: 2, label: 'mittel' }, { value: 3, label: 'schwer' }] },
+  { label: '0–3 (keine … stark)', levels: ['keine', 'leicht', 'mittel', 'stark'].map((label, value) => ({ value, label })) },
+  { label: '0–3 mit „sehr leicht“', levels: [{ value: 0, label: 'keine' }, { value: 0.5, label: 'sehr leicht' }, { value: 1, label: 'leicht' }, { value: 2, label: 'mittel' }, { value: 3, label: 'stark' }] },
   { label: '1–5', levels: ['sehr schlecht', 'schlecht', 'mittel', 'gut', 'sehr gut'].map((label, i) => ({ value: i + 1, label })) },
   { label: '0–10', levels: Array.from({ length: 11 }, (_, value) => ({ value, label: value === 0 ? 'keine' : value === 10 ? 'maximal' : '' })) },
 ];

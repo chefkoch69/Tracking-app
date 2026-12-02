@@ -17,7 +17,8 @@ import {
   validateValues,
 } from '../../core/fields/fieldTypes';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
-import { MoodFeelings, moodPatch } from '../today/MoodFeelings';
+import { MoodFeelings } from '../today/MoodFeelings';
+import { momentMood, momentMoodPatch } from '../../core/diary/mood';
 
 import { MOODS, dayRhythm, entryFeedback, levelText, type ValueChange } from '../../core/diary/feedback';
 import { isFoodField } from '../../core/analysis/foodGroups';
@@ -637,13 +638,14 @@ export function CompactScale({ field, value, prev, onChange }: { field: FieldDef
 /** Abends: „Wie war der Tag?“ mit einem Tipp (gilt für den ganzen Tag). */
 export function DayMoodControl({ day }: { day: string }) {
   const { data, dispatch } = useStore();
-  const mood = data.days?.[day]?.mood;
+  // Abend getrennt vom Mittag (Rückmeldung 02.12.)
+  const mood = momentMood(data.days?.[day], 'evening');
   return (
     <div className="field quick-field">
       <div className="quick-label">
         <label>Wie war dein Tag insgesamt?</label>
       </div>
-      <LevelButtons label="Wie war der Tag?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: moodPatch(mood, v ?? mood!) })} />
+      <LevelButtons label="Wie war der Tag?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'evening', v) })} />
       {mood !== undefined && <MoodFeelings day={day} compact />}
     </div>
   );
