@@ -44,15 +44,17 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.error) return this.props.children;
     if (this.props.fallback !== undefined) return this.props.fallback;
     const chunk = isChunkError(this.state.error);
+    const offline = chunk && typeof navigator !== 'undefined' && navigator.onLine === false;
+    const [title, text] = offline
+      ? ['Gerade ohne Verbindung', 'Dieser Teil der App ist noch nicht auf dem Gerät. Mit Internet einmal neu laden. Deine Einträge sind gespeichert.']
+      : chunk
+        ? ['Die App wurde aktualisiert', 'Dieser Teil muss neu geladen werden. Deine Einträge sind gespeichert.']
+        : ['Hier ist etwas schiefgelaufen', 'Dieser Bereich konnte nicht angezeigt werden. Deine Einträge sind gespeichert – meistens hilft neu laden.'];
     return (
       <div className="page error-page" role="alert">
         <section className="card">
-          <h2>{chunk ? 'Die App wurde aktualisiert' : 'Hier ist etwas schiefgelaufen'}</h2>
-          <p className="muted">
-            {chunk
-              ? 'Dieser Teil muss neu geladen werden. Deine Einträge sind gespeichert.'
-              : 'Dieser Bereich konnte nicht angezeigt werden. Deine Einträge sind gespeichert – meistens hilft neu laden.'}
-          </p>
+          <h2>{title}</h2>
+          <p className="muted">{text}</p>
           <div className="inline wrap">
             <button type="button" className="btn primary" onClick={() => window.location.reload()}>Neu laden</button>
             <button

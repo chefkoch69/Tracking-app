@@ -21,13 +21,6 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** Was „Alle Daten löschen“ wirklich löscht – alles, nicht nur Tracker und Einträge. */
 const ERASE_TEXT = 'Löscht alles: Einträge, Befunde, Vorgeschichte und Dokumente, Name und Geburtsdatum, Termin und Fragen, Armband-Daten und Ausprobieren.';
 
-export const SETTINGS_TITLES: Record<string, string> = {
-  tracker: 'Felder & Tracker',
-  health: 'Armband & Schlaf',
-  data: 'Daten & Sicherung',
-  reminders: 'Erinnerungen',
-};
-
 /**
  * N1 – „Mehr“: Gesundheitsdaten (Befunde, Vorgeschichte, Armband, Wirkungen, Ausprobieren) und
  * Einstellungen. Alles mit Erklärungen liegt eine Ebene tiefer, damit die Seite übersichtlich bleibt.

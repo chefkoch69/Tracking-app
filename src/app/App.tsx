@@ -1,10 +1,7 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useStore } from '../state/store';
 import { SyncBadge } from '../platform/cloudSync';
 import { EntryPage } from '../features/entry/EntryPage';
-import { DoctorReport } from '../features/doctor/DoctorReport';
-import { LabsPage } from '../features/labs/LabsPage';
-import { HealthImportPage } from '../features/settings/HealthPanel';
 import { ConfirmHost } from '../components/confirm';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { DoodleDefs } from '../components/Doodle';
@@ -13,17 +10,46 @@ import { EntryForm } from '../features/entry/EntryForm';
 import { useReminderEngine } from '../platform/reminders';
 import { goBack, navigate, useRoute, type Route } from './router';
 import { TabBar, TopNav, useTypingClass } from './Nav';
-import { SettingsPage, SETTINGS_TITLES } from '../features/settings/SettingsPage';
+import { SETTINGS_TITLES } from '../features/settings/titles';
 import { HistoryPage } from '../features/history/HistoryPage';
-import { ImpactsPage } from '../features/history/ImpactsPage';
-import { ExperimentsPage } from '../features/experiments/ExperimentsPage';
 import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
 import { useWeatherSync } from '../platform/useWeatherSync';
 import { useAppBadge } from '../platform/pushReminders';
-import { TrackerBuilder } from '../features/builder/TrackerBuilder';
-import { TrackerDetail } from '../features/builder/TrackerDetail';
+
+// Selten genutzte Seiten erst bei Bedarf laden (V-40); Heute, Eintragen, Verlauf und Körper bleiben direkt da.
+const load = {
+  builder: () => import('../features/builder/TrackerBuilder'),
+  detail: () => import('../features/builder/TrackerDetail'),
+  doctor: () => import('../features/doctor/DoctorReport'),
+  labs: () => import('../features/labs/LabsPage'),
+  health: () => import('../features/settings/HealthPanel'),
+  settings: () => import('../features/settings/SettingsPage'),
+  experiments: () => import('../features/experiments/ExperimentsPage'),
+  impacts: () => import('../features/history/ImpactsPage'),
+};
+const TrackerBuilder = lazy(() => load.builder().then((m) => ({ default: m.TrackerBuilder })));
+const TrackerDetail = lazy(() => load.detail().then((m) => ({ default: m.TrackerDetail })));
+const DoctorReport = lazy(() => load.doctor().then((m) => ({ default: m.DoctorReport })));
+const LabsPage = lazy(() => load.labs().then((m) => ({ default: m.LabsPage })));
+const HealthImportPage = lazy(() => load.health().then((m) => ({ default: m.HealthImportPage })));
+const SettingsPage = lazy(() => load.settings().then((m) => ({ default: m.SettingsPage })));
+const ExperimentsPage = lazy(() => load.experiments().then((m) => ({ default: m.ExperimentsPage })));
+const ImpactsPage = lazy(() => load.impacts().then((m) => ({ default: m.ImpactsPage })));
+
+/**
+ * Kurz nach dem Start im Hintergrund nachladen: So sind die Seiten beim ersten Antippen sofort da
+ * und liegen im Offline-Speicher, auch wenn man sie seit der letzten Aktualisierung nicht geöffnet hat.
+ */
+function usePreloadPages() {
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      for (const l of Object.values(load)) void l().catch(() => undefined);
+    }, 3000);
+    return () => window.clearTimeout(t);
+  }, []);
+}
 
 export function App() {
   useReminderEngine();
@@ -32,6 +58,7 @@ export function App() {
   useHealthInbox();
   useWeatherSync();
   useAppBadge();
+  usePreloadPages();
   const route = useRoute();
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
@@ -121,7 +148,9 @@ export function App() {
       )}
       <main className={sub ? 'has-back' : ''}>
         {/* Ein Fehler in einer Seite leert nicht die ganze App: Kopf, Tab-Leiste und Zurück bleiben. */}
-        <ErrorBoundary resetKey={JSON.stringify(route)}>{page}</ErrorBoundary>
+        <ErrorBoundary resetKey={JSON.stringify(route)}>
+          <Suspense fallback={<div className="page page-loading" aria-busy="true" aria-label="Lädt …" />}>{page}</Suspense>
+        </ErrorBoundary>
       </main>
       <TabBar route={navRoute} />
       <ConfirmHost />
