@@ -1,18 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { editData, startDiary } from './helpers';
 
 /**
  * Anzeige im hellen Design (D-022): Verlauf, Wochenrückblick und Ausprobieren –
  * Kontrast der kleinen Urteile, Umbrüche von Zahl und Einheit, Kopfband. Nur synthetische Daten.
  */
 test.use({ viewport: { width: 375, height: 667 } });
-
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
 
 /** Kontrastverhältnis (WCAG) zwischen Schriftfarbe eines Elements und dem Hintergrund eines Vorfahren. */
 async function contrast(page: Page, text: string, background: string) {
@@ -38,10 +31,7 @@ const noSideScroll = (page: Page) => page.evaluate(() => document.documentElemen
 
 test('Ausprobieren: Urteile lesbar, Zahl und Einheit bleiben zusammen, Kopfband wie auf Verlauf', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
-    const t = data.trackers.find((x: { quick?: boolean }) => x.quick) ?? data.trackers[0];
-    const id = (label: string) => t.fields.find((f: { label: string }) => f.label === label).id;
+  await editData(page, (data, { tracker: t, fieldId: id }) => {
     const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const now = new Date();
     if (now.getHours() < 4) now.setDate(now.getDate() - 1);
@@ -66,7 +56,6 @@ test('Ausprobieren: Urteile lesbar, Zahl und Einheit bleiben zusammen, Kopfband 
         createdAt: '2026-09-01T10:00:00.000Z',
       },
     ];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/try');
   await page.reload();
@@ -91,10 +80,8 @@ test('Ausprobieren: Urteile lesbar, Zahl und Einheit bleiben zusammen, Kopfband 
 });
 
 test('Wochenrückblick: gleich viele Tage, andere Stärke heißt „stärker“ oder „schwächer“', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-11-30T10:00:00')); // Montag
-  await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await startDiary(page, '2026-11-30T10:00:00+01:00'); // Montag
+  await editData(page, (data) => {
     const t = data.trackers[0];
     const id = (label: string) => t.fields.find((f: { label: string }) => f.label === label).id;
     const add = (day: string, label: string, v: number) =>
@@ -104,7 +91,6 @@ test('Wochenrückblick: gleich viele Tage, andere Stärke heißt „stärker“ 
     add('2026-11-25', 'Kopfschmerz', 3);
     add('2026-11-19', 'Übelkeit', 3);
     add('2026-11-26', 'Übelkeit', 1);
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/data');
   await page.reload();
@@ -119,12 +105,10 @@ test('Wochenrückblick: gleich viele Tage, andere Stärke heißt „stärker“ 
 
 test('Verlauf › Tage: „+N“ bleibt in der Zeile der letzten Beschwerde', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers[0];
     const scales = t.fields.filter((f: { type: string }) => f.type === 'scale').slice(0, 8);
     data.entries = [{ id: 'viele', trackerId: t.id, timestamp: new Date().toISOString(), values: Object.fromEntries(scales.map((f: { id: string }) => [f.id, 2])) }];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/data');
   await page.reload();

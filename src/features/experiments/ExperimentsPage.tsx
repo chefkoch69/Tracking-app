@@ -7,6 +7,7 @@ import { uid } from '../../core/model/id';
 import type { Experiment, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { askConfirm } from '../../components/confirm';
+import { mainTracker } from '../../core/diary/mainTracker';
 
 const fmtDate = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
 const round = (n: number) => fmtLevel(Math.round(n * 10) / 10);
@@ -24,7 +25,7 @@ export function ExperimentsPage() {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<string | undefined>();
   const list = data.experiments ?? [];
-  const tracker = data.trackers.find((t) => t.quick && !t.demo && !t.archived) ?? data.trackers.find((t) => t.quick);
+  const tracker = mainTracker(data.trackers);
   const today = diaryDay(new Date());
   const save = (x: Experiment) => dispatch({ type: 'experiment/save', experiment: x });
   const add = (t: string, cat: string | undefined, start: boolean) => {

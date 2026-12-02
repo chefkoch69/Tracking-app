@@ -3,11 +3,16 @@
 //
 // - Ohne Passwort kommt niemand hinein. Festgelegt wird es einmalig in der App (/setup) mit einem
 //   Einrichtungs-Code, dessen Hash im Speicher liegt (auth:setup); gespeichert wird nur ein PBKDF2-Hash.
-//   Alternativ gilt ein Cloudflare-Geheimnis PASSWORT. Ohne beides bleibt die App gesperrt.
+//   Ein Cloudflare-Geheimnis PASSWORT geht ebenfalls (Notweg); ohne beides bleibt die App gesperrt.
 // - Nach der Anmeldung bekommt das Gerät eine eigene, zufällige Sitzung (Cookie __Host-mb_session,
 //   1 Jahr; gespeichert wird im KV nur ihr Hash). Abmelden beendet sie wirklich, „Überall abmelden“
 //   beendet alle. Ein neues Passwort macht alle Sitzungen ungültig (T-003).
-// - /api/docs: die Tagebuch-Daten im Cloudflare-Speicher (KV, Bindung DATA) – nur angemeldet.
+// - Tagebuch-Daten (/api/docs, /api/doc): Datenbank D1 (Bindung DB) mit Revision je Dokument
+//   (T-001, Konflikte ergeben 409) und früheren Fassungen (doc_versions) – nur angemeldet.
+//   Ohne D1 (lokaler Test) dient der KV-Speicher als Ablage, dann ohne Revisionen.
+// - KV-Speicher (Bindung DATA): Anmeldung (auth:*, sess:*, fail:*), Dokumente der Vorgeschichte
+//   (file:*, gelöschte 30 Tage im Papierkorb trash:file:*), Health-Eingang des Kurzbefehls (healthin:*), Erinnerungen (push:*) und große
+//   3D-Modelle (static:*).
 
 /* global FILES */
 const PUBLIC = new Set(['/icon-180.png', '/icon-192.png', '/icon-512.png', '/icon.svg', '/manifest.webmanifest']);
@@ -143,6 +148,9 @@ async function checkPassword(state, given) {
 /** Fingerabdruck des aktuellen Passworts – Sitzungen gelten nur, solange er sich nicht ändert. */
 const pwPrint = async (state) => (await sha(`pw:${state.key}`)).slice(0, 16);
 
+/** Set-Cookie-Wert, der ein Cookie im Browser löscht. */
+const clearCookie = (name) => `${name}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+
 /** Neue zufällige Sitzung anlegen; liefert den Set-Cookie-Wert. */
 async function newSession(env, state, request) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -174,7 +182,7 @@ async function signedIn(request, env, state) {
     const until = Number((await env.DATA.get('auth:legacy-until')) || 0);
     if (!until || Date.now() < until) {
       const cookie = await newSession(env, state, request);
-      return { ok: true, upgrade: [cookie, `${LEGACY_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`] };
+      return { ok: true, upgrade: [cookie, clearCookie(LEGACY_COOKIE)] };
     }
   }
   return { ok: false };
@@ -204,7 +212,22 @@ async function listSessions(env) {
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const safeNext = (n) => (typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : '/');
+/**
+ * Rücksprung nach der Anmeldung: nur Adressen dieser App. Browser behandeln Backslash wie „/“ und
+ * überspringen Tabs/Zeilenumbrüche – „/<Backslash>evil.example“ oder „/<Tab>/evil.example“ würden sonst auf
+ * eine fremde Seite führen (Phishing nach dem Passwort). Darum: Backslash und Steuerzeichen ablehnen,
+ * auflösen und nur bei gleicher Herkunft Pfad, Abfrage und Anker zurückgeben.
+ */
+function safeNext(n) {
+  if (typeof n !== 'string' || !n.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(n)) return '/';
+  try {
+    const base = 'https://app.invalid';
+    const u = new URL(n, base);
+    return u.origin === base ? u.pathname + u.search + u.hash : '/';
+  } catch {
+    return '/';
+  }
+}
 
 const CSS = `
 :root{color-scheme:light}*{box-sizing:border-box}
@@ -288,7 +311,11 @@ const json = (obj, status = 200) =>
 // Datenbank (Cloudflare D1, SQLite): eine Tabelle mit den Tagebuch-Dokumenten und eine mit
 // früheren Fassungen. Cloudflare sichert D1 zusätzlich automatisch (Wiederherstellung bis 30 Tage).
 // Ohne D1-Bindung (lokaler Test) dient der KV-Speicher als Ablage.
+// Verlauf je Dokument: die letzten KEEP_VERSIONS Fassungen UND zusätzlich die letzte Fassung jedes
+// Kalendertags (UTC) der letzten KEEP_DAYS Tage. diary/meta ändert sich bei jeder Stimmungs-Eingabe –
+// 30 Fassungen reichen dort oft nur Stunden zurück, die Tagesfassungen einen Monat.
 const KEEP_VERSIONS = 30;
+const KEEP_DAYS = 30;
 let dbReady = null;
 function ensureDb(env) {
   if (!env.DB) return Promise.resolve(false);
@@ -381,7 +408,14 @@ async function putDoc(env, path, text, rev) {
     env.DB.prepare('UPDATE docs SET body = ?, updated_at = ?, rev = rev + 1, deleted = 0 WHERE path = ? AND rev = ?').bind(text, now, path, rev),
   ];
   if (rev === 0) steps.push(env.DB.prepare('INSERT OR IGNORE INTO docs (path, body, updated_at, rev, deleted) VALUES (?, ?, ?, 1, 0)').bind(path, text, now));
-  steps.push(env.DB.prepare('DELETE FROM doc_versions WHERE path = ? AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?)').bind(path, path, KEEP_VERSIONS));
+  const since = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString();
+  steps.push(
+    env.DB.prepare(
+      'DELETE FROM doc_versions WHERE path = ? ' +
+        'AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?) ' +
+        'AND id NOT IN (SELECT MAX(id) FROM doc_versions WHERE path = ? AND saved_at >= ? GROUP BY substr(saved_at, 1, 10))',
+    ).bind(path, path, KEEP_VERSIONS, path, since),
+  );
   const res = await env.DB.batch(steps);
   const changed = (res[1].meta?.changes ?? 0) + (rev === 0 ? res[2].meta?.changes ?? 0 : 0);
   if (!changed) return { conflict: true, ...(await currentDoc(env, path)) };
@@ -422,10 +456,12 @@ async function handleApi(request, env, url) {
       return json({ publicKey: env.VAPID_PUBLIC || null, devices: (await pushSubs(env)).length, ...cfg });
     }
     if (request.method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      if (body.subscription?.endpoint) {
-        const id = `push:sub:${(await sha(body.subscription.endpoint)).slice(0, 24)}`;
-        await env.DATA.put(id, JSON.stringify({ endpoint: body.subscription.endpoint }));
+      const body = (await request.json().catch(() => ({}))) || {};
+      if (body.subscription !== undefined) {
+        const endpoint = body.subscription?.endpoint;
+        if (!validPushEndpoint(endpoint)) return json({ error: 'Ungültiges Abo.' }, 400);
+        const id = `push:sub:${(await sha(endpoint)).slice(0, 24)}`;
+        await env.DATA.put(id, JSON.stringify({ endpoint }));
       }
       const old = (await env.DATA.get('push:settings', 'json')) || {};
       const next = { ...old };
@@ -438,7 +474,7 @@ async function handleApi(request, env, url) {
   }
   if (url.pathname === '/api/push/test' && request.method === 'POST') {
     if (!env.VAPID_PRIVATE) return json({ error: 'Erinnerungen sind auf dem Server nicht eingerichtet.' }, 500);
-    return json({ sent: await sendPushToAll(env) });
+    return json(await sendPushToAll(env));
   }
   if (url.pathname === '/api/status' && request.method === 'GET') {
     // Für „Daten & Sicherung“: wo und wie viel gespeichert ist.
@@ -512,6 +548,7 @@ async function handleApi(request, env, url) {
       return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json(r);
     }
   }
+  if (url.pathname === '/api/trash' && request.method === 'GET') return json({ files: await listTrash(env) });
   if (url.pathname === '/api/file' || url.pathname.startsWith('/api/file/')) return handleFile(request, env, url);
   return json({ error: 'Nicht gefunden.' }, 404);
 }
@@ -566,6 +603,8 @@ async function handleFile(request, env, url) {
     await env.DATA.put(`file:${id}`, bytes, { metadata: meta });
     return json({ id, ...meta });
   }
+  const restore = /^\/api\/file\/([0-9a-f]{32})\/restore$/.exec(url.pathname);
+  if (restore) return request.method === 'POST' ? restoreFile(env, restore[1]) : json({ error: 'Nicht erlaubt.' }, 405);
   const id = url.pathname.slice('/api/file/'.length);
   if (!FILE_ID.test(id)) return json({ error: 'Ungültige Datei.' }, 400);
   if (request.method === 'GET') {
@@ -583,10 +622,60 @@ async function handleFile(request, env, url) {
     });
   }
   if (request.method === 'DELETE') {
+    // V-15: nicht sofort löschen, sondern 30 Tage in den Papierkorb. Erst kopieren, dann das Original
+    // entfernen – schlägt das Kopieren fehl, bleibt die Datei unverändert liegen.
+    const r = await env.DATA.getWithMetadata(`file:${id}`, 'arrayBuffer');
+    if (!r || r.value === null) return json({ ok: true }); // schon weg oder schon im Papierkorb
+    const meta = { ...(r.metadata || {}), deletedAt: new Date().toISOString() };
+    await env.DATA.put(`${TRASH}${id}`, r.value, { metadata: meta, expirationTtl: TRASH_TTL });
     await env.DATA.delete(`file:${id}`);
-    return json({ ok: true });
+    return json({ ok: true, trash: true });
   }
   return json({ error: 'Nicht erlaubt.' }, 405);
+}
+
+// ---------- Papierkorb für Dokumente (V-15) ----------
+// Gelöschte Dateien liegen 30 Tage unter trash:file:<id> (KV löscht sie danach selbst) und lassen sich
+// bis dahin wiederherstellen. Die Angaben (Name, Typ, Größe) stehen in den Metadaten, damit die Liste
+// ohne die Dateien selbst auskommt.
+const TRASH = 'trash:file:';
+const TRASH_TTL = 60 * 60 * 24 * 30;
+
+async function listTrash(env) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.DATA.list({ prefix: TRASH, cursor });
+    for (const k of page.keys) {
+      const id = k.name.slice(TRASH.length);
+      if (!FILE_ID.test(id)) continue;
+      const m = k.metadata || {};
+      const deletedAt = typeof m.deletedAt === 'string' ? m.deletedAt : null;
+      // Ablauf aus KV (Sekunden); fehlt er, aus dem Löschzeitpunkt berechnen
+      const expiresAt = k.expiration ? new Date(k.expiration * 1000).toISOString() : deletedAt ? new Date(Date.parse(deletedAt) + TRASH_TTL * 1000).toISOString() : null;
+      out.push({
+        id,
+        name: typeof m.name === 'string' ? m.name : 'Dokument',
+        type: typeof m.type === 'string' && FILE_TYPES[m.type] ? m.type : 'application/octet-stream',
+        size: Number(m.size) || 0,
+        ...(typeof m.at === 'string' ? { at: m.at } : {}),
+        deletedAt,
+        expiresAt,
+      });
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out.sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
+}
+
+async function restoreFile(env, id) {
+  const r = await env.DATA.getWithMetadata(`${TRASH}${id}`, 'arrayBuffer');
+  if (!r || r.value === null) return json({ error: 'Diese Datei ist nicht (mehr) im Papierkorb.' }, 404);
+  const { deletedAt: _deletedAt, ...meta } = r.metadata || {};
+  // erst zurücklegen (ohne Ablauf), dann aus dem Papierkorb nehmen
+  await env.DATA.put(`file:${id}`, r.value, { metadata: meta });
+  await env.DATA.delete(`${TRASH}${id}`);
+  return json({ id, ...meta });
 }
 
 
@@ -612,17 +701,37 @@ async function pushSubs(env) {
   return subs.filter((x) => x.sub?.endpoint);
 }
 
+/** Nur echte Push-Dienste: https, vernünftige Länge (das Abo kommt vom Browser, wird aber geprüft). */
+function validPushEndpoint(endpoint) {
+  if (typeof endpoint !== 'string' || endpoint.length > 1024) return false;
+  try {
+    return new URL(endpoint).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An alle Geräte senden. Jedes Gerät einzeln: Ein kaputtes Abo (wirft, Zeitüberschreitung, ungültige
+ * Adresse) hält die anderen nicht auf. Abgemeldete Abos (404/410) werden entfernt.
+ */
 async function sendPushToAll(env) {
   let sent = 0;
+  let failed = 0;
   for (const { id, sub } of await pushSubs(env)) {
-    const res = await fetch(sub.endpoint, {
-      method: 'POST',
-      headers: { Authorization: await vapidAuth(env, sub.endpoint), TTL: '3600', Urgency: 'normal', 'Content-Length': '0' },
-    });
-    if (res.status === 404 || res.status === 410) await env.DATA.delete(id);
-    else if (res.ok) sent++;
+    try {
+      const res = await fetch(sub.endpoint, {
+        method: 'POST',
+        headers: { Authorization: await vapidAuth(env, sub.endpoint), TTL: '3600', Urgency: 'normal', 'Content-Length': '0' },
+      });
+      if (res.status === 404 || res.status === 410) await env.DATA.delete(id);
+      else if (res.ok) sent++;
+      else failed++;
+    } catch {
+      failed++;
+    }
   }
-  return sent;
+  return { sent, failed };
 }
 
 /** Uhrzeit und Datum in der Zeitzone des Nutzers. */
@@ -665,6 +774,20 @@ async function remind(env) {
   await sendPushToAll(env);
 }
 
+// ---------- Apple-Health-Kurzbefehl ----------
+
+/**
+ * Schlüssel des Kurzbefehls prüfen (an einer Stelle für /api/wake und /api/health). Bevorzugt im
+ * Header (Authorization: Bearer …); in der Adresse (?key=) weiter erlaubt, damit eingerichtete
+ * Kurzbefehle funktionieren – Adressen können aber in Protokollen landen. Gespeichert ist nur der Hash.
+ */
+async function healthKeyOk(request, env, url) {
+  const auth = request.headers.get('authorization') || '';
+  const key = (auth.replace(/^Bearer\s+/i, '').trim() || url.searchParams.get('key') || '').trim();
+  const expected = env.DATA ? await env.DATA.get('auth:healthkey') : null;
+  return !!key && !!expected && same(await sha(key), expected);
+}
+
 // ---------- Einstieg ----------
 
 export default {
@@ -673,7 +796,13 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
-    const path = decodeURIComponent(url.pathname);
+    let path;
+    try {
+      path = decodeURIComponent(url.pathname);
+    } catch {
+      // kaputte Prozent-Kodierung (z. B. /%E0): klare Ablehnung statt eines Absturzes
+      return new Response('Ungültige Adresse', { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8', ...SECURITY } });
+    }
     const ip = request.headers.get('cf-connecting-ip') || '';
 
     if (PUBLIC.has(path)) return serveFile(request, path, env);
@@ -730,8 +859,8 @@ export default {
       // Sitzung wirklich beenden – nicht nur das Cookie im Browser löschen.
       if (env.DATA) await endSession(request, env);
       const h = new Headers({ location: '/login', 'cache-control': 'no-store' });
-      h.append('set-cookie', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
-      h.append('set-cookie', `${LEGACY_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+      h.append('set-cookie', clearCookie(COOKIE));
+      h.append('set-cookie', clearCookie(LEGACY_COOKIE));
       return new Response(null, { status: 303, headers: h });
     }
 
@@ -739,20 +868,12 @@ export default {
     // Wecker ausgeschaltet → Aufstehzeit. Eine iPhone-Automation ruft nur diese Adresse auf
     // (Schlüssel in der Adresse); die Uhrzeit ist der Zeitpunkt des Aufrufs.
     if (path === '/api/wake' && (request.method === 'GET' || request.method === 'POST')) {
-      // Schlüssel bevorzugt im Header (Authorization: Bearer …); in der Adresse (?key=) weiter erlaubt,
-      // damit eingerichtete Kurzbefehle funktionieren – Adressen können aber in Protokollen landen.
-      const auth = request.headers.get('authorization') || '';
-      const key = (auth.replace(/^Bearer\s+/i, '').trim() || url.searchParams.get('key') || '').trim();
-      const expected = env.DATA ? await env.DATA.get('auth:healthkey') : null;
-      if (!key || !expected || !same(await sha(key), expected)) return json({ error: 'Schlüssel fehlt oder stimmt nicht.' }, 401);
+      if (!(await healthKeyOk(request, env, url))) return json({ error: 'Schlüssel fehlt oder stimmt nicht.' }, 401);
       await env.DATA.put(`healthin:${Date.now()}`, JSON.stringify({ wake: new Date().toISOString() }), { expirationTtl: 60 * 60 * 24 * 30 });
       return new Response('Guten Morgen ☀ – Aufstehzeit gespeichert.', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
     if (path === '/api/health' && request.method === 'POST') {
-      const auth = request.headers.get('authorization') || '';
-      const key = (auth.replace(/^Bearer\s+/i, '').trim() || url.searchParams.get('key') || '').trim();
-      const expected = env.DATA ? await env.DATA.get('auth:healthkey') : null;
-      if (!key || !expected || !same(await sha(key), expected)) return json({ error: 'Schlüssel fehlt oder stimmt nicht.' }, 401);
+      if (!(await healthKeyOk(request, env, url))) return json({ error: 'Schlüssel fehlt oder stimmt nicht.' }, 401);
       const text = await request.text();
       if (!text.trim() || text.length > 2_000_000) return json({ error: 'Leer oder zu groß.' }, 400);
       await env.DATA.put(`healthin:${Date.now()}`, text, { expirationTtl: 60 * 60 * 24 * 30 });
@@ -771,7 +892,7 @@ export default {
       // „Überall abmelden“: alle Sitzungen beenden (auch diese)
       if (request.method === 'DELETE') {
         await endAllSessions(env);
-        return withCookies(json({ ok: true }), [`${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`]);
+        return withCookies(json({ ok: true }), [clearCookie(COOKIE)]);
       }
     }
     const res = isApi ? await handleApi(request, env, url) : await serveFile(request, path, env);

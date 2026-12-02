@@ -1,5 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
-import { emptyData, localStorageAdapter, type StorageAdapter } from '../core/model/storage';
+import { createContext, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import { isEmptyDayNote } from '../core/model/dayNote';
+import { emptyData } from '../core/model/storage';
+import { localStorageAdapter, type LoadProblem, type StorageAdapter } from '../platform/localStore';
 import { correctEntry } from '../core/diary/autocorrect';
 import { mergeHealth } from '../core/diary/health';
 import { mergeTrackers } from '../core/fields/trackerEdit';
@@ -162,9 +164,8 @@ export function reducer(state: AppData, action: Action): AppData {
       };
     case 'day/update': {
       const cur = { ...(state.days?.[action.date] ?? {}), ...action.patch };
-      const empty = cur.mood === undefined && cur.moodScore === undefined && !cur.feelings?.length && !cur.moodNote?.trim() && cur.energy === undefined && cur.sleepHours === undefined && !Object.keys(cur.strength ?? {}).length && !cur.note?.trim() && !cur.closed;
       const days = { ...(state.days ?? {}) };
-      if (empty) delete days[action.date];
+      if (isEmptyDayNote(cur)) delete days[action.date];
       else days[action.date] = cur;
       return { ...state, days };
     }
@@ -181,22 +182,29 @@ export function reducer(state: AppData, action: Action): AppData {
   }
 }
 
+/** Zustand des Browser-Speichers – damit die Oberfläche Probleme zeigen kann, statt sie still zu verschlucken. */
+export interface StorageHealth {
+  /** Letztes Speichern auf diesem Gerät ist gescheitert (z. B. Speicher voll). */
+  saveFailed: boolean;
+  /** Der gespeicherte Stand ließ sich beim Start nicht lesen (und wurde beiseitegelegt). */
+  loadProblem: LoadProblem | null;
+}
+
 interface Store {
   data: AppData;
   dispatch: (a: Action) => void;
+  storage: StorageHealth;
 }
 
 const Ctx = createContext<Store | null>(null);
 
-/** Startzustand: leer. Beispieldaten gibt es nur auf Knopfdruck. */
-function initial(): AppData {
-  return emptyData();
-}
-
+/** Startzustand: der gespeicherte Stand dieses Geräts, sonst leer (ohne Beispieldaten). */
 export function StoreProvider({ children, adapter = localStorageAdapter }: { children: ReactNode; adapter?: StorageAdapter }) {
-  const [data, dispatch] = useReducer(reducer, undefined, () => adapter.load() ?? initial());
-  useEffect(() => adapter.save(data), [data, adapter]);
-  const value = useMemo(() => ({ data, dispatch }), [data]);
+  const [data, dispatch] = useReducer(reducer, undefined, () => adapter.load() ?? emptyData());
+  const [loadProblem] = useState(() => adapter.loadProblem?.() ?? null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  useEffect(() => setSaveFailed(!adapter.save(data)), [data, adapter]);
+  const value = useMemo(() => ({ data, dispatch, storage: { saveFailed, loadProblem } }), [data, saveFailed, loadProblem]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -204,9 +212,4 @@ export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error('StoreProvider fehlt');
   return s;
-}
-
-export function useTracker(id: string | undefined) {
-  const { data } = useStore();
-  return data.trackers.find((t) => t.id === id);
 }

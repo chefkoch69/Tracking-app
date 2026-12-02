@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { parseHealthText } from '../core/diary/health';
 import { useStore } from '../state/store';
 import { useSyncStatus } from './cloudSync';
@@ -11,7 +11,10 @@ import { IS_WORKER } from '../app/env';
 export function useHealthInbox() {
   const { dispatch } = useStore();
   const sync = useSyncStatus();
-  const ready = sync.status === 'synced';
+  // Einmal abgeglichen, bleibt bereit – sonst holte jede Speicherung (saving → synced) den Eingang neu.
+  const readyOnce = useRef(false);
+  if (sync.status === 'synced') readyOnce.current = true;
+  const ready = readyOnce.current;
   useEffect(() => {
     if (!IS_WORKER || !ready) return;
     let busy = false;

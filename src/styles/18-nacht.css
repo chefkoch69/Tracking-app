@@ -481,3 +481,11 @@
 .composer, .page.today .composer { overflow: clip !important; }
 .body-lit { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.35; }
 .body-lit b { color: var(--text); }
+/* V-15: Papierkorb für Dokumente (im Ereignis-Formular, aufklappbar) */
+.hist-trash { border-radius: 12px; border: 1px dashed var(--n-line-soft); padding: 0.2rem 0.6rem; }
+.hist-trash > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-weight: 600; }
+.hist-trash[open] { display: grid; gap: 0.45rem; padding-bottom: 0.6rem; }
+.hist-trash-item { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; }
+.hist-trash-item > span:nth-child(2) { display: grid; min-width: 0; }
+.hist-trash-item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-trash-item .btn { min-height: 44px; }

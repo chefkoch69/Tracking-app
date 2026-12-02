@@ -1,14 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { startDiary } from './helpers';
 
 /** Helles Design (D-022): Kontrast der gemeinsamen Farben und Bedienelemente – nur synthetische Daten. */
-
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
 
 /** Kontrast zwischen Schrift und der ersten deckenden Hintergrundfarbe (WCAG-Formel). */
 async function contrast(page: Page, selector: string) {

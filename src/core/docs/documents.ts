@@ -42,14 +42,15 @@ export function docProblem(type: string, size: number): string | null {
   return null;
 }
 
-const KINDS = new Set(DOC_KINDS.map((k) => k.id));
-
-/** Eingelesene/synchronisierte Angaben prüfen – Unvollständiges wird verworfen. */
+/**
+ * Eingelesene/synchronisierte Angaben prüfen – Unvollständiges wird verworfen. Eine unbekannte Art
+ * (z. B. von einer neueren App-Version) bleibt erhalten und heißt in der Anzeige „Dokument“ (V-32).
+ */
 export function cleanDocs(raw: unknown): DocFile[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((d): d is DocFile => {
     const x = d as DocFile;
-    return !!x && typeof x.id === 'string' && /^[0-9a-f]{32}$/.test(x.id) && typeof x.name === 'string' && typeof x.type === 'string' && typeof x.size === 'number' && KINDS.has(x.kind) && typeof x.addedAt === 'string' && (x.date === undefined || /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+    return !!x && typeof x.id === 'string' && /^[0-9a-f]{32}$/.test(x.id) && typeof x.name === 'string' && typeof x.type === 'string' && typeof x.size === 'number' && typeof x.kind === 'string' && x.kind.trim() !== '' && typeof x.addedAt === 'string' && (x.date === undefined || /^\d{4}-\d{2}-\d{2}$/.test(x.date));
   });
 }
 
@@ -63,4 +64,49 @@ export function docsOf(all: DocFile[] | undefined, ids: string[] | undefined): D
   return (ids ?? [])
     .filter((id) => /^[0-9a-f]{32}$/.test(id))
     .map((id) => by.get(id) ?? { id, name: 'Dokument', type: 'application/octet-stream', size: 0, kind: 'other' as const, addedAt: '' });
+}
+
+/** V-15: gelöschte Datei im Papierkorb (30 Tage wiederherstellbar), wie der Worker sie unter /api/trash meldet. */
+export interface TrashFile {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  /** ursprünglich hochgeladen (ISO) */
+  at?: string;
+  deletedAt: string | null;
+  /** wann der Papierkorb sie endgültig löscht (ISO) */
+  expiresAt: string | null;
+}
+
+/** Antwort von /api/trash prüfen – Unvollständiges wird verworfen, neueste zuerst. */
+export function cleanTrash(raw: unknown): TrashFile[] {
+  const list = (raw as { files?: unknown } | null)?.files;
+  if (!Array.isArray(list)) return [];
+  const iso = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
+  return list
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string' && /^[0-9a-f]{32}$/.test((x as { id: string }).id))
+    .map((x) => ({
+      id: x.id as string,
+      name: typeof x.name === 'string' && x.name.trim() ? x.name : 'Dokument',
+      type: typeof x.type === 'string' ? x.type : 'application/octet-stream',
+      size: typeof x.size === 'number' && x.size > 0 ? x.size : 0,
+      ...(iso(x.at) ? { at: iso(x.at)! } : {}),
+      deletedAt: iso(x.deletedAt),
+      expiresAt: iso(x.expiresAt),
+    }))
+    .sort((a, b) => String(b.deletedAt ?? '').localeCompare(String(a.deletedAt ?? '')));
+}
+
+/** „noch 12 Tage“ · „noch 1 Tag“ · „läuft heute ab“ (ohne Ablaufdatum: leer). */
+export function trashLeftText(expiresAt: string | null, now: Date): string {
+  if (!expiresAt) return '';
+  const days = Math.ceil((Date.parse(expiresAt) - now.getTime()) / 86_400_000);
+  if (days <= 0) return 'läuft heute ab';
+  return days === 1 ? 'noch 1 Tag' : `noch ${days} Tage`;
+}
+
+/** Angaben fürs Tagebuch nach dem Wiederherstellen (die frühere Art ist nicht gespeichert – wird neu vorgeschlagen). */
+export function docFromTrash(t: Pick<TrashFile, 'id' | 'name' | 'type' | 'size' | 'at'>, now: Date): DocFile {
+  return { id: t.id, name: t.name, type: t.type, size: t.size, kind: guessKind(t.type, t.name), addedAt: t.at ?? now.toISOString() };
 }

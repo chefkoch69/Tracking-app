@@ -1,18 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { editData, shot, startDiary } from './helpers';
 
 /** V2: Verlauf mit Zeitraum, Kurven (uPlot), einzelnen Beschwerden und „Tag öffnen“ – nur synthetische Daten. */
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
 
 test('V2: Zeitraum, fünf Kurven, Beschwerde einzeln, Tag antippen und öffnen', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers[0];
     const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
     const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -27,7 +20,6 @@ test('V2: Zeitraum, fünf Kurven, Beschwerde einzeln, Tag antippen und öffnen',
       data.days[k] = { date: k, mood: 1 + (o % 5), energy: 1 + ((o + 2) % 5) };
       data.health[k] = { date: k, sleepHours: 6 + (o % 3), steps: 4000 + o * 300, source: 'health' };
     }
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/data');
   await page.reload();
@@ -53,7 +45,7 @@ test('V2: Zeitraum, fünf Kurven, Beschwerde einzeln, Tag antippen und öffnen',
   const readout = week.locator('.vl-readout');
   await expect(readout).toContainText('Befinden');
   await expect(readout).toContainText('Schlaf');
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/verlauf.png`, fullPage: true });
+  await shot(page, 'verlauf');
   await readout.getByRole('button', { name: 'Tag öffnen ›' }).click();
   await expect(page).toHaveURL(/#\/(\?d=|$)/);
 
@@ -70,12 +62,9 @@ test('V2: Zeitraum, fünf Kurven, Beschwerde einzeln, Tag antippen und öffnen',
  * Nur synthetische Daten, Zeiten relativ zum Tagebuch-Tag (beginnt um 4 Uhr).
  */
 test.describe('Durchsicht P5: Verlauf und Tabelle vollständig', () => {
-  test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Berlin' });
-
   test('Körperkarte, ½, Tageswerte und Ortszeit in Verlauf, Tabelle, Suche und CSV', async ({ page }) => {
     await startDiary(page);
-    await page.evaluate(() => {
-      const data = JSON.parse(localStorage.getItem('byot:data')!);
+    await editData(page, (data) => {
       const t = data.trackers[0];
       const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
       const now = new Date();
@@ -91,7 +80,6 @@ test.describe('Durchsicht P5: Verlauf und Tabelle vollständig', () => {
         { id: 'g2', trackerId: t.id, timestamp: at(1, 16), values: {}, body: [{ region: 'knie-l', feature: 'schmerz', score: 8, level: 3 }] },
         { id: 'v1', trackerId: t.id, timestamp: at(3, 12), values: { [id('Kopfschmerz')]: 0.5 } },
       ];
-      localStorage.setItem('byot:data', JSON.stringify(data));
     });
     await page.goto('/#/data');
     await page.reload();
@@ -116,7 +104,7 @@ test.describe('Durchsicht P5: Verlauf und Tabelle vollständig', () => {
     await expect(table.locator('tbody tr').filter({ hasText: 'Knie links · Schmerz' })).toContainText('stark');
     await expect(table.locator('tbody tr.dt-day')).toContainText('Spaziergang');
     await expect(page.locator('.data-controls')).toContainText('5 Einträge · 1 Tag mit Tageswerten');
-    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/verlauf-tabelle.png`, fullPage: true });
+    await shot(page, 'verlauf-tabelle');
 
     // CSV: Ortszeit, Körperkarte und Tageswerte
     const download = page.waitForEvent('download');

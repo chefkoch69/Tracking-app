@@ -44,11 +44,12 @@ import { uid } from '../../core/model/id';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
-import { EntryDayContext } from '../../components/entryContext';
+import { EntryDayProvider } from '../../components/entryContext';
 import { FieldInput } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
 import { navigate } from '../../app/router';
 import { ValuePills } from '../../components/entryViews';
+import { mainTracker } from '../../core/diary/mainTracker';
 
 /**
  * Eintragen – nach Moment: Aufgestanden, Essen & Trinken, Beschwerde, Medikament & Maßnahme,
@@ -57,8 +58,7 @@ import { ValuePills } from '../../components/entryViews';
  */
 export function EntryPage({ talk, moment, at }: { talk?: boolean; moment?: string; at?: string }) {
   const { data, dispatch } = useStore();
-  const quick = data.trackers.filter((t) => t.quick && !t.archived);
-  const tracker = quick.find((t) => !t.demo) ?? quick[0];
+  const tracker = mainTracker(data.trackers);
 
   if (!tracker) {
     const tpl = TEMPLATES.find((t) => t.key === 'now')!;
@@ -376,7 +376,7 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
             save();
           }}
         >
-          <EntryDayContext.Provider value={dayKey(when)}>
+          <EntryDayProvider day={diaryDay(when)}>
             {m.key === 'all' ? (
               groupFields(visible.filter((f) => conditionMet(f, visible, values))).map((g) => (
                 <section key={g.name} className="card quick-group open">
@@ -447,7 +447,7 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
                 )}
               </>
             )}
-          </EntryDayContext.Provider>
+          </EntryDayProvider>
           <div className="actions sticky quick-save">
             <span className="muted small quick-count">
               {filled.length ? `${filled.length} ${filled.length === 1 ? 'Angabe' : 'Angaben'}` : 'Tippe an, was zutrifft'}

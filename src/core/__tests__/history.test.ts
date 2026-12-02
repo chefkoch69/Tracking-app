@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanHistory, defaultHistoryStatus, endBeforeStart, fuzzyDate, fuzzyParts, fuzzyText, historyByRegion, historyTimeline, impossibleDay, ongoingButEnded, periodText, sourceText } from '../body/history';
+import { cleanHistory, defaultHistoryStatus, endBeforeStart, fuzzyDate, fuzzyParts, fuzzyText, historyByRegion, historyStatusLabel, historyTypeLabel, historyTimeline, impossibleDay, ongoingButEnded, periodText, sourceText } from '../body/history';
 import { fromCloud, toCloud } from '../model/cloudModel';
 import { mergeData, baseOf } from '../model/syncMerge';
 import { normalize } from '../model/storage';
@@ -87,7 +87,7 @@ describe('Vorgeschichte: ungefähre Daten', () => {
 
 describe('Vorgeschichte: Zeitachse und Körper', () => {
   const list = [
-    ev({ id: 'a', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true } }),
+    ev({ id: 'a', title: 'Testverletzung', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true } }),
     ev({ id: 'b', title: 'Mandeln entfernt', type: 'surgery', start: { date: '2009-06', precision: 'month' }, source: 'doctor', verified: true }),
     ev({ id: 'c', title: 'Knie verdreht', regions: ['knie-l'], start: { date: '2018-08-02', precision: 'day' } }),
   ];
@@ -133,3 +133,23 @@ describe('Vorgeschichte: Speichern und Sync (Migration)', () => {
     expect(r.conflicts).toEqual([]);
   });
 });
+
+describe('Vorgeschichte vorwärtskompatibel (V-32)', () => {
+  it('unbekannte Art, Stand und Quelle bleiben erhalten, Beschriftung fällt auf den Rohwert zurück', () => {
+    const neu = { ...ev({ id: 'z', start: { date: '2020', precision: 'year' } }), type: 'vaccination', status: 'planned', source: 'app' } as unknown as HistoryEvent;
+    expect(cleanHistory([neu])).toEqual([neu]);
+    expect(historyTypeLabel(neu.type)).toBe('vaccination');
+    expect(historyStatusLabel(neu.status)).toBe('planned');
+    expect(sourceText(neu)).toBe('app · nicht bestätigt');
+  });
+  it('überlebt den Weg über den Online-Speicher', () => {
+    const neu = { ...ev({ id: 'z', start: { date: '2020', precision: 'year' } }), type: 'zukunft' } as unknown as HistoryEvent;
+    const d = { ...empty(), history: [neu] };
+    expect(fromCloud(toCloud(d).meta, []).history).toEqual([neu]);
+  });
+  it('Form wird weiter geprüft: leere Art, fehlende Bestätigung oder kaputtes Datum fallen weg', () => {
+    const base = ev({ id: 'y', start: { date: '2020', precision: 'year' } });
+    expect(cleanHistory([{ ...base, type: '' }, { ...base, verified: undefined }, { ...base, start: { date: '18', precision: 'year' } }, { ...base, status: 3 }])).toEqual([]);
+  });
+});
+

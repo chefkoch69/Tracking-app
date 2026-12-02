@@ -23,10 +23,10 @@ import { REGIONS, regionName, viewsOf, type BodyView } from '../../core/body/reg
 import { diaryDay } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { DocFile, FuzzyDate, HistoryEvent } from '../../core/model/types';
-import { DOC_ACCEPT, DOC_KINDS, docKindLabel, docsOf, sizeText } from '../../core/docs/documents';
-import { deleteDoc, fetchDoc, uploadDoc, UploadError } from '../../platform/files';
+import { DOC_ACCEPT, DOC_KINDS, docKindLabel, docsOf, sizeText, trashLeftText, type TrashFile } from '../../core/docs/documents';
+import { deleteDoc, fetchDoc, listTrash, restoreDoc, uploadDoc, UploadError } from '../../platform/files';
 import { useStore } from '../../state/store';
-import { Sheet } from '../today/DayCards';
+import { Sheet } from '../../components/Sheet';
 
 /** Eigene Farbe für frühere Ereignisse – deutlich anders als die Stärke-Farben von „Jetzt“. */
 export const HISTORY_COLOR = '#a78bfa';
@@ -81,7 +81,7 @@ export function HistoryTab() {
           <p className="muted">
             {region
               ? 'An dieser Stelle ist noch nichts eingetragen.'
-              : 'Hier erscheinen frühere Verletzungen, Operationen und Erkrankungen – z. B. „ca. 2018 Schlüsselbein gebrochen“. Ein ungefähres Jahr reicht.'}
+              : 'Hier erscheinen frühere Verletzungen, Operationen und Erkrankungen. Ein ungefähres Jahr reicht.'}
           </p>
         ) : (
           timeline.map((y) => (
@@ -114,24 +114,6 @@ export function HistoryTab() {
       <p className="muted small body-note">Eigene Angaben, ärztlich bestätigte Befunde und Dokumente sind an jedem Ereignis gekennzeichnet. Die App deutet nichts.</p>
 
       {editing && <HistoryForm event={editing === 'new' ? undefined : editing} presetRegion={editing === 'new' ? region : undefined} onClose={() => setEditing(null)} />}
-    </div>
-  );
-}
-
-export function ViewSeg({ view, onChange }: { view: BodyView; onChange: (v: BodyView) => void }) {
-  const opts: [BodyView, string][] = [
-    ['front', 'Vorne'],
-    ['back', 'Hinten'],
-    ['right', 'Rechts'],
-    ['left', 'Links'],
-  ];
-  return (
-    <div className="seg small" role="tablist" aria-label="Ansicht">
-      {opts.map(([v, label]) => (
-        <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'active' : ''} onClick={() => onChange(v)}>
-          {label}
-        </button>
-      ))}
     </div>
   );
 }
@@ -321,7 +303,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
 
         <label className="hist-field">
           <span>Kurz beschrieben</span>
-          <input value={title} placeholder="z. B. Schlüsselbein gebrochen" onChange={(e) => setTitle(e.target.value)} />
+          <input value={title} placeholder="Kurz beschreiben" onChange={(e) => setTitle(e.target.value)} />
         </label>
 
         <fieldset>
@@ -429,6 +411,14 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           </button>
           {docError && <p className="warn small" role="alert">{docError}</p>}
           <small className="muted">Bis 10 MB je Datei. Fotos werden verkleinert. Die Dateien liegen in deinem Online-Speicher und sind nur nach deiner Anmeldung abrufbar.</small>
+          <DocTrash
+            onRestore={(d) => {
+              // wie frisch hochgeladen: gehört nach dem Speichern zu diesem Ereignis, Abbrechen legt sie zurück in den Papierkorb
+              dispatch({ type: 'doc/add', doc: d });
+              setDocIds((ids) => (ids.includes(d.id) ? ids : [...ids, d.id]));
+              setFresh((ids) => (ids.includes(d.id) ? ids : [...ids, d.id]));
+            }}
+          />
         </fieldset>
 
         <button type="button" className="btn primary big" disabled={!ready || busy} onClick={save}>
@@ -441,7 +431,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
             disabled={busy}
             onClick={async () => {
               const n = docIds.length;
-              if (await askConfirm(`„${event.title}“ aus der Vorgeschichte löschen?${n ? ` Die ${n === 1 ? 'zugehörige Datei wird' : `${n} zugehörigen Dateien werden`} ebenfalls gelöscht.` : ''}`, { okLabel: 'Löschen', danger: true })) {
+              if (await askConfirm(`„${event.title}“ aus der Vorgeschichte löschen?${n ? ` Die ${n === 1 ? 'zugehörige Datei kommt' : `${n} zugehörigen Dateien kommen`} für 30 Tage in den Papierkorb.` : ''}`, { okLabel: 'Löschen', danger: true })) {
                 closed.current = true;
                 dispatch({ type: 'history/delete', id: event.id });
                 for (const id of new Set([...docIds, ...(event.docIds ?? []), ...fresh])) if (!usedElsewhere(id)) dropDoc(id);
@@ -455,6 +445,68 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
       </div>
       {viewing && <DocViewer doc={viewing} onClose={() => setViewing(null)} />}
     </Sheet>
+  );
+}
+
+/**
+ * V-15: Papierkorb – gelöschte Dateien bleiben 30 Tage im Online-Speicher. Die Liste lädt erst beim
+ * Aufklappen; „Wiederherstellen“ hängt die Datei an das gerade bearbeitete Ereignis.
+ */
+function DocTrash({ onRestore }: { onRestore: (d: DocFile) => void }) {
+  const [items, setItems] = useState<TrashFile[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [working, setWorking] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const load = () => {
+    setError(null);
+    listTrash()
+      .then((l) => alive.current && setItems(l))
+      .catch((e) => alive.current && setError(e instanceof UploadError ? e.message : 'Der Papierkorb ließ sich nicht laden.'));
+  };
+  const restore = async (t: TrashFile) => {
+    setWorking(t.id);
+    setError(null);
+    try {
+      const d = await restoreDoc(t);
+      if (!alive.current) return;
+      onRestore(d);
+      setItems((l) => (l ?? []).filter((x) => x.id !== t.id));
+    } catch (e) {
+      if (alive.current) setError(e instanceof UploadError ? e.message : 'Wiederherstellen fehlgeschlagen.');
+    } finally {
+      if (alive.current) setWorking(null);
+    }
+  };
+  const now = new Date();
+  return (
+    <details className="hist-trash" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && items === null && load()}>
+      <summary>Papierkorb (30 Tage)</summary>
+      {items === null && !error && <p className="muted small">Wird geladen …</p>}
+      {items?.length === 0 && <p className="muted small">Leer. Gelöschte Dateien bleiben hier 30 Tage, dann sind sie endgültig weg.</p>}
+      {items?.map((t) => (
+        <div key={t.id} className="hist-trash-item">
+          <span aria-hidden>{t.type === 'application/pdf' ? '📄' : '🖼'}</span>
+          <span>
+            <b>{t.name}</b>
+            <small className="muted">
+              {sizeText(t.size)}
+              {t.deletedAt ? ` · gelöscht am ${new Date(t.deletedAt).toLocaleDateString('de-DE')}` : ''}
+              {trashLeftText(t.expiresAt, now) ? ` · ${trashLeftText(t.expiresAt, now)}` : ''}
+            </small>
+          </span>
+          <button type="button" className="btn" disabled={working !== null} aria-label={`${t.name} wiederherstellen`} onClick={() => void restore(t)}>
+            {working === t.id ? '…' : 'Wiederherstellen'}
+          </button>
+        </div>
+      ))}
+      {error && <p className="warn small" role="alert">{error}</p>}
+    </details>
   );
 }
 

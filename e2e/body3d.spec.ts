@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { meshAnchors } from '../src/core/body/anchors3d';
+import { editData, pixelDifference, startDiary, stored } from './helpers';
+
+// Feste Uhr (e2e/helpers.ts) hier vorerst nicht: die 3D-Abläufe laufen mit echter Zeit.
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -88,8 +91,8 @@ test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle',
   await flow.getByRole('button', { name: 'Speichern', exact: true }).first().click();
   await expect(page.getByText(/Gespeichert um/)).toBeVisible();
   await expect(page.locator('.body-selection')).toHaveText('Zweiter Zeh links');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
-  expect(stored.entries.at(-1).body[0]).toMatchObject({ region: 'zeh-2-l', feature: 'schmerz', score: 6 });
+  const saved = await stored(page);
+  expect(saved.entries.at(-1).body[0]).toMatchObject({ region: 'zeh-2-l', feature: 'schmerz', score: 6 });
 });
 
 test('Ein Finger dreht die Figur diagonal und von unten', async ({ page }) => {
@@ -154,7 +157,7 @@ test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden',
   await flow.getByRole('textbox', { name: 'Eigene Begleitbeschwerde' }).fill('Kribbeln in der Hand');
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText(/Gespeichert um/)).toBeVisible();
-  const observation = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1).body[0]);
+  const observation = (await stored(page)).entries.at(-1).body[0];
   expect(observation).toMatchObject({
     region: 'ruecken-mitte-r',
     feature: 'schmerz',
@@ -338,18 +341,8 @@ test('Ein liegen gebliebener Finger dreht die Figur nach dem Zoom nicht', async 
   const zoomed = await shot();
   await gesture([['pointermove', 2, x + 80, y + 32], ['pointerup', 2, x + 80, y + 32]]);
   const after = await shot();
-  const difference = async (first: Buffer, second: Buffer) => page.evaluate(async (images) => {
-    const pixels = await Promise.all(images.map(async (encoded) => {
-      const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
-      context.drawImage(bitmap, 0, 0);
-      return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
-    }));
-    return pixels[0].reduce((sum, value, index) => sum + Math.abs(value - pixels[1][index]), 0) / pixels[0].length;
-  }, [first.toString('base64'), second.toString('base64')]);
-  expect(await difference(before, zoomed)).toBeGreaterThan(1);
-  expect(await difference(zoomed, after)).toBeLessThan(0.1);
+  expect(await pixelDifference(page, before, zoomed)).toBeGreaterThan(1);
+  expect(await pixelDifference(page, zoomed, after)).toBeLessThan(0.1);
 });
 
 test('B1: Bauch über die Körperkarte fragt das Lokalisationsschema 1–6 ab', async ({ page }) => {
@@ -363,7 +356,7 @@ test('B1: Bauch über die Körperkarte fragt das Lokalisationsschema 1–6 ab', 
   await flow.getByRole('button', { name: '5', exact: true }).click();
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText(/Gespeichert um/)).toBeVisible();
-  const observation = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1).body[0]);
+  const observation = (await stored(page)).entries.at(-1).body[0];
   expect(observation).toMatchObject({ region: 'oberbauch', feature: 'schmerz', score: 5, zones: ['2', '6'] });
 });
 
@@ -387,35 +380,11 @@ test('früher gewähltes „Flach“ startet einmalig wieder in 3D', async ({ pa
 
 /** Tagebuch starten und synthetische Körpereinträge (vor `daysAgo` Tagen) anlegen. */
 async function withBodyEntries(page: Page, items: { region: string; score: number; daysAgo: number }[]) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-  await page.evaluate((list) => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await startDiary(page, false);
+  await editData(page, (data, _tools, list) => {
     const t = data.trackers[0].id;
     list.forEach((x, i) => data.entries.push({ id: `s${i}`, trackerId: t, timestamp: new Date(Date.now() - x.daysAgo * 86400000).toISOString(), values: {}, body: [{ region: x.region, feature: 'schmerz', score: x.score, level: 3 }] }));
-    localStorage.setItem('byot:data', JSON.stringify(data));
   }, items);
-}
-
-/** Mittlerer Unterschied zweier Bilder in einem Ausschnitt (Anteile 0–1 von Breite/Höhe). */
-async function pixelDifference(page: Page, first: Buffer, second: Buffer, area = { x: 0, y: 0, w: 1, h: 1 }) {
-  return page.evaluate(async ({ images, area }) => {
-    const pixels = await Promise.all(images.map(async (encoded) => {
-      const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-      const sx = Math.round(area.x * bitmap.width);
-      const sy = Math.round(area.y * bitmap.height);
-      const sw = Math.max(1, Math.round(area.w * bitmap.width));
-      const sh = Math.max(1, Math.round(area.h * bitmap.height));
-      const context = new OffscreenCanvas(sw, sh).getContext('2d')!;
-      context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
-      return context.getImageData(0, 0, sw, sh).data;
-    }));
-    return pixels[0].reduce((sum, value, index) => sum + Math.abs(value - pixels[1][index]), 0) / pixels[0].length;
-  }, { images: [first.toString('base64'), second.toString('base64')], area });
 }
 
 /** Ausschnitt (Anteile) um einen Punkt der Figur in der Ausgangsansicht von vorne. */

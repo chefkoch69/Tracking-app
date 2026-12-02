@@ -43,14 +43,17 @@ export interface DayOverview {
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** Höchster Wert je Beschwerde an einem Tag. */
-export function complaintLevels(tracker: Tracker, entries: AppData['entries'], day: string): Record<string, number> {
+/** Höchster Wert je Beschwerde für alle Tage auf einmal; jeder Tag mit einem Eintrag des Trackers hat einen (ggf. leeren) Datensatz. */
+export function complaintLevelsByDay(tracker: Tracker, entries: AppData['entries']): Map<string, Record<string, number>> {
   const { main, more } = symptomFields(tracker);
   const ids = new Set([...main, ...more].map((f) => f.id));
-  const out: Record<string, number> = {};
+  const out = new Map<string, Record<string, number>>();
   for (const e of entries) {
-    if (e.trackerId !== tracker.id || entryDay(e.timestamp) !== day) continue;
-    for (const [k, v] of Object.entries(e.values)) if (ids.has(k) && typeof v === 'number') out[k] = Math.max(out[k] ?? 0, v);
+    if (e.trackerId !== tracker.id) continue;
+    const k = entryDay(e.timestamp);
+    let rec = out.get(k);
+    if (!rec) out.set(k, (rec = {}));
+    for (const [id, v] of Object.entries(e.values)) if (ids.has(id) && typeof v === 'number') rec[id] = Math.max(rec[id] ?? 0, v);
   }
   return out;
 }
@@ -105,20 +108,31 @@ export function dayOverview(
   for (const o of observationsOf(bodyTrackers, data.entries)) {
     if (o.derived) continue;
     const k = entryDay(o.timestamp);
-    bodyByDay.set(k, [...(bodyByDay.get(k) ?? []), o]);
+    const list = bodyByDay.get(k);
+    if (list) list.push(o);
+    else bodyByDay.set(k, [o]);
   }
-  const bodyOn = (k: string) => bodyLevels(bodyByDay.get(k) ?? []);
+  const bodyCache = new Map<string, Map<string, BodyLevel>>();
+  const bodyOn = (k: string) => {
+    let b = bodyCache.get(k);
+    if (!b) bodyCache.set(k, (b = bodyLevels(bodyByDay.get(k) ?? [])));
+    return b;
+  };
   const endOfDay = diaryDayEnd(day);
 
   const fields = tracker ? [...symptomFields(tracker).main, ...symptomFields(tracker).more] : [];
-  const today = tracker ? complaintLevels(tracker, data.entries, day) : {};
-  const yesterday = tracker ? complaintLevels(tracker, data.entries, prev) : {};
+  // Einmal je Tag die Höchstwerte je Beschwerde (statt für jede Beschwerde und jeden Serientag neu).
+  const levelsByDay = tracker ? complaintLevelsByDay(tracker, data.entries) : new Map<string, Record<string, number>>();
+  const levelsOn = (k: string) => levelsByDay.get(k) ?? {};
+  const today = levelsOn(day);
+  const yesterday = levelsOn(prev);
   const bodyToday = bodyOn(day);
   const bodyYesterday = bodyOn(prev);
+  const pastDays = Array.from({ length: 59 }, (_, i) => dayKey(addDays(parseDayKey(day), -(i + 1))));
   const streakOf = (has: (k: string) => boolean) => {
     let streak = 1;
-    for (let i = 1; i < 60; i++) {
-      if (has(dayKey(addDays(parseDayKey(day), -i)))) streak++;
+    for (const k of pastDays) {
+      if (has(k)) streak++;
       else break;
     }
     return streak;
@@ -127,7 +141,7 @@ export function dayOverview(
   const fieldLines: ComplaintLine[] = fields
     .filter((f) => (today[f.id] ?? 0) > 0)
     .map((f) => {
-      const streak = tracker ? streakOf((k) => (complaintLevels(tracker, data.entries, k)[f.id] ?? 0) > 0) : 1;
+      const streak = tracker ? streakOf((k) => (levelsOn(k)[f.id] ?? 0) > 0) : 1;
       // B3: angegebener Beginn („seit 27.11.“) hat Vorrang vor der gezählten Serie
       // Ende des Tagebuch-Tags (nächster Tag 4 Uhr) – Einträge kurz nach Mitternacht zählen noch dazu
       const onset = lastSymptomOnset(data.entries, f.id, endOfDay);
@@ -144,7 +158,7 @@ export function dayOverview(
   const complaints = [...fieldLines, ...bodyLines].sort((a, b) => b.level - a.level || b.streak - a.streak);
 
   // Ein eingetragener Tag ohne Beschwerde zählt als 0 (Wunsch des Eigentümers)
-  const tracked = (k: string) => (!!tracker && data.entries.some((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === k)) || bodyByDay.has(k);
+  const tracked = (k: string) => levelsByDay.has(k) || bodyByDay.has(k);
   const worstOf = (fieldLevels: Record<string, number>, body: Map<string, BodyLevel>) => Math.max(0, ...Object.values(fieldLevels), ...[...body.values()].map((b) => b.level));
   const worst = tracked(day) ? worstOf(today, bodyToday) : undefined;
   const worstDelta = worst !== undefined && tracked(prev) ? worst - worstOf(yesterday, bodyYesterday) : undefined;

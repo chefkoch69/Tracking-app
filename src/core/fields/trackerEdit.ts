@@ -1,6 +1,23 @@
 import { uid } from '../model/id';
 import { scaleLevels, withLevels } from './fieldTypes';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
+import { fieldByLabel, normLabel } from './labels';
+
+/**
+ * Umbenannte Felder (gleiche ID, anderer Name) merken, damit der Vorlagen-Abgleich das Feld mit
+ * dem alten Namen nicht als „fehlend“ wieder ergänzt. Nur beim Schnell-Check-in („Mein Befinden“),
+ * nur gegen den gespeicherten Stand – Zwischenstände beim Tippen landen nicht im Speicher.
+ */
+export function withRenameSkips(before: Tracker, after: Tracker): Tracker {
+  if (!after.quick) return after;
+  const renamed = before.fields
+    .filter((b) => after.fields.some((a) => a.id === b.id && normLabel(a.label) !== normLabel(b.label)))
+    .map((b) => b.label.trim());
+  if (!renamed.length) return after;
+  const skip = after.templateSkip ?? [];
+  const add = renamed.filter((l) => !skip.some((s) => normLabel(s) === normLabel(l)));
+  return add.length ? { ...after, templateSkip: [...skip, ...add] } : after;
+}
 
 /**
  * Erkennt umbenannte Auswahloptionen (gleiche Position, alter Name verschwunden,
@@ -34,25 +51,24 @@ export interface Upgrades {
 }
 
 export function templateUpgrades(tracker: Tracker, template: Pick<Tracker, 'fields'>): Upgrades {
-  const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
-  const skip = (tracker.templateSkip ?? []).map(norm);
-  const fields = template.fields.filter((tf) => !tracker.fields.some((f) => norm(f.label) === norm(tf.label)) && !skip.includes(norm(tf.label)));
+  const skip = (tracker.templateSkip ?? []).map(normLabel);
+  const fields = template.fields.filter((tf) => !tracker.fields.some((f) => normLabel(f.label) === normLabel(tf.label)) && !skip.includes(normLabel(tf.label)));
   const options = tracker.fields.flatMap((f) => {
-    const tf = template.fields.find((x) => norm(x.label) === norm(f.label) && x.type === f.type);
+    const tf = template.fields.find((x) => normLabel(x.label) === normLabel(f.label) && x.type === f.type);
     if (!tf || (f.type !== 'select' && f.type !== 'multiselect')) return [];
-    const have = (f.config.options ?? []).map(norm);
-    const add = (tf.config.options ?? []).filter((o) => !have.includes(norm(o)));
+    const have = (f.config.options ?? []).map(normLabel);
+    const add = (tf.config.options ?? []).filter((o) => !have.includes(normLabel(o)));
     return add.length ? [{ fieldId: f.id, label: f.label, add }] : [];
   });
   // Abschnitt übernehmen, wenn das Feld keinen hat oder in einem Abschnitt der Vorlage steht
   // (also nicht selbst einsortiert wurde).
   const templateGroups = new Set(template.fields.map((x) => x.group).filter(Boolean));
   const groups = tracker.fields.flatMap((f) => {
-    const tf = template.fields.find((x) => norm(x.label) === norm(f.label));
+    const tf = template.fields.find((x) => normLabel(x.label) === normLabel(f.label));
     return tf?.group && f.group !== tf.group && (!f.group || templateGroups.has(f.group)) ? [{ fieldId: f.id, group: tf.group }] : [];
   });
   const conditions = tracker.fields.flatMap((f) => {
-    const tf = template.fields.find((x) => norm(x.label) === norm(f.label));
+    const tf = template.fields.find((x) => normLabel(x.label) === normLabel(f.label));
     const ref = tf?.showIf && template.fields.find((x) => x.id === tf.showIf!.fieldId);
     return ref && !f.showIf ? [{ fieldId: f.id, refLabel: ref.label }] : [];
   });
@@ -70,7 +86,6 @@ export const hasUpgrades = (u: Upgrades) =>
  * (hinter das Feld, das dort davor steht), sonst vor die Notiz; Optionen anhängen.
  */
 export function applyUpgrades(tracker: Tracker, up: Upgrades, template?: Pick<Tracker, 'fields'>): Tracker {
-  const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
   let fields = tracker.fields.map((f) => {
     const o = up.options.find((x) => x.fieldId === f.id);
     const g = up.groups?.find((x) => x.fieldId === f.id);
@@ -79,15 +94,15 @@ export function applyUpgrades(tracker: Tracker, up: Upgrades, template?: Pick<Tr
   });
   for (const nf of up.fields) {
     const fresh = { ...structuredClone(nf), id: uid() };
-    const tIdx = template?.fields.findIndex((f) => norm(f.label) === norm(nf.label)) ?? -1;
+    const tIdx = template?.fields.findIndex((f) => normLabel(f.label) === normLabel(nf.label)) ?? -1;
     const prevLabel = tIdx > 0 ? template!.fields[tIdx - 1].label : null;
-    const after = prevLabel ? fields.findIndex((f) => norm(f.label) === norm(prevLabel)) : -1;
+    const after = prevLabel ? fields.findIndex((f) => normLabel(f.label) === normLabel(prevLabel)) : -1;
     const noteIdx = fields.findIndex((f) => f.type === 'text' && f.config.multiline);
     const at = after !== -1 ? after + 1 : noteIdx === -1 ? fields.length : noteIdx;
     fields = [...fields.slice(0, at), fresh, ...fields.slice(at)];
   }
   // Bedingungen auf die Felder DIESES Trackers beziehen (über die Bezeichnung).
-  const byLabel = (label: string) => fields.find((f) => norm(f.label) === norm(label));
+  const byLabel = (label: string) => fieldByLabel({ fields }, label, { includeHidden: true });
   fields = fields.map((f) => {
     const c = up.conditions?.find((x) => x.fieldId === f.id);
     if (c) {
@@ -111,12 +126,11 @@ export function applyUpgrades(tracker: Tracker, up: Upgrades, template?: Pick<Tr
  * alle anderen werden als eigener Abschnitt angehängt. Einträge wandern mit.
  */
 export function mergeTrackers(target: Tracker, source: Tracker, entries: Entry[]): { tracker: Tracker; entries: Entry[] } {
-  const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
   const map = new Map<string, string>();
   let fields = target.fields.slice();
   const noteIdx = () => fields.findIndex((f) => f.type === 'text' && f.config.multiline);
   for (const sf of source.fields) {
-    let i = fields.findIndex((f) => norm(f.label) === norm(sf.label) && f.type === sf.type);
+    let i = fields.findIndex((f) => normLabel(f.label) === normLabel(sf.label) && f.type === sf.type);
     // Freitext-Notizen (z. B. „Besonderheiten“) landen in der vorhandenen Notiz.
     if (i === -1 && sf.type === 'text' && sf.config.multiline) i = fields.findIndex((f) => f.type === 'text' && !!f.config.multiline);
     if (i !== -1) {
@@ -124,8 +138,8 @@ export function mergeTrackers(target: Tracker, source: Tracker, entries: Entry[]
       map.set(sf.id, tf.id);
       let config = tf.config;
       if (tf.type === 'select' || tf.type === 'multiselect') {
-        const have = new Set((config.options ?? []).map(norm));
-        config = { ...config, options: [...(config.options ?? []), ...(sf.config.options ?? []).filter((o) => !have.has(norm(o)))] };
+        const have = new Set((config.options ?? []).map(normLabel));
+        config = { ...config, options: [...(config.options ?? []), ...(sf.config.options ?? []).filter((o) => !have.has(normLabel(o)))] };
       }
       if (tf.type === 'scale') {
         const levels = [...scaleLevels(config)];
@@ -166,13 +180,12 @@ export interface SetupState {
 }
 
 export function setupState(trackers: Tracker[], entries: Entry[], template: Pick<Tracker, 'fields'>): SetupState {
-  const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
   const own = trackers.filter((t) => !t.demo && !t.archived);
   const count = (t: Tracker) => entries.filter((e) => e.trackerId === t.id).length;
   const quick = own.find((t) => t.quick);
   let upgrade: SetupState['upgrade'] = null;
   if (quick) {
-    const related = quick.fields.filter((f) => template.fields.some((tf) => norm(tf.label) === norm(f.label))).length >= 3;
+    const related = quick.fields.filter((f) => template.fields.some((tf) => normLabel(tf.label) === normLabel(f.label))).length >= 3;
     const up = templateUpgrades(quick, template);
     const rename = quick.name === 'Befinden jetzt';
     if (related && (hasUpgrades(up) || rename)) {
@@ -181,7 +194,7 @@ export function setupState(trackers: Tracker[], entries: Entry[], template: Pick
     }
   }
   const mergeable = quick
-    ? own.filter((t) => t.id !== quick.id && count(t) > 0 && t.fields.some((f) => quick.fields.some((q) => norm(q.label) === norm(f.label))))
+    ? own.filter((t) => t.id !== quick.id && count(t) > 0 && t.fields.some((f) => quick.fields.some((q) => normLabel(q.label) === normLabel(f.label))))
     : [];
   const empty = own.filter((t) => !t.quick && count(t) === 0);
   const hasOwnData = own.some((t) => count(t) > 0);

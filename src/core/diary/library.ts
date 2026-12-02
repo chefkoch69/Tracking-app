@@ -1,3 +1,5 @@
+import { normLabel } from '../fields/labels';
+
 /**
  * Bibliothek zum Suchen: Beschwerden und Maßnahmen („Was hilft dir?“).
  * Alles hier ist nur ein Vorschlag – eigene Begriffe lassen sich jederzeit anlegen.
@@ -167,15 +169,14 @@ export const HELPER_LIBRARY: LibItem[] = [
   { label: 'Akupressur', icon: 'stethoscope' },
 ];
 
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 
 /** Sucht in einer Liste (Name und Suchwörter), eigene/bereits benutzte Begriffe zuerst. */
 export function searchLibrary(query: string, lib: LibItem[], own: string[] = []): LibItem[] {
-  const q = norm(query);
-  const ownItems: LibItem[] = own.filter((o) => !lib.some((l) => norm(l.label) === norm(o))).map((label) => ({ label }));
+  const q = normLabel(query);
+  const ownItems: LibItem[] = own.filter((o) => !lib.some((l) => normLabel(l.label) === normLabel(o))).map((label) => ({ label }));
   const all = [...ownItems, ...lib];
   if (!q) return all;
-  const starts = all.filter((i) => norm(i.label).startsWith(q));
-  const contains = all.filter((i) => !starts.includes(i) && (norm(i.label).includes(q) || i.alias?.some((a) => norm(a).includes(q))));
+  const starts = all.filter((i) => normLabel(i.label).startsWith(q));
+  const contains = all.filter((i) => !starts.includes(i) && (normLabel(i.label).includes(q) || i.alias?.some((a) => normLabel(a).includes(q))));
   return [...starts, ...contains];
 }

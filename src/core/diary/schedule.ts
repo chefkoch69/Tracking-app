@@ -41,8 +41,15 @@ export function slotMinutesForDay(schedule: Schedule, day: Date): number[] {
   return out;
 }
 
+/**
+ * Slots eines Tages als Zeitpunkte. In der Nacht der Zeitumstellung können zwei Minutenwerte
+ * auf denselben Zeitpunkt fallen (02:30 gibt es im März nicht → 03:30) – doppelte fallen weg.
+ */
 export function slotsForDay(schedule: Schedule, day: Date): Date[] {
-  return slotMinutesForDay(schedule, day).map((m) => atMinutes(day, m));
+  const seen = new Set<number>();
+  return slotMinutesForDay(schedule, day)
+    .map((m) => atMinutes(day, m))
+    .filter((d) => !seen.has(d.getTime()) && !!seen.add(d.getTime()));
 }
 
 export interface SlotStatus {
@@ -81,16 +88,6 @@ export function dueSlot(tracker: Tracker, entries: Entry[], now: Date): SlotStat
   const t = now.getTime();
   const current = status.find((s) => s.slot.getTime() <= t && t < s.windowEnd.getTime());
   return current && !current.done ? current : null;
-}
-
-/** Nächster zukünftiger Slot innerhalb der nächsten 8 Tage. */
-export function nextSlot(tracker: Tracker, now: Date): Date | null {
-  for (let i = 0; i < 8; i++) {
-    const day = addDays(startOfDay(now), i);
-    const s = slotsForDay(tracker.schedule, day).find((d) => d.getTime() > now.getTime());
-    if (s) return s;
-  }
-  return null;
 }
 
 export function slotKey(slot: Date): string {

@@ -1,18 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { editData, shot, startDiary, stored } from './helpers';
 
 /** L1: zwei Befunde vergleichen – nur synthetische Werte. */
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
 
 test('Befunde: Mai gegen November vergleichen, Filter, Wert öffnen', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     let n = 0;
     const v = (date: string, name: string, value: number, unit: string, low?: number, high?: number, note?: string) => ({ id: `t${n++}`, date, lab: 'Testlabor', name, value, unit, low, high, note });
     data.labs = [
@@ -25,7 +18,6 @@ test('Befunde: Mai gegen November vergleichen, Filter, Wert öffnen', async ({ p
       v('2026-05-10', 'eGFR', 88, 'ml/min', 60),
       v('2026-11-12', 'eGFR', 95, 'ml/min/1,73m²', 60, undefined, 'neue Formel'),
     ];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/befunde');
   await page.reload();
@@ -41,7 +33,7 @@ test('Befunde: Mai gegen November vergleichen, Filter, Wert öffnen', async ({ p
   await expect(rows.filter({ hasText: 'Ferritin' })).toHaveClass(/closer/);
   await expect(rows.filter({ hasText: 'LDL' })).toHaveClass(/further/);
   await expect(cmp.getByRole('rowheader', { name: 'Eisen', exact: true })).toBeVisible();
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/befunde-vergleich.png`, fullPage: true });
+  await shot(page, 'befunde-vergleich');
 
   await cmp.getByRole('button', { name: 'alle' }).click();
   await expect(rows).toHaveCount(4);
@@ -54,12 +46,9 @@ test('Befunde: Mai gegen November vergleichen, Filter, Wert öffnen', async ({ p
 });
 
 test.describe('Durchsicht Befunde (390 px)', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
   test('Zahlen wie auf „Mehr“, Wert öffnen springt hin, Löschen fragt nach, Auswahl in Zeitfolge', async ({ page }) => {
     await startDiary(page);
-    await page.evaluate(() => {
-      const data = JSON.parse(localStorage.getItem('byot:data')!);
+    await editData(page, (data) => {
       let n = 0;
       const v = (date: string, name: string, value: number, unit: string, low?: number, high?: number) => ({ id: `t${n++}`, date, lab: 'Testlabor', name, value, unit, low, high });
       const MAY = '2026-05-10';
@@ -71,7 +60,6 @@ test.describe('Durchsicht Befunde (390 px)', () => {
         v(MAY, 'Vitamin D (25-OH)', 12, 'ng/ml', 30, 100), v(NOV, 'Vitamin D (25-OH)', 15, 'ng/ml', 30, 100),
         v(MAY, 'Hämoglobin', 14, 'g/dl', 12, 16), v(NOV, 'Kreatinin', 0.9, 'mg/dl', 0.5, 1.1), v(NOV, 'CRP', 1, 'mg/l', undefined, 5),
       ];
-      localStorage.setItem('byot:data', JSON.stringify(data));
     });
 
     // „Mehr“ zählt wie die Seite „Befunde“: 2 Befunde, 7 verschiedene Werte (nicht „11 Laborwerte“)
@@ -121,10 +109,10 @@ test.describe('Durchsicht Befunde (390 px)', () => {
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toContainText('TSH vom 20.11.2026 löschen?');
     await dialog.getByRole('button', { name: 'Abbrechen' }).click();
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).labs.length)).toBe(11);
+    await expect.poll(async () => (await stored(page)).labs.length).toBe(11);
     await del.click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click();
-    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).labs.length)).toBe(10);
-    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/befunde-wert.png` });
+    await expect.poll(async () => (await stored(page)).labs.length).toBe(10);
+    await shot(page, 'befunde-wert');
   });
 });

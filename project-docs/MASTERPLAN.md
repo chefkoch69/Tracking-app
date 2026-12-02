@@ -12,6 +12,8 @@ Dieser Plan gibt die **Richtung und die großen Etappen** vor. Er ersetzt keine 
 | Wohin soll es langfristig gehen, in welcher Reihenfolge, mit welchen Toren? | **dieser Plan** |
 | Vision, Markt, Recht, Finanzierung | Notion „Human Health Twin HQ“ (Wissenszentrale) |
 
+> **Eingefroren (D-024, Antwort des Eigentümers 02.12.):** Mein Befinden ist ein Tagebuch für genau einen Nutzer. Mehrbenutzer, Plattform, App-Store sowie Etappe 4 und 5 werden nicht verfolgt.
+
 Aufbau nach fünf Etappen: **Idee → Getting Real → Building → Feinschliff → Distribution.** Jede Etappe hat ein Ziel, Aufgaben, Verbote und ein Tor. Die nächste Etappe beginnt erst, wenn das Tor erreicht ist.
 
 ---
@@ -165,6 +167,8 @@ Wer eine Stufe überspringt, riskiert Daten anderer Menschen. Claude Code weist 
 
 ### Etappe 4 – Feinschliff: mit anderen Menschen testen (Stufe 10)
 
+> **Eingefroren (D-024).**
+
 **Ziel:** Die App funktioniert nicht nur für den Erbauer. Ab hier entscheidet der Eigentümer als Produktmanager, was besser werden soll. „Mach einfach“ reicht nicht mehr.
 
 **Aufgaben:**
@@ -197,6 +201,8 @@ Claude Code liefert dafür Checklisten und technische Nachweise, **keine Rechtsb
 ---
 
 ### Etappe 5 – Distribution: veröffentlichen und pflegen (Stufe 100 → 1000)
+
+> **Eingefroren (D-024).**
 
 **Ziel:** Die App erreicht Menschen und wird verlässlich gepflegt. Das ist die schwerste Etappe.
 

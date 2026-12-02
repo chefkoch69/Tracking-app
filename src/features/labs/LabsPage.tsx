@@ -21,7 +21,7 @@ import type { LabTarget, LabValue } from '../../core/model/types';
 import { saveFile } from '../../platform/save';
 import { askConfirm } from '../../components/confirm';
 import { useStore } from '../../state/store';
-import { Sheet } from '../today/DayCards';
+import { Sheet } from '../../components/Sheet';
 import { LabsCompare } from './LabsCompare';
 
 /**

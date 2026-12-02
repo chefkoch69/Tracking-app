@@ -9,7 +9,8 @@ import { symptomStep, symptomWord } from '../../core/diary/feedback';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { openCompose } from './compose';
-import { EnergyPanel, Sheet, SleepPanel } from './DayCards';
+import { EnergyPanel, SleepPanel } from './DayCards';
+import { Sheet } from '../../components/Sheet';
 
 /** Wörter für Körper-Beschwerden ohne eigenes Feld (gleiche Stufen wie die Beschwerde-Felder). */
 const LEVEL_WORD: Record<string, string> = { '0.5': 'sehr leicht', '1': 'leicht', '2': 'mittel', '3': 'stark' };

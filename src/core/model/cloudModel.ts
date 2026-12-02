@@ -4,7 +4,8 @@ import { weekKey } from './dates';
 import type { AppData, Entry } from './types';
 
 /**
- * Abbildung des App-Zustands auf den Cloud-Speicher (claude.ai-"db"):
+ * Abbildung des App-Zustands auf den Online-Speicher (Cloudflare-Worker, D1-Tabelle `docs`
+ * mit Revision je Dokument; Abgleich in syncMerge.ts, Überblick in project-docs/ARCHITECTURE.md):
  *  - diary/meta          ein Dokument: Tracker, Erinnerungen, Profil, Gesundheitsdaten
  *  - entries/<KW>        ein Dokument je Kalenderwoche: { week, items: { <id>: Eintrag } }
  * Wochen-Pakete halten die Dokumentanzahl klein (rund 52 pro Jahr) und

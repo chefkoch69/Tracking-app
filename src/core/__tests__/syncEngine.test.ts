@@ -125,3 +125,80 @@ describe('Erster Offline-Abgleich: Sicherung muss gelingen, sonst pausieren', ()
     expect(saved.length).toBe(350 + (r.ok ? r.conflicts.length : 0));
   });
 });
+
+// Im echten Ablauf entfernt der lokale Speicher bei unlesbarem Stand „dirty“ und die Basis (platform/localStore.ts),
+// dann übernimmt cloudSync einfach den Online-Stand. Läuft trotzdem der Offline-Abgleich, darf er nichts löschen.
+describe('Erster Abgleich nach unlesbarem lokalem Stand (V-01)', () => {
+  it('leer lokal, keine Basis → Online-Stand gilt, nichts wird gelöscht', () => {
+    const remote = data([entry('e1', 23), entry('e2', 24)]);
+    let backup: AppData | null = null;
+    const r = planOfflineMerge({ local: data([]), remote, base: null, existingConflicts: [], saveBackup: (d) => ((backup = d), true), saveConflicts: () => true });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(ids(r.merged)).toEqual(['e1', 'e2']);
+    // ohne Basis gilt online; die (hier fehlende) lokale Fassung wird nur vorgemerkt, nie als Löschung hochgeladen
+    expect(r.conflicts.every((c) => c.kept === 'remote' && c.other === null)).toBe(true);
+    expect(backup).not.toBeNull();
+  });
+});
+
+import { createSerialRunner, retryDelay, RETRY_FIRST_MS, RETRY_MAX_MS } from '../../platform/syncEngine';
+
+describe('Speicherlauf: Änderung während des Schreibens geht direkt danach hoch (V-06)', () => {
+  it('verzögertes Schreiben + zweiter Auslöser → zweites Schreiben, nichts bleibt liegen', async () => {
+    const srv = server(data([entry('e0', 23)]));
+    let appData = data([...srv.snapshot().data.entries, entry('l1', 23)]);
+    const writes: string[] = [];
+    let release!: () => void;
+    let gate: Promise<void> | null = new Promise<void>((r) => (release = r));
+    const io: RevIO = {
+      write: async (p, b, rev) => {
+        if (gate) await gate; // erstes Schreiben hängt (langsames Netz)
+        writes.push(p);
+        return srv.put(p, b, rev);
+      },
+      remove: async () => undefined,
+      loadRemote: async () => srv.snapshot(),
+    };
+    const engine = createSyncEngine({ io, getLocal: () => appData, setLocal: (n) => (appData = n), onSynced: () => {}, onConflicts: () => {} }, srv.snapshot());
+    let runs = 0;
+    const runner = createSerialRunner(async () => {
+      runs++;
+      await engine.flush();
+    });
+    const first = runner.trigger();
+    await Promise.resolve();
+    expect(runner.running).toBe(true);
+    // während des Schreibens: neue Änderung, erneuter Speicherwunsch (wie der 800-ms-Timer der App)
+    appData = data([...appData.entries, entry('l2', 23)]);
+    await runner.trigger(); // kehrt sofort zurück, merkt sich „nochmal“
+    gate = null;
+    release();
+    await first;
+    expect(runs).toBe(2);
+    expect(writes.length).toBe(2);
+    expect(ids(srv.snapshot().data)).toEqual(['e0', 'l1', 'l2']);
+    expect(engine.pendingWork()).toBe(false);
+    expect(runner.running).toBe(false);
+  });
+
+  it('ohne Auslöser während des Laufs gibt es genau einen Lauf', async () => {
+    let runs = 0;
+    const runner = createSerialRunner(async () => void runs++);
+    await runner.trigger();
+    await runner.trigger();
+    expect(runs).toBe(2);
+  });
+});
+
+describe('Neuversuch nach Fehlern (V-06)', () => {
+  it('wächst von 15 s bis höchstens 5 min', () => {
+    expect([1, 2, 3, 4, 5, 6, 10].map((n) => retryDelay(n, 'unavailable'))).toEqual([15_000, 30_000, 60_000, 120_000, 240_000, 300_000, 300_000]);
+    expect(retryDelay(1)).toBe(RETRY_FIRST_MS);
+    expect(retryDelay(50)).toBe(RETRY_MAX_MS);
+  });
+
+  it('kein automatischer Neuversuch, wenn er nichts ändert (App veraltet, Speicher voll, Anmeldung abgelaufen)', () => {
+    for (const code of ['update_required', 'quota_exceeded', 'login']) expect(retryDelay(1, code)).toBeNull();
+  });
+});

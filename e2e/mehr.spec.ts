@@ -1,15 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { downloadJson, editData, shot, startDiary, stored } from './helpers';
 
-/** Durchsicht „Mehr“: Felder anpassen, Zurück-Leisten, Alles löschen, Ausprobieren – nur synthetische Daten. */
-test.use({ viewport: { width: 390, height: 844 }, permissions: ['notifications'] });
-
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
+/** Durchsicht „Mehr“: Felder anpassen, Zurück-Leisten, Sichern und Einlesen, Alles löschen, Ausprobieren – nur synthetische Daten. */
+test.use({ permissions: ['notifications'] });
 
 test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück zu „Mehr“', async ({ page }) => {
   await startDiary(page);
@@ -18,6 +11,7 @@ test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück z
   await expect(page).toHaveURL(/#\/t\/[^/]+\/edit$/);
 
   // alle fünf Schritte in einer Reihe (früher brach die Leiste in zwei Zeilen um)
+  await expect(page.locator('ol.stepper li')).toHaveCount(5); // Seite wird bei Bedarf nachgeladen
   const tops = await page.locator('ol.stepper li').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(tops).toHaveLength(5);
   expect(new Set(tops).size).toBe(1);
@@ -31,10 +25,8 @@ test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück z
 
 test('Unterseiten: überall „Zurück“, Vorgeschichte aus „Mehr“ mit Zurück-Leiste, Befunde aus „Arzt“ zurück zu „Arzt“', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/mehr');
   await page.reload();
@@ -67,12 +59,10 @@ test('Unterseiten: überall „Zurück“, Vorgeschichte aus „Mehr“ mit Zur�
 
 test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeichert', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
     data.history = [{ id: 'h1', type: 'injury', title: 'Testereignis', start: { date: '2020', precision: 'year' }, status: 'healed', source: 'patient', verified: false, createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' }];
     data.experiments = [{ id: 'x1', title: 'Mehr Wasser trinken', status: 'idea', createdAt: '2026-11-01T10:00:00.000Z' }];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/settings/data');
   await page.reload();
@@ -89,15 +79,73 @@ test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeich
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/^mein-befinden-vor-dem-loeschen-\d{4}-\d{2}-\d{2}\.json$/);
   // die Sicherung enthält die Befunde, gespeichert ist danach nichts mehr davon
-  const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
+  const saved = await downloadJson(file);
   expect(saved.labs).toHaveLength(1);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).labs ?? [])).toEqual([]);
+  await expect.poll(async () => (await stored(page)).labs ?? []).toEqual([]);
+});
+
+test('Sicherung: als Datei sichern, ändern, wieder einlesen – vorher wird der jetzige Stand gesichert', async ({ page }) => {
+  await startDiary(page);
+  // synthetischer Stand: Einträge, Tageswerte, Befunde, Vorgeschichte und Dokument-Angaben
+  await editData(page, (data, { tracker, fieldId }) => {
+    data.entries.push(
+      { id: 'b1', trackerId: tracker.id, timestamp: '2026-12-01T11:00:00.000Z', values: { [fieldId('Kopfschmerz')]: 2 } },
+      { id: 'b2', trackerId: tracker.id, timestamp: '2026-12-02T08:00:00.000Z', values: { [fieldId('Müdigkeit')]: 1 } },
+    );
+    data.days = { '2026-12-01': { date: '2026-12-01', mood: 3 } };
+    data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
+    data.history = [{ id: 'h1', type: 'injury', title: 'Testereignis', start: { date: '2020', precision: 'year' }, status: 'healed', source: 'patient', verified: false, createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' }];
+    data.docs = [{ id: '0123456789abcdef0123456789abcdef', name: 'Testbefund.pdf', type: 'application/pdf', size: 1200, kind: 'report', addedAt: '2026-11-20T10:00:00.000Z' }];
+  });
+  await page.goto('/#/settings/data');
+  await page.reload();
+  const backup = page.locator('.card', { has: page.getByRole('heading', { name: 'Sichern & übertragen' }) });
+  const before = await stored(page);
+
+  // 1. sichern
+  const saving = page.waitForEvent('download');
+  await backup.getByRole('button', { name: 'Als Datei sichern' }).click();
+  const file = await saving;
+  expect(file.suggestedFilename()).toMatch(/^tracker-sicherung-\d{4}-\d{2}-\d{2}\.json$/);
+  const saved = await downloadJson(file);
+  for (const key of ['entries', 'days', 'labs', 'history', 'docs'] as const) expect(saved[key]).toEqual(before[key]);
+
+  // 2. ändern: ein Eintrag weg, Tageswert, Befunde, Vorgeschichte und Dokumente leer
+  await editData(page, (data) => {
+    data.entries = data.entries.filter((e: { id: string }) => e.id !== 'b1');
+    data.days = {};
+    data.labs = [];
+    data.history = [];
+    data.docs = [];
+  });
+  await page.reload();
+  await expect(backup).toContainText(`${before.entries.length - 1} Einträge`);
+
+  // 3. einlesen: Rückfrage nennt die Zahlen, vorher wird der jetzige Stand als Datei gesichert
+  const choosing = page.waitForEvent('filechooser');
+  await backup.getByRole('button', { name: 'Sicherung einlesen' }).click();
+  await (await choosing).setFiles(await file.path());
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText(`${before.entries.length} Einträge aus der Datei übernehmen?`);
+  // V-46: der jetzige Stand liegt vorher als Wiederherstellungspunkt auf dem Gerät (statt eines Downloads)
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(backup.locator('.info')).toContainText('Sicherung übernommen');
+  const prev = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:restore-point')!).data);
+  expect(prev.entries.map((e: { id: string }) => e.id)).not.toContain('b1');
+  expect(prev.labs).toEqual([]);
+  await expect(page.getByRole('heading', { name: 'Stand vor dem Einlesen' })).toBeVisible();
+
+  // 4. alles wieder da – auch nach dem Neuladen
+  await expect.poll(async () => (await stored(page)).entries.length).toBe(before.entries.length);
+  await page.reload();
+  const after = await stored(page);
+  for (const key of ['entries', 'days', 'labs', 'history', 'docs'] as const) expect(after[key]).toEqual(before[key]);
+  await expect(backup).toContainText(`${before.entries.length} Einträge`);
 });
 
 test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochmal“ behält den alten Versuch', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers.find((x: { quick?: boolean }) => x.quick);
     const field = (label: string) => t.fields.find((f: { label: string }) => f.label === label);
     const head = field('Kopfschmerz');
@@ -120,7 +168,6 @@ test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochm
       { id: 'run', title: 'Kein Kaffee nach 12 Uhr', category: 'Essen & Trinken', status: 'running', startedAt: key(ago(6)), createdAt: ago(7).toISOString() },
       { id: 'old', title: 'Magnesium', category: 'Medizinisches', status: 'done', startedAt: '2026-09-01', endedAt: '2026-10-01', verdict: 'partly', createdAt: '2026-08-31T10:00:00.000Z' },
     ];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/try');
   await page.reload();
@@ -145,5 +192,5 @@ test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochm
   await expect(old).toContainText('etwas geholfen');
   await expect(old).toContainText('bis 1.10.');
   await expect(old.getByRole('button', { name: 'Nochmal ausprobieren' })).toHaveCount(0);
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/ausprobieren.png`, fullPage: true });
+  await shot(page, 'ausprobieren');
 });

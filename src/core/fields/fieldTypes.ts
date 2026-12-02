@@ -323,6 +323,32 @@ export function timeToHours(f: FieldDef, v: FieldValue | undefined): number | nu
   return f.config.overnight && h < 12 ? h + 24 : h;
 }
 
+/**
+ * Passt ein erkannter (z. B. diktierter) Wert zu diesem Feld? Nur dann wird er übernommen:
+ * Skala nur mit vorhandener Stufe, Auswahl nur mit vorhandenen Optionen, Uhrzeit als gültiges „HH:MM“,
+ * Zahlen nur innerhalb von min/max. Unbekannte Feldtypen nehmen nichts an.
+ */
+export function valueFitsField(f: FieldDef, v: FieldValue): boolean {
+  switch (f.type) {
+    case 'scale':
+      return typeof v === 'number' && scaleLevels(f.config).some((l) => l.value === v);
+    case 'select':
+      return typeof v === 'string' && (f.config.options ?? []).includes(v);
+    case 'multiselect':
+      return Array.isArray(v) && v.length > 0 && v.every((x) => (f.config.options ?? []).includes(x));
+    case 'time':
+      return typeof v === 'string' && TIME_OF_DAY.test(v);
+    case 'text':
+    case 'bodymap':
+      return !isEmptyValue(v);
+    case 'measurement':
+    case 'number':
+      return typeof v === 'number' && Number.isFinite(v) && (f.config.min === undefined || v >= f.config.min) && (f.config.max === undefined || v <= f.config.max);
+    default:
+      return false;
+  }
+}
+
 /** Ist die Bedingung eines Felds erfüllt (Details erst zeigen, wenn die Beschwerde angegeben ist)? */
 export function conditionMet(field: FieldDef, fields: FieldDef[], values: Record<string, FieldValue | undefined>): boolean {
   const c = field.showIf;
@@ -335,8 +361,49 @@ export function conditionMet(field: FieldDef, fields: FieldDef[], values: Record
   return v === true;
 }
 
+/** Wert eines unbekannten Feldtyps als Text – ohne Deutung, nur lesbar. */
+function plainText(v: FieldValue): string {
+  if (isEmptyValue(v)) return '–';
+  if (typeof v === 'number') return fmtNumber(v);
+  if (typeof v === 'boolean') return v ? 'Ja' : 'Nein';
+  if (typeof v === 'string') return v;
+  if (Array.isArray(v)) return v.join(', ');
+  if (isTimeRange(v)) return `${v.from}–${v.to}`;
+  return '–';
+}
+
+const unknownSpecs = new Map<string, FieldTypeSpec>();
+
+/**
+ * Rückfall für einen unbekannten Feldtyp (z. B. von einer neueren App-Version auf einem anderen Gerät):
+ * wie ein Textfeld nur lesbar, geht in keine Auswertung ein, und der gespeicherte Wert bleibt unverändert (V-32).
+ */
+function unknownSpec(type: string): FieldTypeSpec {
+  let spec = unknownSpecs.get(type);
+  if (!spec) {
+    spec = {
+      type: type as FieldType,
+      label: 'Unbekanntes Feld',
+      hint: 'Stammt von einer neueren App-Version – hier nur lesbar.',
+      icon: '?',
+      numeric: false,
+      categorical: false,
+      defaultAggregation: 'count',
+      defaultConfig: () => ({}),
+      emptyValue: () => null,
+      validate: () => null,
+      format: (_f, v) => plainText(v),
+      toNumber: () => null,
+      categories: none,
+    };
+    unknownSpecs.set(type, spec);
+  }
+  return spec;
+}
+
+/** Beschreibung des Feldtyps – bei unbekanntem Typ ein nur lesbarer Rückfall statt eines Absturzes. */
 export function fieldSpec(field: FieldDef): FieldTypeSpec {
-  return FIELD_TYPES[field.type];
+  return Object.prototype.hasOwnProperty.call(FIELD_TYPES, field.type) ? FIELD_TYPES[field.type] : unknownSpec(String(field.type));
 }
 
 export function polarityOf(field: FieldDef): Polarity {
@@ -374,7 +441,7 @@ export function metricLabel(field: FieldDef): string {
 }
 
 export function aggregationOf(field: FieldDef): Aggregation {
-  return field.config.aggregation ?? FIELD_TYPES[field.type].defaultAggregation;
+  return field.config.aggregation ?? fieldSpec(field).defaultAggregation;
 }
 
 export function formatValue(field: FieldDef, value: FieldValue | undefined): string {

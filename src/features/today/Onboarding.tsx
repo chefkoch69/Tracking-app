@@ -4,6 +4,7 @@ import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import { useStore } from '../../state/store';
 import { WeatherCard } from '../settings/WeatherCard';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
+import { writeLayout } from './dashboardLayout';
 
 /** Wie ausführlich? → welche Tageskarten anfangs sichtbar sind (später unter „Anpassen“ änderbar). */
 const DETAIL: { key: 'wenig' | 'mittel' | 'viel'; label: string; text: string; hidden: string[] }[] = [
@@ -56,12 +57,7 @@ export function Onboarding() {
       }
       return g;
     });
-    try {
-      const d = DETAIL.find((x) => x.key === detail)!;
-      localStorage.setItem('byot:dashboard-layout', JSON.stringify({ order: [], hidden: d.hidden, trackers: [] }));
-    } catch {
-      /* egal */
-    }
+    writeLayout({ order: [], hidden: DETAIL.find((x) => x.key === detail)!.hidden, trackers: [] });
     dispatch({ type: 'tracker/save', tracker: { ...t, fields } });
   };
   const STEPS = 6;

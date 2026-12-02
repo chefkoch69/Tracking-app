@@ -3,25 +3,9 @@ import { navigate } from '../../app/router';
 import { diaryDay, entryDay, formatClock } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { EntryRow } from '../../components/EntryRow';
+import { readLayout, writeLayout, type Layout } from './dashboardLayout';
 
-const STORAGE_KEY = 'byot:dashboard-layout';
 const TRACKER_PREFIX = 'tracker:';
-
-interface Layout {
-  order: string[];
-  hidden: string[];
-  trackers: string[];
-}
-
-function readLayout(): Layout {
-  try {
-    const raw: Partial<Layout> | null = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    const ids = (value: unknown): string[] => Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string'))] : [];
-    return { order: ids(raw?.order), hidden: ids(raw?.hidden), trackers: ids(raw?.trackers) };
-  } catch {
-    return { order: [], hidden: [], trackers: [] };
-  }
-}
 
 export function DashboardCards({ cards, primaryTrackerId, day }: {
   cards: (ReactElement<{ id: string; title: string }> | false)[];
@@ -65,12 +49,7 @@ export function DashboardCards({ cards, primaryTrackerId, day }: {
 
   const update = (next: Layout) => {
     setLayout(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
-    }
+    setStorageError(!writeLayout(next));
   };
   const move = (index: number, direction: number) => {
     const next = [...order];

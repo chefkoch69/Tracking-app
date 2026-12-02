@@ -1,82 +1,13 @@
-import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { fakeD1, fakeKV, loadWorkerModule } from './workerHarness';
 
 /**
  * T-001: Revisionen im Worker. Der Worker (scripts/worker-template.js) wird mit einer echten
  * SQLite-Datenbank (node:sqlite) als Ersatz für Cloudflare D1 getestet – inkl. Batch als Transaktion.
  */
 
-
-function fakeD1() {
-  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
-  const db = new DatabaseSync(':memory:');
-  class Stmt {
-    constructor(sql) {
-      this.sql = sql;
-      this.args = [];
-    }
-    bind(...a) {
-      this.args = a;
-      return this;
-    }
-    exec() {
-      const st = db.prepare(this.sql);
-      if (/^\s*(SELECT|PRAGMA)/i.test(this.sql)) return { results: st.all(...this.args), meta: { changes: 0 } };
-      const info = st.run(...this.args);
-      return { results: [], meta: { changes: Number(info.changes) } };
-    }
-    async run() {
-      return this.exec();
-    }
-    async all() {
-      return this.exec();
-    }
-    async first(col) {
-      const r = this.exec().results[0];
-      return r ? (col ? r[col] : r) : null;
-    }
-  }
-  return {
-    prepare: (sql) => new Stmt(sql),
-    async batch(stmts) {
-      db.exec('BEGIN');
-      try {
-        const out = stmts.map((s) => s.exec());
-        db.exec('COMMIT');
-        return out;
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
-    },
-    raw: db,
-  };
-}
-
-function fakeKV() {
-  const m = new Map();
-  return {
-    get: async (k, type) => (m.has(k) ? (type === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null),
-    put: async (k, v) => void m.set(k, v),
-    delete: async (k) => void m.delete(k),
-    list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
-  };
-}
-
 /** Frisches Worker-Modul je Test – der Worker merkt sich die DB-Einrichtung pro Instanz (wie in Cloudflare). */
-let n = 0;
-async function loadWorker() {
-  const src = readFileSync('scripts/worker-template.js', 'utf8');
-  // innerhalb des Projekts (Vite lädt nur von dort), in node_modules/.cache – nicht im Git
-  mkdirSync(join('node_modules', '.cache'), { recursive: true });
-  const dir = mkdtempSync(join('node_modules', '.cache', 'worker-test-'));
-  const file = join(dir, `worker-${n++}.mjs`);
-  writeFileSync(file, `const FILES = {};\n${src}\nexport { putDoc, deleteDoc, listDocs, handleApi };\n`);
-  return import(/* @vite-ignore */ pathToFileURL(resolve(file)).href);
-}
+const loadWorker = () => loadWorkerModule({ exports: ['putDoc', 'deleteDoc', 'listDocs', 'handleApi'] });
 
 const env = async () => ({ DB: fakeD1(), DATA: fakeKV(), W: await loadWorker() });
 const req = (method, path, body) => {
@@ -243,5 +174,41 @@ describe('Worker: frühere Fassung wiederherstellen (R2-06, #20)', () => {
     expect((await call(e, 'POST', `/api/doc/restore?path=diary/meta&id=abc&rev=2`)).status).toBe(400);
     expect((await call(e, 'POST', `/api/doc/restore?path=diary/meta&id=${id}`)).status).toBe(428);
     expect((await call(e, 'GET', '/api/docs')).body.docs['diary/meta']).toEqual({ v: 1, n: 2 });
+  });
+});
+
+describe('Worker: Verlauf behält zusätzlich die letzte Fassung je Tag (V-16)', () => {
+  it('40 Fassungen an mehreren Tagen: letzte 30 plus die Tagesletzte jedes Tags der letzten 30 Tage', async () => {
+    const e = await env();
+    const path = 'diary/meta';
+    await call(e, 'PUT', `/api/doc?path=${path}&rev=0`, { v: 1, n: 0 }); // legt Tabellen an
+    const day = (daysAgo, i) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10) + `T08:${String(i).padStart(2, '0')}:00.000Z`;
+    const ins = e.DB.raw.prepare('INSERT INTO doc_versions (path, body, saved_at) VALUES (?, ?, ?)');
+    // anderes Dokument bleibt unberührt
+    ins.run('entries/2026-W01', '{}', day(40, 0));
+    const groups = [
+      [40, 5], // zu alt: nur, wenn unter den letzten 30
+      [10, 10],
+      [5, 20],
+      [2, 10],
+    ];
+    const lastOfDay = [];
+    for (const [ago, count] of groups) {
+      let id;
+      for (let i = 0; i < count; i++) id = Number(ins.run(path, JSON.stringify({ v: 1, ago, i }), day(ago, i)).lastInsertRowid);
+      lastOfDay.push(id);
+    }
+    // nächstes Speichern: aktuelle Fassung wandert in den Verlauf, dann wird gekürzt
+    expect((await call(e, 'PUT', `/api/doc?path=${path}&rev=1`, { v: 1, n: 1 })).status).toBe(200);
+    const ids = e.DB.raw.prepare('SELECT id FROM doc_versions WHERE path = ? ORDER BY id').all(path).map((r) => r.id);
+    const newest = ids[ids.length - 1];
+    const top30 = Array.from({ length: 30 }, (_, i) => newest - 29 + i);
+    // Tag vor 10 Tagen liegt außerhalb der letzten 30 → seine Tagesletzte bleibt zusätzlich
+    expect(ids).toEqual([lastOfDay[1], ...top30]);
+    // die Tagesletzte von vor 40 Tagen ist weg (älter als 30 Tage)
+    expect(ids).not.toContain(lastOfDay[0]);
+    expect(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM doc_versions WHERE path = 'entries/2026-W01'").get().n).toBe(1);
+    // Wiederherstellen-Liste zeigt die behaltenen Fassungen
+    expect((await call(e, 'GET', `/api/doc/versions?path=${path}`)).body.versions).toHaveLength(31);
   });
 });

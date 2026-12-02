@@ -17,7 +17,7 @@ import type { SavedNote } from './MomentCard';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
 import { symptomField } from '../../core/fields/templates';
-import { useEntryDay, useEntryTime } from './entryDay';
+import { useEntryDay, useEntryTime } from '../../components/entryContext';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
 const TILE: Record<string, { icon: string; name: string; color: string }> = {
@@ -31,7 +31,6 @@ const TILE: Record<string, { icon: string; name: string; color: string }> = {
   Erschöpfung: { icon: 'battery', name: 'Erschöpft', color: '#E3A93B' },
   Kälteempfinden: { icon: 'cold', name: 'Kalt', color: '#4FB3C4' },
 };
-export const MOOD_BLOB = ['', '#E06A78', '#EE9A6B', '#E9C35A', '#8DBA5E', '#4FAF92'];
 
 /** Vier Stufen – jeder Tipp eine Stufe stärker, nach „stark“ wieder leer. */
 const STEPS = [0.5, 1, 2, 3];

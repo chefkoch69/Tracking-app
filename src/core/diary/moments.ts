@@ -3,6 +3,7 @@ import { entryDay, diaryDay } from '../model/dates';
 import { isEmptyValue, itemName, listItems, polarityOf } from '../fields/fieldTypes';
 import { isFoodField } from '../analysis/foodGroups';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
+import { fieldByLabel, normLabel } from '../fields/labels';
 
 /**
  * Momente des Körper-Tagebuchs: Statt eines großen Formulars fragt jeder Moment nur, was
@@ -182,13 +183,13 @@ export const MOMENTS: Moment[] = [
 
 export const momentByKey = (k: string | undefined) => MOMENTS.find((m) => m.key === k);
 
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
-export const fieldByLabel = (t: Tracker, label: string) => t.fields.find((f) => !f.hidden && norm(f.label) === norm(label));
+/** Sichtbares Feld über seinen Namen (gemeinsame Regel in fields/labels.ts). */
+export { fieldByLabel };
 
 /** Beschwerden (Skalen, höher = schlechter) eines Trackers – Hauptbeschwerden zuerst. */
 export function symptomFields(t: Tracker): { main: FieldDef[]; more: FieldDef[] } {
   const all = t.fields.filter((f) => !f.hidden && f.type === 'scale' && polarityOf(f) === 'higher-worse');
-  const main = MAIN_SYMPTOMS.map((l) => all.find((f) => norm(f.label) === norm(l))).filter((f): f is FieldDef => !!f);
+  const main = MAIN_SYMPTOMS.map((l) => all.find((f) => normLabel(f.label) === normLabel(l))).filter((f): f is FieldDef => !!f);
   return { main: main.length ? main : all, more: main.length ? all.filter((f) => !main.includes(f)) : [] };
 }
 
@@ -207,7 +208,7 @@ export const detailsOf = (t: Tracker, symptom: FieldDef) => {
 
 /** Ereignis passend zum Moment eintragen (z. B. „gegessen“ – oder „getrunken“, wenn nur getrunken wurde). */
 export function withEvent(t: Tracker, m: Moment, values: Record<string, FieldValue>): Record<string, FieldValue> {
-  const evField = t.fields.find((f) => f.type === 'multiselect' && norm(f.label) === norm('Was ist passiert?'));
+  const evField = t.fields.find((f) => f.type === 'multiselect' && normLabel(f.label) === normLabel('Was ist passiert?'));
   if (!evField || !m.event) return values;
   let ev = m.event;
   if (m.key === 'meal') {
@@ -219,7 +220,7 @@ export function withEvent(t: Tracker, m: Moment, values: Record<string, FieldVal
     const meds = fieldByLabel(t, 'Medikamente');
     if (!meds || isEmptyValue(values[meds.id])) return values;
   }
-  const opt = (evField.config.options ?? []).find((o) => norm(o) === norm(ev));
+  const opt = (evField.config.options ?? []).find((o) => normLabel(o) === normLabel(ev));
   if (!opt) return values;
   const cur = Array.isArray(values[evField.id]) ? (values[evField.id] as string[]) : [];
   return cur.includes(opt) ? values : { ...values, [evField.id]: [...cur, opt] };
@@ -282,7 +283,7 @@ export function dayCheckins(t: Tracker, entries: Entry[], day: string): Partial<
   const es = entriesOf(t, entries).filter((e) => entryDay(e.timestamp) === day);
   const out: Partial<Record<CheckinKey, Entry>> = {};
   for (const c of CHECKINS)
-    for (const e of es) if (Object.values(e.values).some((v) => Array.isArray(v) && v.some((x) => norm(x) === norm(c.event)))) out[c.key] = e;
+    for (const e of es) if (Object.values(e.values).some((v) => Array.isArray(v) && v.some((x) => normLabel(x) === normLabel(c.event)))) out[c.key] = e;
   return out;
 }
 

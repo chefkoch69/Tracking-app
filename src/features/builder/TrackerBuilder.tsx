@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { askConfirm } from '../../components/confirm';
 import { FIELD_TYPE_LIST, FIELD_TYPES, fmtLevel, scaleLevels } from '../../core/fields/fieldTypes';
 import { uid } from '../../core/model/id';
-import { optionRenames } from '../../core/fields/trackerEdit';
+import { optionRenames, withRenameSkips } from '../../core/fields/trackerEdit';
 import { useDragReorder } from './useDragReorder';
 import { WEEKDAY_SHORT } from '../../core/model/dates';
 import { describeSchedule, slotMinutesForDay } from '../../core/diary/schedule';
@@ -76,11 +76,13 @@ export function TrackerBuilder({ existing }: { existing?: Tracker }) {
       }
     }
     if (tracker.schedule.mode !== 'manual') await requestNotificationPermission();
-    const clean: Tracker = {
+    const edited: Tracker = {
       ...tracker,
       name: tracker.name.trim(),
       fields: tracker.fields.map((f) => (f.config.options ? { ...f, config: { ...f.config, options: f.config.options.map((o) => o.trim()) } } : f)),
     };
+    // Umbenannte Vorlagenfelder nicht als Dublette wieder ergänzen lassen.
+    const clean = existing ? withRenameSkips(existing, edited) : edited;
     if (existing) {
       for (const r of optionRenames(existing, clean)) dispatch({ type: 'entries/renameOption', trackerId: clean.id, ...r });
     }
