@@ -64,3 +64,32 @@ test('Unterseiten: überall „Zurück“, Vorgeschichte aus „Mehr“ mit Zur�
   await page.locator('.backbar .back-btn').click();
   await expect(page).toHaveURL(/#\/arzt$/);
 });
+
+test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeichert', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('byot:data')!);
+    data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
+    data.history = [{ id: 'h1', type: 'injury', title: 'Testereignis', start: { date: '2020', precision: 'year' }, status: 'healed', source: 'patient', verified: false, createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' }];
+    data.experiments = [{ id: 'x1', title: 'Mehr Wasser trinken', status: 'idea', createdAt: '2026-11-01T10:00:00.000Z' }];
+    localStorage.setItem('byot:data', JSON.stringify(data));
+  });
+  await page.goto('/#/settings/data');
+  await page.reload();
+  const card = page.locator('.danger-zone');
+  await expect(card).toContainText('Befunde');
+  await expect(card).toContainText('Vorgeschichte');
+  await expect(card).not.toContainText('auch deine eigenen');
+
+  await card.getByRole('button', { name: 'Alle Daten löschen' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('Befunde');
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Sichern und alles löschen' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^mein-befinden-vor-dem-loeschen-\d{4}-\d{2}-\d{2}\.json$/);
+  // die Sicherung enthält die Befunde, gespeichert ist danach nichts mehr davon
+  const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
+  expect(saved.labs).toHaveLength(1);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).labs ?? [])).toEqual([]);
+});
