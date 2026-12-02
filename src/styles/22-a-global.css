@@ -1,0 +1,42 @@
+/* =========================================================
+   Helles Design (D-022): Lesbarkeit der gemeinsamen Farben und Bedienelemente.
+   Nur für <html data-theme="light">, nur am Bildschirm (Druck regelt 20-hell.css).
+   Ziel: Text mindestens 4,5:1 auf Weiß und auf den grauen Flächen (#eef0f6, #e9ecf7).
+   ========================================================= */
+@media screen {
+  :root[data-theme="light"] {
+    /* Nebentext: #7a8199 hatte nur 3,9:1 auf Weiß; #5f6680 hat 5,7:1 (Weiß) und 4,8:1 (#e9ecf7).
+       --muted und --n-muted verweisen auf diesen Wert. */
+    --soft-muted: #5f6680;
+    /* Gefüllte Knöpfe mit weißer Schrift (Speichern, Weiter, Fertig, Starten …): #3aa79a hatte 2,9:1.
+       Dunkleres Türkis #1f7a70 hat 5,2:1. Gilt auch für türkise Hinweise und die Pille „in 5 Tagen“. */
+    --soft-accent: #1f7a70;
+    --soft-accent-deep: #17635b;
+    --n-teal: #1f7a70;
+    --n-teal-deep: #17635b;
+    /* Rot für „Löschen“ und Fehlertexte: #d0604a hatte 3,9:1, #b4472f hat 5,4:1 */
+    --bad: #b4472f;
+  }
+}
+
+/* Gewählte Skala-Taste und Stärke-Pillen: dunkle Schrift auf den farbigen Flächen (D-021-Farben bleiben).
+   Weiß hatte auf Gelb/Grün/Orange nur 1,7–2,3:1; #141b33 hat auf allen Stufen-Farben mindestens 4,7:1. */
+:root[data-theme="light"] .lv-btn.on :is(.lv-sign, small),
+:root[data-theme="light"] .er-sym b { color: #141b33; }
+
+/* Datum-, Uhrzeit- und Auswahlfelder: helles Farbschema, damit Kalender-/Uhr-Symbole dunkel
+   gezeichnet werden und die Auswahl des Systems hell aufgeht (18-nacht.css setzt sonst „dark“).
+   Die 3D-Bühne bleibt dunkel. */
+:root[data-theme="light"] :is(input, select, textarea):not(.body3d-stage *) { color-scheme: light; }
+
+/* Gewählter Chip (Zeitraum, Beginn, Stand heute …): klar gefüllt wie die anderen gewählten Knöpfe.
+   Weiß auf #4a68b5 hat 5,3:1, die Fläche hebt sich mit 4,7:1 vom grauen Chip ab. */
+:root[data-theme="light"] .chip.active { background: var(--soft-blue); border-color: var(--soft-blue); color: #fff; }
+
+/* Hinweis-Zeichen auf den Tageskarten („•••“, „+“): #b5bacb/#9aa1b8 hatten nur 1,9–2,6:1.
+   Mit dem Nebentext-Ton haben sie über 5:1 (mindestens 3:1 für Bedien-Symbole). */
+:root[data-theme="light"] .today :is(.dc-more, .dc-plus) { color: var(--soft-muted); }
+
+/* Nicht gewählte Skala-Tasten: die Beschriftung („okay“ auf hellem Gelb) hatte nur 3,8:1.
+   Etwas mehr Tinte in der Mischung: alle Stufen mindestens 4,8:1, der Farbton bleibt erkennbar. */
+:root[data-theme="light"] .lv-btn:not(.on) small { color: color-mix(in srgb, var(--lv) 42%, var(--soft-ink, #1f2b4d)); }
