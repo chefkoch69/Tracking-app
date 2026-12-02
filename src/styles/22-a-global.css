@@ -1,0 +1,12 @@
+/* =========================================================
+   Helles Design (D-022): Lesbarkeit der gemeinsamen Farben und Bedienelemente.
+   Nur für <html data-theme="light">, nur am Bildschirm (Druck regelt 20-hell.css).
+   Ziel: Text mindestens 4,5:1 auf Weiß und auf den grauen Flächen (#eef0f6, #e9ecf7).
+   ========================================================= */
+@media screen {
+  :root[data-theme="light"] {
+    /* Nebentext: #7a8199 hatte nur 3,9:1 auf Weiß; #5f6680 hat 5,7:1 (Weiß) und 4,8:1 (#e9ecf7).
+       --muted und --n-muted verweisen auf diesen Wert. */
+    --soft-muted: #5f6680;
+  }
+}
