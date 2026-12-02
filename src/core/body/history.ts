@@ -23,6 +23,18 @@ export const HISTORY_STATUS: { id: HistoryEvent['status']; label: string }[] = [
 ];
 export const historyStatusLabel = (s: HistoryEvent['status']) => HISTORY_STATUS.find((x) => x.id === s)?.label ?? s;
 
+/** Vorschlag „Stand heute“ für ein neues Ereignis: Untersuchung und Behandlung heilen nicht ab – dort „unbekannt“. */
+export const defaultHistoryStatus = (t: HistoryType): HistoryEvent['status'] => (t === 'exam' || t === 'treatment' ? 'unknown' : 'healed');
+
+/**
+ * „aktiv“ oder „chronisch“, aber das Ende liegt schon zurück? Das passt nicht zusammen – das Formular weist darauf hin.
+ * Ein Ende heute oder später (z. B. eine geplante Behandlung) ist in Ordnung. `today` = Tagebuch-Tag „JJJJ-MM-TT“.
+ */
+export function ongoingButEnded(e: Pick<HistoryEvent, 'status' | 'end'>, today: string): boolean {
+  if (!e.end || (e.status !== 'active' && e.status !== 'chronic')) return false;
+  return e.end.date < today.slice(0, e.end.date.length);
+}
+
 export const HISTORY_SOURCES: { id: HistoryEvent['source']; label: string }[] = [
   { id: 'patient', label: 'eigene Angabe' },
   { id: 'doctor', label: 'Ärztin/Arzt' },
@@ -74,9 +86,9 @@ export function fuzzyText(d: FuzzyDate): string {
   return d.approx ? `ca. ${core}` : core;
 }
 
-/** Zeitraum als Text: „ca. 2018“, „2018 – 2019“, „seit März 2020“ (aktiv/chronisch ohne Ende). */
+/** Zeitraum als Text: „ca. 2018“, „2018 – 2019“, „seit März 2020“ (aktiv/chronisch ohne Ende). Gleiches Ende wie Beginn: einmal. */
 export function periodText(e: Pick<HistoryEvent, 'start' | 'end' | 'status'>): string {
-  if (e.end) return `${fuzzyText(e.start)} – ${fuzzyText(e.end)}`;
+  if (e.end) return fuzzyText(e.end) === fuzzyText(e.start) ? fuzzyText(e.start) : `${fuzzyText(e.start)} – ${fuzzyText(e.end)}`;
   if (e.status === 'active' || e.status === 'chronic') return `seit ${fuzzyText(e.start)}`;
   return fuzzyText(e.start);
 }

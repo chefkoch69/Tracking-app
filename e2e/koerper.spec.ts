@@ -460,3 +460,47 @@ test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).history[0]);
   expect(stored.start).toEqual({ date: '2019-02-28', precision: 'day' });
 });
+
+test('Durchsicht: Vorgeschichte – Stand je Art, gleiches Jahr einmal, „aktiv“ mit vergangenem Ende', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDiary(page);
+  await page.goto('/#/body?v=vorgeschichte');
+  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+  const tl = page.getByRole('region', { name: 'Zeitachse' });
+  const status = (name: string) => sheet.getByRole('button', { name, exact: true });
+
+  // Untersuchung startet nicht als „abgeheilt“; zurück zu Verletzung → wieder „abgeheilt“
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
+  await expect(status('unbekannt')).toHaveAttribute('aria-pressed', 'true');
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'false');
+  await sheet.getByRole('button', { name: /Verletzung/ }).click();
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
+  // selbst gewählter Stand bleibt beim Wechsel der Art
+  await status('chronisch').click();
+  await sheet.getByRole('button', { name: /Behandlung/ }).click();
+  await expect(status('chronisch')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
+  await status('unbekannt').click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('MRT Knie');
+  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2023');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tl.getByRole('button', { name: /MRT Knie/ })).toContainText('2023 · Untersuchung · ohne Körperstelle · unbekannt');
+
+  // gleiches Jahr am Anfang und Ende: einmal; „aktiv“ mit vergangenem Ende bekommt einen Hinweis
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await sheet.getByRole('button', { name: /Erkrankung/ }).click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Gürtelrose');
+  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+  await sheet.getByRole('group', { name: /^Bis wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+  await status('aktiv').click();
+  await expect(sheet).toContainText('„aktiv“, aber schon vorbei? Bitte Stand oder „Bis wann?“ prüfen.');
+  await shot(page, 'vorgeschichte-aktiv-mit-ende');
+  await status('abgeheilt').click();
+  await expect(sheet).not.toContainText('schon vorbei');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  const item = tl.getByRole('button', { name: /Gürtelrose/ });
+  await expect(item).toContainText('2021 · Erkrankung');
+  await expect(item).not.toContainText('2021 – 2021');
+});

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { askConfirm } from '../../components/confirm';
 import {
+  defaultHistoryStatus,
   endBeforeStart,
   fuzzyDate,
   fuzzyParts,
@@ -10,6 +11,7 @@ import {
   historyTimeline,
   historyTypeLabel,
   impossibleDay,
+  ongoingButEnded,
   HISTORY_SOURCES,
   HISTORY_STATUS,
   HISTORY_TYPES,
@@ -18,6 +20,7 @@ import {
 } from '../../core/body/history';
 import { labReports } from '../../core/labs/labs';
 import { REGIONS, regionName, viewsOf, type BodyView } from '../../core/body/regions';
+import { diaryDay } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { DocFile, FuzzyDate, HistoryEvent } from '../../core/model/types';
 import { DOC_ACCEPT, DOC_KINDS, docKindLabel, docsOf, sizeText } from '../../core/docs/documents';
@@ -195,7 +198,13 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
   const [regions, setRegions] = useState<string[]>(event?.regions ?? (presetRegion ? [presetRegion] : []));
   const [start, setStart] = useState<FuzzyDate | undefined>(event?.start);
   const [end, setEnd] = useState<FuzzyDate | undefined>(event?.end);
-  const [status, setStatus] = useState<HistoryEvent['status']>(event?.status ?? 'healed');
+  const [status, setStatus] = useState<HistoryEvent['status']>(event?.status ?? defaultHistoryStatus(type));
+  // Neues Ereignis: „Stand heute“ folgt der Art (Untersuchung → „unbekannt“), bis man ihn selbst wählt
+  const [statusChosen, setStatusChosen] = useState(!!event);
+  const chooseType = (t: HistoryEvent['type']) => {
+    setType(t);
+    if (!statusChosen) setStatus(defaultHistoryStatus(t));
+  };
   const [source, setSource] = useState<HistoryEvent['source']>(event?.source ?? 'patient');
   const [verified, setVerified] = useState(event?.verified ?? false);
   const [note, setNote] = useState(event?.note ?? '');
@@ -303,7 +312,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           <legend>Was war es?</legend>
           <div className="chips">
             {HISTORY_TYPES.map((t) => (
-              <button key={t.id} type="button" className={`chip ${type === t.id ? 'active' : ''}`} aria-pressed={type === t.id} onClick={() => setType(t.id)}>
+              <button key={t.id} type="button" className={`chip ${type === t.id ? 'active' : ''}`} aria-pressed={type === t.id} onClick={() => chooseType(t.id)}>
                 {t.icon} {t.label}
               </button>
             ))}
@@ -352,11 +361,12 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           <legend>Stand heute</legend>
           <div className="chips">
             {HISTORY_STATUS.map((s) => (
-              <button key={s.id} type="button" className={`chip ${status === s.id ? 'active' : ''}`} aria-pressed={status === s.id} onClick={() => setStatus(s.id)}>
+              <button key={s.id} type="button" className={`chip ${status === s.id ? 'active' : ''}`} aria-pressed={status === s.id} onClick={() => { setStatus(s.id); setStatusChosen(true); }}>
                 {s.label}
               </button>
             ))}
           </div>
+          {ongoingButEnded({ status, end }, diaryDay(new Date())) && <p className="warn small">„{historyStatusLabel(status)}“, aber schon vorbei? Bitte Stand oder „Bis wann?“ prüfen.</p>}
         </fieldset>
 
         <fieldset>
