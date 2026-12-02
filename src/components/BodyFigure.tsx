@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { BodyView } from '../core/body/regions';
 import { regionName } from '../core/body/regions';
-import { HOTSPOTS, regionOfMuscle } from '../core/body/muscleMap';
+import { HOTSPOTS, flatFills, flatRegionOf, regionOfMuscle } from '../core/body/muscleMap';
 import { MUSCLE_PATHS } from './bodymap/paths';
 
 /**
@@ -48,7 +48,9 @@ export function BodyFigure({
   onPick?: (region: string) => void;
   size?: 'normal' | 'small';
 }) {
-  const sel = Array.isArray(selected) ? selected : selected ? [selected] : [];
+  // feine Fußstellen (Zehen einzeln, Achillessehne …) erscheinen bei ihrer Grund-Region
+  const sel = (Array.isArray(selected) ? selected : selected ? [selected] : []).map(flatRegionOf);
+  const drawn = flatFills(fills);
   const show: Side[] = sides ?? (view === 'back' && size === 'small' ? ['back'] : view === 'front' && size === 'small' ? ['front'] : ['front', 'back']);
   const interactive = (region: string) =>
     onPick
@@ -67,7 +69,7 @@ export function BodyFigure({
         }
       : {};
   const look = (region: string) => {
-    const f = fills[region];
+    const f = drawn[region];
     const on = sel.includes(region);
     return {
       className: `bf-region ${on ? 'on' : ''} ${f ? 'has' : ''} ${onPick ? 'clickable' : ''}`,

@@ -3,6 +3,7 @@
  * stabilen Region-IDs (D-003). Gespeichert wird immer die Region – nie die Muskel-ID.
  * Vorne: links im Bild = rechte Körperseite. Hinten: links im Bild = linke Körperseite.
  */
+import { FOOT_DETAILS } from './regions';
 
 /** Grund-Region je Muskelgruppe; Seite kommt aus „-left“/„-right“. `null` = nur Zeichnung (Wirbelsäule). */
 const BASE: Record<string, string | null> = {
@@ -93,3 +94,27 @@ export const HOTSPOTS: { region: string; side: 'front' | 'back'; x: number; y: n
   { region: 'fusssohle-l', side: 'back', x: 50.1, y: 91.6, r: 1.3 },
   { region: 'fusssohle-r', side: 'back', x: 54.9, y: 91.6, r: 1.3 },
 ];
+
+/** Feine Fußstellen (Zehen einzeln, Achillessehne …) → ihre Grund-Region ohne Seite, z. B. „zeh-1“ → „zehen“. */
+const DETAIL_PARENT: Record<string, string> = Object.fromEntries(FOOT_DETAILS.map(([id, , parent]) => [id, parent]));
+
+/**
+ * Stelle, an der eine Region auf der flachen Karte erscheint. Die Karte ist für feine Fußstellen zu klein:
+ * „Großer Zeh rechts“ leuchtet bei „Zehen rechts“, „Achillessehne links“ bei „Knöchel links“.
+ * Gespeichert wird weiter die feine Stelle (D-003) – das betrifft nur die Darstellung.
+ */
+export function flatRegionOf(id: string): string {
+  const m = /^(.+)-(r|l)$/.exec(id);
+  const parent = m ? DETAIL_PARENT[m[1]] : undefined;
+  return m && parent ? `${parent}-${m[2]}` : id;
+}
+
+/** Farben für die flache Karte: feine Stellen färben ihre Grund-Region; die kräftigere Farbe gewinnt. */
+export function flatFills<T extends { opacity: number }>(fills: Record<string, T>): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const [id, fill] of Object.entries(fills)) {
+    const target = flatRegionOf(id);
+    if (!out[target] || fill.opacity > out[target].opacity) out[target] = fill;
+  }
+  return out;
+}
