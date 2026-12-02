@@ -94,7 +94,7 @@ describe('A2: Arzt – seit wann, Angaben je Stelle, Vorgeschichte', () => {
       e(12, { [id('Kopfschmerz')]: 3 }, [{ region: 'nacken', feature: 'schmerz', score: 4, quality: ['ziehend'], note: 'privat' }]),
     ],
     history: [
-      { id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
+      { id: 'h1', type: 'injury', title: 'Testverletzung', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
       { id: 'h2', type: 'surgery', title: 'Mandeln entfernt', start: { date: '2009-06', precision: 'month' }, status: 'healed', source: 'doctor', verified: true, createdAt: '', updatedAt: '' },
     ],
   } as unknown as AppData;

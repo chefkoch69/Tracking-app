@@ -14,10 +14,10 @@ async function seed(page: Page) {
     for (let i = 0; i < 3; i++) data.entries.push({ id: `k${i}`, trackerId: t, timestamp: new Date(now - i * 86400000).toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', score: 5, level: 2 }] });
     const doc = 'abcdef0123456789abcdef0123456789';
     data.history = [
-      { id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
+      { id: 'h1', type: 'injury', title: 'Testverletzung', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
       { id: 'h2', type: 'surgery', title: 'Knie-Arthroskopie', regions: ['knie-r'], start: { date: '2015', precision: 'year' }, status: 'healed', source: 'doctor', verified: true, createdAt: '', updatedAt: '', docIds: [doc] },
     ];
-    data.docs = [{ id: doc, name: 'Arztbrief-Orthopaedie-Knie-rechts-Arthroskopie-Nachuntersuchung-2015.pdf', type: 'application/pdf', size: 12000, kind: 'letter', addedAt: new Date().toISOString() }];
+    data.docs = [{ id: doc, name: 'Testdokument-mit-sehr-langem-Dateinamen-zur-Pruefung-der-Anzeige-2015.pdf', type: 'application/pdf', size: 12000, kind: 'letter', addedAt: new Date().toISOString() }];
   });
   await page.reload();
 }
@@ -106,7 +106,7 @@ test('Vorgeschichte: Herkunft lesbar, Abstände, Fehlertext, Dokument-Ansicht', 
   // Dokument mit langem Namen: ✕ bleibt rechts im Bild, Link-Knöpfe ohne Unterstrich
   await tl.getByRole('button', { name: /Knie-Arthroskopie/ }).click();
   await page.getByRole('dialog', { name: 'Ereignis bearbeiten' }).locator('.hist-doc-open').click();
-  const viewer = page.getByRole('dialog', { name: /^Arztbrief-Orthopaedie/ });
+  const viewer = page.getByRole('dialog', { name: /^Testdokument-mit-sehr-langem/ });
   const open = viewer.getByRole('link', { name: 'PDF öffnen' });
   await expect(open).toBeVisible();
   const x = await viewer.getByRole('button', { name: 'Schließen' }).boundingBox();

@@ -27,10 +27,10 @@ describe('Worker: Dokumente (K1c)', () => {
   it('hochladen, abrufen (gleiche Bytes, Typ, privat), löschen', async () => {
     const { go, login } = await setup();
     await login();
-    const up = await go('POST', '/api/file', { body: PDF, headers: { 'content-type': 'application/pdf', 'x-file-name': encodeURIComponent('Arztbrief Ü.pdf') } });
+    const up = await go('POST', '/api/file', { body: PDF, headers: { 'content-type': 'application/pdf', 'x-file-name': encodeURIComponent('Testbrief Ü.pdf') } });
     expect(up.status).toBe(200);
     const meta = await up.json();
-    expect(meta).toMatchObject({ type: 'application/pdf', name: 'Arztbrief Ü.pdf', size: PDF.length });
+    expect(meta).toMatchObject({ type: 'application/pdf', name: 'Testbrief Ü.pdf', size: PDF.length });
     expect(meta.id).toMatch(/^[0-9a-f]{32}$/);
     const get = await go('GET', `/api/file/${meta.id}`);
     expect(get.status).toBe(200);

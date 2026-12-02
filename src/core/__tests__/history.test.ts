@@ -87,7 +87,7 @@ describe('Vorgeschichte: ungefähre Daten', () => {
 
 describe('Vorgeschichte: Zeitachse und Körper', () => {
   const list = [
-    ev({ id: 'a', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true } }),
+    ev({ id: 'a', title: 'Testverletzung', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true } }),
     ev({ id: 'b', title: 'Mandeln entfernt', type: 'surgery', start: { date: '2009-06', precision: 'month' }, source: 'doctor', verified: true }),
     ev({ id: 'c', title: 'Knie verdreht', regions: ['knie-l'], start: { date: '2018-08-02', precision: 'day' } }),
   ];

@@ -6,7 +6,7 @@ import { normalize } from '../model/storage';
 import { reducer } from '../../state/store';
 import type { AppData, DocFile } from '../model/types';
 
-const doc = (id: string, p: Partial<DocFile> = {}): DocFile => ({ id: id.repeat(32).slice(0, 32), name: 'Arztbrief.pdf', type: 'application/pdf', size: 120000, kind: 'letter', addedAt: '2026-12-01T10:00:00.000Z', ...p });
+const doc = (id: string, p: Partial<DocFile> = {}): DocFile => ({ id: id.repeat(32).slice(0, 32), name: 'Testbrief.pdf', type: 'application/pdf', size: 120000, kind: 'letter', addedAt: '2026-12-01T10:00:00.000Z', ...p });
 const empty = (): AppData => ({ version: 1, trackers: [], entries: [], reminders: {} });
 
 describe('K1c: Dokumente', () => {

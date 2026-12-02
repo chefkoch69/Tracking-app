@@ -462,7 +462,7 @@ test.describe('Arzt bei 390 px (Durchsicht)', () => {
         { id: 'b5', date: k(day(12)), name: 'Vitamin D', value: 18, low: 30, high: 100, unit: 'ng/ml' },
       ];
       d.history = [
-        { id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
+        { id: 'h1', type: 'injury', title: 'Testverletzung', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
         { id: 'h2', type: 'surgery', title: 'Mandeln entfernt', start: { date: '2009-06', precision: 'month' }, status: 'healed', source: 'doctor', verified: true, createdAt: '', updatedAt: '' },
       ];
       d.profile = { ...(d.profile ?? {}), name: 'Test Person', questions: 'Frage A?\nFrage B?\nFrage C?', questionsDone: ['Frage B?'] };

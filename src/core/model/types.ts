@@ -379,7 +379,7 @@ export interface FuzzyDate {
 }
 
 /**
- * Ein Ereignis der Vorgeschichte, z. B. „ca. 2018 Schlüsselbein rechts gebrochen“.
+ * Ein Ereignis der Vorgeschichte (Verletzung, Operation, Erkrankung …) mit ungefährem Datum.
  * Bewusst so geschnitten, dass es später ein HealthEvent (Masterplan 3a) wird.
  * Patientenangabe, ärztlich bestätigt und Vermutung bleiben über `source` und `verified` getrennt.
  */

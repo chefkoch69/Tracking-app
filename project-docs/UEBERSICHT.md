@@ -126,7 +126,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | ✅ **D1** | **Nacht-Design** (D-016, #51): ganze App dunkelblau/türkis, „Heute“ mit Übersicht nach der Vorlage | veröffentlicht 01.12. |
 | ✅ **C1** | **Arztbericht auf einer Seite:** Kopf, Fragen, drei Kurven, häufigste Beschwerden (Tage, meist, stärkste, ggü. davor), Körperstellen, Medikamente, auffällige Laborwerte (Referenz des Labors). Alle Tabellen nur als Anhang auf Wunsch. Druck hochkant, Anhang quer. | Druck ergibt genau eine Seite (Browser-Test) |
 | ✅ **H2** | **Heute aufräumen** (Rückmeldung 01.12.): Datum nur einmal (eine Zeile), kein Wochenstreifen, keine „wach seit“-Zeile; Schlaf · Energie · Beschwerden als Kacheln ganz oben, direkt darunter „Eintragen“, danach die Beschwerdeliste | Browser-Test H2 |
-| ✅ K1a/K1b | **Mein Körper**: Körperansicht mit „Jetzt“ und „Vorgeschichte“ (z. B. Schlüsselbeinbruch 2018 an der Körperstelle, mit Befunden, MRT, Arztbriefen); von dort neue Beschwerde eintragen; Seite im Nacht-Design ordnen | Plan mit dem Eigentümer abstimmen |
+| ✅ K1a/K1b | **Mein Körper**: Körperansicht mit „Jetzt“ und „Vorgeschichte“ (frühere Ereignisse an der Körperstelle, mit Befunden und Dokumenten); von dort neue Beschwerde eintragen; Seite im Nacht-Design ordnen | Plan mit dem Eigentümer abstimmen |
 | ✅ N1 | **Fünf Reiter** unten: Heute · Verlauf · Körper · Arzt · Mehr, gleich breit | in #56 |
 | ✅ **V2** | **Verlauf** lebendiger und „fertig“ (Bauplan 2.2: Zeitraum, Kurven mit uPlot, Tag öffnen) | laut Bauplan Abschnitt 5 erledigt |
 | ✅ K1c, L1, A2, K2, K3 | Dokumente an der Vorgeschichte, Befunde-Vergleich, Arzt neu, flache Körperkarte, 3D-Körper Schritt 1 und 2 | Bauplan Abschnitt 7 |
