@@ -1,0 +1,8 @@
+/* =========================================================
+   Anzeige im hellen Design (D-022): Verlauf, Wirkungen, Ausprobieren.
+   Nur Korrekturen für <html data-theme="light">; das Nacht-Design bleibt unberührt.
+   ========================================================= */
+
+/* „▼ besser / ▲ schlechter / ▲ mehr“: kleine Schrift auf getönter Zeile braucht dunklere Töne (mind. 4,5:1) */
+:root[data-theme="light"] :is(.exp-effects li.better > small, .wk-symptoms li.better b) { color: #2f6b4f; }
+:root[data-theme="light"] :is(.exp-effects li.worse > small, .wk-symptoms li.worse b) { color: #a3412d; }
