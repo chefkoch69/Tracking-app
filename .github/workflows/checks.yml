@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # React-Hook-Regeln: in src/platform und src/state Fehler, sonst Warnungen (V-23)
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
