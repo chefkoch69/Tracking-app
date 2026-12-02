@@ -1,7 +1,7 @@
 import { navigate } from '../../app/router';
 import { useState } from 'react';
 import { dayKey, parseDayKey } from '../../core/model/dates';
-import { EXPERIMENT_CATEGORIES, EXPERIMENT_IDEAS, VERDICTS, experimentDay, experimentEffect } from '../../core/diary/experiments';
+import { EXPERIMENT_CATEGORIES, EXPERIMENT_IDEAS, VERDICTS, experimentDay, experimentEffect, type ExperimentEffect } from '../../core/diary/experiments';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { uid } from '../../core/model/id';
 import type { Experiment, Tracker } from '../../core/model/types';
@@ -10,6 +10,9 @@ import { askConfirm } from '../../components/confirm';
 
 const fmtDate = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
 const round = (n: number) => fmtLevel(Math.round(n * 10) / 10);
+/** Pfeil folgt der Zahl (▲ gestiegen, ▼ gefallen), Wort und Farbe sagen, ob das besser oder schlechter ist. */
+const effectText = (e: ExperimentEffect) =>
+  e.direction === 'same' ? '≈ gleich' : `${e.during > e.before ? '▲' : '▼'} ${e.direction === 'better' ? 'besser' : 'schlechter'}`;
 
 /**
  * Ausprobieren: eine Liste von Dingen, die du testen willst, gerade testest oder schon
@@ -185,7 +188,7 @@ function ExperimentCard({ x, tracker }: { x: Experiment; tracker?: Tracker }) {
               <b>
                 Ø {round(e.before)} → {round(e.during)}
               </b>
-              <small>{e.direction === 'better' ? '▼ besser' : e.direction === 'worse' ? '▲ schlechter' : '≈ gleich'}</small>
+              <small>{effectText(e)}</small>
             </li>
           ))}
           <li className="exp-basis muted">Tageshöchstwerte: 2 Wochen davor vs. {x.status === 'done' ? 'Versuch' : 'seit dem Start'}</li>
