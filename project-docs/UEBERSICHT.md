@@ -1,6 +1,6 @@
 # Mein Befinden – Übersicht (zuerst lesen)
 
-Stand: 01.12.2026. Diese Datei ist **der eine Ort**, an dem steht, was die App ist, was sie kann, was fehlt und was als Nächstes kommt. Sie ersetzt das frühere Funktionsinventar. Ältere Planungstexte liegen in [`archiv/`](archiv/) und gelten nicht mehr.
+Stand: 02.12.2026 (Abschnitte 1, 2 und 4 gegen den Code geprüft). Diese Datei ist **der eine Ort**, an dem steht, was die App ist, was sie kann, was fehlt und was als Nächstes kommt. Sie ersetzt das frühere Funktionsinventar. Ältere Planungstexte liegen in [`archiv/`](archiv/) und gelten nicht mehr.
 
 **Regel:** Es wird immer nur **eine** Funktion bearbeitet, bis sie fertig ist. Neue Funktionen kommen erst hinzu, wenn die Liste „Als Nächstes“ leer ist. Streichen geschieht nur mit Zustimmung des Eigentümers.
 
@@ -13,12 +13,12 @@ Ein Tagebuch für chronische Beschwerden hat genau eine Aufgabe: **Wie ging es m
 | # | Fähigkeit | Warum | In der App |
 |---|---|---|---|
 | 1 | **Schnell eintragen** (unter 1 Minute am Tag) | Wenn Eintragen nervt, gibt es nichts auszuwerten. | Heute → Eintragen |
-| 2 | **Ein Maß fürs Befinden** – immer gleich dargestellt | Nur gleiche Skalen lassen sich vergleichen und merken. | E1 (als Nächstes) |
+| 2 | **Ein Maß fürs Befinden** – immer gleich dargestellt | Nur gleiche Skalen lassen sich vergleichen und merken. | ✅ E1 (eine Skala-Taste); Richtung links schlecht, rechts gut (D-021) |
 | 3 | **Ereignisse mit Uhrzeit**: Beschwerde, Essen, Medizin, Toilette, Messwert | Zusammenhänge entstehen aus der zeitlichen Reihenfolge. | Zwischendurch ✅ |
 | 4 | **Die Tagebuchseite**: alles vom Tag, in Reihenfolge | Erinnern und Korrigieren. | Heute → Mein Tag |
 | 5 | **Zurückblättern**: Tage als Liste oder Kalender, auf einen Blick farbig | „Wie war die letzte Woche?“ | Verlauf (E2) |
 | 6 | **Wenige klare Kurven**: Befinden, Beschwerden, Schlaf | Entwicklung über Wochen sehen. | im Verlauf (E2); der Reiter „Trends“ ist entfernt |
-| 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Einstellungen → Arzt (später) |
+| 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Reiter Arzt (C1, A2); Befunde unter Mehr (L1) |
 
 Dazu kommt das Unsichtbare: **Daten sind sicher** (Sync, Sicherung, Wiederherstellung) – das ist fertig und geprüft.
 
@@ -28,14 +28,17 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 
 ## 2. Die App heute – Seite für Seite
 
-| Tab | Was drauf ist | Bewertung |
-|---|---|---|
-| **Heute** | Wochenleiste · Karte „Eintragen“ (Morgen/Mittag/Abend, 6 Zwischendurch-Tasten, Stimmung, Beschwerde-Kacheln) · „Mein Tag“ (Ablauf + **Tageswerte** zum Bearbeiten) · „Tag abschließen“ | 🟡 Stimmung und Beschwerden lassen sich **zweimal** auf derselben Seite eintragen (oben und in den Tageswerten). Skalen sehen überall anders aus. |
-| **Verlauf** | Link „Wirkungen“ · Reiter Tage / Monat / Was auffällt · Filter | 🟡 Dreifach-Reiter, Tage nicht auf einen Blick farbig → E2 |
-| **Körper** | Beschwerde eintragen · Figur 3D/flach · Wärmekarte · Zeitraffer | 🟡 funktioniert, 3D-Figur einfach → Codex (#27) |
-| **Einstellungen** | Felder · Erinnerungen · Aufstehzeit & Armband · Befunde · Arzttermin & Bericht · Daten & Sicherung | ✅ geordnet |
+Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](../README.md), Seiten im [Bauplan](NEUSTART.md) Abschnitt 2.
 
-**Verborgene zweite Eingabewege** (das ist die Hauptursache für das Durcheinander):
+| Tab | Was drauf ist |
+|---|---|
+| **Heute** | Kopfband mit Datum und runden Pfeilen · Kacheln Schlaf · Energie · Beschwerden · „Eintragen“ (Morgen · Mittag · Abend · Zwischendurch, Nachtragen für frühere Tage) · Beschwerden des Tages · „Mein Tag“ |
+| **Verlauf** | Zeitraum 7/30/90 Tage · Kurven (uPlot) · Tage als Zeilen · Monat · „Was auffällt“ · Wirkungen · Wochenrückblick montags |
+| **Körper** | **Jetzt:** 3D-Figur und flache Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde-Ablauf · **Vorgeschichte:** Ereignisse mit ungefährem Datum, Quelle und Dokumenten |
+| **Arzt** | Termin mit „bei wem“, „Was ich sagen will“, Fragen zum Abhaken, Bericht auf einer Seite (Drucken/PDF) |
+| **Mehr** | Befunde (mit Vergleich), Vorgeschichte, Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung |
+
+**Zweite Eingabewege** (Stand 30.11.; die Spalte „Zukunft“ ist seit E1/E1b weitgehend umgesetzt):
 
 | Weg | Wo | Zukunft |
 |---|---|---|
@@ -95,9 +98,26 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 
 ## 4. Als Nächstes (eine nach der anderen)
 
-> **Ab 01.12. abends gilt:** Richtung und Etappen im [MASTERPLAN](MASTERPLAN.md), Reihenfolge und Details für Etappe 2 im [Bauplan](NEUSTART.md) (Abschnitt 5). In #56 zusätzlich gebaut: **K1a, K1b, L1, N1** (Stand siehe Abschnitt 8). Nächster Schritt danach: **K1c Dokumente** (erst Erklärung). Die Tabelle unten ist der bisherige Verlauf.
+> Richtung und Etappen im [MASTERPLAN](MASTERPLAN.md), Reihenfolge und Details für Etappe 2 im [Bauplan](NEUSTART.md) (Abschnitt 5).
+> Hier stehen nur die **offenen** Schritte; Erledigtes steht darunter. Ob ein Schritt fertig ist, bestätigt der Eigentümer.
 
 | Schritt | Was | Fertig, wenn … |
+|---|---|---|
+| **S1** | **Eine Stil-Datei** `src/styles/app.css` statt gut 30 Schichten, ohne sichtbare Änderung (Paket B14: erst Bild-Sicherheitsnetz bei 390 px, dann tote Regeln, dann zusammenführen) | Bildvergleich aller Seiten vorher/nachher unverändert |
+| **Sicherheitsnetz** | R1-08 CI als Merge-Bedingung · R2-07 feste Feld-Schlüssel · R2-05 wöchentlicher Export nach außen · R2-04 Health-Eingang härten ([Roadmap](ROADMAP.md)) | je eigener Test; Export und Wiederherstellung mit synthetischen Daten geprüft |
+| **Tor G1** | Etappe 2 abnehmen (erst Erklärung an den Eigentümer, Masterplan 0.4) | Eigentümer gibt frei |
+| A1 | **Arzt-Freigabe**: Daten vor dem Termin gezielt freigeben (Zeitraum, nur lesen, läuft ab) | Sicherheitskonzept zuerst (Datenschutz) |
+| F1 | **Armband/Fitness** (z. B. Amazfit): Schlaf und Fitness übernehmen | kommt mit Etappe 3c (native App) |
+
+**Seit 02.12. gilt außerdem** (Entscheidungen in [DECISIONS.md](DECISIONS.md)):
+- **D-021** eine Richtung für jede Bewertung: links schlecht (rot), rechts gut (grün), auch Beschwerden und die Körper-Stärke 10 … 0. Nur die Darstellung, gespeicherte Werte bleiben.
+- **D-022** helles Design nach dem Bild des Eigentümers; ersetzt das Nacht-Design (D-016). Es gibt keinen Dunkelmodus; dunkel bleibt nur die 3D-Bühne. Verbindlich: [DESIGN.md](DESIGN.md).
+- **D-023** Stimmung Mittag und Abend getrennt, „stark“ statt „schwer“, Kälte nicht mehr als Begleitbeschwerde am Körper.
+
+<details>
+<summary>Erledigte Schritte (bisheriger Verlauf)</summary>
+
+| Schritt | Was | Nachweis |
 |---|---|---|
 | ✅ **E1a** | **Ein Skala-System** (#44): eine gemeinsame Skala-Taste für alle Bewertungen – gleich große Tasten, Farben rot → grün, Gesichter fürs Befinden (Stimmung, Tag, Schlaf, Energie), Punkte für Beschwerden (keine = grün, stark = rot), Wörter statt Zahlen. Gespeicherte Werte unverändert. Morgen und Abend fragen Beschwerden nur noch auf Wunsch ab. | erledigt, Unit- und Browser-Tests |
 | ✅ **E1b** | **Ein Ort fürs Befinden** (#46): Karten „Stimmung“ und „Beschwerden“ in „Mein Tag“ tragen nicht mehr selbst ein. „Stimmung“ führt oben zu „Eintragen“ (Mittag, sonst Beschwerde); „Beschwerden“ zeigt die Liste, „Am Körper“ und „ohne Körperstelle“ → „Eintragen“. Eintragen-Seite heißt jetzt Morgen/Abend wie auf „Heute“. | erledigt, Browser-Tests |
@@ -108,9 +128,12 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | ✅ **H2** | **Heute aufräumen** (Rückmeldung 01.12.): Datum nur einmal (eine Zeile), kein Wochenstreifen, keine „wach seit“-Zeile; Schlaf · Energie · Beschwerden als Kacheln ganz oben, direkt darunter „Eintragen“, danach die Beschwerdeliste | Browser-Test H2 |
 | ✅ K1a/K1b | **Mein Körper**: Körperansicht mit „Jetzt“ und „Vorgeschichte“ (z. B. Schlüsselbeinbruch 2018 an der Körperstelle, mit Befunden, MRT, Arztbriefen); von dort neue Beschwerde eintragen; Seite im Nacht-Design ordnen | Plan mit dem Eigentümer abstimmen |
 | ✅ N1 | **Fünf Reiter** unten: Heute · Verlauf · Körper · Arzt · Mehr, gleich breit | in #56 |
-| V2 | **Verlauf** lebendiger und „fertig“ | nach N1 |
-| A1 | **Arzt-Freigabe**: Daten vor dem Termin gezielt freigeben (Zeitraum, nur lesen, läuft ab) | Sicherheitskonzept zuerst (Datenschutz) |
-| F1 | **Armband/Fitness** (z. B. Amazfit): Schlaf und Fitness übernehmen | Möglichkeiten prüfen |
+| ✅ **V2** | **Verlauf** lebendiger und „fertig“ (Bauplan 2.2: Zeitraum, Kurven mit uPlot, Tag öffnen) | laut Bauplan Abschnitt 5 erledigt |
+| ✅ K1c, L1, A2, K2, K3 | Dokumente an der Vorgeschichte, Befunde-Vergleich, Arzt neu, flache Körperkarte, 3D-Körper Schritt 1 und 2 | Bauplan Abschnitt 7 |
+
+Das Nacht-Design aus D1 (D-016) gilt seit 02.12. nicht mehr (D-022).
+
+</details>
 
 ---
 
