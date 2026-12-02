@@ -10,6 +10,7 @@ Stand: 01.12.2026 (R1-05, R2-05, R2-06, Issue #20). Geprüft mit synthetischen D
 | Datenbank als Ganzes | D1-Zeitreise (Time Travel) | 30 Tage | Eigentümer mit Cloudflare-Zugang |
 | Gerät | localStorage `byot:data` | dauerhaft im Browser | App |
 | Datei | JSON-Sicherung („Daten & Sicherung“ → „Als Datei sichern“) | so lange die Datei existiert | App („Sicherung einlesen“) |
+| Dokumente (Fotos, PDF) | Papierkorb im KV: gelöschte Dateien unter `trash:file:<id>` (V-15) | 30 Tage, danach löscht KV sie selbst | App (Ereignis-Formular → „Papierkorb (30 Tage)“) |
 
 ## Weg 1: einzelne Woche zurückholen (Normalfall)
 
@@ -20,6 +21,15 @@ Stand: 01.12.2026 (R1-05, R2-05, R2-06, Issue #20). Geprüft mit synthetischen D
 3. Die Geräte übernehmen den Stand beim nächsten Abgleich.
 
 Beide Endpunkte gibt es nur nach Anmeldung. In der App gibt es dafür noch keine Oberfläche (R2-14).
+
+## Gelöschte Dokumente zurückholen (Papierkorb, V-15)
+
+Fotos und PDFs der Vorgeschichte werden beim Löschen nicht sofort entfernt. Der Worker legt sie mit Namen, Typ, Größe und Löschzeitpunkt (`deletedAt`) 30 Tage unter `trash:file:<id>` ab (KV `expirationTtl`). Erst danach sind sie endgültig weg. Er kopiert zuerst und entfernt dann das Original. Schlägt das Kopieren fehl, bleibt die Datei liegen.
+
+- In der App: Ereignis öffnen oder neu anlegen → Dokumente → „Papierkorb (30 Tage)“ → „Wiederherstellen“. Die Datei hängt nach dem Speichern an diesem Ereignis. Die frühere Art (Arztbrief, Befund …) wird neu vorgeschlagen. Abbrechen legt die Datei wieder in den Papierkorb.
+- Über die API (nur angemeldet): `GET /api/trash` listet die Dateien mit `deletedAt` und `expiresAt`. `POST /api/file/<id>/restore` legt eine Datei zurück unter `file:<id>`, ohne Ablauf.
+- Die KV-Liste kann bis etwa eine Minute hinterherhinken. Eine gerade gelöschte Datei erscheint dann erst beim nächsten Öffnen.
+- Die D1-Datenbank ist davon nicht betroffen. Die Dateien liegen nicht in der JSON-Sicherung.
 
 ## Weg 2: ganze Datenbank auf einen Zeitpunkt (Notfall)
 

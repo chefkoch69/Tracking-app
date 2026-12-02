@@ -11,7 +11,7 @@
 //   (T-001, Konflikte ergeben 409) und früheren Fassungen (doc_versions) – nur angemeldet.
 //   Ohne D1 (lokaler Test) dient der KV-Speicher als Ablage, dann ohne Revisionen.
 // - KV-Speicher (Bindung DATA): Anmeldung (auth:*, sess:*, fail:*), Dokumente der Vorgeschichte
-//   (file:*), Health-Eingang des Kurzbefehls (healthin:*), Erinnerungen (push:*) und große
+//   (file:*, gelöschte 30 Tage im Papierkorb trash:file:*), Health-Eingang des Kurzbefehls (healthin:*), Erinnerungen (push:*) und große
 //   3D-Modelle (static:*).
 
 /* global FILES */
@@ -548,6 +548,7 @@ async function handleApi(request, env, url) {
       return r.conflict ? json({ error: 'conflict', rev: r.rev, body: r.body }, 409) : json(r);
     }
   }
+  if (url.pathname === '/api/trash' && request.method === 'GET') return json({ files: await listTrash(env) });
   if (url.pathname === '/api/file' || url.pathname.startsWith('/api/file/')) return handleFile(request, env, url);
   return json({ error: 'Nicht gefunden.' }, 404);
 }
@@ -602,6 +603,8 @@ async function handleFile(request, env, url) {
     await env.DATA.put(`file:${id}`, bytes, { metadata: meta });
     return json({ id, ...meta });
   }
+  const restore = /^\/api\/file\/([0-9a-f]{32})\/restore$/.exec(url.pathname);
+  if (restore) return request.method === 'POST' ? restoreFile(env, restore[1]) : json({ error: 'Nicht erlaubt.' }, 405);
   const id = url.pathname.slice('/api/file/'.length);
   if (!FILE_ID.test(id)) return json({ error: 'Ungültige Datei.' }, 400);
   if (request.method === 'GET') {
@@ -619,10 +622,60 @@ async function handleFile(request, env, url) {
     });
   }
   if (request.method === 'DELETE') {
+    // V-15: nicht sofort löschen, sondern 30 Tage in den Papierkorb. Erst kopieren, dann das Original
+    // entfernen – schlägt das Kopieren fehl, bleibt die Datei unverändert liegen.
+    const r = await env.DATA.getWithMetadata(`file:${id}`, 'arrayBuffer');
+    if (!r || r.value === null) return json({ ok: true }); // schon weg oder schon im Papierkorb
+    const meta = { ...(r.metadata || {}), deletedAt: new Date().toISOString() };
+    await env.DATA.put(`${TRASH}${id}`, r.value, { metadata: meta, expirationTtl: TRASH_TTL });
     await env.DATA.delete(`file:${id}`);
-    return json({ ok: true });
+    return json({ ok: true, trash: true });
   }
   return json({ error: 'Nicht erlaubt.' }, 405);
+}
+
+// ---------- Papierkorb für Dokumente (V-15) ----------
+// Gelöschte Dateien liegen 30 Tage unter trash:file:<id> (KV löscht sie danach selbst) und lassen sich
+// bis dahin wiederherstellen. Die Angaben (Name, Typ, Größe) stehen in den Metadaten, damit die Liste
+// ohne die Dateien selbst auskommt.
+const TRASH = 'trash:file:';
+const TRASH_TTL = 60 * 60 * 24 * 30;
+
+async function listTrash(env) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await env.DATA.list({ prefix: TRASH, cursor });
+    for (const k of page.keys) {
+      const id = k.name.slice(TRASH.length);
+      if (!FILE_ID.test(id)) continue;
+      const m = k.metadata || {};
+      const deletedAt = typeof m.deletedAt === 'string' ? m.deletedAt : null;
+      // Ablauf aus KV (Sekunden); fehlt er, aus dem Löschzeitpunkt berechnen
+      const expiresAt = k.expiration ? new Date(k.expiration * 1000).toISOString() : deletedAt ? new Date(Date.parse(deletedAt) + TRASH_TTL * 1000).toISOString() : null;
+      out.push({
+        id,
+        name: typeof m.name === 'string' ? m.name : 'Dokument',
+        type: typeof m.type === 'string' && FILE_TYPES[m.type] ? m.type : 'application/octet-stream',
+        size: Number(m.size) || 0,
+        ...(typeof m.at === 'string' ? { at: m.at } : {}),
+        deletedAt,
+        expiresAt,
+      });
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return out.sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)));
+}
+
+async function restoreFile(env, id) {
+  const r = await env.DATA.getWithMetadata(`${TRASH}${id}`, 'arrayBuffer');
+  if (!r || r.value === null) return json({ error: 'Diese Datei ist nicht (mehr) im Papierkorb.' }, 404);
+  const { deletedAt: _deletedAt, ...meta } = r.metadata || {};
+  // erst zurücklegen (ohne Ablauf), dann aus dem Papierkorb nehmen
+  await env.DATA.put(`file:${id}`, r.value, { metadata: meta });
+  await env.DATA.delete(`${TRASH}${id}`);
+  return json({ id, ...meta });
 }
 
 

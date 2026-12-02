@@ -320,6 +320,66 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
     await sheet.getByRole('button', { name: 'Schließen' }).click();
     await expect.poll(() => deleted.length).toBe(3);
   });
+
+  test('V-15: Papierkorb – gelöschte Datei an ein Ereignis zurückholen; Abbrechen legt sie wieder hinein', async ({ page }) => {
+    const id = 'b'.repeat(32);
+    const trash = [{ id, name: 'MRT Knie.pdf', type: 'application/pdf', size: 250000, at: '2026-11-01T08:00:00.000Z', deletedAt: '2026-11-20T08:00:00.000Z', expiresAt: '2026-12-20T08:00:00.000Z' }];
+    const restored: string[] = [];
+    const deleted: string[] = [];
+    let listed = 0;
+    await page.route('**/api/trash', (route) => {
+      listed++;
+      return route.fulfill({ json: { files: trash } });
+    });
+    await page.route('**/api/file/*/restore', (route) => {
+      const rid = route.request().url().split('/').slice(-2)[0];
+      restored.push(rid);
+      return route.fulfill({ json: { id: rid, type: 'application/pdf', name: 'MRT Knie.pdf', size: 250000, at: '2026-11-01T08:00:00.000Z' } });
+    });
+    await page.route('**/api/file/*', (route) => {
+      if (route.request().method() === 'DELETE') deleted.push(route.request().url().split('/').pop()!);
+      return route.fulfill({ json: { ok: true } });
+    });
+    await startDiary(page);
+    await page.goto('/#/body?v=vorgeschichte');
+
+    // erst beim Aufklappen geladen
+    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Knie verdreht');
+    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+    const bin = sheet.locator('.hist-trash');
+    expect(listed).toBe(0);
+    await bin.getByText('Papierkorb (30 Tage)').click();
+    await expect(bin).toContainText('MRT Knie.pdf');
+    await expect(bin).toContainText('gelöscht am 20.11.2026');
+    expect(listed).toBe(1);
+    await shot(bin, 'v15-papierkorb');
+
+    // Abbrechen nach dem Wiederherstellen: Datei geht zurück in den Papierkorb (DELETE), nichts bleibt verknüpft
+    await bin.getByRole('button', { name: 'MRT Knie.pdf wiederherstellen' }).click();
+    await expect(sheet.locator('.hist-doc')).toHaveCount(1);
+    await expect(bin).not.toContainText('MRT Knie.pdf');
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+    await expect.poll(() => deleted).toEqual([id]);
+    expect((await stored(page)).docs ?? []).toEqual([]);
+
+    // wiederherstellen und speichern: Datei hängt am Ereignis, Art neu vorgeschlagen
+    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Knie verdreht');
+    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+    await bin.getByText('Papierkorb (30 Tage)').click();
+    await bin.getByRole('button', { name: 'MRT Knie.pdf wiederherstellen' }).click();
+    await expect(sheet.getByRole('combobox', { name: 'Art von MRT Knie.pdf' })).toHaveValue('imaging');
+    await sheet.getByRole('button', { name: 'Speichern' }).click();
+    const tl = page.getByRole('region', { name: 'Zeitachse' });
+    await expect(tl.getByRole('button', { name: /Knie verdreht/ })).toContainText('📎 1 Dokument');
+    expect(restored).toEqual([id, id]);
+    expect(deleted).toEqual([id]);
+    const data = await stored(page);
+    expect(data.docs).toEqual([expect.objectContaining({ id, name: 'MRT Knie.pdf', kind: 'imaging' })]);
+    expect(data.history[0].docIds).toEqual([id]);
+  });
 });
 
 test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreiben', async ({ page }) => {
