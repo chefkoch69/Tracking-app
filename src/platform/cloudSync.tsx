@@ -4,7 +4,7 @@ import type { AppData } from '../core/model/types';
 import { useStore } from '../state/store';
 import { IS_WORKER } from '../app/env';
 import { createWorkerDb } from './workerDb';
-import { createSyncEngine, planOfflineMerge } from './syncEngine';
+import { createSerialRunner, createSyncEngine, planOfflineMerge, retryDelay } from './syncEngine';
 import { applyConflictVersion, baseOf, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
 /** Online-Speicher gibt es nur in der eigenen Cloudflare-Version. */
@@ -192,19 +192,20 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const ready = useRef(false);
   const latest = useRef(data);
   latest.current = data;
-  const flushing = useRef(false);
-  const again = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   /** Eine Speicherung ist geplant, aber noch nicht gestartet. */
   const pending = useRef(false);
+  /** Genau ein Wiederholungs-Timer (V-06) und die Zahl der Fehlschläge in Folge (für die Wartezeit). */
+  const retryTimer = useRef<number | undefined>(undefined);
+  const failures = useRef(0);
+  const clearRetry = () => {
+    window.clearTimeout(retryTimer.current);
+    retryTimer.current = undefined;
+  };
 
-  const flush = async () => {
+  /** Ein Speicherlauf. Läuft nie doppelt (runner); was währenddessen dazukommt, folgt direkt danach. */
+  const flushOnce = async () => {
     if (!db.current || !ready.current || pausedRef.current) return;
-    if (flushing.current) {
-      again.current = true;
-      return;
-    }
-    flushing.current = true;
     try {
       let conflictCount = 0;
       if (engine.current) {
@@ -214,19 +215,19 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         if (res !== 'queued') conflictCount = res.conflicts;
         setDirty(engine.current.pendingWork());
       } else {
-        do {
-          again.current = false;
-          const target = latest.current;
-          const diff = cloudDiff(synced.current, target);
-          if (!diff.meta && !diff.write.length && !diff.remove.length) break;
+        const target = latest.current;
+        const diff = cloudDiff(synced.current, target);
+        if (diff.meta || diff.write.length || diff.remove.length) {
           setState((s) => ({ ...s, status: 'saving' }));
           if (diff.meta) await db.current.doc('diary/meta').set(diff.meta as unknown as Record<string, unknown>);
           for (const w of diff.write) await db.current.collection('entries').doc(w.week).set(w as unknown as Record<string, unknown>);
           for (const k of diff.remove) await db.current.collection('entries').doc(k).delete();
           setSynced(target);
-        } while (again.current);
+        }
         setDirty(!sameData(synced.current!, latest.current));
       }
+      failures.current = 0;
+      clearRetry();
       setState({
         status: 'synced',
         lastSaved: new Date(),
@@ -247,12 +248,25 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
               ? 'Gerade keine Verbindung – Änderungen bleiben auf diesem Gerät und werden später hochgeladen.'
               : 'Online speichern hat nicht geklappt. Deine Daten bleiben auf diesem Gerät.',
       });
-      // Einmal später erneut versuchen.
-      window.setTimeout(() => void flush(), 15000);
-    } finally {
-      flushing.current = false;
+      // Später erneut versuchen – immer nur EIN Timer, mit wachsender Pause; bei „App veraltet“
+      // oder „Speicher voll“ nicht automatisch (ändert nichts).
+      failures.current += 1;
+      clearRetry();
+      const delay = retryDelay(failures.current, code);
+      if (delay !== null)
+        retryTimer.current = window.setTimeout(() => {
+          retryTimer.current = undefined;
+          void flush();
+        }, delay);
     }
   };
+  const flushOnceRef = useRef(flushOnce);
+  flushOnceRef.current = flushOnce;
+  const runner = useRef<ReturnType<typeof createSerialRunner> | null>(null);
+  runner.current ??= createSerialRunner(() => flushOnceRef.current());
+  /** Läuft gerade ein Speichervorgang? */
+  const isFlushing = () => runner.current!.running;
+  const flush = () => runner.current!.trigger();
 
   // Verbinden und abonnieren – genau einmal.
   useEffect(() => {
@@ -345,7 +359,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       }
       // Änderungen von einem anderen Gerät übernehmen (nie zurückschreiben).
       // Solange eigene Änderungen ausstehen, gewinnt der lokale Stand.
-      if (flushing.current || pending.current || isDirty() || pausedRef.current) return;
+      if (isFlushing() || pending.current || isDirty() || pausedRef.current) return;
       if (synced.current && sameData(remote, synced.current)) {
         syncedRemote.current = remoteState;
         return;
@@ -353,6 +367,13 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       setSynced(remote, remoteState);
       if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
     };
+
+    // Wieder online: ausstehende Änderungen gleich hochladen statt auf den Timer zu warten.
+    const onOnline = () => {
+      clearRetry();
+      void flush();
+    };
+    window.addEventListener('online', onOnline);
 
     (async () => {
       // Eigene Cloudflare-Version: angemeldet ist, wer das Passwort kennt – kein Besitzer-Check nötig.
@@ -388,6 +409,9 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       window.clearTimeout(loadTimer);
       window.clearTimeout(applyTimer);
+      window.clearTimeout(timer.current);
+      clearRetry();
+      window.removeEventListener('online', onOnline);
       unsubs.forEach((u) => u());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -402,7 +426,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     }
     if (synced.current && sameData(synced.current, data)) {
       // nichts ausstehend (z. B. Offline-Abgleich ergab genau den Online-Stand) → wieder Online-Stände übernehmen
-      if (!flushing.current && !(engine.current?.pendingWork() ?? false)) setDirty(false);
+      if (!isFlushing() && !(engine.current?.pendingWork() ?? false)) setDirty(false);
       return;
     }
     setDirty(true);
