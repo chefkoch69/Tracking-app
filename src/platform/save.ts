@@ -49,7 +49,7 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /** Alle Stylesheets der Seite als Text – damit ein exportierter Bericht gleich aussieht. */
-export function collectCss(): string {
+function collectCss(): string {
   return Array.from(document.styleSheets)
     .map((s) => {
       try {

@@ -198,13 +198,9 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 
-/** Startzustand: leer. Beispieldaten gibt es nur auf Knopfdruck. */
-function initial(): AppData {
-  return emptyData();
-}
-
+/** Startzustand: der gespeicherte Stand dieses Geräts, sonst leer (ohne Beispieldaten). */
 export function StoreProvider({ children, adapter = localStorageAdapter }: { children: ReactNode; adapter?: StorageAdapter }) {
-  const [data, dispatch] = useReducer(reducer, undefined, () => adapter.load() ?? initial());
+  const [data, dispatch] = useReducer(reducer, undefined, () => adapter.load() ?? emptyData());
   const [loadProblem] = useState(() => adapter.loadProblem?.() ?? null);
   const [saveFailed, setSaveFailed] = useState(false);
   useEffect(() => setSaveFailed(!adapter.save(data)), [data, adapter]);
@@ -216,9 +212,4 @@ export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error('StoreProvider fehlt');
   return s;
-}
-
-export function useTracker(id: string | undefined) {
-  const { data } = useStore();
-  return data.trackers.find((t) => t.id === id);
 }
