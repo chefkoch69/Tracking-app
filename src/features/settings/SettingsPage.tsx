@@ -14,6 +14,11 @@ import { hardReload, serverHasNewer } from '../../platform/autoUpdate';
 import { emptyData, exportJson, normalize } from '../../core/model/storage';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
+import { labReports, labSeries } from '../../core/labs/labs';
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Was „Alle Daten löschen“ wirklich löscht – alles, nicht nur Tracker und Einträge. */
+const ERASE_TEXT = 'Löscht alles: Einträge, Befunde, Vorgeschichte und Dokumente, Name und Geburtsdatum, Termin und Fragen, Armband-Daten und Ausprobieren.';
 
 export const SETTINGS_TITLES: Record<string, string> = {
   tracker: 'Felder & Tracker',
@@ -32,7 +37,6 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const online = sync.status !== 'local';
-  const own = data.trackers.filter((t) => !t.demo);
 
   const onImport = async (file: File) => {
     try {
@@ -45,6 +49,14 @@ export function SettingsPage({ sub }: { sub?: string }) {
     } catch (e) {
       setMsg(`Die Datei ließ sich nicht lesen: ${(e as Error).message}`);
     }
+  };
+
+  const onEraseAll = async () => {
+    if (!(await askConfirm(`Wirklich alles löschen? ${ERASE_TEXT} Vorher wird der jetzige Stand automatisch als Datei gesichert.`, { okLabel: 'Sichern und alles löschen' }))) return;
+    // Schutz vor Datenverlust (wie beim Einlesen, R2-15): jetzigen Stand zuerst als Datei sichern
+    await saveFile(`mein-befinden-vor-dem-loeschen-${new Date().toISOString().slice(0, 10)}.json`, exportJson(data), 'application/json');
+    dispatch({ type: 'data/replace', data: emptyData() });
+    setMsg('Alles gelöscht. Der vorherige Stand liegt als Datei „mein-befinden-vor-dem-loeschen-…“ bei deinen Downloads.');
   };
 
   if (sub === 'health')
@@ -145,11 +157,8 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </section>
       <section className="card danger-zone">
         <h2>Alles löschen</h2>
-        <p className="muted small">{own.length ? 'Löscht alle Tracker und Einträge, auch deine eigenen.' : 'Löscht alle Tracker und Einträge.'}</p>
-        <button
-          className="btn danger"
-          onClick={async () => (await askConfirm('Wirklich ALLE Tracker und Einträge löschen? Das lässt sich nicht rückgängig machen.', { okLabel: 'Alles löschen' })) && dispatch({ type: 'data/replace', data: emptyData() })}
-        >
+        <p className="muted small">{ERASE_TEXT} Vorher sichert die App den jetzigen Stand als Datei.</p>
+        <button className="btn danger" onClick={() => void onEraseAll()}>
           Alle Daten löschen
         </button>
       </section>
@@ -166,6 +175,8 @@ export function SettingsPage({ sub }: { sub?: string }) {
 
   const history = data.history ?? [];
   const labs = data.labs ?? [];
+  // dieselben Zahlen wie oben auf der Seite „Befunde“: Befunde (Datum + Labor) und verschiedene Werte
+  const labCount = labs.length ? `${plural(labReports(labs).length, 'Befund', 'Befunde')} · ${plural(labSeries(labs).length, 'Wert', 'Werte')}` : '';
   const tries = (data.experiments ?? []).filter((x) => x.status === 'running').length;
 
   return (
@@ -175,8 +186,8 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </header>
 
       <SettingsGroup title="Gesundheitsdaten">
-        <Row icon="🧪" title="Befunde" text={labs.length ? `${labs.length} Laborwerte · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
-        <Row icon="body" title="Vorgeschichte" text={history.length ? `${history.length} ${history.length === 1 ? 'Ereignis' : 'Ereignisse'} · frühere Verletzungen, Operationen` : 'Frühere Verletzungen, Operationen, Erkrankungen'} href="/body?v=vorgeschichte" />
+        <Row icon="🧪" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
+        <Row icon="body" title="Vorgeschichte" text={history.length ? `${history.length} ${history.length === 1 ? 'Ereignis' : 'Ereignisse'} · frühere Verletzungen, Operationen` : 'Frühere Verletzungen, Operationen, Erkrankungen'} href="/body?v=vorgeschichte&from=mehr" />
         <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
         <Row icon="sprout" title="Ausprobieren" text={tries ? `${tries} laufend` : 'Etwas gezielt testen, z. B. weniger Kaffee'} href="/try" />

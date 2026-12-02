@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   COMMON_LABS,
   LABS_FILE_FORMAT,
@@ -19,6 +19,7 @@ import { dayKey, parseDayKey } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { LabTarget, LabValue } from '../../core/model/types';
 import { saveFile } from '../../platform/save';
+import { askConfirm } from '../../components/confirm';
 import { useStore } from '../../state/store';
 import { Sheet } from '../today/DayCards';
 import { LabsCompare } from './LabsCompare';
@@ -42,6 +43,19 @@ export function LabsPage() {
   const [tab, setTab] = useState<'werte' | 'befunde' | 'vergleich'>(() => (labReports(labs).length >= 2 ? 'vergleich' : 'werte'));
   const [msg, setMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Aus „Außerhalb der Norm“ oder dem Vergleich geöffnet: zum Wert springen, sonst passiert es unsichtbar weiter unten.
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const [jump, setJump] = useState<string | null>(null);
+  const openValue = (key: string) => {
+    setTab('werte');
+    setOpen(key);
+    setJump(key);
+  };
+  useEffect(() => {
+    if (!jump || tab !== 'werte') return;
+    rowRefs.current.get(jump)?.scrollIntoView({ block: 'start' });
+    setJump(null);
+  }, [jump, tab]);
   const flagged = series.filter((s) => s.status === 'hoch' || s.status === 'niedrig');
   const setLabs = (next: LabValue[]) => dispatch({ type: 'meta/patch', patch: { labs: next } });
 
@@ -100,7 +114,7 @@ export function LabsPage() {
               <ul>
                 {flagged.map((s) => (
                   <li key={s.key}>
-                    <button type="button" className="linkish" onClick={() => { setTab('werte'); setOpen(s.key); }}>
+                    <button type="button" className="linkish" onClick={() => openValue(s.key)}>
                       <b>{s.name}</b>
                     </button>
                     <StatusValue v={s.last} />
@@ -120,7 +134,7 @@ export function LabsPage() {
           </div>
 
           {tab === 'vergleich' && reports.length >= 2 ? (
-            <LabsCompare labs={labs} onOpen={(key) => { setTab('werte'); setOpen(key); }} />
+            <LabsCompare labs={labs} onOpen={openValue} />
           ) : tab === 'werte' ? (
             <ul className="labs-series" aria-label="Laborwerte">
               {series.map((s) => (
@@ -128,6 +142,10 @@ export function LabsPage() {
                   key={s.key}
                   s={s}
                   open={open === s.key}
+                  rowRef={(el) => {
+                    if (el) rowRefs.current.set(s.key, el);
+                    else rowRefs.current.delete(s.key);
+                  }}
                   onToggle={() => setOpen(open === s.key ? null : s.key)}
                   onRemove={(id) => setLabs(labs.filter((l) => l.id !== id))}
                   onTargets={(targets) => setLabs(labs.map((l) => (s.values.some((v) => v.id === l.id) ? { ...l, targets } : l)))}
@@ -189,13 +207,13 @@ function StatusValue({ v }: { v: LabValue }) {
   );
 }
 
-function SeriesRow({ s, open, onToggle, onRemove, onTargets }: { s: LabSeries; open: boolean; onToggle: () => void; onRemove: (id: string) => void; onTargets: (t: LabTarget[]) => void }) {
+function SeriesRow({ s, open, rowRef, onToggle, onRemove, onTargets }: { s: LabSeries; open: boolean; rowRef: (el: HTMLLIElement | null) => void; onToggle: () => void; onRemove: (id: string) => void; onTargets: (t: LabTarget[]) => void }) {
   const ref = rangeText(s.last.low, s.last.high, s.unit);
   const targets = s.last.targets ?? [];
   const [addT, setAddT] = useState(false);
   const [t, setT] = useState({ label: '', low: '', high: '', source: '' });
   return (
-    <li className={`labs-row-item ${open ? 'open' : ''}`} style={{ '--st': STATUS_COLOR[s.status] } as React.CSSProperties}>
+    <li ref={rowRef} className={`labs-row-item ${open ? 'open' : ''}`} style={{ '--st': STATUS_COLOR[s.status] } as React.CSSProperties}>
       <button type="button" className="labs-row-head" aria-expanded={open} onClick={onToggle}>
         <span className="labs-dot" aria-hidden />
         <span className="labs-name">
@@ -220,7 +238,7 @@ function SeriesRow({ s, open, onToggle, onRemove, onTargets }: { s: LabSeries; o
                   {v.lab || v.code ? <small className="muted"> · {[v.lab, v.code].filter(Boolean).join(' · ')}</small> : null}
                 </span>
                 <StatusValue v={v} />
-                <button type="button" className="linkish labs-del" aria-label={`${s.name} vom ${fmtDate(v.date)} löschen`} onClick={() => onRemove(v.id)}>×</button>
+                <button type="button" className="linkish labs-del" aria-label={`${s.name} vom ${fmtDate(v.date)} löschen`} onClick={async () => (await askConfirm(`${s.name} vom ${fmtDate(v.date)} löschen?`, { okLabel: 'Löschen' })) && onRemove(v.id)}>×</button>
               </li>
             ))}
           </ul>
@@ -242,7 +260,7 @@ function SeriesRow({ s, open, onToggle, onRemove, onTargets }: { s: LabSeries; o
                     </span>
                     <span>{rangeText(x.low, x.high, s.unit)}</span>
                     <span className="labs-tag" style={{ '--st': STATUS_COLOR[st] } as React.CSSProperties}>{st}</span>
-                    <button type="button" className="linkish labs-del" aria-label={`Bereich ${x.label} entfernen`} onClick={() => onTargets(targets.filter((_, j) => j !== i))}>×</button>
+                    <button type="button" className="linkish labs-del" aria-label={`Bereich ${x.label} entfernen`} onClick={async () => (await askConfirm(`Bereich „${x.label}“ entfernen?`, { okLabel: 'Entfernen' })) && onTargets(targets.filter((_, j) => j !== i))}>×</button>
                   </li>
                 );
               })}

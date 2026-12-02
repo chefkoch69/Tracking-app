@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { compareReports, filterRows, labGroup, rangeDistance } from '../labs/compare';
+import { compareReports, filterRows, labGroup, orderPick, rangeDistance, reportLabel } from '../labs/compare';
+import { labReports } from '../labs/labs';
 import type { LabValue } from '../model/types';
 
 // Synthetische Werte (nicht die des Eigentümers): zwei Befunde Mai/November.
@@ -60,6 +61,19 @@ describe('L1: Befunde vergleichen', () => {
     expect(compareReports(labs, `${MAY}|Testlabor`, `${MAY}|Testlabor`)).toBeNull();
     // Reihenfolge der Auswahl egal
     expect(compareReports(labs, `${NOV}|Testlabor`, `${MAY}|Testlabor`)!.a.date).toBe(MAY);
+  });
+  it('Auswahl „früher/später“ folgt der Zeit: falsch herum gewählt → beide Auswahlen tauschen', () => {
+    const reports = labReports(labs);
+    expect(orderPick(reports, `${NOV}|Testlabor`, `${MAY}|Testlabor`)).toEqual([`${MAY}|Testlabor`, `${NOV}|Testlabor`]);
+    expect(orderPick(reports, `${MAY}|Testlabor`, `${NOV}|Testlabor`)).toEqual([`${MAY}|Testlabor`, `${NOV}|Testlabor`]);
+    // gleicher Befund bleibt (Hinweis „zwei verschiedene wählen“)
+    expect(orderPick(reports, `${MAY}|Testlabor`, `${MAY}|Testlabor`)).toEqual([`${MAY}|Testlabor`, `${MAY}|Testlabor`]);
+  });
+  it('kurzer Befund-Name für die Auswahl; Labor nur, wenn zwei Befunde am selben Tag sind', () => {
+    const reports = labReports(labs);
+    expect(reports.map((r) => reportLabel(r, reports))).toEqual(['12.11.2026 (5)', '10.5.2026 (5)']);
+    const twoLabs = labReports([...labs, v(NOV, 'TSH', 2, 'mU/l', 0.4, 4, { lab: 'Praxis B' })]);
+    expect(twoLabs.filter((r) => r.date === NOV).map((r) => reportLabel(r, twoLabs)).sort()).toEqual(['12.11.2026 · Praxis B (1)', '12.11.2026 · Testlabor (5)']);
   });
   it('Abstand zur Norm', () => {
     expect(rangeDistance({ value: 5, low: 1, high: 10 })).toBe(0);

@@ -932,4 +932,31 @@ describe('Ausprobieren', () => {
     expect(experimentDay(exp, new Date(2026, 10, 20, 9))).toBe(10);
     expect(experimentEffect({ ...exp, startedAt: undefined }, t, es, at(21))).toEqual([]);
   });
+  it('zählt eingetragene Tage ohne Beschwerde als „keine“ (nur angetippte Beschwerden werden gespeichert)', () => {
+    // synthetisch: vorher 10 von 14 Tagen Bauchschmerz 2, seit dem Start nur 3 von 7 Tagen;
+    // an den übrigen Tagen gibt es Einträge (Stimmung im Tagebuch), aber keinen Bauchschmerz-Wert
+    const t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
+    const pain = t.fields.find((f) => f.label === 'Bauchschmerz')!;
+    const es: Entry[] = [];
+    const days: Record<string, { mood: number }> = {};
+    const d = (n: number) => new Date(2026, 10, n);
+    for (let i = 1; i <= 21; i++) days[`2026-11-${String(i).padStart(2, '0')}`] = { mood: 3 };
+    for (const i of [1, 2, 3, 5, 6, 8, 9, 11, 12, 14]) es.push(entry(t, at(13, 0, d(i)), { [pain.id]: 2 })); // 1.–14.11.: 10 Tage
+    for (const i of [15, 18, 20]) es.push(entry(t, at(13, 0, d(i)), { [pain.id]: 2 })); // 15.–21.11.: 3 Tage
+    const exp = { id: 'x', title: 'Kein Kaffee nach 12 Uhr', status: 'running' as const, startedAt: '2026-11-15', createdAt: '2026-11-14' };
+    const p = experimentEffect(exp, t, es, at(21, 0, d(21)), days).find((e) => e.field.label === 'Bauchschmerz')!;
+    expect(p.daysBefore).toBe(14);
+    expect(p.daysDuring).toBe(7);
+    expect(p.activeBefore).toBe(10);
+    expect(p.activeDuring).toBe(3);
+    expect(p.before).toBeCloseTo(20 / 14);
+    expect(p.during).toBeCloseTo(6 / 7);
+    expect(p.direction).toBe('better');
+    // Beschwerden, die in beiden Zeiträumen nie vorkamen, erscheinen nicht als „Ø 0 → 0“
+    expect(experimentEffect(exp, t, es, at(21, 0, d(21)), days).map((e) => e.field.label)).toEqual(['Bauchschmerz']);
+    // ohne Tagebuch-Tage zählen nur Tage mit Einträgen: früher hieß das „Ø 2 → 2 ≈ gleich“
+    const only = experimentEffect(exp, t, es, at(21, 0, d(21))).find((e) => e.field.label === 'Bauchschmerz')!;
+    expect(only.before).toBe(2);
+    expect(only.direction).toBe('same');
+  });
 });

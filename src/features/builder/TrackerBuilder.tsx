@@ -10,7 +10,7 @@ import { TEMPLATES, emptyTracker, makeField, trackerFromTemplate } from '../../c
 import type { FieldDef, FieldValue, Schedule, Tracker, ViewType } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { FieldConfigEditor, FieldInput } from '../../components/fieldInputs';
-import { navigate } from '../../app/router';
+import { goBack } from '../../app/router';
 import { requestNotificationPermission } from '../../platform/reminders';
 
 const STEPS = ['Was?', 'Welche Daten?', 'Wann?', 'Auswertung', 'Starten'];
@@ -85,7 +85,11 @@ export function TrackerBuilder({ existing }: { existing?: Tracker }) {
       for (const r of optionRenames(existing, clean)) dispatch({ type: 'entries/renameOption', trackerId: clean.id, ...r });
     }
     dispatch({ type: 'tracker/save', tracker: clean });
-    navigate(`/t/${tracker.id}`);
+    // Bearbeiten: zurück dorthin, wo man herkam (z. B. „Mehr“) – sonst landete man auf der alten
+    // Tracker-Seite, und „Zurück“ führte wieder in den Baukasten.
+    if (existing) goBack('/mehr');
+    // Neu gebaut: Baukasten im Verlauf durch die Tracker-Seite ersetzen, damit „Zurück“ nicht hineinführt.
+    else window.location.replace(`#/t/${tracker.id}`);
   };
 
   if (!chosen) {
@@ -159,7 +163,7 @@ export function TrackerBuilder({ existing }: { existing?: Tracker }) {
 
       {error && <p className="error">{error}</p>}
       <div className="actions">
-        <button className="btn ghost" onClick={() => (step === 0 ? (existing ? navigate(`/t/${existing.id}`) : setChosen(false)) : setStep(step - 1))}>
+        <button className="btn ghost" onClick={() => (step === 0 ? (existing ? goBack('/mehr') : setChosen(false)) : setStep(step - 1))}>
           {step === 0 ? 'Abbrechen' : 'Zurück'}
         </button>
         {step < 4 ? (

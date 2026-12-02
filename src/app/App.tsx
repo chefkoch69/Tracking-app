@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useStore } from '../state/store';
 import { SyncBadge } from '../platform/cloudSync';
 import { EntryPage } from '../features/entry/EntryPage';
@@ -34,7 +35,11 @@ export function App() {
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
 
-  const sub = subPage(route, tracker?.name);
+  // Vorgeschichte aus „Mehr“ geöffnet (#/body?v=vorgeschichte&from=mehr): Zurück-Leiste und „Mehr“ bleibt markiert.
+  // Je Seitenaufruf gemerkt – die Körper-Seite ersetzt die Adresse beim Umschalten ohne Seitenwechsel.
+  const fromMore = useMemo(() => route.name === 'body' && !!route.past && new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('from') === 'mehr', [route]);
+  const navRoute: Route = fromMore ? { name: 'settings' } : route;
+  const sub = fromMore ? { title: 'Vorgeschichte', backLabel: 'Zurück', fallback: '/mehr' } : subPage(route, tracker?.name);
   let page: React.ReactNode;
   if ('id' in route && !tracker) {
     page = (
@@ -101,7 +106,7 @@ export function App() {
           </span>
           <span className="brand-text">Mein Befinden</span>
         </a>
-        <TopNav route={route} />
+        <TopNav route={navRoute} />
         <SyncBadge />
       </header>
       {sub && (
@@ -114,14 +119,17 @@ export function App() {
         </div>
       )}
       <main className={sub ? 'has-back' : ''}>{page}</main>
-      <TabBar route={route} />
+      <TabBar route={navRoute} />
       <ConfirmHost />
       <DoodleDefs />
     </>
   );
 }
 
-/** Unterseiten bekommen oben eine Leiste mit „Zurück“ – Hauptseiten (Tabs) nicht. */
+/**
+ * Unterseiten bekommen oben eine Leiste mit „Zurück“ – Hauptseiten (Tabs) nicht.
+ * Überall „Zurück“: der Knopf folgt dem Verlauf (z. B. Befunde aus „Arzt“ führt zurück zu „Arzt“).
+ */
 function subPage(route: Route, trackerName?: string): { title: string; backLabel: string; fallback: string } | null {
   switch (route.name) {
     case 'now':
@@ -139,15 +147,15 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'doctor':
       return null;
     case 'labs':
-      return { title: 'Befunde', backLabel: 'Mehr', fallback: '/mehr' };
+      return { title: 'Befunde', backLabel: 'Zurück', fallback: '/mehr' };
     case 'impacts':
       return { title: 'Wirkungen', backLabel: 'Zurück', fallback: '/mehr' };
     case 'try':
-      return { title: 'Ausprobieren', backLabel: 'Mehr', fallback: '/mehr' };
+      return { title: 'Ausprobieren', backLabel: 'Zurück', fallback: '/mehr' };
     case 'health':
       return { title: 'Apple Health', backLabel: 'Zurück', fallback: '/' };
     case 'settings':
-      return route.sub ? { title: SETTINGS_TITLES[route.sub] ?? 'Mehr', backLabel: 'Mehr', fallback: '/mehr' } : null;
+      return route.sub ? { title: SETTINGS_TITLES[route.sub] ?? 'Mehr', backLabel: 'Zurück', fallback: '/mehr' } : null;
     default:
       return null;
   }
