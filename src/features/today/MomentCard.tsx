@@ -13,6 +13,9 @@ import { useStore } from '../../state/store';
 import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
 import { EntryDayProvider, useEntryDay, useEntryTime } from '../../components/entryContext';
 import { lastValueBefore } from '../../core/diary/quickEntry';
+import { CHECKIN_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
+import { ExtraBlocks } from './ExtraBlocks';
+import { SymptomSearch } from './SymptomSearch';
 
 export interface SavedNote {
   entry: Entry;
@@ -70,6 +73,9 @@ export function MomentCard({
   // B3: genaue Angaben je Beschwerde (seit wann, Verlauf, schlimmer/besser …)
   const [sym, setSym] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
   const [moreFor, setMoreFor] = useState<string | null>(null);
+  // D-025: Morgen und Abend nehmen Beschwerden, Essen, Medizin, Toilette und Messwerte gleich mit
+  const withExtras = momentKey === 'morning' || momentKey === 'evening';
+  const [toilet, setToilet] = useState(() => !!editing && wasToilet(tracker, editing.values));
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
   const today = useEntryDay();
   const entryAt = useEntryTime();
@@ -84,7 +90,7 @@ export function MomentCard({
   const errors = validateValues(filled, values);
   // Abends zählt „Wie war dein Tag insgesamt?“ mit (steht beim Tag, nicht im Eintrag) – damit lässt sich Abend auch damit allein speichern.
   const dayMood = m.key === 'evening' && data.days?.[today]?.mood !== undefined;
-  const count = filled.length + (dayMood ? 1 : 0);
+  const count = filled.length + (dayMood ? 1 : 0) + (withExtras && toilet ? 1 : 0);
   const set = (f: FieldDef, v: FieldValue) => setValues((s) => ({ ...s, [f.id]: v }));
   const momentFields = m.fields.flatMap((mf) => {
     const f = fieldByLabel(tracker, mf.label);
@@ -104,7 +110,9 @@ export function MomentCard({
     const shown = new Set(visible.map((f) => f.id));
     // Beim Bearbeiten: alle Angaben stehen im Formular-Zustand; ausgeblendete Felder bleiben unverändert.
     const kept = editing ? Object.fromEntries(Object.entries(editing.values).filter(([id]) => !shown.has(id))) : {};
-    const vals = withEvent(tracker, m, { ...kept, ...Object.fromEntries(filled.map((f) => [f.id, values[f.id]])) });
+    const own = withEvent(tracker, m, { ...kept, ...Object.fromEntries(filled.map((f) => [f.id, values[f.id]])) });
+    // Dazu Eingetragenes bekommt sein Ereignis („gegessen“, „Medikament genommen“, „Toilette“)
+    const vals = withExtras ? mergeExtras(tracker, own, { moment: m, toilet, before: editing?.values }) : own;
     // B3: Angaben nur für Beschwerden, die (noch) eingetragen sind
     const sd: Record<string, SymptomDetail> = {};
     for (const [id, d] of Object.entries(sym)) {
@@ -125,6 +133,7 @@ export function MomentCard({
     setShowExtra(false);
     setSym({});
     setMoreFor(null);
+    setToilet(false);
     if (closeOnSave) onToggle?.(false);
   };
 
@@ -219,9 +228,10 @@ export function MomentCard({
                   </button>
                 ) : (
                   <>
-                    {m.fields.length > 0 || m.wake ? <h3 className="mc-sub">{m.wake ? 'Beschwerden nach dem Aufstehen' : 'Wie geht’s dir?'}</h3> : null}
+                    {m.fields.length > 0 || m.wake ? <h3 className="mc-sub">{m.wake ? 'Beschwerden nach dem Aufstehen' : m.key === 'evening' ? 'Beschwerden am Abend' : 'Wie geht’s dir?'}</h3> : null}
                     {symptomRows(main)}
-                    {more.length > 0 &&
+                    {/* Mit „Dazu eintragen“ stehen weitere Beschwerden im Block „Beschwerde“ */}
+                    {!withExtras && more.length > 0 &&
                       (moreOpen ? (
                         symptomRows(more)
                       ) : (
@@ -232,6 +242,27 @@ export function MomentCard({
                   </>
                 )}
               </div>
+            )}
+
+            {withExtras && (
+              <ExtraBlocks
+                tracker={tracker}
+                moment={m}
+                keys={CHECKIN_EXTRAS}
+                values={values}
+                onChange={set}
+                toilet={toilet}
+                onToilet={setToilet}
+                prev={last}
+                errors={errors}
+                onClearSymptoms={() => setValues((s) => ({ ...s, ...Object.fromEntries(more.map((f) => [f.id, null])) }))}
+                symptoms={
+                  <>
+                    {symptomRows(more)}
+                    <SymptomSearch tracker={tracker} taken={[...main, ...more].map((f) => f.label)} onAdded={() => undefined} />
+                  </>
+                }
+              />
             )}
 
             {m.key === 'symptom' && (stool || note) && (
@@ -264,7 +295,7 @@ export function MomentCard({
             </label>
             )}
             {filled.length > 0 && !editing && (
-              <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); }}>
+              <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); setToilet(false); }}>
                 Leeren
               </button>
             )}

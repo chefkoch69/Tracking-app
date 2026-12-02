@@ -1,0 +1,31 @@
+/* =========================================================
+   „Dazu eintragen“ (D-025): kleine Knöpfe in Morgen, Mittag und Abend,
+   darunter die aufgeklappten Blöcke (Beschwerde, Essen & Trinken, Medizin, Toilette, Messen).
+   Farben über die --n-*-Werte: hell (20-hell.css) und Nacht (18-nacht.css).
+   ========================================================= */
+.dz { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.4rem; }
+.dz-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-top: 0.6rem; border-top: 1px dashed var(--n-line-soft, var(--border)); }
+.dz-label { width: 100%; font-weight: 700; font-size: 0.85rem; color: var(--n-muted, var(--muted)); }
+.dz-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; padding: 0 0.8rem 0 0.55rem;
+  border-radius: 999px; border: 1.5px solid var(--n-line, var(--border)); background: var(--n-card, var(--surface));
+  color: var(--n-text, var(--text)); font: 700 0.88rem var(--font, inherit); cursor: pointer;
+}
+.dz-chip .doodle { color: color-mix(in srgb, var(--cat) 75%, var(--n-text, var(--text))); }
+.dz-chip.on { border-color: var(--cat); background: color-mix(in srgb, var(--cat) 12%, var(--n-card, var(--surface))); }
+.dz-chip.has { border-color: var(--cat); }
+.dz-mark { color: var(--n-teal-deep, var(--good)); }
+.dz-block {
+  display: flex; flex-direction: column; gap: 0.55rem; padding: 0.7rem 0.75rem 0.8rem;
+  border-radius: 16px; border: 1px solid var(--n-line-soft, var(--border)); border-left: 4px solid var(--cat);
+  background: var(--n-card-2, var(--surface-2));
+  /* beim Aufklappen nicht unter der festen Speichern-Leiste */
+  scroll-margin-bottom: calc(var(--nav-space, 0px) + 5.5rem);
+}
+.dz-block-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.dz-block-head .mc-sub { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; }
+.dz-block-head .mc-sub .doodle { color: color-mix(in srgb, var(--cat) 75%, var(--n-text, var(--text))); }
+.dz-clear { min-height: 44px; padding: 0 0.3rem; color: var(--n-muted, var(--muted)); font-size: 0.85rem; font-weight: 700; }
+.dz-block .field.quick-field { margin: 0; }
+.dz-help { display: flex; flex-direction: column; gap: 0.45rem; }
+.dz-help .mc-sub { margin: 0.2rem 0 0; }

@@ -24,6 +24,7 @@ import { TodayOverview } from './TodayOverview';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
 import { dayCheckins, defaultCheckin, type CheckinKey, type MomentKey } from '../../core/diary/moments';
+import { MEASURE_HINT, MEASURE_LABELS, TOILET_EVENT, TOILET_HINT, TOILET_LABELS } from '../../core/diary/extras';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
 import { navigate } from '../../app/router';
@@ -350,14 +351,14 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
       <FieldsCard
         key="toilet"
         tracker={tracker}
-        event="Toilette"
-        labels={['Stuhl – Form (Bristol)', 'Stuhl – Auffälligkeiten']}
-        hint="Bristol: 1–2 hart · 3–4 normal · 5–7 weich bis flüssig. Leer lassen geht auch – dann zählt nur „war auf der Toilette“."
+        event={TOILET_EVENT}
+        labels={TOILET_LABELS}
+        hint={TOILET_HINT}
         onSaved={onSaved}
       />
     );
   } else if (tab === 'measure') {
-    body = <FieldsCard key="measure" tracker={tracker} labels={['Blutdruck oben', 'Blutdruck unten', 'Puls', 'Körpertemperatur', 'Gewicht', 'Sauerstoff']} hint="Nur ausfüllen, was du gerade gemessen hast." onSaved={onSaved} />;
+    body = <FieldsCard key="measure" tracker={tracker} labels={MEASURE_LABELS} hint={MEASURE_HINT} onSaved={onSaved} />;
   } else {
     body = (
       <>
