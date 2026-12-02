@@ -437,10 +437,12 @@ async function handleApi(request, env, url) {
       return json({ publicKey: env.VAPID_PUBLIC || null, devices: (await pushSubs(env)).length, ...cfg });
     }
     if (request.method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      if (body.subscription?.endpoint) {
-        const id = `push:sub:${(await sha(body.subscription.endpoint)).slice(0, 24)}`;
-        await env.DATA.put(id, JSON.stringify({ endpoint: body.subscription.endpoint }));
+      const body = (await request.json().catch(() => ({}))) || {};
+      if (body.subscription !== undefined) {
+        const endpoint = body.subscription?.endpoint;
+        if (!validPushEndpoint(endpoint)) return json({ error: 'Ungültiges Abo.' }, 400);
+        const id = `push:sub:${(await sha(endpoint)).slice(0, 24)}`;
+        await env.DATA.put(id, JSON.stringify({ endpoint }));
       }
       const old = (await env.DATA.get('push:settings', 'json')) || {};
       const next = { ...old };
@@ -453,7 +455,7 @@ async function handleApi(request, env, url) {
   }
   if (url.pathname === '/api/push/test' && request.method === 'POST') {
     if (!env.VAPID_PRIVATE) return json({ error: 'Erinnerungen sind auf dem Server nicht eingerichtet.' }, 500);
-    return json({ sent: await sendPushToAll(env) });
+    return json(await sendPushToAll(env));
   }
   if (url.pathname === '/api/status' && request.method === 'GET') {
     // Für „Daten & Sicherung“: wo und wie viel gespeichert ist.
@@ -627,17 +629,37 @@ async function pushSubs(env) {
   return subs.filter((x) => x.sub?.endpoint);
 }
 
+/** Nur echte Push-Dienste: https, vernünftige Länge (das Abo kommt vom Browser, wird aber geprüft). */
+function validPushEndpoint(endpoint) {
+  if (typeof endpoint !== 'string' || endpoint.length > 1024) return false;
+  try {
+    return new URL(endpoint).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An alle Geräte senden. Jedes Gerät einzeln: Ein kaputtes Abo (wirft, Zeitüberschreitung, ungültige
+ * Adresse) hält die anderen nicht auf. Abgemeldete Abos (404/410) werden entfernt.
+ */
 async function sendPushToAll(env) {
   let sent = 0;
+  let failed = 0;
   for (const { id, sub } of await pushSubs(env)) {
-    const res = await fetch(sub.endpoint, {
-      method: 'POST',
-      headers: { Authorization: await vapidAuth(env, sub.endpoint), TTL: '3600', Urgency: 'normal', 'Content-Length': '0' },
-    });
-    if (res.status === 404 || res.status === 410) await env.DATA.delete(id);
-    else if (res.ok) sent++;
+    try {
+      const res = await fetch(sub.endpoint, {
+        method: 'POST',
+        headers: { Authorization: await vapidAuth(env, sub.endpoint), TTL: '3600', Urgency: 'normal', 'Content-Length': '0' },
+      });
+      if (res.status === 404 || res.status === 410) await env.DATA.delete(id);
+      else if (res.ok) sent++;
+      else failed++;
+    } catch {
+      failed++;
+    }
   }
-  return sent;
+  return { sent, failed };
 }
 
 /** Uhrzeit und Datum in der Zeitzone des Nutzers. */
