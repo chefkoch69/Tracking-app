@@ -58,3 +58,30 @@
 }
 /* nach dem Antippen kein schwarzer (vom Umriss abgeschnittener) Fokusrahmen; mit der Tastatur bleibt er */
 .bfl-zone .bodymap g[role="button"]:focus:not(:focus-visible) { outline: none; }
+
+/* ---------- Körper › Jetzt ---------- */
+
+/* Zeitraum: alle fünf Chips in einer Reihe, auch bei 375 px */
+:root[data-theme="light"] .body-range { flex-wrap: nowrap; gap: 0.3rem; }
+:root[data-theme="light"] .body-range .chip { flex: 0 1 auto; min-width: 0; padding-inline: 0.65rem; white-space: nowrap; }
+
+/* Stellen-Fenster: Favoriten-Stern deutlich (☆ 5,7:1, ★ 3,6:1 statt 2,1:1) */
+:root[data-theme="light"] .rp-star { color: #5f6680; }
+:root[data-theme="light"] .rp-star.on { color: #b7791f; }
+
+/* 3D-Bedienung unter der Figur: Ausschnitt, Blickwinkel und Fuß-Stellen sind gleich große Pillen,
+   die Fuß-Stellen in zwei Spalten; gewählt = blau gefüllt wie die Ebenen-Knöpfe */
+:root[data-theme="light"] :is(.body3d-panel > .body3d-controls:not(.body3d-layers), .body3d-details .body3d-controls) .body3d-control {
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  line-height: 1.15;
+  padding: 0.3rem 0.8rem;
+}
+:root[data-theme="light"] .body3d-details .body3d-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+:root[data-theme="light"] .body3d-details .body3d-control { padding-inline: 0.5rem; }
+:root[data-theme="light"] :is(.body3d-areas, .body3d-details) .body3d-control[aria-pressed="true"] {
+  background: var(--soft-blue);
+  border-color: var(--soft-blue);
+  color: #fff;
+}

@@ -278,7 +278,7 @@ function RegionPanel({ region, onChange, onClose, onAdd }: { region: string; onC
         ))}
       </div>
       <div className="rp-new">
-        <input value={newFeature} placeholder="Eigenes Merkmal, z. B. Knacken" onChange={(e) => setNewFeature(e.target.value)} aria-label="Eigenes Merkmal" />
+        <input value={newFeature} placeholder="Eigenes, z. B. Knacken" onChange={(e) => setNewFeature(e.target.value)} aria-label="Eigenes Merkmal" />
         <button
           type="button"
           className="btn small"
