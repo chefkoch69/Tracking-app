@@ -1,4 +1,4 @@
-# Mein Befinden – Bauplan (Stand 01.12.2026)
+# Mein Befinden – Bauplan (Stand 02.12.2026)
 
 > **Zuerst lesen.** Die Richtung und die Etappen stehen im [MASTERPLAN](MASTERPLAN.md). Dieser Bauplan ist
 > die **Detailplanung für Etappe 2 („Getting Real“)**: Reiter, jede Seite von oben nach unten, jeder Knopf
@@ -69,12 +69,14 @@ Mehr ───┬─ Befunde ───────────────► Ve
 
 ### 1.4 Aussehen (Design-System, eine Datei)
 
-- Dunkles Design (D-016): Hintergrund `#061421`, Karte `#0d2234`→`#12293d`, Linie `rgba(94,234,222,.16)`,
-  Akzent Türkis `#2ee6d6`, Text `#eaf6f9`, gedämpft `#8fa9ba`. Schrift Nunito, keine Handschrift.
-- Stärke-Farben (rot → grün) wie bisher (`levelLook.ts`).
-- Druck und Export: schwarz auf weiß.
-- **Eine** Stil-Datei `src/styles/app.css` mit Abschnitten (Grundlagen · Rahmen · Bausteine · Seiten). Die
-  heutigen 18 Schichten werden darin zusammengeführt (S1).
+- **Helles Design (D-022, ersetzt das dunkle D-016):** Fläche `#f1f2f9`, weiße Karten mit weichem Schatten,
+  Kopfband Violett `#5559c6` → Blau `#6fa0de`, Schrift dunkelblau `#1f2b4d`, Überschriften in Handschrift
+  (Shantell Sans), Fließtext Nunito. Werte und Dateien: [DESIGN.md](DESIGN.md).
+- Bewertungen: links schlecht (rot), rechts gut (grün) (D-021, `levelLook.ts`).
+- Ausnahmen: die 3D-Bühne bleibt dunkel; Druck und Export schwarz auf weiß.
+- **Eine** Stil-Datei `src/styles/app.css` mit Abschnitten (Grundlagen · Rahmen · Bausteine · Seiten) ist das
+  Ziel von **S1**; das ist noch **offen** (heute gut 30 Dateien in `src/styles/`, Reihenfolge in `index.css`).
+  Vorgeschlagen ist es als Paket B14 „CSS-Konsolidierung“ der Ordner-Durchsicht.
 
 ---
 
@@ -170,14 +172,14 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 
 | Bereich | Datei(en) |
 |---|---|
-| Reiter, Wege | `src/app/Nav.tsx` (5 Reiter), `src/app/router.ts` (`/`, `/verlauf`, `/koerper`, `/arzt`, `/mehr`, Unterseiten `/mehr/befunde` …; alte Wege leiten weiter) |
+| Reiter, Wege | `src/app/Nav.tsx` (5 Reiter), `src/app/router.ts` (umgesetzt: `/`, `/data` = Verlauf, `/body` = Körper, `/arzt`, `/mehr`, Unterseiten `/mehr/<sub>` und `/befunde`; alte Wege wie `/settings`, `/trends` leiten weiter) |
 | Heute | `features/today/TodayPage.tsx` (nur Reihenfolge), `TodayOverview.tsx` (Kacheln, Liste), `DayCards.tsx` (ohne Schlaf/Energie) |
 | Verlauf | `features/history/HistoryPage.tsx` |
 | Körper | `features/body/BodyPage.tsx` (Jetzt), neu `features/body/HistoryTab.tsx` (Vorgeschichte) |
 | Arzt | `features/doctor/DoctorReport.tsx` → Reiter (N1); Auswahl & Vorschau später (Etappe 3) |
-| Mehr | neu `features/more/MorePage.tsx`; Befunde `features/labs/LabsPage.tsx` + neu `LabsCompare.tsx`; Einstellungen bleiben in `features/settings/*` |
+| Mehr | umgesetzt in `features/settings/SettingsPage.tsx` (Seite „Mehr“ und ihre Unterseiten, kein eigener Ordner `more/`); Befunde `features/labs/LabsPage.tsx` + `LabsCompare.tsx` |
 | Fachlogik | `core/labs/compare.ts` (L1), `core/body/history.ts` (K1b) – je mit Unit-Tests |
-| Aussehen | `src/styles/app.css` (S1) |
+| Aussehen | heute `src/styles/*.css` in der Reihenfolge von `index.css`; Ziel `src/styles/app.css` (S1, offen, Paket B14) |
 
 ---
 
@@ -192,7 +194,7 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 | ✅ **K1c** | 2 | **Dokumente** (live mit #64; Speicher A = vorhandener KV, Entscheidung des Eigentümers 01.12.) an Ereignissen (Foto/PDF), Befunde verknüpfen | nach Erklärung und Zustimmung; Datei nur nach Anmeldung abrufbar (Test) |
 | ✅ **N1** | 3 | **5 Reiter** (live, #56) Heute · Verlauf · Körper · Arzt · Mehr; „Mehr“ mit Befunden, Armband, Wirkungen, Ausprobieren, Einstellungen; alte Links leiten weiter | jede Seite aus 1.2 in ≤ 2 Tipps; Test je Reiter |
 | ✅ **L1** | (Wunsch) | **Mehr › Befunde** (live, #56): Vergleich zweier Befunde wie 2.5 | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
-| **S1** | – | Aussehen: 18 Stil-Dateien → `app.css`, ohne sichtbare Änderung | Bildvergleich aller Seiten vorher/nachher |
+| **S1** (offen) | – | Aussehen: alle Stil-Dateien → `app.css`, ohne sichtbare Änderung; vorgeschlagen als Paket B14 (erst Bild-Sicherheitsnetz, dann tote Regeln, dann zusammenführen) | Bildvergleich aller Seiten vorher/nachher |
 | ✅ **V2** | 3 | **Verlauf** wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
 | **R1-08 · R2-07 · R2-05 · R2-04** | 4 | Sicherheitsnetz: CI als Merge-Bedingung, feste Feld-Schlüssel, wöchentlicher Export nach außen, Health-Eingang härten | je eigener Test; **Tor G1**: Export und Wiederherstellung mit synthetischen Daten geprüft |
 
@@ -204,7 +206,7 @@ Armband-Automatik (Zepp → Apple Health → Kurzbefehl) ist eine Infrastrukturf
 | Bisher | Ab jetzt |
 |---|---|
 | Wünsche einzeln umgesetzt, ohne Gesamtbild | dieser Bauplan ist das Gesamtbild; jede Änderung muss hineinpassen |
-| drei Designs übereinander, 18 Stil-Dateien | ein Design, eine Datei (S1) |
+| drei Designs übereinander, viele Stil-Dateien | ein Design (D-022, [DESIGN.md](DESIGN.md)); eine Datei folgt mit S1 |
 | Fertiges lag in PRs, für den Eigentümer nicht sichtbar | jeder Schritt endet live; der Eigentümer sieht vorher ein Bild |
 | zwei KIs bauten gleichzeitig an „Heute“ | eine KI baut (Claude), Codex prüft nur (Masterplan W1) |
 | Fehler auf dem Handy blieben unsichtbar (3D) | Ladefehler werden angezeigt; Staging-Prüfung mit Anmeldung vor jedem Release |
@@ -225,7 +227,8 @@ Armband-Automatik (Zepp → Apple Health → Kurzbefehl) ist eine Infrastrukturf
 - **Rückmeldung 02.12.:** morgens Kopfweh & Co. nicht mehr anwählbar → Morgen fragt „Wie fühlst du dich nach dem Aufstehen?“ (neues Feld „Befinden beim Aufstehen“, 1–5) und zeigt die Beschwerden direkt („Beschwerden nach dem Aufstehen“), mit genauen Angaben (B3).
 - **Rückmeldung 02.12. (später):** eine Richtung für jede Bewertung – links schlecht (rot), rechts gut (grün), auch Beschwerden (●●●● … ○) und die Körper-Stärke 10 … 0 (D-021, Auswahl des Eigentümers); Gefühle am Morgen; schmale Speichern-Leiste ohne Abschneiden; 3D: Zeile „Leuchtet (Zeitraum): …“ und dezenter Boden-Ring.
 - **Prüfung #64 (2 Runden, Workflow):** 11 + 7 bestätigte Funde behoben (u. a. Scrollsperre, verwaiste Uploads auch bei Zurück-Geste, Dateinamen mit Emoji, Tagebuch-Tag 4 Uhr inkl. Zeitumstellung, „seit“ nur bei anhaltender Beschwerde, Escape bei Bestätigungsfrage).
-- **Nächste Schritte:** S1 eine Stil-Datei → Sicherheitsnetz (R1-08 · R2-07 · R2-05 · R2-04) → Tor G1 prüfen (erst Erklärung an den Eigentümer, Masterplan 0.4) → S1 eine Stil-Datei → V2 Verlauf → Sicherheitsnetz.
+- **Nächste Schritte:** S1 eine Stil-Datei (Paket B14) → Sicherheitsnetz (R1-08 · R2-07 · R2-05 · R2-04) → Tor G1 prüfen (erst Erklärung an den Eigentümer, Masterplan 0.4).
+- **02.12.:** helles Design (D-022) ersetzt das Nacht-Design; Bewertungen links schlecht, rechts gut (D-021); Stimmung Mittag/Abend getrennt und „stark“ statt „schwer“ (D-023).
 - **Hinweis Regionen:** Schlüsselbein und Schulterblatt gehören zur Stelle „Schulter“ (wie bei den 3D-Knochen, `skeletonRegions.ts`). Eine eigene Region käme nur mit 2D-Form und 3D-Anker (D-017).
 - **Masterplan W1–W6**: Entscheidungen des Eigentümers offen (Vorschläge im Masterplan, Abschnitt 5).
 - **Befunde Mai + Nov 2026**: Datei liegt beim Eigentümer (nicht im Repository). Einlesen: Einstellungen → Befunde → Datei einlesen.
