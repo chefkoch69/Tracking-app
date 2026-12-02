@@ -13,6 +13,7 @@ import { useStore } from '../../state/store';
 import { EntryDayContext } from '../../components/entryContext';
 import { CompactScale, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
 import { useEntryDay, useEntryTime } from './entryDay';
+import { lastValueBefore } from '../../core/diary/quickEntry';
 
 export interface SavedNote {
   entry: Entry;
@@ -74,17 +75,11 @@ export function MomentCard({
   const today = useEntryDay();
   const entryAt = useEntryTime();
 
-  const last = (f: FieldDef): { v: FieldValue; t: Date } | null => {
-    const limit = Date.now() - 24 * 3600 * 1000;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const e = entries[i];
-      const t = new Date(e.timestamp);
-      if (t.getTime() < limit) break;
-      const v = e.values[f.id];
-      if (!isEmptyValue(v)) return { v: v as FieldValue, t };
-    }
-    return null;
-  };
+  // Bezug für „zuletzt …“ und „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“
+  // oder ein früherer Tag beim Nachtragen) – beim Ändern der Zeitpunkt des Eintrags.
+  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
+  /** Letzter Wert vor diesem Zeitpunkt (nicht aus späteren Tagen beim Nachtragen). */
+  const last = (f: FieldDef) => lastValueBefore(entries, f.id, refDate);
 
   const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
   const errors = validateValues(filled, values);
@@ -155,8 +150,6 @@ export function MomentCard({
       </div>
     ));
   const showSymptoms = m.symptoms === 'main' || m.symptoms === 'all' || showOptional || (!!editing && main.some((f) => typeof values[f.id] === 'number'));
-  // Bezug für „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“ usw.)
-  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
   const moreOpen = showMore || more.some((f) => filled.includes(f));
 
   const head = (

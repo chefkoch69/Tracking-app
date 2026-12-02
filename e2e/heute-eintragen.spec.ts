@@ -78,3 +78,18 @@ test('Nachtragen behält den Tag: nach dem Bearbeiten, „Alle Felder“ und Zur
   await expect(title).toContainText('Heute');
   await expect(log(page).getByRole('button', { name: 'Erzählen' })).toBeVisible();
 });
+
+test('Nachtragen: „zuletzt …“ zeigt nur Werte vor dem Zeitpunkt, nicht von später', async ({ page }) => {
+  await startDiary(page, '2026-12-02T16:00:00+01:00');
+  await seed(page, [
+    { id: 'frueh', at: [2026, 11, 1, 7, 0], values: { 'Nase zu': 1 } },
+    { id: 'heute-morgen', at: [2026, 11, 2, 9, 0], values: { 'Was ist passiert?': ['aufgestanden'], Schlafqualität: 4, 'Nase zu': 2 } },
+    { id: 'heute-mittag', at: [2026, 11, 2, 13, 0], values: { Bauchschmerz: 0.5 } },
+  ]);
+  await page.getByRole('button', { name: 'Tag davor' }).click();
+  await log(page).getByRole('tab', { name: /Morgen/ }).click();
+  const body = log(page).locator('.cp-body');
+  await expect(body.locator('.cs-row', { hasText: 'Nase zu' })).toContainText('zuletzt 1 (07:00)');
+  await expect(body).not.toContainText('09:00');
+  await expect(body).not.toContainText('13:00');
+});

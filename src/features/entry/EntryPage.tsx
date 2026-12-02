@@ -36,6 +36,7 @@ import {
   type MomentKey,
 } from '../../core/diary/moments';
 import { DayRhythmChart } from '../../components/DayRhythm';
+import { lastValueBefore } from '../../core/diary/quickEntry';
 import { useNow } from '../../platform/reminders';
 import { uid } from '../../core/model/id';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
@@ -207,18 +208,8 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
   const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
   const suggestion = suggestedMoment(tracker, data.entries, now);
 
-  /** Letzter erfasster Wert je Feld (innerhalb der letzten 24 h). */
-  const last = (f: FieldDef): { v: FieldValue; t: Date } | null => {
-    const limit = Date.now() - 24 * 3600 * 1000;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const e = entries[i];
-      const t = new Date(e.timestamp);
-      if (t.getTime() < limit) break;
-      const v = e.values[f.id];
-      if (!isEmptyValue(v)) return { v: v as FieldValue, t };
-    }
-    return null;
-  };
+  /** Letzter erfasster Wert je Feld – in den 24 h vor dem gewählten Zeitpunkt (nicht danach). */
+  const last = (f: FieldDef) => lastValueBefore(entries, f.id, when);
 
   // Ausgefüllt und sichtbar (Details nur, wenn ihre Beschwerde angegeben ist).
   const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
