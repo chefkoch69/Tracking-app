@@ -56,9 +56,9 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R3-05 | Wochenkalender und Datumsnavigation | 🟡 | Band oben, Wischen, ‹ ›; Vortag mit Morgen · Mittag · Abend zum Nachtragen (Einträge landen am gewählten Tag); Tageswechsel 04:00 abnehmen → #21 |
 | R3-06 | Fortschrittsanzeige | ➖ | auf Wunsch des Eigentümers entfernt; „Tag abschließen“ zeigt offene Karten (FB-10) |
 | R3-07 | Schnellaktionen und Favoriten | ✅ | Zwischendurch-Knöpfe, Körper-Favoriten |
-| R3-08 | Einheitliches Designsystem | ✅ | [DESIGN.md](DESIGN.md) (#18) |
+| R3-08 | Einheitliches Designsystem | ✅ | [DESIGN.md](DESIGN.md): helles Design D-022, Richtungsregel D-021 (#18; Altstände in `archiv/DESIGN-alt.md`) |
 | R3-09 | Icons und Typografie | ✅ | gezeichnete Symbole, Shantell Sans/Nunito (Eigentümer-Entscheidung) |
-| R3-10 | Hell/Dunkel | ✅ | |
+| R3-10 | Hell/Dunkel | ➖ | kein Dunkelmodus: seit D-022 gilt nur das helle Design (`data-theme="light"`); dunkel bleibt nur die 3D-Bühne. Geprüft werden helles Design, Druckansicht und 3D-Bühne |
 | R3-11 | Mobile Bedienung | ✅ | Tab-Leiste, große Tippflächen, e2e auf 390 px |
 | R3-12 | Barrierefreiheit | 🟡 | Rollen/Labels vorhanden; Audit (Kontrast, Tastatur, reduzierte Bewegung) offen |
 | R3-13 | Lade-, Fehler-, Leerzustände | 🟡 | teilweise; systematische Prüfung offen |

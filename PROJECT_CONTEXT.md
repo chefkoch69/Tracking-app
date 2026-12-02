@@ -211,12 +211,11 @@ src/
 
 - **Sprache:** durchgehend Deutsch, natürliche Fragen („Wie stark?“), kurze Texte.
 - **Leitlinie:** wenig Energie nötig. Ein Tipp statt Formular, Details nur auf Wunsch, große Tippflächen (≥ 44 px), Hinweise wie „Weiß heißt nur ‚nichts eingetragen‘“.
-- **Schriften:** *Shantell Sans* (Handschrift) für Überschriften und Knöpfe, *Nunito* für Fließtext.
+- **Verbindliches Aussehen:** [project-docs/DESIGN.md](project-docs/DESIGN.md) – helles Design (D-022) und eine Richtung für jede Bewertung: links schlecht (rot), rechts gut (grün) (D-021). Die Werte dort sind maßgeblich, hier steht nur der Überblick.
+- **Schriften:** *Shantell Sans* (Handschrift) für Überschriften, Knöpfe, Reiter und Chips, *Nunito* für Fließtext.
 - **Symbole:** eigene „Doodle“-SVG-Icons (`components/Doodle.tsx`), keine Emoji-Abhängigkeit im Kern.
-- **Stil-Ebenen** (`src/styles`), in Reihenfolge:
-  - Tokens → Layout → Controls → … → `09-sketch-premium.css` (Handschrift, ruhige Pastellkacheln);
-  - → **`10-soft.css`** (aktuell): blau-violettes **Farbband oben** mit Verlauf und Wolken, kühl-helle Fläche, **weiße Karten mit weichem Schatten**, Pillen-Knöpfe, Türkis als Akzent (`--soft-accent`).
-- **Dunkelmodus** über `prefers-color-scheme` und `data-theme`.
+- **Stil-Ebenen** (`src/styles`, Reihenfolge in `index.css`; spätere Dateien überschreiben frühere): Tokens → Layout → Controls → … → `10-soft.css` (weiße Karten, Tab-Leiste) → … → `18-nacht.css` (altes Nacht-Design, greift nicht mehr) → **`20-hell.css`** (helles Design: Kopfband Violett → Blau, helle Fläche, dunkle 3D-Bühne, Druck) → `21-*.css` (Durchsichten je Bereich) → `22-*.css` (Lesbarkeit und Anzeige je Bereich).
+- **Kein Dunkelmodus:** `index.html` setzt fest `data-theme="light"`; die App folgt nicht der Systemeinstellung. Dunkel bleibt nur die 3D-Bühne; Druck und Arztbericht sind schwarz auf weiß.
 - **Navigation:** Tab-Leiste unten (Heute, Verlauf, Körper, Arzt, Mehr – D-018). Unterseiten haben eine „Zurück“-Leiste.
 - **Designhistorie:**
   - Der Nutzer empfand frühe Entwürfe als „KI-mäßig“ und den Handschrift-Sticker-Stil als „unchillig“.
