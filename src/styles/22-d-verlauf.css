@@ -34,3 +34,7 @@
 .vl-sym-tail > .vl-sym { min-width: 0; }
 .vl-sym-tail > .vl-sym.more { flex-shrink: 0; }
 
+/* Monat: auf dem Handy bleibt nach dem Tippen kein grauer Hover-Kreis an den Pfeilen */
+@media (hover: none) {
+  .month-head .btn.ghost:hover:not(:disabled) { background: transparent; filter: none; }
+}
