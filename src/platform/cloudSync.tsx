@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { cloudDiff, sameData, type CloudWeek } from '../core/model/cloudModel';
 import type { AppData } from '../core/model/types';
+import { exportJson } from '../core/model/storage';
+import { saveFile } from './save';
 import { useStore } from '../state/store';
 import { IS_WORKER } from '../app/env';
-import { createWorkerDb } from './workerDb';
-import { createSyncEngine, planOfflineMerge } from './syncEngine';
+import { createWorkerDb, loginUrl, type QuerySnap, type Snapshot, type WorkerDb } from './workerDb';
+import { createSerialRunner, createSyncEngine, planOfflineMerge, retryDelay } from './syncEngine';
 import { applyConflictVersion, baseOf, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
 /** Online-Speicher gibt es nur in der eigenen Cloudflare-Version. */
@@ -13,8 +15,7 @@ const hasRemote = () => IS_WORKER;
 /**
  * Abgleich mit dem Online-Speicher der eigenen Cloudflare-Version (Worker-Datenbank).
  *
- * - Nur verfügbar in der Cloudflare-Version (nach der Anmeldung); sonst bleibt alles lokal. Früher auch:
- *   Eigentümer ist; sonst bleibt alles lokal (Status "local").
+ * - Nur verfügbar in der Cloudflare-Version (nach der Anmeldung); sonst bleibt alles lokal (Status "local").
  * - Erstes Öffnen mit leerer Cloud: der lokale Stand wird hochgeladen.
  * - Danach ist die Cloud maßgeblich; lokale Änderungen, die noch nicht
  *   hochgeladen waren ("dirty"), gehen beim Verbinden zuerst hinauf.
@@ -28,7 +29,14 @@ interface SyncState {
   status: SyncStatus;
   message?: string;
   lastSaved?: Date;
+  /** Sitzung abgelaufen – „Neu anmelden“ anbieten (V-08). */
+  needsLogin?: boolean;
 }
+
+const LOGIN_MESSAGE = 'Anmeldung abgelaufen – bitte neu anmelden. Deine Änderungen bleiben auf diesem Gerät und werden danach hochgeladen.';
+
+/** Wiederherstellungspunkt (ohne Daten): wann und wovor er angelegt wurde. */
+export type RestorePointInfo = { savedAt: string; reason: string };
 
 interface SyncCtx extends SyncState {
   conflicts: SyncConflict[];
@@ -38,11 +46,24 @@ interface SyncCtx extends SyncState {
   dismiss(id: string): void;
   /** Abgleich angehalten, weil die lokale Sicherung nicht gespeichert werden konnte */
   paused: boolean;
-  /** lokalen Stand + Konflikte als Datei sichern */
+  /** lokalen Stand + Konflikte (+ Wiederherstellungspunkt) als Datei sichern */
   exportBackup(): void;
+  /** vorhandener Wiederherstellungspunkt auf diesem Gerät (V-07) */
+  restorePoint: RestorePointInfo | null;
+  /** Wiederherstellungspunkt als einlesbare Sicherungsdatei speichern */
+  downloadRestorePoint(): void;
 }
 
-const Ctx = createContext<SyncCtx>({ status: 'local', conflicts: [], takeOther: () => {}, dismiss: () => {}, paused: false, exportBackup: () => {} });
+const Ctx = createContext<SyncCtx>({
+  status: 'local',
+  conflicts: [],
+  takeOther: () => {},
+  dismiss: () => {},
+  paused: false,
+  exportBackup: () => {},
+  restorePoint: null,
+  downloadRestorePoint: () => {},
+});
 export const useSyncStatus = () => useContext(Ctx);
 
 const DIRTY_KEY = 'byot:dirty';
@@ -101,30 +122,64 @@ const saveConflicts = (list: SyncConflict[]): boolean => {
     return false;
   }
 };
-/** Sicherung des lokalen Stands vor einem Abgleich ohne gemeinsamen Stand (Übergang/offline). false = gescheitert. */
-export const BACKUP_KEY = 'byot:backup-before-merge';
-const saveBackup = (d: AppData): boolean => {
+// Wiederherstellungspunkt (V-07): der lokale Stand, bevor er ersetzt wurde – z. B. vor einem Abgleich
+// ohne gemeinsamen Stand (Übergang/offline). Nur der letzte Punkt wird aufgehoben (Platz im Browser).
+const BACKUP_KEY = 'byot:backup-before-merge';
+const RESTORE_EVENT = 'byot:restore-point';
+type RestorePoint = RestorePointInfo & { data: AppData };
+
+/**
+ * Wiederherstellungspunkt speichern (ersetzt den vorigen). false = gescheitert (z. B. Browser-Speicher
+ * voll) – der Aufrufer muss das melden bzw. anhalten. Wiederverwendbar, z. B. vor dem Einlesen einer Sicherung.
+ */
+export function saveRestorePoint(reason: string, data: AppData): boolean {
   try {
-    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: d }));
-    return true;
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: new Date().toISOString(), reason, data }));
   } catch {
-    // z. B. Browser-Speicher voll – dann wird der Abgleich pausiert (planOfflineMerge)
     return false;
   }
-};
-/** Lokalen Stand + offene Konflikte als Datei herunterladen (Ausweg, wenn der Browser-Speicher voll ist). */
+  try {
+    window.dispatchEvent(new Event(RESTORE_EVENT));
+  } catch {
+    /* ohne Fenster (Test) */
+  }
+  return true;
+}
+
+/** Gespeicherten Wiederherstellungspunkt lesen (auch ältere Fassung ohne `reason`). */
+export function loadRestorePoint(): RestorePoint | null {
+  try {
+    const raw = localStorage.getItem(BACKUP_KEY);
+    const p = raw ? (JSON.parse(raw) as Partial<RestorePoint>) : null;
+    if (!p || typeof p.savedAt !== 'string' || !p.data || typeof p.data !== 'object') return null;
+    return { savedAt: p.savedAt, reason: typeof p.reason === 'string' ? p.reason : 'merge', data: p.data };
+  } catch {
+    return null;
+  }
+}
+const restoreInfo = (p: RestorePoint | null): RestorePointInfo | null => (p ? { savedAt: p.savedAt, reason: p.reason } : null);
+
+/** Sicherung vor einem Abgleich ohne gemeinsamen Stand. false = gescheitert → Abgleich wird pausiert (planOfflineMerge). */
+const saveBackup = (d: AppData): boolean => saveRestorePoint('merge', d);
+
+/** Lokalen Stand + offene Konflikte (+ Wiederherstellungspunkt) als Datei sichern (Ausweg, wenn der Browser-Speicher voll ist). */
 const downloadBackup = (d: AppData, conflicts: SyncConflict[]) => {
-  const blob = new Blob([JSON.stringify({ savedAt: new Date().toISOString(), data: d, conflicts }, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `mein-befinden-sicherung-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const restorePoint = loadRestorePoint();
+  void saveFile(
+    `mein-befinden-sicherung-${new Date().toISOString().slice(0, 10)}.json`,
+    JSON.stringify({ savedAt: new Date().toISOString(), data: d, conflicts, ...(restorePoint ? { restorePoint } : {}) }, null, 1),
+    'application/json',
+  );
+};
+
+/** Wiederherstellungspunkt als normale Sicherungsdatei – lässt sich unter „Sicherung einlesen“ zurückholen. */
+const downloadRestorePoint = () => {
+  const p = loadRestorePoint();
+  if (p) void saveFile(`mein-befinden-wiederherstellungspunkt-${p.savedAt.slice(0, 10)}.json`, exportJson(p.data), 'application/json');
 };
 
 /** Server-Stand aus den Snapshots (Daten und Revisionen stammen aus demselben Abruf). */
-type Snap = { exists: boolean; id?: string; rev?: number; data(): unknown };
-function remoteFromSnaps(meta: Snap, weeks: Snap[], allRevs?: Record<string, number>): RemoteState {
+function remoteFromSnaps(meta: Snapshot, weeks: Snapshot[], allRevs?: Record<string, number>): RemoteState {
   const docs: Record<string, unknown> = {};
   if (meta.exists) docs['diary/meta'] = meta.data();
   for (const w of weeks) {
@@ -141,13 +196,10 @@ function remoteFromSnaps(meta: Snap, weeks: Snap[], allRevs?: Record<string, num
   return remoteFromRaw(docs, withRev ? { ...(allRevs ?? {}), ...revs } : null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = any;
-
 export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const { data, dispatch } = useStore();
   const [state, setState] = useState<SyncState>({ status: hasRemote() ? 'connecting' : 'local' });
-  const db = useRef<Db | null>(null);
+  const db = useRef<WorkerDb | null>(null);
   /** Zuletzt mit der Cloud übereinstimmender Zustand. */
   const synced = useRef<AppData | null>(null);
   /** Derselbe Stand als Server-Abbild: Rohdokumente + Revisionen (nur eigene Cloudflare-Version). */
@@ -192,19 +244,20 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const ready = useRef(false);
   const latest = useRef(data);
   latest.current = data;
-  const flushing = useRef(false);
-  const again = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   /** Eine Speicherung ist geplant, aber noch nicht gestartet. */
   const pending = useRef(false);
+  /** Genau ein Wiederholungs-Timer (V-06) und die Zahl der Fehlschläge in Folge (für die Wartezeit). */
+  const retryTimer = useRef<number | undefined>(undefined);
+  const failures = useRef(0);
+  const clearRetry = () => {
+    window.clearTimeout(retryTimer.current);
+    retryTimer.current = undefined;
+  };
 
-  const flush = async () => {
+  /** Ein Speicherlauf. Läuft nie doppelt (runner); was währenddessen dazukommt, folgt direkt danach. */
+  const flushOnce = async () => {
     if (!db.current || !ready.current || pausedRef.current) return;
-    if (flushing.current) {
-      again.current = true;
-      return;
-    }
-    flushing.current = true;
     try {
       let conflictCount = 0;
       if (engine.current) {
@@ -214,19 +267,19 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         if (res !== 'queued') conflictCount = res.conflicts;
         setDirty(engine.current.pendingWork());
       } else {
-        do {
-          again.current = false;
-          const target = latest.current;
-          const diff = cloudDiff(synced.current, target);
-          if (!diff.meta && !diff.write.length && !diff.remove.length) break;
+        const target = latest.current;
+        const diff = cloudDiff(synced.current, target);
+        if (diff.meta || diff.write.length || diff.remove.length) {
           setState((s) => ({ ...s, status: 'saving' }));
           if (diff.meta) await db.current.doc('diary/meta').set(diff.meta as unknown as Record<string, unknown>);
           for (const w of diff.write) await db.current.collection('entries').doc(w.week).set(w as unknown as Record<string, unknown>);
           for (const k of diff.remove) await db.current.collection('entries').doc(k).delete();
           setSynced(target);
-        } while (again.current);
+        }
         setDirty(!sameData(synced.current!, latest.current));
       }
+      failures.current = 0;
+      clearRetry();
       setState({
         status: 'synced',
         lastSaved: new Date(),
@@ -238,8 +291,11 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       const code = (e as { code?: string })?.code;
       setState({
         status: code === 'unavailable' ? 'offline' : 'error',
+        ...(code === 'login' ? { needsLogin: true } : {}),
         message:
-          code === 'update_required'
+          code === 'login'
+            ? LOGIN_MESSAGE
+            : code === 'update_required'
             ? 'Die App wurde aktualisiert – bitte einmal neu laden. Deine Änderungen bleiben auf diesem Gerät und werden danach zusammengeführt.'
             : code === 'quota_exceeded'
             ? 'Der Online-Speicher ist voll. Sichere alte Einträge als Datei und lösche sie dann.'
@@ -247,22 +303,33 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
               ? 'Gerade keine Verbindung – Änderungen bleiben auf diesem Gerät und werden später hochgeladen.'
               : 'Online speichern hat nicht geklappt. Deine Daten bleiben auf diesem Gerät.',
       });
-      // Einmal später erneut versuchen.
-      window.setTimeout(() => void flush(), 15000);
-    } finally {
-      flushing.current = false;
+      // Später erneut versuchen – immer nur EIN Timer, mit wachsender Pause; bei „App veraltet“
+      // oder „Speicher voll“ nicht automatisch (ändert nichts).
+      failures.current += 1;
+      clearRetry();
+      const delay = retryDelay(failures.current, code);
+      if (delay !== null)
+        retryTimer.current = window.setTimeout(() => {
+          retryTimer.current = undefined;
+          void flush();
+        }, delay);
     }
   };
+  const flushOnceRef = useRef(flushOnce);
+  flushOnceRef.current = flushOnce;
+  const runner = useRef<ReturnType<typeof createSerialRunner> | null>(null);
+  runner.current ??= createSerialRunner(() => flushOnceRef.current());
+  /** Läuft gerade ein Speichervorgang? */
+  const isFlushing = () => runner.current!.running;
+  const flush = () => runner.current!.trigger();
 
   // Verbinden und abonnieren – genau einmal.
   useEffect(() => {
     if (!hasRemote()) return;
     let cancelled = false;
     const unsubs: (() => void)[] = [];
-    let metaSnap: (Snap & { metadata: { fromCache: boolean; hasPendingWrites: boolean } }) | null = null;
-    let weekSnap: { docs: Snap[]; revs?: Record<string, number>; metadata: { fromCache: boolean; hasPendingWrites: boolean } } | null = null;
-    let metaFinal = false;
-    let weeksFinal = false;
+    let metaSnap: Snapshot | null = null;
+    let weekSnap: QuerySnap | null = null;
     const loadTimer = window.setTimeout(() => {
       if (!ready.current && !cancelled) setState({ status: 'offline', message: 'Online-Speicher noch nicht erreichbar – du kannst ganz normal weiter eintragen.' });
     }, 10000);
@@ -275,11 +342,10 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       applyTimer = window.setTimeout(apply, ready.current ? 600 : 150);
     };
     const apply = () => {
-      if (cancelled || !metaSnap || !weekSnap || !metaFinal || !weeksFinal) return;
-      if (metaSnap.metadata.hasPendingWrites || weekSnap.metadata.hasPendingWrites) return;
+      if (cancelled || !metaSnap || !weekSnap) return;
       const remoteState = remoteFromSnaps(metaSnap, weekSnap.docs, weekSnap.revs);
       const remote = remoteState.data;
-      if (!engine.current && remoteState.revs && db.current?.hasRevisions?.()) {
+      if (!engine.current && remoteState.revs && db.current?.hasRevisions()) {
         const store = db.current;
         engine.current = createSyncEngine(
           {
@@ -345,7 +411,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       }
       // Änderungen von einem anderen Gerät übernehmen (nie zurückschreiben).
       // Solange eigene Änderungen ausstehen, gewinnt der lokale Stand.
-      if (flushing.current || pending.current || isDirty() || pausedRef.current) return;
+      if (isFlushing() || pending.current || isDirty() || pausedRef.current) return;
       if (synced.current && sameData(remote, synced.current)) {
         syncedRemote.current = remoteState;
         return;
@@ -353,6 +419,13 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       setSynced(remote, remoteState);
       if (!sameData(remote, latest.current)) dispatch({ type: 'data/replace', data: remote });
     };
+
+    // Wieder online: ausstehende Änderungen gleich hochladen statt auf den Timer zu warten.
+    const onOnline = () => {
+      clearRetry();
+      void flush();
+    };
+    window.addEventListener('online', onOnline);
 
     (async () => {
       // Eigene Cloudflare-Version: angemeldet ist, wer das Passwort kennt – kein Besitzer-Check nötig.
@@ -366,19 +439,18 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       db.current = store;
       const onError = (e: { code?: string }) => {
         window.clearTimeout(loadTimer);
+        if (e?.code === 'login') return setState({ status: 'error', needsLogin: true, message: LOGIN_MESSAGE });
         setState({ status: e?.code === 'revoked' ? 'local' : 'offline', message: 'Verbindung zum Online-Speicher unterbrochen – deine Daten bleiben auf diesem Gerät.' });
       };
       unsubs.push(
-        store.doc('diary/meta').onSnapshot((s: typeof metaSnap) => {
+        store.doc('diary/meta').onSnapshot((s) => {
           metaSnap = s;
-          if (s && !s.metadata.fromCache) metaFinal = true;
           scheduleApply();
         }, onError),
       );
       unsubs.push(
-        store.collection('entries').onSnapshot((q: typeof weekSnap) => {
+        store.collection('entries').onSnapshot((q) => {
           weekSnap = q;
-          if (q && !q.metadata.fromCache) weeksFinal = true;
           scheduleApply();
         }, onError),
       );
@@ -388,6 +460,9 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       window.clearTimeout(loadTimer);
       window.clearTimeout(applyTimer);
+      window.clearTimeout(timer.current);
+      clearRetry();
+      window.removeEventListener('online', onOnline);
       unsubs.forEach((u) => u());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -402,7 +477,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     }
     if (synced.current && sameData(synced.current, data)) {
       // nichts ausstehend (z. B. Offline-Abgleich ergab genau den Online-Stand) → wieder Online-Stände übernehmen
-      if (!flushing.current && !(engine.current?.pendingWork() ?? false)) setDirty(false);
+      if (!isFlushing() && !(engine.current?.pendingWork() ?? false)) setDirty(false);
       return;
     }
     setDirty(true);
@@ -415,8 +490,17 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
+  const [restorePoint, setRestorePoint] = useState<RestorePointInfo | null>(() => restoreInfo(loadRestorePoint()));
+  useEffect(() => {
+    const update = () => setRestorePoint(restoreInfo(loadRestorePoint()));
+    window.addEventListener(RESTORE_EVENT, update);
+    return () => window.removeEventListener(RESTORE_EVENT, update);
+  }, []);
+
   const exportBackup = () => downloadBackup(latest.current, conflictsRef.current);
-  return <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss, paused, exportBackup }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ ...state, conflicts, takeOther, dismiss, paused, exportBackup, restorePoint, downloadRestorePoint }}>{children}</Ctx.Provider>
+  );
 }
 
 const LABEL: Record<SyncStatus, string> = {
@@ -448,6 +532,11 @@ export function SyncInfo() {
         {s.lastSaved && s.status === 'synced' && <span className="muted"> · zuletzt {s.lastSaved.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
         {s.message && <span className="muted"> · {s.message}</span>}
       </p>
+      {s.needsLogin && (
+        <p>
+          <a className="btn small" href={loginUrl()}>Neu anmelden</a>
+        </p>
+      )}
       {s.paused && (
         <div className="sync-conflicts">
           <p className="small">
@@ -460,7 +549,28 @@ export function SyncInfo() {
         </div>
       )}
       {s.conflicts.length > 0 && <ConflictList />}
+      {s.restorePoint && <RestorePointNote point={s.restorePoint} onSave={s.downloadRestorePoint} />}
     </>
+  );
+}
+
+const RESTORE_REASON: Record<string, string> = {
+  merge: 'bevor er mit dem Online-Stand zusammengeführt wurde',
+  import: 'bevor eine Sicherung eingelesen wurde',
+};
+
+/** Hinweis auf den Wiederherstellungspunkt mit „Als Datei sichern“ (V-07). */
+function RestorePointNote({ point, onSave }: { point: RestorePointInfo; onSave(): void }) {
+  return (
+    <div className="sync-conflicts sync-restore">
+      <p className="small">
+        <b>Sicherung vom {dateDe(point.savedAt)} vorhanden.</b> So sah dein Stand auf diesem Gerät aus, {RESTORE_REASON[point.reason] ?? 'bevor er ersetzt wurde'}. Als
+        Datei gesichert, lässt er sich jederzeit unter „Sicherung einlesen“ zurückholen.
+      </p>
+      <span className="inline">
+        <button type="button" className="btn small" onClick={onSave}>Als Datei sichern</button>
+      </span>
+    </div>
   );
 }
 

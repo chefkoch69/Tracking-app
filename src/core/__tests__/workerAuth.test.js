@@ -1,7 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { browser, fakeKV, loadWorker, sha } from './workerHarness';
 
 /**
  * T-003: Anmeldung des Workers (scripts/worker-template.js) – zufällige Sitzungen, Abmelden,
@@ -9,60 +7,18 @@ import { describe, expect, it } from 'vitest';
  * Ohne D1 (KV-Modus); nur synthetische Werte.
  */
 
-let n = 0;
-async function loadWorker() {
-  const src = readFileSync('scripts/worker-template.js', 'utf8');
-  mkdirSync(join('node_modules', '.cache'), { recursive: true });
-  const dir = mkdtempSync(join('node_modules', '.cache', 'worker-auth-'));
-  const file = join(dir, `worker-${n++}.mjs`);
-  const files = {
-    '/index.html': { type: 'text/html; charset=utf-8', text: '<!doctype html><title>App</title>' },
-    '/assets/modell.glb': { type: 'model/gltf-binary', external: true },
-  };
-  writeFileSync(file, `const FILES = ${JSON.stringify(files)};\n${src}\n`);
-  return (await import(/* @vite-ignore */ pathToFileURL(resolve(file)).href)).default;
-}
-
-function fakeKV() {
-  const m = new Map();
-  return {
-    m,
-    get: async (k, type) => (m.has(k) ? (type === 'json' ? JSON.parse(m.get(k)) : type === 'stream' ? new Response(m.get(k)).body : m.get(k)) : null),
-    put: async (k, v) => void m.set(k, String(v)),
-    delete: async (k) => void m.delete(k),
-    list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
-  };
-}
-
-const sha = async (s) => {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-
-/** Kleiner Browser: merkt Cookies je Name, folgt keinen Weiterleitungen. */
+/** Kleiner Browser (siehe workerHarness): merkt Cookies je Name, folgt keinen Weiterleitungen. */
 async function setup({ secret } = {}) {
-  const worker = await loadWorker();
+  const worker = await loadWorker({
+    files: {
+      '/index.html': { type: 'text/html; charset=utf-8', text: '<!doctype html><title>App</title>' },
+      '/assets/modell.glb': { type: 'model/gltf-binary', external: true },
+    },
+  });
   const env = { DATA: fakeKV(), ...(secret ? { PASSWORT: secret } : {}) };
-  const jar = new Map();
-  const ip = { value: '203.0.113.5' };
-  const go = async (method, path, form, extraHeaders = {}) => {
-    const headers = new Headers({ 'cf-connecting-ip': ip.value, ...extraHeaders });
-    if (jar.size) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
-    let body;
-    if (form) {
-      body = new URLSearchParams(form);
-      headers.set('content-type', 'application/x-www-form-urlencoded');
-    }
-    const res = await worker.fetch(new Request(`https://x.test${path}`, { method, headers, body, redirect: 'manual' }), env);
-    for (const c of res.headers.getSetCookie?.() ?? []) {
-      const [pair, ...attrs] = c.split(';');
-      const [k, v] = pair.split('=');
-      if (attrs.some((a) => /max-age=0/i.test(a))) jar.delete(k.trim());
-      else jar.set(k.trim(), v);
-    }
-    return res;
-  };
-  return { env, jar, go, ip };
+  const b = browser(worker, env);
+  const go = (method, path, form, headers, body) => b.go(method, path, { form, headers, body });
+  return { env, jar: b.jar, go, ip: b.ip };
 }
 
 describe('Große Dateien (3D-Modelle) als statische Dateien', () => {
@@ -172,5 +128,81 @@ describe('Worker-Anmeldung (T-003)', () => {
     await env.DATA.put('auth:healthkey', await sha('hk-123'));
     expect((await go('POST', '/api/wake', undefined, { authorization: 'Bearer hk-123' })).status).toBe(200);
     expect((await go('POST', '/api/wake?key=falsch')).status).toBe(401);
+  });
+});
+
+describe('Health-Eingang (Kurzbefehl) und Adressen', () => {
+  it('Schlüssel erneuern: der alte Schlüssel gilt danach nicht mehr, der neue schon', async () => {
+    const { env, go } = await setup({ secret: 'pass-wort-1' });
+    // einen Schlüssel gibt es nur angemeldet
+    expect((await go('POST', '/api/health-key')).status).toBe(401);
+    await go('POST', '/login', { password: 'pass-wort-1', next: '/' });
+    const first = (await (await go('POST', '/api/health-key')).json()).key;
+    const second = (await (await go('POST', '/api/health-key')).json()).key;
+    expect(second).not.toBe(first);
+    const send = (key) => go('POST', '/api/health', undefined, { authorization: `Bearer ${key}` }, '{"steps":1234}');
+    expect((await send(first)).status).toBe(401);
+    expect((await go('POST', `/api/wake?key=${first}`)).status).toBe(401);
+    expect((await send(second)).status).toBe(200);
+    expect([...env.DATA.m.keys()].filter((k) => k.startsWith('healthin:'))).toHaveLength(1);
+    // leer oder ohne Schlüssel: abgelehnt
+    expect((await go('POST', '/api/health', undefined, { authorization: `Bearer ${second}` }, ' ')).status).toBe(400);
+    expect((await go('POST', '/api/health', undefined, {}, '{"steps":1}')).status).toBe(401);
+  });
+
+  it('Eingang: nur angemeldet lesbar; Löschen trifft nur healthin:-Einträge', async () => {
+    const { env, go } = await setup({ secret: 'pass-wort-1' });
+    await env.DATA.put('auth:healthkey', await sha('hk-xyz'));
+    await env.DATA.put('healthin:1', '{"steps":1000}');
+    expect((await go('GET', '/api/health-inbox')).status).toBe(401);
+    expect((await go('DELETE', '/api/health-inbox?id=healthin:1')).status).toBe(401);
+    expect(env.DATA.m.has('healthin:1')).toBe(true);
+    await go('POST', '/login', { password: 'pass-wort-1', next: '/' });
+    const inbox = await (await go('GET', '/api/health-inbox')).json();
+    expect(inbox.items).toEqual([{ id: 'healthin:1', text: '{"steps":1000}' }]);
+    // andere Schlüssel lassen sich über den Eingang nicht löschen
+    expect((await go('DELETE', '/api/health-inbox?id=auth:healthkey')).status).toBe(200);
+    expect(env.DATA.m.has('auth:healthkey')).toBe(true);
+    expect((await go('DELETE', '/api/health-inbox?id=healthin:1')).status).toBe(200);
+    expect(env.DATA.m.has('healthin:1')).toBe(false);
+  });
+
+  it('kaputte Prozent-Kodierung in der Adresse ergibt 400 statt eines Absturzes', async () => {
+    const { go } = await setup({ secret: 'pass-wort-1' });
+    expect((await go('GET', '/%E0')).status).toBe(400);
+    expect((await go('GET', '/api/%E0%A4%A')).status).toBe(400);
+  });
+});
+
+describe('Rücksprung nach der Anmeldung (V-12): keine offene Weiterleitung', () => {
+  const evil = ['/\\evil.example', '/\t/evil.example', '//evil.example', '/\\/evil.example', 'https://evil.example/', '/\n/evil.example'];
+
+  it('GET /login mit bestehender Sitzung leitet nur innerhalb der App weiter', async () => {
+    const { go } = await setup({ secret: 'pass-wort-1' });
+    await go('POST', '/login', { password: 'pass-wort-1', next: '/' });
+    for (const n of evil) {
+      const r = await go('GET', `/login?next=${encodeURIComponent(n)}`);
+      expect(r.status).toBe(303);
+      expect(new URL(r.headers.get('location')).origin, n).toBe('https://x.test');
+      expect(new URL(r.headers.get('location')).pathname, n).toBe('/');
+    }
+    const ok = await go('GET', `/login?next=${encodeURIComponent('/#/mehr')}`);
+    expect(ok.headers.get('location')).toBe('https://x.test/#/mehr');
+  });
+
+  it('POST /login leitet nur innerhalb der App weiter, gültiger Rücksprung bleibt erhalten', async () => {
+    for (const n of evil) {
+      const { go } = await setup({ secret: 'pass-wort-1' });
+      const r = await go('POST', '/login', { password: 'pass-wort-1', next: n });
+      expect(r.status).toBe(303);
+      expect(r.headers.get('location'), n).toBe('/');
+    }
+    const { go } = await setup({ secret: 'pass-wort-1' });
+    const r = await go('POST', '/login', { password: 'pass-wort-1', next: '/#/mehr' });
+    expect(r.headers.get('location')).toBe('/#/mehr');
+    // falsches Passwort: Rücksprung im Formular ist ebenfalls bereinigt
+    const { go: go2 } = await setup({ secret: 'pass-wort-1' });
+    const page = await (await go2('POST', '/login', { password: 'falsch', next: '/\\evil.example' })).text();
+    expect(page).toContain('name="next" value="/"');
   });
 });

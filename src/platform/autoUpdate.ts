@@ -16,8 +16,12 @@ function current(): string | null {
   return s ? scriptName(s.src) : null;
 }
 
-/** Nie neu laden, während getippt wird oder ein Formular halb ausgefüllt ist. */
-function busy(): boolean {
+/**
+ * Wird gerade getippt oder ist ein Formular halb ausgefüllt? Dann weder neu laden noch zur
+ * Anmeldung springen (die Eingabe ginge verloren).
+ */
+export function busy(): boolean {
+  if (typeof document === 'undefined') return false;
   const el = document.activeElement;
   if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable)) return true;
   return !!document.querySelector('[data-dirty="true"]');
@@ -58,16 +62,8 @@ let last = 0;
 async function check() {
   if (Date.now() - last < 60 * 1000) return;
   last = Date.now();
-  const mine = current();
-  if (!mine) return;
-  try {
-    const res = await fetch('./', { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
-    if (!res.ok) return;
-    const latest = scriptName(await res.text());
-    if (latest && latest !== mine && !busy()) window.location.reload();
-  } catch {
-    /* offline – später nochmal */
-  }
+  // offline oder nicht prüfbar (null): später nochmal
+  if ((await serverHasNewer()) && !busy()) window.location.reload();
 }
 
 export function startAutoUpdate() {

@@ -97,6 +97,52 @@ export function createSyncEngine(deps: SyncEngineDeps, initial: RemoteState) {
 }
 
 /**
+ * Höchstens ein Speicherlauf gleichzeitig (V-06). Wer währenddessen auslöst (z. B. eine neue
+ * Änderung, während noch geschrieben wird), bekommt genau EINEN weiteren Lauf direkt danach –
+ * nichts bleibt liegen, bis zufällig die nächste Änderung kommt.
+ */
+export function createSerialRunner(run: () => Promise<void>) {
+  let running = false;
+  let again = false;
+  async function trigger(): Promise<void> {
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    try {
+      do {
+        again = false;
+        await run();
+      } while (again);
+    } finally {
+      running = false;
+    }
+  }
+  return {
+    trigger,
+    get running() {
+      return running;
+    },
+  };
+}
+
+/** Erster automatischer Neuversuch nach einem Fehler, danach doppelt so lang bis höchstens … */
+export const RETRY_FIRST_MS = 15_000;
+export const RETRY_MAX_MS = 5 * 60_000;
+
+/**
+ * Wartezeit bis zum nächsten automatischen Speicherversuch nach `failures` Fehlschlägen in Folge
+ * (15 s, 30 s, 60 s … bis 5 min). null = nicht automatisch wiederholen: Bei „App veraltet“
+ * (update_required), „Speicher voll“ (quota_exceeded) und abgelaufener Anmeldung (login) ändert ein
+ * Neuversuch nichts; dort hilft nur Neuladen, Aufräumen oder Anmelden.
+ */
+export function retryDelay(failures: number, code?: string): number | null {
+  if (code === 'update_required' || code === 'quota_exceeded' || code === 'login') return null;
+  return Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1));
+}
+
+/**
  * Erster Abgleich mit offline geänderten Daten (T-001): erst zusammenführen, dann – BEVOR der
  * lokale Stand ersetzt wird – Sicherung und abweichende Fassungen dauerhaft speichern. Scheitert
  * das (z. B. Browser-Speicher voll), wird PAUSIERT: der lokale Stand bleibt unverändert, nichts wird
