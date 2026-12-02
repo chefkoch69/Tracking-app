@@ -38,12 +38,17 @@ export async function loadWorker(opts) {
   return (await loadWorkerModule(opts)).default;
 }
 
-/** KV wie bei Cloudflare: Text, JSON, Stream, Bytes mit Metadaten. `m` gibt Einblick für Tests. */
+/**
+ * KV wie bei Cloudflare: Text, JSON, Stream, Bytes mit Metadaten und Ablauf (expirationTtl → expiration
+ * in Sekunden, nur gemerkt, nicht abgelaufen). `m` und `exp` geben Einblick für Tests.
+ */
 export function fakeKV() {
   const m = new Map();
   const meta = new Map();
+  const exp = new Map();
   return {
     m,
+    exp,
     get: async (k, type) => {
       if (!m.has(k)) return null;
       const v = m.get(k);
@@ -55,9 +60,17 @@ export function fakeKV() {
     put: async (k, v, opts) => {
       m.set(k, typeof v === 'string' ? v : v instanceof Uint8Array || v instanceof ArrayBuffer ? new Uint8Array(v).slice().buffer : String(v));
       if (opts?.metadata) meta.set(k, opts.metadata);
+      else meta.delete(k);
+      if (opts?.expirationTtl) exp.set(k, Math.floor(Date.now() / 1000) + opts.expirationTtl);
+      else exp.delete(k);
     },
-    delete: async (k) => void (m.delete(k), meta.delete(k)),
-    list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+    delete: async (k) => void (m.delete(k), meta.delete(k), exp.delete(k)),
+    list: async ({ prefix }) => ({
+      keys: [...m.keys()]
+        .filter((k) => k.startsWith(prefix))
+        .map((name) => ({ name, ...(meta.has(name) ? { metadata: meta.get(name) } : {}), ...(exp.has(name) ? { expiration: exp.get(name) } : {}) })),
+      list_complete: true,
+    }),
   };
 }
 
