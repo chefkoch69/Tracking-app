@@ -1,57 +1,66 @@
 # Verbindliches Design – „Mein Befinden“
 
-> **Seit 02.12. gilt das helle Design (D-022)** nach dem Bild des Eigentümers: helle Fläche (`#f1f2f9`),
-> weiße Karten mit weichem Schatten, Kopfband mit Verlauf von Violett (`#5559c6`) zu Blau (`#6fa0de`), Datum
-> mittig mit runden Pfeilen, dunkelblaue Schrift (`#1f2b4d`), Überschriften in Handschrift (Shantell Sans).
-> `<html data-theme="light">` schaltet das Nacht-Design ab; `src/styles/20-hell.css` gibt neueren Bausteinen helle
-> Werte. Die 3D-Bühne bleibt dunkel (leuchtende Figur). Bewertungen: links schlecht (rot), rechts gut (grün) (D-021).
-> Der Abschnitt zum Nacht-Design darunter gilt nicht mehr.
-
-> **Seit 01.12. gilt das Nacht-Design (D-016).** Vorlage ist das Bild des Eigentümers: dunkles Blau
-> (`#061421`), Karten als dunkles Glas (`#0d2234` → `#12293d`) mit feiner türkiser Kante, Akzent Türkis
-> (`#2ee6d6`), klare Schrift (Nunito) ohne Handschrift. Die App ist immer dunkel; nur Export und Druck
-> bleiben hell. Umsetzung: `src/styles/18-nacht.css` (kommt zuletzt).
->
-> **„Heute“ oben:** Körpervorschau (Stellen des Tages leuchten in der Stärke-Farbe) neben „Mein Befinden“
-> mit Kurzsatz und drei Balken (Stimmung, Schlaf, Beschwerden) · vier Kacheln (Schlaf, Energie,
-> Beschwerden, Verlauf) mit Vergleich zum Vortag · Beschwerdeliste mit Stärke und „seit N Tagen“ ·
-> türkiser Hauptknopf „Beschwerde eintragen“ und „Körperkarte öffnen“. Darunter bleiben „Eintragen“
-> und „Mein Tag“. Die einfachen Gesichter für die Stimmung bleiben. Keine Diagnose-Wörter (D-009).
->
-> Bausteine unten (Fenster von unten, Skala-Tasten, Tab-Leiste) gelten weiter, nur in den neuen Farben.
-> Der Abschnitt „Grundlagen“ beschreibt den alten Stand (D-006) und gilt nicht mehr.
-
-Festgelegt vom Projekteigentümer am 30.11. Vorbild ist die **Bedienlogik und Optik** der hellen
-Tagebuch-Screenshots (blaues Band, weiße Karten, Tasten mit Kante). Kein Maskottchen, keine fremden
-Namen oder Logos. Umsetzung: Stil in `09-sketch-premium.css`/`10-soft.css`, neue Bausteine in `14-design.css`.
+Es gilt **eine** Vorgabe: das **helle Design (D-022, 02.12.)** nach dem Bild des Eigentümers und die
+**Richtungsregel für Bewertungen (D-021)**. Frühere Fassungen (Nacht-Design D-016, erste Festlegung D-006,
+geplanter Dunkelmodus) stehen nur noch in [archiv/DESIGN-alt.md](archiv/DESIGN-alt.md) und gelten nicht mehr.
 
 Neue Oberflächen halten sich an diese Regeln. Abweichungen nur nach Rücksprache mit dem Eigentümer.
+Kein Maskottchen, keine fremden Namen oder Logos, keine Diagnose-Wörter (D-009).
 
-## Grundlagen
+## 1. Grundlagen (D-022)
 
-**Entscheidung des Eigentümers (30.11., zweite Runde):** Schrift, Farben und Symbole bleiben im
-bewährten Stil von vor dem Umbau. Übernommen werden nur die Bausteine und Abläufe (Fenster von unten,
-Tasten mit Kante, Stimmung 1–10, Körper im Fenster).
+`index.html` setzt fest `<html lang="de" data-theme="light">`. Es gibt **keinen Dunkelmodus** und keine
+Umschaltung nach der Systemeinstellung. Regeln für `:root:not([data-theme="light"])` in `src/styles/` sind
+Reste des Nacht-Designs und greifen nicht.
 
-| Baustein | Festlegung |
-|---|---|
-| Überschriften | **Shantell Sans** (handschriftlich, fett) |
-| Fließtext | **Nunito** |
-| Band oben | ruhiges Blau-Grau mit gelbem Strich unter dem Titel (`10-soft.css`) |
-| Symbole | gezeichnete Linien mit leichtem Krakel-Effekt (`Doodle`, Filter `#sketchy`) |
-| Hintergrund, Karten, Hauptknopf | wie in `10-soft.css` (hell, weiße Karten, türkiser Knopf) |
+| Baustein | Festlegung | Token / Datei |
+|---|---|---|
+| Fläche | helles Blaugrau `#f1f2f9` | `--soft-bg`, `--n-bg` (`20-hell.css`) |
+| Karten | Weiß, weicher Schatten, runde Ecken | `--soft-card`, `--soft-shadow` (`10-soft.css`) |
+| Kopfband | Verlauf Violett `#5559c6` → Blau `#6fa0de`, unten rund; auf „Heute“ Datum mittig, runde Pfeile (44 px) links und rechts | `--band-1`, `--band-2` (`20-hell.css`) |
+| Schrift | dunkelblau `#1f2b4d`; Nebentext `#5f6680` (mindestens 4,5:1 auf Weiß und auf `#e9ecf7`) | `--soft-ink`, `--soft-muted` (`10-soft.css`, `22-a-global.css`) |
+| Überschriften, Knöpfe, Reiter, Chips | Handschrift **Shantell Sans**, fett | `--hand` (`09-sketch-premium.css`) |
+| Fließtext | **Nunito** | `--font` (`01-tokens.css`) |
+| Hauptknopf (Speichern, Weiter, Fertig) | dunkles Türkis `#1f7a70`, weiße Schrift (5,2:1) | `--soft-accent` (`22-a-global.css`) |
+| Blau für Auswahl und aktive Reiter | `#4a68b5` | `--soft-blue` (`10-soft.css`) |
+| Löschen, Fehlertexte | Rot `#b4472f` (5,4:1) | `--bad` (`22-a-global.css`) |
+| Symbole | gezeichnete Linien (`Doodle`) | `src/components/Doodle.tsx` |
 
-## Bausteine
+Reihenfolge der Stile: `src/styles/index.css`; spätere Dateien überschreiben frühere. Helle Werte für die
+`--n-*`-Farben neuerer Bausteine stehen in `20-hell.css`, Lesbarkeit (Kontrast) in `22-a-global.css`,
+Anpassungen je Bereich in `22-b-heute.css` bis `22-e-arzt-mehr.css`.
 
-- **Tageskarte:** runder Symbolkreis links (leer: grau mit „+“, ausgefüllt: Kategoriefarbe), Titel fett, darunter Wert in Grau, rechts „•••“. Antippen öffnet ein **Fenster von unten**.
-- **Fenster von unten:** Griff oben, Titel mittig, ✕ rechts, unten großer türkiser „Fertig“-Knopf.
-- **Skalen (0–4, 1–5, 1–10):** einzelne Tasten mit Kante (hell, 3 px Unterkante), Zahl in der Farbe ihrer Stufe (grün → rot). Gewählt = Taste farbig gefüllt, Zahl weiß.
-- **Auswahl-Wörter (Gefühle, Auslöser):** graue Rechtecke mit abgerundeten Ecken; gewählt = blauer Rand, hellblau.
+## 2. Bausteine
+
+- **Bewertungen (D-021):** überall dieselbe Richtung – **links schlecht (rot), rechts gut (grün)**. Befinden
+  (Stimmung, Schlaf, Energie): „sehr schlecht … sehr gut“ mit Gesichtern; Beschwerden: „stark … keine“ mit
+  Punkten; Stärke 0–10 am Körper: 10 links, 0 rechts. Farbleiter `#E06A78` → `#EE9A6B` → `#E9C35A` →
+  `#8DBA5E` → `#4FAF92` (`LEVEL_COLORS` in `src/core/fields/levelLook.ts`), neutrale Skalen `#7A86A8`.
+  Nur die Darstellung folgt der Richtung, gespeicherte Werte bleiben gleich.
+- **Skala-Tasten** (`LevelButtons`, `17-skala.css`): gleich große Tasten mit Kante, leicht in der Stufen-Farbe
+  getönt. Gewählt = Taste in der Stufen-Farbe gefüllt, Schrift dunkel `#141b33` (auf allen Stufen mindestens 4,7:1).
+- **Tageskarte:** runder Symbolkreis links (leer: grau mit „+“, ausgefüllt: Kategoriefarbe), Titel fett,
+  darunter Wert in Grau, rechts „•••“. Antippen öffnet ein Fenster von unten.
+- **Fenster von unten:** Griff oben, Titel mittig, ✕ rechts, unten breiter Hauptknopf „Fertig“ (`--soft-accent`).
+- **Auswahl-Wörter (Chips):** graue Rechtecke mit runden Ecken; gewählt = blau gefüllt (`--soft-blue`), weiße Schrift.
 - **Listen (Suchen oder anlegen):** Suchfeld oben, darunter Liste mit Symbol links, Trennlinien.
-- **Wirkungen:** Balken von der Mitte aus, grün/türkis = besser, rot = schlechter, Prozent rechts.
-- **Tab-Leiste unten:** Symbol über Text, aktiv blau, inaktiv grau, keine Pille.
-- **„Tag abschließen“:** Leiste über der Tab-Leiste, Schalter links, Großbuchstaben grau.
+- **Wirkungen:** Balken von der Mitte aus, Richtung als Wort („besser“/„schlechter“), Prozent in einer Zeile.
+  Zusammenhänge, keine Ursachen (D-009).
+- **Tab-Leiste unten:** weiß, fünf gleich breite Reiter über die ganze Breite, Symbol über Text; aktiv blau
+  (`--soft-blue`) mit leicht blau getöntem Symbolfeld, inaktiv grau (`10-soft.css`).
+- **Tippflächen:** mindestens 44 px hoch und breit; Prüfung bei 390 px Breite (Playwright, `e2e/`).
 
-## Dunkelmodus
+## 3. Ausnahmen
 
-Gleiche Struktur, Fläche `#12141f`, Karten `#1c1f2e`, Band `#20255e` → `#33508f`.
+- **3D-Bühne** (`.body3d-stage`): bleibt dunkel, damit die Figur leuchtet – Indigo (`#1d2050` → `#121433`)
+  mit hellem Lavendel `#b6baff` für Kanten und gewählte Knöpfe (`20-hell.css`). Eingabefelder außerhalb der
+  Bühne nutzen das helle Farbschema (`22-a-global.css`).
+- **Druck und Arztbericht:** immer schwarze Schrift auf weißem Papier, ohne Karten-Schatten und Tab-Leiste
+  (`@media print` in `20-hell.css`, `19-arzt.css`, `21-p6-arzt.css`). Exportierte HTML-Dateien nutzen dieselben
+  Stile mit `data-theme="light"` (`src/platform/save.ts`).
+
+## Prüfen
+
+Bei Oberflächenänderungen prüfen: helles Design, Druckansicht, 3D-Bühne und große Tippflächen
+(siehe „Fertig“ in [AGENTS.md](../AGENTS.md)). Kontraste prüfen die Abläufe `e2e/anzeige-*.spec.ts`,
+den Druck `e2e/diary.spec.ts` („Drucken: schwarze Schrift auf weißem Papier“).
