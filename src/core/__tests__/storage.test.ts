@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSchedule } from '../diary/schedule';
-import { emptyData } from '../model/storage';
+import { emptyData, normalize } from '../model/storage';
 import type { AppData } from '../model/types';
 import { createLocalAdapter, DATA_KEY } from '../../platform/localStore';
 
@@ -97,5 +97,67 @@ describe('Lokaler Speicher: unlesbarer Stand (V-01)', () => {
     });
     expect(a.load()).toBeNull();
     expect(a.save(emptyData())).toBe(false);
+  });
+});
+
+describe('normalize: kaputte Teile verwerfen (V-02)', () => {
+  const tracker = { id: 't1', name: 'Test', fields: [{ id: 'f1', label: 'Wert', type: 'number' }] };
+  const ok = { id: 'e1', trackerId: 't1', timestamp: '2026-11-23T10:00:00.000Z', values: { f1: 3 } };
+
+  it('Tracker ohne ID und Felder ohne ID fallen weg, der Rest bleibt', () => {
+    const d = normalize({ trackers: [tracker, { name: 'ohne ID' }, null, 'x', { id: 't2', name: 'B', fields: [{ label: 'ohne ID' }, { id: 'f2', label: 'ok', type: 'text', config: 'kaputt' }] }], entries: [] });
+    expect(d.trackers.map((t) => t.id)).toEqual(['t1', 't2']);
+    expect(d.trackers[1].fields.map((f) => f.id)).toEqual(['f2']);
+    expect(d.trackers[1].fields[0].config).toEqual({});
+  });
+
+  it('Tracker mit kaputten Feldern (kein Array) oder Plan: leere Felder, Standard-Plan', () => {
+    const d = normalize({ trackers: [{ id: 't1', name: 'A', fields: { a: 1 }, schedule: 'täglich' }], entries: [] });
+    expect(d.trackers[0].fields).toEqual([]);
+    expect(d.trackers[0].schedule.mode).toBe('manual');
+  });
+
+  it('Einträge ohne ID, ohne lesbare Zeit oder zu unbekanntem Tracker fallen weg; values ohne Objekt wird {}', () => {
+    const d = normalize({
+      trackers: [tracker],
+      entries: [
+        ok,
+        { trackerId: 't1', timestamp: ok.timestamp, values: {} },
+        { id: 'e2', trackerId: 't1', timestamp: 'gestern', values: {} },
+        { id: 'e3', trackerId: 't1', timestamp: 42, values: {} },
+        { id: 'e4', trackerId: 'fehlt', timestamp: ok.timestamp, values: {} },
+        { id: 'e5', trackerId: 't1', timestamp: ok.timestamp },
+        { id: 'e6', trackerId: 't1', timestamp: ok.timestamp, values: [1, 2] },
+        null,
+      ],
+    });
+    expect(d.entries.map((e) => e.id)).toEqual(['e1', 'e5', 'e6']);
+    expect(d.entries[1].values).toEqual({});
+    expect(d.entries[2].values).toEqual({});
+    expect(d.entries[0]).toEqual(ok);
+  });
+
+  it('Befunde, Körper-Merkmale und Favoriten nur in Mindestform', () => {
+    const d = normalize({
+      trackers: [],
+      entries: [],
+      labs: [{ id: 'l1', date: '2026-11-20', name: 'Testwert', value: 1 }, { id: 'l2', date: '2026-11-20' }, { name: 'ohne ID', date: '2026-11-20' }, 7],
+      bodyFeatures: [{ id: 'x1', label: 'Testmerkmal' }, { id: 'x2' }, null],
+      bodyFavorites: [{ region: 'knee-l', feature: 'pain' }, { region: 'knee-l' }, 'x'],
+    });
+    expect(d.labs?.map((l) => l.id)).toEqual(['l1']);
+    expect(d.bodyFeatures).toEqual([{ id: 'x1', label: 'Testmerkmal' }]);
+    expect(d.bodyFavorites).toEqual([{ region: 'knee-l', feature: 'pain' }]);
+  });
+
+  it('Listen und Objekte falscher Art werden leer statt die App zu stören', () => {
+    const d = normalize({ trackers: [], entries: [], labs: 'x', bodyFeatures: {}, reminders: [], days: [], health: 'x', weather: null });
+    expect(d).toMatchObject({ labs: [], bodyFeatures: [], bodyFavorites: [], reminders: {}, days: {}, health: {}, weather: {} });
+  });
+
+  it('unbekannte Zusatzfelder an Trackern und Einträgen bleiben erhalten', () => {
+    const d = normalize({ trackers: [{ ...tracker, zukunft: 1 }], entries: [{ ...ok, zukunft: 'ja' }] });
+    expect((d.trackers[0] as unknown as Record<string, unknown>).zukunft).toBe(1);
+    expect((d.entries[0] as unknown as Record<string, unknown>).zukunft).toBe('ja');
   });
 });

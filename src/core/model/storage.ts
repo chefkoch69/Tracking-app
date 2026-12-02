@@ -20,14 +20,23 @@ export function strongNotHeavy(f: FieldDef): FieldDef {
   return { ...f, config: { ...c, ...(c.scaleLabels ? { scaleLabels: c.scaleLabels.map(rename) } : {}), ...(c.levels ? { levels: c.levels.map((l) => ({ ...l, label: rename(l.label) })) } : {}) } };
 }
 
-/** Validiert/ergänzt importierte oder gespeicherte Daten (tolerant). */
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const isStr = (x: unknown): x is string => typeof x === 'string';
+/** Nur Listen-Einträge in Mindestform behalten (wie cleanHistory): Unvollständiges wird verworfen, nichts erfunden. */
+const listOf = <T>(raw: unknown, ok: (x: Record<string, unknown>) => boolean): T[] => (Array.isArray(raw) ? (raw.filter((x) => isObj(x) && ok(x)) as T[]) : []);
+
+/**
+ * Validiert/ergänzt importierte oder gespeicherte Daten (tolerant).
+ * Kaputte Teile (Tracker ohne ID, Einträge ohne ID oder mit unlesbarer Zeit, Befunde ohne Name …)
+ * werden verworfen, damit sie die App später nicht zum Absturz bringen. Unbekannte Zusatzfelder bleiben.
+ */
 export function normalize(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') throw new Error('Ungültige Datei.');
   const r = raw as Partial<AppData>;
   if (!Array.isArray(r.trackers) || !Array.isArray(r.entries)) {
     throw new Error('Die Datei enthält keine Tracker-Daten.');
   }
-  const trackers: Tracker[] = (r.trackers as Partial<Tracker>[]).map((t) => ({
+  const trackers: Tracker[] = listOf<Partial<Tracker>>(r.trackers, (t) => isStr(t.id)).map((t) => ({
     description: '',
     icon: '📈',
     color: '#4c6ef5',
@@ -35,13 +44,31 @@ export function normalize(raw: unknown): AppData {
     views: ['history', 'chart', 'calendar', 'stats'],
     createdAt: new Date().toISOString(),
     ...t,
-    schedule: { ...defaultSchedule(), ...(t.schedule ?? {}) },
-    fields: ((t.fields ?? []) as Partial<FieldDef>[]).map((f) => strongNotHeavy({ required: false, config: {}, ...f } as FieldDef)),
+    schedule: { ...defaultSchedule(), ...(isObj(t.schedule) ? t.schedule : {}) },
+    fields: listOf<Partial<FieldDef>>(t.fields, (f) => isStr(f.id)).map((f) => strongNotHeavy({ required: false, ...f, config: isObj(f.config) ? f.config : {} } as FieldDef)),
   }) as Tracker);
   const ids = new Set(trackers.map((t) => t.id));
-  const entries: Entry[] = r.entries.filter((e) => ids.has(e.trackerId) && typeof e.timestamp === 'string');
-  const experiments = Array.isArray(r.experiments) ? r.experiments.filter((x) => x && typeof x.id === 'string' && typeof x.title === 'string') : [];
-  return { version: 1, trackers, entries, reminders: r.reminders ?? {}, profile: r.profile, health: r.health ?? {}, experiments, days: r.days && typeof r.days === 'object' ? r.days : {}, bodyFavorites: Array.isArray(r.bodyFavorites) ? r.bodyFavorites : [], bodyFeatures: Array.isArray(r.bodyFeatures) ? r.bodyFeatures : [], weather: r.weather && typeof r.weather === 'object' ? r.weather : {}, weatherLoc: r.weatherLoc ?? null, labs: Array.isArray(r.labs) ? r.labs : [], history: cleanHistory(r.history), docs: cleanDocs(r.docs) };
+  const entries: Entry[] = listOf<Entry>(r.entries, (e) => isStr(e.id) && isStr(e.trackerId) && ids.has(e.trackerId) && isStr(e.timestamp) && !Number.isNaN(Date.parse(e.timestamp))).map((e) =>
+    isObj(e.values) ? e : { ...e, values: {} },
+  );
+  const experiments = listOf<NonNullable<AppData['experiments']>[number]>(r.experiments, (x) => isStr(x.id) && isStr(x.title));
+  return {
+    version: 1,
+    trackers,
+    entries,
+    reminders: isObj(r.reminders) ? r.reminders : {},
+    profile: r.profile,
+    health: isObj(r.health) ? r.health : {},
+    experiments,
+    days: isObj(r.days) ? r.days : {},
+    bodyFavorites: listOf(r.bodyFavorites, (f) => isStr(f.region) && isStr(f.feature)),
+    bodyFeatures: listOf(r.bodyFeatures, (f) => isStr(f.id) && isStr(f.label)),
+    weather: isObj(r.weather) ? r.weather : {},
+    weatherLoc: r.weatherLoc ?? null,
+    labs: listOf(r.labs, (l) => isStr(l.id) && isStr(l.date) && isStr(l.name)),
+    history: cleanHistory(r.history),
+    docs: cleanDocs(r.docs),
+  };
 }
 
 export function exportJson(data: AppData): string {
