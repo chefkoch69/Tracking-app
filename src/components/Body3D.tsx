@@ -361,7 +361,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     const refreshLayer = () => {
       const visibleModels = activeModels();
       body.visible = visibleModels.length === 0;
-      markers.visible = body.visible;
+      // Markierungen bleiben in jeder Ebene sichtbar – „Leuchtet (Zeitraum): …“ gilt auch für Muskeln und Knochen.
+      // Sie sitzen auf der (dann unsichtbaren) Oberfläche und damit vor Muskeln und Knochen.
       for (const model of Object.values(models)) model.visible = visibleModels.includes(model);
       el.dataset.layer = visibleModels.length === layers[activeLayer].length ? activeLayer : 'surface';
       invalidate();
