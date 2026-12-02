@@ -1,7 +1,7 @@
 import { detailParts, observationDetails } from '../body/anamnesis';
 import { formatValue, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
-import { levelText } from './feedback';
+import { levelText, symptomWord } from './feedback';
 import { FEATURES, levelName } from '../body/features';
 import { regionName } from '../body/regions';
 
@@ -16,6 +16,8 @@ export interface StorySymptom {
   /** 0 … 1 für die Farbe */
   level: number;
   text: string;
+  /** Stärke als Wort, z. B. „stark“ – wie auf den Tasten */
+  word: string;
   details: string[];
 }
 
@@ -37,11 +39,13 @@ const byLabel = (t: Tracker, l: string) => t.fields.find((f) => norm(f.label) ==
 
 const EVENTS: [string, string, string, string?][] = [
   // Ereignis, Symbol, Titel, Feld mit den Details
+  // Check-ins heißen wie die Knöpfe beim Eintragen: Morgen · Mittag · Abend
+  ['aufgestanden', '☀️', 'Morgen'],
+  ['Mittags-Check', '🙂', 'Mittag'],
+  ['schlafen gegangen', '🌙', 'Abend'],
   ['Medikament genommen', '💊', 'Medikament', 'Medikamente'],
   ['gegessen', '🍽', 'Gegessen', 'Was gegessen?'],
   ['getrunken', '🥤', 'Getrunken', 'Was getrunken?'],
-  ['aufgestanden', '☀️', 'Aufgestanden'],
-  ['schlafen gegangen', '🌙', 'Schlafen gegangen'],
   ['Bewegung', '🚶', 'Bewegung'],
   ['Pause / hingelegt', '🛋', 'Hingelegt'],
   ['geschlafen', '😴', 'Geschlafen'],
@@ -95,6 +99,13 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
     used.add(drink.id);
     if (!title) icon = '🥤';
   }
+  // „Was hilft“ (Maßnahmen) wie der Knopf beim Eintragen
+  const help = byLabel(tracker, 'Maßnahmen');
+  if (help && !used.has(help.id) && typeof v[help.id] === 'string' && (v[help.id] as string).trim()) {
+    if (!titles.length) icon = 'sprout';
+    titles.push(`Was hilft: ${(v[help.id] as string).trim()}`);
+    used.add(help.id);
+  }
   for (const e of events) if (!EVENTS.some(([ev]) => norm(ev) === norm(e))) titles.push(e);
 
   // Beschwerden mit Details (Felder, die nur bei dieser Beschwerde erscheinen).
@@ -116,7 +127,7 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
         return formatValue(d, v[d.id]);
       });
     details.push(...detailParts(entry.symptomDetails?.[f.id], new Date(entry.timestamp)));
-    symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), details });
+    symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), word: symptomWord(f, x), details });
   }
   symptoms.sort((a, b) => b.value - a.value);
   const body = (entry.body ?? []).map((o) => {
@@ -127,6 +138,11 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
   if (!titles.length && body.length) {
     icon = '🚶';
     titles.push('Körper');
+  }
+  // nur Messwerte: „Messen“ wie der Knopf beim Eintragen
+  if (!titles.length && !symptoms.length && tracker.fields.some((f) => f.type === 'measurement' && !used.has(f.id) && typeof v[f.id] === 'number')) {
+    icon = '❤️';
+    titles.push('Messen');
   }
   if (!titles.length) {
     icon = symptoms.length ? '🤕' : none.length ? '😊' : '📝';

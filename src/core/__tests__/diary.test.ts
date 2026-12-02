@@ -28,9 +28,9 @@ describe('Eintrag als lesbare Zeile', () => {
     expect(s.none).toEqual(['Übelkeit']);
     expect(s.facts[0]).toMatch(/^Stuhlgang: 3/);
   });
-  it('Aufgestanden mit Schlaf', () => {
+  it('Morgen mit Schlaf (heißt wie der Knopf beim Eintragen)', () => {
     const s = entryStory(t, entry('2026-11-24T06:30', { 'Was ist passiert?': ['aufgestanden'], Schlafqualität: 4 }));
-    expect(s.title).toBe('Aufgestanden');
+    expect(s.title).toBe('Morgen');
     expect(s.facts[0]).toMatch(/^Schlaf: 4/);
   });
 });

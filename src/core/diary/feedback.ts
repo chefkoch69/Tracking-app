@@ -1,7 +1,7 @@
-import { entriesOf } from '../analysis/analytics';
+import { aggregate, entriesOf } from '../analysis/analytics';
 import { addDays, dayKey, parseDayKey, startOfDay, entryDay } from '../model/dates';
-import { fieldSpec, fmtLevel, isEmptyValue, listItems, itemName, polarityOf, scaleLevels, severity } from '../fields/fieldTypes';
-import type { Entry, FieldDef, Tracker } from '../model/types';
+import { aggregationOf, fieldSpec, fmtLevel, isEmptyValue, listItems, itemName, polarityOf, scaleLevels, severity } from '../fields/fieldTypes';
+import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
 
 /**
  * Rückmeldungen rund ums Eintragen: Was hat sich seit dem letzten Mal verändert,
@@ -45,11 +45,63 @@ export function entryFeedback(tracker: Tracker, entries: Entry[], entry: Entry, 
   return out;
 }
 
+/** Übliche Wörter für die Stärke einer Beschwerde (D-021: „stark … keine“). */
+const SYMPTOM_WORDS: Record<string, string> = { '0': 'keine', '0.5': 'sehr leicht', '1': 'leicht', '2': 'mittel', '3': 'stark' };
+
+const isSymptom = (f: FieldDef) => f.type === 'scale' && polarityOf(f) === 'higher-worse';
+
+/**
+ * Stärke einer Beschwerde als Wort – überall dasselbe (Karte, Liste, „Mein Tag“).
+ * Eigene Stufennamen bleiben; das ältere „schwer“ heißt wie auf den Tasten „stark“.
+ */
+export function symptomWord(f: FieldDef, v: number): string {
+  const levels = scaleLevels(f.config);
+  const own = levels.find((x) => x.value === v)?.label?.trim();
+  if (own) return isSymptom(f) && own === 'schwer' ? 'stark' : own;
+  const max = Math.max(...levels.map((x) => x.value));
+  return isSymptom(f) && max === 3 ? SYMPTOM_WORDS[String(v)] ?? fmtLevel(v) : fmtLevel(v);
+}
+
+/** Stufe einer Beschwerde als Punkte wie auf den Tasten: z. B. sehr leicht = 1 von 4, stark = 4 von 4. */
+export function symptomStep(f: FieldDef, v: number): { step: number; of: number } {
+  const above = scaleLevels(f.config).filter((x) => x.value > 0);
+  return { step: above.filter((x) => x.value <= v).length, of: above.length };
+}
+
 /** Wert mit Stufenname, z. B. „2 · mittel“. */
 export function levelText(f: FieldDef, v: number): string {
   if (f.type !== 'scale') return `${fmtLevel(v)}${f.config.unit ? ` ${f.config.unit}` : ''}`;
-  const l = scaleLevels(f.config).find((x) => x.value === v)?.label;
-  return l ? `${fmtLevel(v)} · ${l}` : fmtLevel(v);
+  const l = isSymptom(f) ? symptomWord(f, v) : scaleLevels(f.config).find((x) => x.value === v)?.label;
+  return l && l !== fmtLevel(v) ? `${fmtLevel(v)} · ${l}` : fmtLevel(v);
+}
+
+/**
+ * Tageswert eines Felds: der Tageseintrag zuerst, sonst die Einträge mit Uhrzeit –
+ * Skalen: höchster Wert; Messwerte und Zahlen: wie im Verlauf zusammengefasst;
+ * Auswahl: die letzte Angabe; Mehrfachauswahl: alles Genannte.
+ */
+export function dayFieldValue(f: FieldDef, dayEntries: Entry[], daily?: Entry): FieldValue | undefined {
+  const own = daily?.values[f.id];
+  if (own !== undefined) return own;
+  const vals = dayEntries
+    .filter((e) => !e.daily && !isEmptyValue(e.values[f.id]))
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    .map((e) => e.values[f.id] as FieldValue);
+  if (!vals.length) return undefined;
+  const nums = vals.filter((x): x is number => typeof x === 'number');
+  switch (f.type) {
+    case 'scale':
+      return nums.length ? Math.max(...nums) : undefined;
+    case 'measurement':
+    case 'number':
+      return nums.length ? Math.round(aggregate(nums, aggregationOf(f)) * 10) / 10 : undefined;
+    case 'select':
+      return vals[vals.length - 1];
+    case 'multiselect':
+      return [...new Set(vals.flatMap((x) => (Array.isArray(x) ? x : [])))];
+    default:
+      return undefined;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -83,10 +135,13 @@ export interface DayRhythm {
   to: number;
 }
 
+/** Der Check-in „Mittag“ ist kein Ereignis – sonst erschien „Mittags-Check“ als Essen. */
+const NOT_EVENTS = new Set(['mittags-check']);
+
 function eventKind(text: string, field: FieldDef): EventKind {
   const s = `${text} ${field.label}`.toLocaleLowerCase('de-DE');
   if (/medikament|tablette|mg\b/.test(s)) return 'med';
-  if (/gegessen|essen|mahlzeit|frühstück|mittag|abendessen/.test(s)) return 'meal';
+  if (/gegessen|essen|mahlzeit|frühstück|mittag\b|abendessen/.test(s)) return 'meal';
   if (/getrunken|trinken|kaffee|tee\b/.test(s)) return 'drink';
   if (/aufgestanden|aufstehen/.test(s)) return 'wake';
   if (/geschlafen|schlaf|pause|hingelegt|nap/.test(s)) return 'rest';
@@ -100,7 +155,8 @@ function eventKind(text: string, field: FieldDef): EventKind {
  */
 export function dayRhythm(tracker: Tracker, entries: Entry[], day: Date): DayRhythm {
   const key = dayKey(day);
-  const es = entriesOf(tracker, entries).filter((e) => entryDay(e.timestamp) === key);
+  // Tageswerte (daily) haben keine Uhrzeit – sie gehören nicht auf die Zeitachse.
+  const es = entriesOf(tracker, entries).filter((e) => !e.daily && entryDay(e.timestamp) === key);
   const minutesOf = (e: Entry) => {
     const d = new Date(e.timestamp);
     return d.getHours() * 60 + d.getMinutes();
@@ -138,6 +194,7 @@ export function dayRhythm(tracker: Tracker, entries: Entry[], day: Date): DayRhy
         else found.push(ev);
       } else if (Array.isArray(v)) {
         for (const item of v) {
+          if (NOT_EVENTS.has(item.trim().toLocaleLowerCase('de-DE'))) continue;
           const kind = eventKind(item, { ...f, label: '' });
           if (found.some((x) => x.kind === kind && kind !== 'other')) continue;
           found.push({ entryId: e.id, minutes: minutesOf(e), kind, label: item });
@@ -203,9 +260,10 @@ export function questionList(text: string | undefined): string[] {
 // ---------------------------------------------------------------------------
 // Tagesübersicht (Tagebuch)
 
+/** D-021: dieselben Wörter wie bei Schlaf und Befinden (sehr schlecht … sehr gut). */
 export const MOODS = [
-  { value: 1, icon: '😣', label: 'schlecht' },
-  { value: 2, icon: '🙁', label: 'eher schlecht' },
+  { value: 1, icon: '😣', label: 'sehr schlecht' },
+  { value: 2, icon: '🙁', label: 'schlecht' },
   { value: 3, icon: '😐', label: 'okay' },
   { value: 4, icon: '🙂', label: 'gut' },
   { value: 5, icon: '😄', label: 'sehr gut' },
