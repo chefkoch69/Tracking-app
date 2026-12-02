@@ -1,0 +1,10 @@
+/* =========================================================
+   Durchsicht 02.12. (Körper-Daten): kleine Ergänzungen auf „Körper › Jetzt“.
+   Nur vorhandene Farben (--soft-*), passend zum hellen Design (D-022).
+   ========================================================= */
+
+/* „Wo kalt? → ganzer Körper“ hat keine Stelle auf der Figur – Hinweis unter „Leuchtet“ */
+.body-cold-all { margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--soft-muted); text-align: center; line-height: 1.35; }
+
+/* „Verlauf hier“: „Angabe löschen“ unter der aufgeklappten Zeile, gut zu treffen */
+.rp-history li > .btn.danger { display: flex; align-items: center; min-height: 44px; margin-top: 0.2rem; }

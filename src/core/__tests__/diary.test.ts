@@ -173,7 +173,8 @@ describe('Körperkarte: ein System mit dem Tagebuch', () => {
     const e2 = entry('2026-11-30T12:00', { Bauchschmerz: 1, Lokalisation: ['1', '6'] });
     const e3 = { ...entry('2026-11-30T13:00', {}), body: [{ region: 'knie-l', feature: 'schmerz', level: 2, context: ['nach Sport'] }] };
     const obs = observationsOf([t], [e1, e2, e3]);
-    expect(obs.map((o) => `${o.region}:${o.feature}`).sort()).toEqual(['knie-l:schmerz', 'oberbauch:schmerz', 'zehen-r:kaelte']);
+    // „rechts kälter“: beide Seiten kalt, rechts stärker (Durchsicht 02.12.)
+    expect(obs.map((o) => `${o.region}:${o.feature}`).sort()).toEqual(['knie-l:schmerz', 'oberbauch:schmerz', 'zehen-l:kaelte', 'zehen-r:kaelte']);
     const pain = regionStats(obs, { feature: 'schmerz' });
     expect(Object.keys(pain).sort()).toEqual(['knie-l', 'oberbauch']);
     expect(pain['knie-l'].max).toBe(2);
