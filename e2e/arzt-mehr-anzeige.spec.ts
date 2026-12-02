@@ -66,6 +66,7 @@ test.describe('Anzeige Arzt und Mehr (375 px, hell)', () => {
     await page.goto('/#/befunde');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('.lc-v.out').first()).toBeVisible(); // Seite wird bei Bedarf nachgeladen
     for (const sel of ['.lc-v.out', '.lc-sum .lc-closer', '.lc-sum .lc-further', '.lc-row.closer .lc-change em', '.lc-row.further .lc-change em']) {
       expect(await contrastOf(page, sel), sel).toBeGreaterThanOrEqual(4.5);
     }
