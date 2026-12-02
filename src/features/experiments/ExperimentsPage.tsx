@@ -173,7 +173,7 @@ function ExperimentCard({ x, tracker, repeatable }: { x: Experiment; tracker?: T
             {x.category ? `${x.category} · ` : ''}
             {x.startedAt ? `seit ${fmtDate(x.startedAt)}` : ''}
             {x.endedAt ? ` bis ${fmtDate(x.endedAt)}` : ''}
-            {day ? ` · ${x.status === 'done' ? `${day} Tage` : `Tag ${day}`}` : ''}
+            {day ? ` · ${x.status === 'done' ? `${day}\u00a0Tage` : `Tag\u00a0${day}`}` : ''}
           </small>
         </div>
         {x.verdict && <span className={`pill ${x.verdict === 'helped' ? 'good' : x.verdict === 'no' ? 'bad-pill' : ''}`}>{VERDICTS[x.verdict]}</span>}
@@ -186,7 +186,8 @@ function ExperimentCard({ x, tracker, repeatable }: { x: Experiment; tracker?: T
                 {e.field.label}
                 {e.activeBefore !== undefined && e.activeDuring !== undefined && (
                   <small className="exp-freq">
-                    an {e.activeBefore} von {e.daysBefore} Tagen → {e.activeDuring} von {e.daysDuring}
+                    {/* geschützte Leerzeichen: „2 von 6“ bricht nicht mitten in der Angabe um */}
+                    an {`${e.activeBefore} von ${e.daysBefore} Tagen`} → {`${e.activeDuring} von ${e.daysDuring}`}
                   </small>
                 )}
               </span>

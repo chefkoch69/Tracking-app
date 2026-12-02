@@ -290,17 +290,26 @@ function DayRow({ s }: { s: DaySummary }) {
         </span>
         {shown.length > 0 ? (
           <span className="vl-syms">
-            {shown.map((x) => (
-              <span key={x.label} className="vl-sym" style={{ '--lv': symptomColor(x.value) } as CSSProperties}>
-                <span className="lv-dots" aria-hidden>
-                  {Array.from({ length: dotsOf(x.value) }, (_, k) => (
-                    <i key={k} className="lv-dot" />
-                  ))}
+            {shown.map((x, i) => {
+              const sym = (
+                <span key={x.label} className="vl-sym" style={{ '--lv': symptomColor(x.value) } as CSSProperties}>
+                  <span className="lv-dots" aria-hidden>
+                    {Array.from({ length: dotsOf(x.value) }, (_, k) => (
+                      <i key={k} className="lv-dot" />
+                    ))}
+                  </span>
+                  {x.label}
                 </span>
-                {x.label}
-              </span>
-            ))}
-            {s.symptoms.length > 3 && <span className="vl-sym more">+{s.symptoms.length - 3}</span>}
+              );
+              // „+N“ bricht nicht allein in eine eigene Zeile um, sondern bleibt bei der letzten Beschwerde
+              if (i < shown.length - 1 || s.symptoms.length <= 3) return sym;
+              return (
+                <span key={x.label} className="vl-sym-tail">
+                  {sym}
+                  <span className="vl-sym more">+{s.symptoms.length - 3}</span>
+                </span>
+              );
+            })}
           </span>
         ) : (
           s.entries > 0 && <span className="vl-ok">✓ ohne Beschwerden</span>

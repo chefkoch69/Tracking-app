@@ -1,11 +1,18 @@
 import { Doodle } from '../../components/Doodle';
-import { weekReview } from '../../core/diary/week';
+import { weekReview, type WeekSymptom } from '../../core/diary/week';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { parseDayKey } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
 
 const moodIcon = (m: number | null) => (m === null ? null : <Doodle name={`face${Math.round(m)}`} size={22} />);
+/** Gleich viele Tage, aber andere Stärke: dann „stärker/schwächer“ statt „mehr/weniger“ (sonst „1 Tag statt 1 ▲ mehr“). */
+const trendLabel = (s: WeekSymptom) => {
+  if (s.direction === 'same') return '≈ gleich';
+  const sameDays = s.days === s.prevDays;
+  if (s.direction === 'better') return sameDays ? '▼ schwächer' : '▼ weniger';
+  return sameDays ? '▲ stärker' : '▲ mehr';
+};
 const weekday = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { weekday: 'long' });
 
 /**
@@ -57,7 +64,7 @@ export function WeekReviewCard({ now, title = 'Diese Woche' }: { now?: Date; tit
                 {s.days} {s.days === 1 ? 'Tag' : 'Tage'}
                 <small> statt {s.prevDays}</small>
               </span>
-              <b>{s.direction === 'better' ? '▼ weniger' : s.direction === 'worse' ? '▲ mehr' : '≈ gleich'}</b>
+              <b>{trendLabel(s)}</b>
             </li>
           ))}
         </ul>
