@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
+import { askConfirm } from '../../components/confirm';
 import { COMPANIONS, QUALITIES, allFeatures } from '../../core/body/features';
 import { BETTER, CAUSES, DAYTIMES, EPISODES, PATTERNS, WORSE, lastOnset, onsetFrom, onsetText, type OnsetChoice } from '../../core/body/anamnesis';
 import { observationsOf } from '../../core/body/observations';
@@ -129,6 +130,17 @@ export function BodyFlow({
   const canSave = regions.length > 0 && !!feature;
   const canNext = step === 'where' ? regions.length > 0 : step === 'what' ? !!feature : true;
 
+  // Hat die Person schon etwas eingegeben (mehr als die mitgegebene Stelle/Art)? Dann fragt „Abbrechen“ nach.
+  const touched =
+    regions.join('|') !== initialRegions.join('|') || feature !== initialFeature || score !== undefined ||
+    [quality, why, withs, daytime, worse, better, radiates, zones].some((list) => list.length > 0) ||
+    [whyDraft, withDraft, note, onsetDate, onsetTime].some((text) => text.trim() !== '') ||
+    onsetChoice !== undefined || onsetApprox || onsetMode !== undefined || pattern !== undefined || episode !== undefined || flare;
+  const cancel = async () => {
+    if (touched && !(await askConfirm('Eingaben verwerfen?', { okLabel: 'Verwerfen', danger: true }))) return;
+    onClose();
+  };
+
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const toggle2 = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -185,7 +197,7 @@ export function BodyFlow({
   return (
     <section className="card body-flow" data-dirty={regions.length || feature ? 'true' : undefined} aria-label="Beschwerde eintragen">
       <div className="bfl-head">
-        <button type="button" className="btn ghost small" onClick={onClose}>Abbrechen</button>
+        <button type="button" className="btn ghost small" onClick={() => void cancel()}>Abbrechen</button>
         <h2>{TITLE[step]}</h2>
         <span className="muted small">{idx + 1}/{steps.length}</span>
       </div>
