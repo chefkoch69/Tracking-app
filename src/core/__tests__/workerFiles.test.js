@@ -1,60 +1,15 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { browser, fakeKV, loadWorker } from './workerHarness';
 
 /**
  * K1c: Dokumente (Fotos/PDF) im Worker – nur nach Anmeldung, nur erlaubte Typen mit passendem Inhalt,
  * höchstens 10 MB, Abruf und Löschen. Nur synthetische Bytes.
  */
 
-let n = 0;
-async function loadWorker() {
-  const src = readFileSync('scripts/worker-template.js', 'utf8');
-  mkdirSync(join('node_modules', '.cache'), { recursive: true });
-  const dir = mkdtempSync(join('node_modules', '.cache', 'worker-files-'));
-  const file = join(dir, `worker-${n++}.mjs`);
-  writeFileSync(file, `const FILES = {'/index.html': { type: 'text/html; charset=utf-8', text: '<!doctype html>' }};\n${src}\n`);
-  return (await import(/* @vite-ignore */ pathToFileURL(resolve(file)).href)).default;
-}
-
-/** KV mit Bytes und Metadaten wie bei Cloudflare. */
-function fakeKV() {
-  const m = new Map();
-  const meta = new Map();
-  return {
-    m,
-    get: async (k, type) => (m.has(k) ? (type === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null),
-    getWithMetadata: async (k) => (m.has(k) ? { value: m.get(k), metadata: meta.get(k) ?? null } : { value: null, metadata: null }),
-    put: async (k, v, opts) => {
-      m.set(k, typeof v === 'string' ? v : new Uint8Array(v).slice().buffer);
-      if (opts?.metadata) meta.set(k, opts.metadata);
-    },
-    delete: async (k) => void (m.delete(k), meta.delete(k)),
-    list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
-  };
-}
-
 async function setup() {
-  const worker = await loadWorker();
+  const worker = await loadWorker({ files: { '/index.html': { type: 'text/html; charset=utf-8', text: '<!doctype html>' } } });
   const env = { DATA: fakeKV(), PASSWORT: 'geheim-123' };
-  const jar = new Map();
-  const go = async (method, path, { form, body, headers: extra = {} } = {}) => {
-    const headers = new Headers({ 'cf-connecting-ip': '203.0.113.9', ...extra });
-    if (jar.size) headers.set('cookie', [...jar].map(([k, v]) => `${k}=${v}`).join('; '));
-    let payload = body;
-    if (form) {
-      payload = new URLSearchParams(form);
-      headers.set('content-type', 'application/x-www-form-urlencoded');
-    }
-    const res = await worker.fetch(new Request(`https://x.test${path}`, { method, headers, body: payload, redirect: 'manual' }), env);
-    for (const c of res.headers.getSetCookie?.() ?? []) {
-      const [pair] = c.split(';');
-      const [k, v] = pair.split('=');
-      jar.set(k.trim(), v);
-    }
-    return res;
-  };
+  const { go } = browser(worker, env, { ip: '203.0.113.9' });
   return { env, go, login: () => go('POST', '/login', { form: { password: 'geheim-123' } }) };
 }
 

@@ -673,7 +673,13 @@ export default {
   },
   async fetch(request, env) {
     const url = new URL(request.url);
-    const path = decodeURIComponent(url.pathname);
+    let path;
+    try {
+      path = decodeURIComponent(url.pathname);
+    } catch {
+      // kaputte Prozent-Kodierung (z. B. /%E0): klare Ablehnung statt eines Absturzes
+      return new Response('Ungültige Adresse', { status: 400, headers: { 'content-type': 'text/plain; charset=utf-8', ...SECURITY } });
+    }
     const ip = request.headers.get('cf-connecting-ip') || '';
 
     if (PUBLIC.has(path)) return serveFile(request, path, env);

@@ -1,82 +1,13 @@
-import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { fakeD1, fakeKV, loadWorkerModule } from './workerHarness';
 
 /**
  * T-001: Revisionen im Worker. Der Worker (scripts/worker-template.js) wird mit einer echten
  * SQLite-Datenbank (node:sqlite) als Ersatz für Cloudflare D1 getestet – inkl. Batch als Transaktion.
  */
 
-
-function fakeD1() {
-  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
-  const db = new DatabaseSync(':memory:');
-  class Stmt {
-    constructor(sql) {
-      this.sql = sql;
-      this.args = [];
-    }
-    bind(...a) {
-      this.args = a;
-      return this;
-    }
-    exec() {
-      const st = db.prepare(this.sql);
-      if (/^\s*(SELECT|PRAGMA)/i.test(this.sql)) return { results: st.all(...this.args), meta: { changes: 0 } };
-      const info = st.run(...this.args);
-      return { results: [], meta: { changes: Number(info.changes) } };
-    }
-    async run() {
-      return this.exec();
-    }
-    async all() {
-      return this.exec();
-    }
-    async first(col) {
-      const r = this.exec().results[0];
-      return r ? (col ? r[col] : r) : null;
-    }
-  }
-  return {
-    prepare: (sql) => new Stmt(sql),
-    async batch(stmts) {
-      db.exec('BEGIN');
-      try {
-        const out = stmts.map((s) => s.exec());
-        db.exec('COMMIT');
-        return out;
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
-    },
-    raw: db,
-  };
-}
-
-function fakeKV() {
-  const m = new Map();
-  return {
-    get: async (k, type) => (m.has(k) ? (type === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null),
-    put: async (k, v) => void m.set(k, v),
-    delete: async (k) => void m.delete(k),
-    list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
-  };
-}
-
 /** Frisches Worker-Modul je Test – der Worker merkt sich die DB-Einrichtung pro Instanz (wie in Cloudflare). */
-let n = 0;
-async function loadWorker() {
-  const src = readFileSync('scripts/worker-template.js', 'utf8');
-  // innerhalb des Projekts (Vite lädt nur von dort), in node_modules/.cache – nicht im Git
-  mkdirSync(join('node_modules', '.cache'), { recursive: true });
-  const dir = mkdtempSync(join('node_modules', '.cache', 'worker-test-'));
-  const file = join(dir, `worker-${n++}.mjs`);
-  writeFileSync(file, `const FILES = {};\n${src}\nexport { putDoc, deleteDoc, listDocs, handleApi };\n`);
-  return import(/* @vite-ignore */ pathToFileURL(resolve(file)).href);
-}
+const loadWorker = () => loadWorkerModule({ exports: ['putDoc', 'deleteDoc', 'listDocs', 'handleApi'] });
 
 const env = async () => ({ DB: fakeD1(), DATA: fakeKV(), W: await loadWorker() });
 const req = (method, path, body) => {
