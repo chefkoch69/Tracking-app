@@ -154,7 +154,7 @@ function ExperimentCard({ x, tracker }: { x: Experiment; tracker?: Tracker }) {
   const [ending, setEnding] = useState(false);
   const now = new Date();
   const day = experimentDay(x, now);
-  const effects = tracker ? experimentEffect(x, tracker, data.entries, now).slice(0, 4) : [];
+  const effects = tracker ? experimentEffect(x, tracker, data.entries, now, data.days).slice(0, 4) : [];
   const save = (patch: Partial<Experiment>) => dispatch({ type: 'experiment/save', experiment: { ...x, ...patch } });
   return (
     <article className={`card exp-card ${x.status}`}>
@@ -174,7 +174,14 @@ function ExperimentCard({ x, tracker }: { x: Experiment; tracker?: Tracker }) {
         <ul className="exp-effects">
           {effects.map((e) => (
             <li key={e.field.id} className={e.direction}>
-              <span>{e.field.label}</span>
+              <span>
+                {e.field.label}
+                {e.activeBefore !== undefined && e.activeDuring !== undefined && (
+                  <small className="exp-freq">
+                    an {e.activeBefore} von {e.daysBefore} Tagen → {e.activeDuring} von {e.daysDuring}
+                  </small>
+                )}
+              </span>
               <b>
                 Ø {round(e.before)} → {round(e.during)}
               </b>
