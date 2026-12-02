@@ -136,7 +136,8 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
       const latest = s.latest ? { ...s.latest, onset: undefined, note: undefined } : undefined;
       return { region: s.region, feature: s.feature, days: s.days.size, max: s.max, since, details: latest ? observationDetails(latest, refEnd) : [], derived: s.derived };
     })
-    .sort((a, b) => b.days - a.days || (b.max ?? 0) - (a.max ?? 0))
+    // abgeleitete Stellen stehen schon bei den Beschwerden und werden nicht gezeigt – eigene Angaben zuerst
+    .sort((a, b) => Number(a.derived) - Number(b.derived) || b.days - a.days || (b.max ?? 0) - (a.max ?? 0))
     .slice(0, 5);
 
   // Medikamente: Freitext-Felder „Medikament …“, Tage je Mittel

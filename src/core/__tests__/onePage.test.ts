@@ -107,8 +107,17 @@ describe('A2: Arzt – seit wann, Angaben je Stelle, Vorgeschichte', () => {
     expect(neck.since).toBe('seit 8.11. (8 Tage), plötzlich');
     expect(neck.details).toEqual(['ziehend']);
     expect(neck.derived).toBe(false);
-    // „Kopfschmerz“ aus dem Tagebuch erscheint als abgeleitete Stelle
+    // „Kopfschmerz“ aus dem Tagebuch erscheint als abgeleitete Stelle – nach den eigenen Angaben
     expect(p.spots.find((s) => s.region === 'kopf')?.derived).toBe(true);
+    expect(p.spots.map((s) => s.region)).toEqual(['nacken', 'kopf']);
+  });
+  it('abgeleitete Stellen verdrängen keine eigenen Angaben', () => {
+    const many = {
+      ...data,
+      entries: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((d) => e(d, { [id('Kopfschmerz')]: 2 }, d > 6 ? [{ region: ['knie-r', 'knie-l', 'nacken', 'hand-r', 'hand-l', 'fuss-r'][d - 7], feature: 'schmerz', level: 1 }] : undefined)),
+    } as unknown as AppData;
+    const q = onePage(many, [t], '2026-11-01', '2026-11-16');
+    expect(q.spots.filter((s) => !s.derived)).toHaveLength(5);
   });
   it('Vorgeschichte neueste zuerst', () => {
     expect(p.history.map((h) => h.id)).toEqual(['h1', 'h2']);

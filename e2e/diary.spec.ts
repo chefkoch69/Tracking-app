@@ -443,6 +443,8 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
   await expect(glance.getByRole('row', { name: /Müdigkeit/ })).toContainText('14 von 14');
   await expect(glance).toContainText('Ibuprofen 400 mg · 4 Tage');
   await expect(glance).toContainText('Knie rechts');
+  // Kopfschmerz steht bei den Beschwerden, nicht noch einmal als Körperstelle „Kopf“
+  await expect(glance.locator('.op-list li').filter({ hasText: /^Kopf –/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Anhang' })).toHaveCount(0);
   // Druck: genau eine Seite
   const pdf = await page.pdf({ preferCSSPageSize: true });

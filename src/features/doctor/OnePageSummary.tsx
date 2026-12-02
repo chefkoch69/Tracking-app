@@ -25,6 +25,8 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
   const moodWord = p.moodAvg === null ? 'keine Angaben' : `meist ${MOODS[Math.max(0, Math.min(4, Math.round(p.moodAvg) - 1))].label}`;
   const symWord = p.symptomAvg === null ? 'keine Angaben' : p.symptomAvg < 0.25 ? 'meist keine' : `meist ${LEVEL_WORD(p.symptomAvg)}`;
   const sleepWord = p.sleepAvg === null ? 'keine Angaben' : `Ø ${fmtLevel(Math.round(p.sleepAvg * 10) / 10)} h`;
+  // Stellen, die nur aus Tagebuch-Feldern abgeleitet sind (z. B. Kopfschmerz → Kopf), stehen schon bei den Beschwerden
+  const spots = p.spots.filter((s) => !s.derived);
 
   return (
     <div className="one-page" aria-label="Auf einen Blick">
@@ -80,9 +82,9 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
       <div className="op-columns">
         <section className="report-section">
           <h3>Körperstellen</h3>
-          {p.spots.length ? (
+          {spots.length ? (
             <ul className="op-list">
-              {p.spots.map((s) => (
+              {spots.map((s) => (
                 <li key={`${s.region}|${s.feature}`}>
                   <b>{regionName(s.region)}</b> – {featureLabel(s.feature, data.bodyFeatures)} · {s.days} {s.days === 1 ? 'Tag' : 'Tage'}
                   {s.max !== undefined ? `, bis ${LEVEL_WORD(s.max)}` : ''}
