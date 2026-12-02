@@ -56,3 +56,15 @@
 /* Mehr › Version: Hinweis auf neue Fassung lesbar */
 :root[data-theme="light"] .version-card .version-newer { color: #8a5a00; }
 :root[data-theme="light"] .version-card.newer { border-color: #e8c36a; }
+
+/* Mehr › Armband & Schlaf › Letzte Tage: wächst mit der Seite (kein Kasten im Kasten), erste Spalte bleibt stehen */
+.table-scroll.small-table { max-height: none; }
+.small-table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+
+/* Felder anpassen › Auswertung: gleich große, fingerfreundliche Kästchen */
+.check-card input, .radio-card input { flex-shrink: 0; width: 22px; height: 22px; accent-color: var(--primary); }
+
+/* Zurück-Leiste: auf schmalen Handys passt der ganze Titel („Daten & Sicherung“) */
+@media (max-width: 400px) {
+  .backbar { grid-template-columns: 5.25rem minmax(0, 1fr) 5.25rem; }
+}
