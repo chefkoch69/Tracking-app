@@ -173,3 +173,36 @@ describe('Health-Eingang (Kurzbefehl) und Adressen', () => {
     expect((await go('GET', '/api/%E0%A4%A')).status).toBe(400);
   });
 });
+
+describe('Rücksprung nach der Anmeldung (V-12): keine offene Weiterleitung', () => {
+  const evil = ['/\\evil.example', '/\t/evil.example', '//evil.example', '/\\/evil.example', 'https://evil.example/', '/\n/evil.example'];
+
+  it('GET /login mit bestehender Sitzung leitet nur innerhalb der App weiter', async () => {
+    const { go } = await setup({ secret: 'pass-wort-1' });
+    await go('POST', '/login', { password: 'pass-wort-1', next: '/' });
+    for (const n of evil) {
+      const r = await go('GET', `/login?next=${encodeURIComponent(n)}`);
+      expect(r.status).toBe(303);
+      expect(new URL(r.headers.get('location')).origin, n).toBe('https://x.test');
+      expect(new URL(r.headers.get('location')).pathname, n).toBe('/');
+    }
+    const ok = await go('GET', `/login?next=${encodeURIComponent('/#/mehr')}`);
+    expect(ok.headers.get('location')).toBe('https://x.test/#/mehr');
+  });
+
+  it('POST /login leitet nur innerhalb der App weiter, gültiger Rücksprung bleibt erhalten', async () => {
+    for (const n of evil) {
+      const { go } = await setup({ secret: 'pass-wort-1' });
+      const r = await go('POST', '/login', { password: 'pass-wort-1', next: n });
+      expect(r.status).toBe(303);
+      expect(r.headers.get('location'), n).toBe('/');
+    }
+    const { go } = await setup({ secret: 'pass-wort-1' });
+    const r = await go('POST', '/login', { password: 'pass-wort-1', next: '/#/mehr' });
+    expect(r.headers.get('location')).toBe('/#/mehr');
+    // falsches Passwort: Rücksprung im Formular ist ebenfalls bereinigt
+    const { go: go2 } = await setup({ secret: 'pass-wort-1' });
+    const page = await (await go2('POST', '/login', { password: 'falsch', next: '/\\evil.example' })).text();
+    expect(page).toContain('name="next" value="/"');
+  });
+});

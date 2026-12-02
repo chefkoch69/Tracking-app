@@ -204,7 +204,22 @@ async function listSessions(env) {
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const safeNext = (n) => (typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : '/');
+/**
+ * Rücksprung nach der Anmeldung: nur Adressen dieser App. Browser behandeln Backslash wie „/“ und
+ * überspringen Tabs/Zeilenumbrüche – „/<Backslash>evil.example“ oder „/<Tab>/evil.example“ würden sonst auf
+ * eine fremde Seite führen (Phishing nach dem Passwort). Darum: Backslash und Steuerzeichen ablehnen,
+ * auflösen und nur bei gleicher Herkunft Pfad, Abfrage und Anker zurückgeben.
+ */
+function safeNext(n) {
+  if (typeof n !== 'string' || !n.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(n)) return '/';
+  try {
+    const base = 'https://app.invalid';
+    const u = new URL(n, base);
+    return u.origin === base ? u.pathname + u.search + u.hash : '/';
+  } catch {
+    return '/';
+  }
+}
 
 const CSS = `
 :root{color-scheme:light}*{box-sizing:border-box}
