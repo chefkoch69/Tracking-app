@@ -36,3 +36,7 @@
 /* Hinweis-Zeichen auf den Tageskarten („•••“, „+“): #b5bacb/#9aa1b8 hatten nur 1,9–2,6:1.
    Mit dem Nebentext-Ton haben sie über 5:1 (mindestens 3:1 für Bedien-Symbole). */
 :root[data-theme="light"] .today :is(.dc-more, .dc-plus) { color: var(--soft-muted); }
+
+/* Nicht gewählte Skala-Tasten: die Beschriftung („okay“ auf hellem Gelb) hatte nur 3,8:1.
+   Etwas mehr Tinte in der Mischung: alle Stufen mindestens 4,8:1, der Farbton bleibt erkennbar. */
+:root[data-theme="light"] .lv-btn:not(.on) small { color: color-mix(in srgb, var(--lv) 42%, var(--soft-ink, #1f2b4d)); }
