@@ -88,3 +88,8 @@
 /* Schlaf-Zähler: beide Tasten ganz im Feld (kein Abschneiden durch die Pillen-Form der Schritt-Leiste) */
 :root[data-theme="light"] .sleep-hours .stepper { overflow: visible; border-radius: 18px; padding: 4px; }
 :root[data-theme="light"] .sleep-hours .stepper .sr-btn { font-family: var(--font); font-weight: 700; line-height: 1; }
+
+/* Mein Tag: lange Titel (z. B. eine ganze Mahlzeit) höchstens zwei Zeilen; der volle Text steht im Eintrag */
+:root[data-theme="light"] .entry-row .er-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
