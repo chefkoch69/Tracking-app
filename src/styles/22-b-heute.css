@@ -79,3 +79,8 @@
 :root[data-theme="light"] .body-figure .bf-region.on :is(path, circle:not(.bf-hit)) { fill: var(--band-1); fill-opacity: 1; stroke: #2b2f8f; stroke-width: 0.4; }
 :root[data-theme="light"] .body-figure .bf-region:focus-visible :is(path, circle:not(.bf-hit)) { stroke: #1f2b4d; stroke-width: 0.5; }
 :root[data-theme="light"] .body-figure .bf-lr { fill: var(--band-1); opacity: 1; }
+
+/* Zahlenfelder (Messwerte): −/+ immer 44 px rund, Einheit in fester Spalte – das Eingabefeld steht in jeder Zeile gleich */
+:root[data-theme="light"] .number-input .btn { flex: 0 0 2.75rem; min-width: 2.75rem; }
+:root[data-theme="light"] .number-input input { flex: 1 1 auto; min-width: 0; }
+:root[data-theme="light"] .number-input .unit { flex: 0 0 3.4em; white-space: nowrap; }
