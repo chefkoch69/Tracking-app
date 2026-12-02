@@ -2,7 +2,7 @@
 
 > **Was als Nächstes kommt, steht in der [Übersicht](UEBERSICHT.md) (E1, E2, E3 …).** Diese Roadmap ist das Langzeit-Archiv der Phasen 1–7.
 
-Reihenfolge, keine Termine. **Sicherheit und Datenverlust gehen immer vor.** Stand: 30.11.2026, gegen den Code geprüft.
+Reihenfolge, keine Termine. **Sicherheit und Datenverlust gehen immer vor.** Stand: 30.11.2026, gegen den Code geprüft; Nachweise am 02.12. nachgezogen (Status geändert nur bei R3-10; wo der Status nicht mehr passt, steht „Status bestätigt der Eigentümer“).
 Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detailabläufe der Oberfläche stehen im
 [Funktionsplan](archiv/FUNKTIONSPLAN.md) (FB-/S-Nummern).
 
@@ -37,7 +37,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R2-06 | Wiederherstellung testen | ✅ | Restore-API + Probe `scripts/staging-restore-probe.mjs` gegen Staging bestanden (01.12.); Worker-Tests (#20) |
 | R2-07 | Stabile Feld-Schlüssel statt Namen | ⬜ | Tageskarten binden Felder über den sichtbaren Namen (siehe ARCHITECTURE „Label-Bindung“) → #22 |
 | R2-08 | Mehrgeräte-Sync | ✅ | Revisionen, Zusammenführen (#4) |
-| R2-09 | Konflikte bei gleichzeitigen Änderungen | ✅ | `syncMerge`; ungelöste Konflikte → Sicherungsdatei (#4) |
+| R2-09 | Konflikte bei gleichzeitigen Änderungen | ✅ | `syncMerge`: Revision, 409, Zusammenführen je ID; die nicht übernommene Fassung bleibt als Konflikt auf dem Gerät (übernehmen oder als Datei sichern) (#4) |
 | R2-10 | Schutz vor Datenverlust und Dubletten | 🟡 | Einträge je ID zusammengeführt; Dublettenprüfung bei Importen offen |
 | R2-11 | Datenmigrationen | 🟡 | `normalize()` liest alte Daten; **kein** versioniertes Migrationsgerüst |
 | R2-12 | IndexedDB evaluieren | ⬜ | localStorage-Grenze (~5 MB) beobachten |
@@ -60,9 +60,9 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R3-09 | Icons und Typografie | ✅ | gezeichnete Symbole, Shantell Sans/Nunito (Eigentümer-Entscheidung) |
 | R3-10 | Hell/Dunkel | ➖ | kein Dunkelmodus: seit D-022 gilt nur das helle Design (`data-theme="light"`); dunkel bleibt nur die 3D-Bühne. Geprüft werden helles Design, Druckansicht und 3D-Bühne |
 | R3-11 | Mobile Bedienung | ✅ | Tab-Leiste, große Tippflächen, e2e auf 390 px |
-| R3-12 | Barrierefreiheit | 🟡 | Rollen/Labels vorhanden; Audit (Kontrast, Tastatur, reduzierte Bewegung) offen |
+| R3-12 | Barrierefreiheit | 🟡 | Rollen/Labels vorhanden; Kontrast im hellen Design per Browser-Test geprüft (`e2e/anzeige-*.spec.ts`); Audit Tastatur und reduzierte Bewegung offen |
 | R3-13 | Lade-, Fehler-, Leerzustände | 🟡 | teilweise; systematische Prüfung offen |
-| R3-14 | Automatische Oberflächentests | 🟡 | 6 Playwright-Abläufe; je FB ein Ablauf als Ziel |
+| R3-14 | Automatische Oberflächentests | 🟡 | 14 Dateien mit 96 Playwright-Abläufen (390 px, Berliner Zeit, feste Uhr, Helfer `e2e/helpers.ts`), u. a. Sicherung einlesen und Einrichtung (V-53, V-54); je FB ein Ablauf als Ziel |
 
 ## Phase 4 – Universelles Tracking und Körper
 
@@ -91,7 +91,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 
 | ID | Aufgabe | Status | Nachweis / Lücke |
 |---|---|---|---|
-| R5-01 | Diagramm-Builder („+ Grafik“), Zeiträume 7/30/90 | ✅ | Trends-Seite |
+| R5-01 | Diagramm-Builder („+ Grafik“), Zeiträume 7/30/90 | ✅ | Trends-Seite samt Diagramm-Builder entfernt (Eigentümer 01.12.); Zeiträume 7/30/90 und feste Kurven jetzt im Verlauf (V2). Status bestätigt der Eigentümer |
 | R5-02 | Vergleich beliebiger Messgrößen, Jahresverlauf, eigene Zeiträume | 🟡 | |
 | R5-03 | Kalender-Heatmap | ⬜ | |
 | R5-04 | Wirkungen (selber/nächster Tag), Fallzahlen, Unsicherheit | ✅ | Hinweis „Zusammenhang, keine Ursache“ |
@@ -102,7 +102,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R5-09 | Arztbericht, PDF (Druck), CSV, JSON | 🟡 | Körperkarte im Bericht offen |
 | R5-11 | Befunde (Laborwerte): eigener Reiter, ganzer Befund auf einmal, Text-Ergebnisse (z. B. „negativ“), Ampel zum Labor-Referenzbereich, weitere Bereiche mit Quelle (Leitlinie/Land/Arzt), Verlauf, Datei einlesen (ergänzt) und sichern | ✅ | `#/befunde`, `core/labs/labs.ts` mit Tests, D-012, D-013 |
 | R5-12 | Befunde: Einheiten umrechnen (mg/dl ↔ mmol/l), Text aus PDF/Portal einfügen | ⬜ | für Befunde aus anderen Ländern/Laboren |
-| R5-10 | Optionale KI-Auswertung | 🟡 | nur in der claude.ai-Vorschau; ausdrückliche Zustimmung nötig |
+| R5-10 | Optionale KI-Auswertung | 🟡 | die claude.ai-Vorschau ist entfernt (D-014), in der App gibt es keine KI-Auswertung; ausdrückliche Zustimmung nötig. Status bestätigt der Eigentümer |
 
 ## Phase 6 – Native Erweiterung
 
