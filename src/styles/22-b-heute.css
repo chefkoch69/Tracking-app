@@ -84,3 +84,7 @@
 :root[data-theme="light"] .number-input .btn { flex: 0 0 2.75rem; min-width: 2.75rem; }
 :root[data-theme="light"] .number-input input { flex: 1 1 auto; min-width: 0; }
 :root[data-theme="light"] .number-input .unit { flex: 0 0 3.4em; white-space: nowrap; }
+
+/* Schlaf-Zähler: beide Tasten ganz im Feld (kein Abschneiden durch die Pillen-Form der Schritt-Leiste) */
+:root[data-theme="light"] .sleep-hours .stepper { overflow: visible; border-radius: 18px; padding: 4px; }
+:root[data-theme="light"] .sleep-hours .stepper .sr-btn { font-family: var(--font); font-weight: 700; line-height: 1; }
