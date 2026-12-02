@@ -1,28 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
+import { editData, shot, startDiary, stored } from './helpers';
 
 /** K1a/K1b: Körper › Jetzt | Vorgeschichte – nur synthetische Daten. */
 
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
-
-const shot = async (page: Page, name: string) => {
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true });
-};
-
 test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers[0].id;
     const now = Date.now();
     for (let i = 0; i < 4; i++) data.entries.push({ id: `k${i}`, trackerId: t, timestamp: new Date(now - i * 86400000).toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }] });
     data.entries.push({ id: 'n1', trackerId: t, timestamp: new Date(now - 86400000).toISOString(), values: {}, body: [{ region: 'nacken', feature: 'verspannung', level: 1 }] });
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.reload();
   await page.getByRole('link', { name: 'Körper', exact: true }).click();
@@ -108,9 +95,10 @@ test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
   await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Arzt', 'Mehr']);
-  // alle fünf gleich breit
+  // alle fünf gleich breit und über die ganze Breite (390 px)
   const widths = await bar.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+  expect(await bar.getByRole('link').last().evaluate((e) => e.getBoundingClientRect().right)).toBeGreaterThan(390 - 20);
 
   await bar.getByRole('link', { name: 'Arzt' }).click();
   await expect(page.getByRole('heading', { name: 'Arzt', level: 1 })).toBeVisible();
@@ -123,7 +111,7 @@ test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page
   await expect(version).toContainText(/Version [0-9a-f]{7}|Version lokal/);
   await expect(version).toContainText('✓ neueste Fassung');
   await expect(version.getByRole('button', { name: 'App neu laden' })).toBeVisible();
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/mehr.png`, fullPage: true });
+  await shot(page, 'mehr');
   for (const [row, heading] of [
     ['Befunde', 'Befunde'],
     ['Armband & Schlaf', null],
@@ -163,7 +151,7 @@ test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Au
   await expect(flow.locator('.bfl-hint')).toHaveText('seit gestern 07:30');
   await flow.getByRole('button', { name: 'plötzlich' }).click();
   await flow.getByRole('button', { name: 'nach dem Aufwachen' }).click();
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/b2-seit-wann.png`, fullPage: true });
+  await shot(page, 'b2-seit-wann');
   await flow.getByRole('button', { name: 'Weiter' }).click();
 
   await expect(flow.getByRole('heading', { name: 'Wie verläuft es?' })).toBeVisible();
@@ -180,8 +168,8 @@ test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Au
   await flow.getByRole('button', { name: 'Weiter' }).click();
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
 
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
-  const o = stored.entries.at(-1).body[0];
+  const saved = await stored(page);
+  const o = saved.entries.at(-1).body[0];
   expect(o).toMatchObject({ region: 'nacken', feature: 'schmerz', score: 6, quality: ['ziehend'], context: ['nach dem Aufwachen'], onset: { time: '07:30', mode: 'sudden' }, pattern: 'episodes', episode: 'minutes', daytime: ['morgens'], worse: ['Bewegung'], better: ['Wärme'], radiates: ['schulter-r'] });
 
   // Stellen-Fenster zeigt alles in einer Zeile; nächster Eintrag bietet „wie zuletzt“ an
@@ -198,8 +186,7 @@ test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Au
 
 test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhaken, Vorgeschichte im Bericht', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers[0];
     const head = t.fields.find((f: { label: string }) => f.label === 'Kopfschmerz').id;
     const day = (o: number) => { const x = new Date(); x.setDate(x.getDate() - o); x.setHours(12, 0, 0, 0); return x; };
@@ -208,16 +195,14 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
     data.entries.push({ id: 'n1', trackerId: t.id, timestamp: day(1).toISOString(), values: {}, body: [{ region: 'nacken', feature: 'schmerz', score: 6, onset: { date: key(day(3)), mode: 'sudden' }, worse: ['Bewegung'] }] });
     data.history = [{ id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' }];
     data.profile = { ...(data.profile ?? {}), questions: 'Kann das vom Nacken kommen?' };
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.reload();
   await page.locator('nav.tabbar').getByRole('link', { name: 'Arzt' }).click();
 
   // Termin eintragen → Countdown
   const appt = page.getByRole('region', { name: 'Termin' });
-  const inTen = new Date(); inTen.setDate(inTen.getDate() + 10);
-  const iso = `${inTen.getFullYear()}-${String(inTen.getMonth() + 1).padStart(2, '0')}-${String(inTen.getDate()).padStart(2, '0')}`;
-  await appt.getByLabel('Termin').fill(iso);
+  // zehn Tage nach dem festen Testtag (02.12.2026, e2e/helpers.ts)
+  await appt.getByLabel('Termin').fill('2026-12-12');
   await expect(appt).toContainText('in 10 Tagen');
   await appt.getByRole('textbox', { name: 'Bei wem' }).fill('Hausarzt');
 
@@ -237,7 +222,7 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   // Vorgeschichte im Bericht, abschaltbar
   await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toBeVisible();
   await expect(report).toContainText('eigene Angabe · nicht bestätigt');
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/arzt.png`, fullPage: true });
+  await shot(page, 'arzt');
   await page.getByText('Inhalt anpassen').click();
   await page.getByRole('checkbox', { name: 'Vorgeschichte' }).uncheck();
   await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toHaveCount(0);
@@ -263,14 +248,14 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
 test.describe('K1c: Dokumente an Ereignissen', () => {
   test.use({ serviceWorkers: 'block' });
   test('PDF hochladen, Art vorgeschlagen, ansehen, entfernen – Abbrechen löscht neu Hochgeladenes', async ({ page }) => {
-    const stored = new Map<string, { type: string; name: string; body: Buffer }>();
+    const uploads = new Map<string, { type: string; name: string; body: Buffer }>();
     const deleted: string[] = [];
     let n = 0;
     await page.route('**/api/file', async (route) => {
       const id = String(++n).padStart(32, 'a');
       const req = route.request();
       const name = decodeURIComponent(req.headers()['x-file-name'] ?? 'x');
-      stored.set(id, { type: req.headers()['content-type'], name, body: req.postDataBuffer() ?? Buffer.from('') });
+      uploads.set(id, { type: req.headers()['content-type'], name, body: req.postDataBuffer() ?? Buffer.from('') });
       await route.fulfill({ json: { id, type: req.headers()['content-type'], name, size: req.postDataBuffer()?.length ?? 0, at: new Date().toISOString() } });
     });
     await page.route('**/api/file/*', async (route) => {
@@ -279,7 +264,7 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
         deleted.push(id);
         return route.fulfill({ json: { ok: true } });
       }
-      const f = stored.get(id)!;
+      const f = uploads.get(id)!;
       return route.fulfill({ body: f.body, contentType: f.type });
     });
     await startDiary(page);
@@ -295,7 +280,7 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
     await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'MRT Schulter.pdf', mimeType: 'application/pdf', buffer: pdf });
     await expect(docs.locator('.hist-doc')).toHaveCount(2);
     await expect(docs.getByRole('combobox', { name: 'Art von MRT Schulter.pdf' })).toHaveValue('imaging');
-    if (process.env.SHOT_DIR) await docs.screenshot({ path: `${process.env.SHOT_DIR}/k1c-dokumente.png` });
+    await shot(docs, 'k1c-dokumente');
     await sheet.getByRole('button', { name: 'Speichern' }).click();
 
     const tl = page.getByRole('region', { name: 'Zeitachse' });
@@ -324,7 +309,7 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
     await edit.getByRole('button', { name: 'Versehen.pdf entfernen' }).click();
     await edit.getByRole('button', { name: 'Speichern' }).click();
     await expect.poll(() => deleted.length).toBe(2);
-    const docs2 = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).docs.map((d: { name: string }) => d.name));
+    const docs2 = (await stored(page)).docs.map((d: { name: string }) => d.name);
     expect(docs2).toEqual(['Arztbrief Unfallchirurgie.pdf']);
 
     // neues Ereignis mit Upload, dann abbrechen → Datei wird wieder gelöscht
@@ -352,13 +337,13 @@ test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreibe
   await more.getByRole('group', { name: 'Schlimmer bei' }).getByRole('button', { name: 'Essen' }).click();
   await more.getByText('Besser durch', { exact: true }).click();
   await more.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Ruhe' }).click();
-  if (process.env.SHOT_DIR) await more.screenshot({ path: `${process.env.SHOT_DIR}/b3-uebel.png` });
+  await shot(more, 'b3-uebel');
   await more.getByRole('button', { name: 'Fertig ✓' }).click();
   await expect(log.locator('.qc-details-sum')).toContainText('seit gestern, allmählich');
   await log.getByRole('button', { name: 'Speichern', exact: true }).click();
 
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
-  const e = stored.entries.at(-1);
+  const saved = await stored(page);
+  const e = saved.entries.at(-1);
   const d = Object.values(e.symptomDetails)[0];
   expect(d).toMatchObject({ onset: { mode: 'gradual' }, pattern: 'episodes', episode: 'hours', worse: ['Essen'], better: ['Ruhe'] });
   // Beschwerdeliste zeigt den angegebenen Beginn statt der gezählten Tage
@@ -386,8 +371,8 @@ test('B3 auch bei Morgen/Abend: Beschwerde genauer, wird gespeichert', async ({ 
   await tap(log.getByRole('group', { name: 'Verlauf' }).getByRole('button', { name: 'dauerhaft da' }));
   await expect(log.getByRole('button', { name: /seit heute · dauerhaft da/ })).toBeVisible();
   await tap(log.locator('.mc-save').getByRole('button', { name: /Speichern|Eintragen/ }).first());
-  await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.length))).toBeGreaterThan(0);
-  const e = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1));
+  await expect.poll(async () => ((await stored(page)).entries.length)).toBeGreaterThan(0);
+  const e = (await stored(page)).entries.at(-1);
   expect(Object.values(e.symptomDetails)[0]).toMatchObject({ pattern: 'constant' });
 });
 
@@ -399,8 +384,7 @@ test('B3 auch bei Morgen/Abend: Beschwerde genauer, wird gespeichert', async ({ 
  * - vor 4 Tagen im Tagebuch: „ganzer Körper“ kalt (keine Stelle auf der Figur)
  */
 async function seedBody(page: Page) {
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers[0];
     const fid = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
     const now = new Date();
@@ -420,7 +404,6 @@ async function seedBody(page: Page) {
       { id: 'nacken', trackerId: t.id, timestamp: ago(7), values: {}, body: [{ region: 'nacken', feature: 'verspannung', level: 1 }] },
       { id: 'ganz', trackerId: t.id, timestamp: ago(4), values: { [fid('Kälteempfinden')]: 1, [fid('Wo kalt?')]: ['ganzer Körper'] } },
     );
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.reload();
 }
@@ -538,7 +521,7 @@ test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurü
   await page.getByRole('button', { name: 'Löschen', exact: true }).click();
   await expect(page.locator('.rp-history')).toHaveCount(0);
   await expect(page.getByText('Hier ist noch nichts eingetragen.')).toBeVisible();
-  const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.map((e: { id: string }) => e.id));
+  const ids = (await stored(page)).entries.map((e: { id: string }) => e.id);
   expect(ids).not.toContain('knie');
   expect(ids).toContain('wade');
 });
@@ -589,12 +572,11 @@ test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gl
   await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click();
   await expect(flow).toHaveCount(0);
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
-  expect(stored.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
+  const saved = await stored(page);
+  expect(saved.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
 });
 
 test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht still verwerfen', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await startDiary(page);
   await page.goto('/#/body?v=vorgeschichte');
   const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
@@ -622,12 +604,11 @@ test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht
   await until.getByRole('textbox', { name: 'Tag' }).fill('30');
   await sheet.getByRole('button', { name: 'Speichern' }).click();
   await expect(tl.getByRole('button', { name: /Fuß umgeknickt/ })).toContainText('28.02.2019 – 30.04.2019');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).history[0]);
-  expect(stored.start).toEqual({ date: '2019-02-28', precision: 'day' });
+  const saved = (await stored(page)).history[0];
+  expect(saved.start).toEqual({ date: '2019-02-28', precision: 'day' });
 });
 
 test('Durchsicht: Vorgeschichte – Stand je Art, gleiches Jahr einmal, „aktiv“ mit vergangenem Ende', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await startDiary(page);
   await page.goto('/#/body?v=vorgeschichte');
   const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });

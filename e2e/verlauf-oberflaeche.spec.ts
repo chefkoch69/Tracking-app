@@ -1,16 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { editData, shot, startDiary } from './helpers';
 
 /**
  * Durchsicht Verlauf (02.12.): Tage-Liste, Kurven-Zeilen, Ablesefeld, Monat, „Was auffällt“, Wirkungen,
  * Zurück vom Tag und der Tagebuch-Tag ab 4 Uhr – nur synthetische Daten, Handy-Ansicht.
  */
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
 
 interface Day {
   /** Tage vor heute */
@@ -24,8 +18,7 @@ interface Day {
 
 /** Synthetische Tage eintragen: Werte nach Feldname, Stimmung, Schlaf (Armband oder von Hand), Schritte. */
 async function seed(page: Page, days: Day[]) {
-  await page.evaluate((days) => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data, _tools, days) => {
     const t = data.trackers[0];
     const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
     const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -42,7 +35,6 @@ async function seed(page: Page, days: Day[]) {
       if (x.mood !== undefined || x.manualSleep !== undefined) data.days[k] = { date: k, ...(x.mood !== undefined ? { mood: x.mood } : {}), ...(x.manualSleep !== undefined ? { sleepHours: x.manualSleep } : {}) };
       if (x.sleepHours !== undefined || x.steps !== undefined) data.health[k] = { date: k, source: 'health', ...(x.sleepHours !== undefined ? { sleepHours: x.sleepHours } : {}), ...(x.steps !== undefined ? { steps: x.steps } : {}) };
     }
-    localStorage.setItem('byot:data', JSON.stringify(data));
   }, days);
 }
 
@@ -112,7 +104,7 @@ test('Tage-Liste, Kurven-Zeilen, Ablesefeld und Monat', async ({ page }) => {
   const tinted = page.locator('.mg-day.tinted').first();
   await expect(tinted).toBeVisible();
   expect(await tinted.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(31, 43, 77)');
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/verlauf-durchsicht.png`, fullPage: true });
+  await shot(page, 'verlauf-durchsicht');
 });
 
 test('„Was auffällt“: Schritte ohne eigene Seite, Richtung und ganze Zahlen; Bereitschaft ohne „13 von 7“', async ({ page }) => {
@@ -210,8 +202,8 @@ test('Zurück vom Tag: Zeitraum, ältere Tage, Scrollposition und Monat bleiben'
 });
 
 test('Montag: Rückblick auf die ganze letzte Woche', async ({ page }) => {
-  await page.clock.install({ time: new Date(2026, 10, 30, 10, 0) }); // Mo., 30.11.2026
-  await startDiary(page);
+  await page.clock.install({ time: new Date('2026-11-30T10:00:00+01:00') }); // Mo., 30.11.2026
+  await startDiary(page, false);
   const days: Day[] = [];
   for (let o = 0; o < 15; o++) days.push({ o, mood: 3, values: { Kopfschmerz: o >= 1 && o <= 7 && o % 2 ? 2 : 0 } });
   await seed(page, days);
@@ -224,8 +216,8 @@ test('Montag: Rückblick auf die ganze letzte Woche', async ({ page }) => {
 });
 
 test('nach Mitternacht bis 4 Uhr: „Heute“ und „Gestern“ nach dem Tagebuch-Tag', async ({ page }) => {
-  await page.clock.install({ time: new Date(2026, 11, 3, 1, 30) }); // 03.12. 01:30 = noch Tagebuch-Tag 02.12.
-  await startDiary(page);
+  await page.clock.install({ time: new Date('2026-12-03T01:30:00+01:00') }); // 03.12. 01:30 = noch Tagebuch-Tag 02.12.
+  await startDiary(page, false);
   await seed(page, [0, 1, 2].map((o) => ({ o, mood: 4, values: { Kopfschmerz: 0 } })));
   await openVerlauf(page);
   const titles = page.getByRole('region', { name: 'Tage' }).locator('.vl-top b');

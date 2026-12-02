@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { editData, startDiary } from './helpers';
 
 /**
  * Anzeige-Durchsicht „Körper“ im hellen Design (D-022), kleines iPhone (375 × 667).
@@ -6,17 +7,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
  */
 test.use({ viewport: { width: 375, height: 667 } });
 
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
-
 async function seed(page: Page) {
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers[0].id;
     const now = Date.now();
     for (let i = 0; i < 3; i++) data.entries.push({ id: `k${i}`, trackerId: t, timestamp: new Date(now - i * 86400000).toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', score: 5, level: 2 }] });
@@ -26,7 +18,6 @@ async function seed(page: Page) {
       { id: 'h2', type: 'surgery', title: 'Knie-Arthroskopie', regions: ['knie-r'], start: { date: '2015', precision: 'year' }, status: 'healed', source: 'doctor', verified: true, createdAt: '', updatedAt: '', docIds: [doc] },
     ];
     data.docs = [{ id: doc, name: 'Arztbrief-Orthopaedie-Knie-rechts-Arthroskopie-Nachuntersuchung-2015.pdf', type: 'application/pdf', size: 12000, kind: 'letter', addedAt: new Date().toISOString() }];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.reload();
 }

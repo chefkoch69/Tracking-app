@@ -1,53 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seed, shot, startDiary, storedEntries as stored, type SeedEntry as Seed } from './helpers';
 
-// Durchsicht „Heute · Eintragen“: mobile Breite 390 px, feste Uhrzeit, nur synthetische Daten.
-test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Berlin' });
-
-async function startDiary(page: Page, at: string) {
-  await page.clock.setFixedTime(new Date(at));
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
-
-type Seed = { id: string; at: [number, number, number, number, number]; values: Record<string, unknown> };
-
-/** Synthetische Einträge (Feld-Bezeichnung → Wert), Zeit als Ortszeit [Jahr, Monat-1, Tag, Std, Min]. */
-async function seed(page: Page, items: Seed[]) {
-  await page.evaluate((list) => {
-    const key = 'byot:data';
-    const d = JSON.parse(localStorage.getItem(key)!);
-    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
-    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
-    for (const it of list) {
-      const [y, mo, da, h, mi] = it.at;
-      d.entries.push({ id: it.id, trackerId: t.id, timestamp: new Date(y, mo, da, h, mi).toISOString(), values: Object.fromEntries(Object.entries(it.values).map(([l, v]) => [id(l), v])) });
-    }
-    localStorage.setItem(key, JSON.stringify(d));
-  }, items);
-  await page.reload();
-}
-
-/** Gespeicherte Einträge mit Bezeichnungen statt Feld-IDs. */
-async function stored(page: Page) {
-  return page.evaluate(() => {
-    const d = JSON.parse(localStorage.getItem('byot:data')!);
-    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
-    const label = (id: string) => t.fields.find((f: { id: string }) => f.id === id)?.label ?? id;
-    return d.entries.map((e: { id: string; timestamp: string; values: Record<string, unknown> }) => ({
-      id: e.id,
-      timestamp: e.timestamp,
-      values: Object.fromEntries(Object.entries(e.values).map(([k, v]) => [label(k), v])),
-    }));
-  });
-}
+// Durchsicht „Heute · Eintragen“: mobile Breite 390 px, feste Uhrzeit, nur synthetische Daten
+// (Breite, Zeitzone und Sprache aus playwright.config.ts).
 
 const log = (page: Page) => page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
 
 test('Nachfrage nach dem Essen nur heute, nicht beim Nachtragen eines Vortags', async ({ page }) => {
-  await startDiary(page, '2026-12-02T15:00:00+01:00');
+  await startDiary(page);
   await seed(page, [{ id: 'meal', at: [2026, 11, 2, 14, 0], values: { 'Was ist passiert?': ['gegessen'], 'Was gegessen?': 'Brot, Käse' } }]);
   await expect(page.locator('.followup-card')).toContainText('Brot, Käse');
   await page.getByRole('button', { name: 'Tag davor' }).click();
@@ -196,5 +156,5 @@ test('Nach Mitternacht: Gespeichert ohne fremdes Datum (zählt zum Tagebuch-Tag)
   const card = l.locator('.saved-card');
   await expect(card).toContainText('Gespeichert · 01:00');
   await expect(card).not.toContainText('3.12.2026');
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/p3-nach-mitternacht.png`, fullPage: true });
+  await shot(page, 'p3-nach-mitternacht');
 });

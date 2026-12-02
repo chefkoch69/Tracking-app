@@ -1,32 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seed, startDiary } from './helpers';
 
 // Anzeige-Durchsicht „Heute“ im hellen Design (D-022): Darstellung, die ohne Hinsehen prüfbar ist.
 // Mobile Breite, feste Uhrzeit, nur synthetische Daten.
-test.use({ viewport: { width: 375, height: 667 }, timezoneId: 'Europe/Berlin', locale: 'de-DE' });
-
-async function startDiary(page: Page, at = '2026-12-02T15:00:00+01:00') {
-  await page.clock.setFixedTime(new Date(at));
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
-
-/** Synthetische Einträge (Feld-Bezeichnung → Wert), Zeit als Ortszeit [Jahr, Monat-1, Tag, Std, Min]. */
-async function seed(page: Page, items: { at: [number, number, number, number, number]; values: Record<string, unknown> }[]) {
-  await page.evaluate((list) => {
-    const d = JSON.parse(localStorage.getItem('byot:data')!);
-    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
-    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
-    list.forEach((it, n) => {
-      const [y, mo, da, h, mi] = it.at;
-      d.entries.push({ id: `anz${n}`, trackerId: t.id, timestamp: new Date(y, mo, da, h, mi).toISOString(), values: Object.fromEntries(Object.entries(it.values).map(([l, v]) => [id(l), v])) });
-    });
-    localStorage.setItem('byot:data', JSON.stringify(d));
-  }, items);
-  await page.reload();
-}
+test.use({ viewport: { width: 375, height: 667 } });
 
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
@@ -41,7 +18,7 @@ test('Vergangener Tag bei 375 px: Titel bricht um, beide Pfeile bleiben im Bild'
 
 test('Beschwerden-Karte: Stärke-Balken in der Stärke-Farbe, nicht grau', async ({ page }) => {
   await startDiary(page);
-  await seed(page, [{ at: [2026, 11, 2, 10, 0], values: { Kopfschmerz: 3 } }]);
+  await seed(page, [{ id: 'anz0', at: [2026, 11, 2, 10, 0], values: { Kopfschmerz: 3 } }]);
   const on = page.locator('.tw-seg i.on').first();
   await expect(on).toBeVisible();
   const bg = await on.evaluate((e) => getComputedStyle(e).backgroundColor);

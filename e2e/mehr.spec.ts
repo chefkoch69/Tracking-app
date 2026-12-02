@@ -1,15 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { editData, shot, startDiary, stored } from './helpers';
 
 /** Durchsicht „Mehr“: Felder anpassen, Zurück-Leisten, Alles löschen, Ausprobieren – nur synthetische Daten. */
-test.use({ viewport: { width: 390, height: 844 }, permissions: ['notifications'] });
-
-async function startDiary(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Los geht’s' }).click();
-  const start = page.getByRole('button', { name: 'Tagebuch starten' });
-  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
-  await start.click();
-}
+test.use({ permissions: ['notifications'] });
 
 test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück zu „Mehr“', async ({ page }) => {
   await startDiary(page);
@@ -31,10 +24,8 @@ test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück z
 
 test('Unterseiten: überall „Zurück“, Vorgeschichte aus „Mehr“ mit Zurück-Leiste, Befunde aus „Arzt“ zurück zu „Arzt“', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/mehr');
   await page.reload();
@@ -67,12 +58,10 @@ test('Unterseiten: überall „Zurück“, Vorgeschichte aus „Mehr“ mit Zur�
 
 test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeichert', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
     data.history = [{ id: 'h1', type: 'injury', title: 'Testereignis', start: { date: '2020', precision: 'year' }, status: 'healed', source: 'patient', verified: false, createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z' }];
     data.experiments = [{ id: 'x1', title: 'Mehr Wasser trinken', status: 'idea', createdAt: '2026-11-01T10:00:00.000Z' }];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/settings/data');
   await page.reload();
@@ -91,13 +80,12 @@ test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeich
   // die Sicherung enthält die Befunde, gespeichert ist danach nichts mehr davon
   const saved = JSON.parse(await (await file.createReadStream()).toArray().then((c) => Buffer.concat(c).toString('utf8')));
   expect(saved.labs).toHaveLength(1);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).labs ?? [])).toEqual([]);
+  await expect.poll(async () => (await stored(page)).labs ?? []).toEqual([]);
 });
 
 test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochmal“ behält den alten Versuch', async ({ page }) => {
   await startDiary(page);
-  await page.evaluate(() => {
-    const data = JSON.parse(localStorage.getItem('byot:data')!);
+  await editData(page, (data) => {
     const t = data.trackers.find((x: { quick?: boolean }) => x.quick);
     const field = (label: string) => t.fields.find((f: { label: string }) => f.label === label);
     const head = field('Kopfschmerz');
@@ -120,7 +108,6 @@ test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochm
       { id: 'run', title: 'Kein Kaffee nach 12 Uhr', category: 'Essen & Trinken', status: 'running', startedAt: key(ago(6)), createdAt: ago(7).toISOString() },
       { id: 'old', title: 'Magnesium', category: 'Medizinisches', status: 'done', startedAt: '2026-09-01', endedAt: '2026-10-01', verdict: 'partly', createdAt: '2026-08-31T10:00:00.000Z' },
     ];
-    localStorage.setItem('byot:data', JSON.stringify(data));
   });
   await page.goto('/#/try');
   await page.reload();
@@ -145,5 +132,5 @@ test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochm
   await expect(old).toContainText('etwas geholfen');
   await expect(old).toContainText('bis 1.10.');
   await expect(old.getByRole('button', { name: 'Nochmal ausprobieren' })).toHaveCount(0);
-  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/ausprobieren.png`, fullPage: true });
+  await shot(page, 'ausprobieren');
 });
