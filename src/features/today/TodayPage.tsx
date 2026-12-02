@@ -30,6 +30,7 @@ import { navigate } from '../../app/router';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
 import { EntryDayProvider, useEntryTime } from '../../components/entryContext';
+import { mainTracker as findMainTracker } from '../../core/diary/mainTracker';
 
 
 export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
@@ -45,10 +46,9 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
 
   if (!data.trackers.length) return <Onboarding />;
 
-  // Haupt-Tracker: der Schnell-Check-in, sonst der mit den meisten Symptomen.
+  // Haupt-Tracker: der Schnell-Check-in (gemeinsame Regel), sonst der mit den meisten Symptomen.
   const mainTracker =
-    active.find((t) => t.quick && !t.demo) ??
-    active.find((t) => t.quick) ??
+    findMainTracker(active) ??
     [...active].sort((a, b) => b.fields.filter((f) => f.type === 'scale').length - a.fields.filter((f) => f.type === 'scale').length).find((t) => t.fields.filter((f) => f.type === 'scale').length >= 2);
 
   const today = diaryDay(now);

@@ -49,6 +49,7 @@ import { FieldInput } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
 import { navigate } from '../../app/router';
 import { ValuePills } from '../../components/entryViews';
+import { mainTracker } from '../../core/diary/mainTracker';
 
 /**
  * Eintragen – nach Moment: Aufgestanden, Essen & Trinken, Beschwerde, Medikament & Maßnahme,
@@ -57,8 +58,7 @@ import { ValuePills } from '../../components/entryViews';
  */
 export function EntryPage({ talk, moment, at }: { talk?: boolean; moment?: string; at?: string }) {
   const { data, dispatch } = useStore();
-  const quick = data.trackers.filter((t) => t.quick && !t.archived);
-  const tracker = quick.find((t) => !t.demo) ?? quick[0];
+  const tracker = mainTracker(data.trackers);
 
   if (!tracker) {
     const tpl = TEMPLATES.find((t) => t.key === 'now')!;
