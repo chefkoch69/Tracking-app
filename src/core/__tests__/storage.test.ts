@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultSchedule } from '../diary/schedule';
 import { emptyData, normalize } from '../model/storage';
 import type { AppData } from '../model/types';
-import { createLocalAdapter, DATA_KEY } from '../../platform/localStore';
+import { createLocalAdapter, DATA_KEY, loadRestorePoint, RESTORE_KEY, saveRestorePoint } from '../../platform/localStore';
 
 /** Synthetische Testdaten – keine echten Gesundheitsdaten. */
 function memoryStore(init: Record<string, string> = {}, opts: { quotaAfter?: number } = {}) {
@@ -159,5 +159,34 @@ describe('normalize: kaputte Teile verwerfen (V-02)', () => {
     const d = normalize({ trackers: [{ ...tracker, zukunft: 1 }], entries: [{ ...ok, zukunft: 'ja' }] });
     expect((d.trackers[0] as unknown as Record<string, unknown>).zukunft).toBe(1);
     expect((d.entries[0] as unknown as Record<string, unknown>).zukunft).toBe('ja');
+  });
+});
+
+describe('Wiederherstellungspunkt vor dem Einlesen (V-46)', () => {
+  const now = new Date('2026-12-02T10:00:00.000Z');
+
+  it('wird geschrieben, gelesen und durch den nächsten ersetzt', () => {
+    const s = memoryStore();
+    expect(saveRestorePoint('import', sample(), () => s, now)).toBe(true);
+    const p = loadRestorePoint(() => s);
+    expect(p).toMatchObject({ savedAt: now.toISOString(), reason: 'import' });
+    expect(p?.data.entries.map((e) => e.id)).toEqual(['e1']);
+    expect(saveRestorePoint('import', emptyData(), () => s, now)).toBe(true);
+    expect(loadRestorePoint(() => s)?.data.entries).toEqual([]);
+    expect([...s.m.keys()]).toEqual([RESTORE_KEY]);
+  });
+
+  it('Speicher voll: false, damit die App ausdrücklich nachfragt; ein älterer Punkt bleibt', () => {
+    const s = memoryStore({}, { quotaAfter: 1 });
+    expect(saveRestorePoint('import', sample(), () => s, now)).toBe(true);
+    s.m.set('anderes', 'x');
+    expect(saveRestorePoint('import', emptyData(), () => s, now)).toBe(false);
+    expect(loadRestorePoint(() => s)?.data.entries.map((e) => e.id)).toEqual(['e1']);
+  });
+
+  it('kein oder kaputter Punkt → null', () => {
+    expect(loadRestorePoint(() => memoryStore())).toBeNull();
+    expect(loadRestorePoint(() => memoryStore({ [RESTORE_KEY]: '{kaputt' }))).toBeNull();
+    expect(loadRestorePoint(() => memoryStore({ [RESTORE_KEY]: JSON.stringify({ savedAt: 'x', reason: 'import', data: { foo: 1 } }) }))).toBeNull();
   });
 });

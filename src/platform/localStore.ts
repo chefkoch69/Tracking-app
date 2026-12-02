@@ -147,3 +147,45 @@ export function removeUnreadable(key: string): void {
     /* nichts weiter zu tun */
   }
 }
+
+/**
+ * Wiederherstellungspunkt: der Stand unmittelbar vor einem Ersetzen (z. B. Sicherung einlesen, V-46).
+ * Liegt nur auf diesem Gerät, es gibt immer nur den letzten. Anders als ein Datei-Download lässt sich
+ * prüfen, ob er wirklich gespeichert wurde.
+ */
+export const RESTORE_KEY = 'byot:restore-point';
+
+export interface RestorePoint {
+  savedAt: string;
+  /** Anlass, z. B. 'import' */
+  reason: string;
+  data: AppData;
+}
+
+const browserStore = (): KeyValueStore => localStorage;
+
+/** Wiederherstellungspunkt schreiben. false = nicht gespeichert (z. B. Speicher voll) – dann ausdrücklich nachfragen. */
+export function saveRestorePoint(reason: string, data: AppData, store: () => KeyValueStore = browserStore, now = new Date()): boolean {
+  try {
+    const point: RestorePoint = { savedAt: now.toISOString(), reason, data };
+    const text = JSON.stringify(point);
+    const s = store();
+    s.setItem(RESTORE_KEY, text);
+    return s.getItem(RESTORE_KEY) === text;
+  } catch {
+    return false;
+  }
+}
+
+/** Letzten Wiederherstellungspunkt lesen; null, wenn keiner da oder unlesbar. */
+export function loadRestorePoint(store: () => KeyValueStore = browserStore): RestorePoint | null {
+  try {
+    const raw = store().getItem(RESTORE_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as Partial<RestorePoint>;
+    if (typeof p.savedAt !== 'string' || typeof p.reason !== 'string' || !p.data) return null;
+    return { savedAt: p.savedAt, reason: p.reason, data: normalize(p.data) };
+  } catch {
+    return null;
+  }
+}
