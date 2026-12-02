@@ -1,17 +1,19 @@
 /**
- * Online-Speicher der eigenen Cloudflare-Version: dieselbe kleine Schnittstelle wie der
- * claude.ai-Speicher (doc/collection, set/delete, onSnapshot), umgesetzt über die API des
- * Workers (/api/docs). Neue Stände von anderen Geräten werden beim Öffnen, beim Zurückkehren
- * in die App und regelmäßig abgefragt.
+ * Online-Speicher der eigenen Cloudflare-Version: kleine Schnittstelle (doc/collection,
+ * set/delete mit Revision, onSnapshot, loadAll) über die API des Workers (/api/docs, /api/doc).
+ * Neue Stände von anderen Geräten werden beim Öffnen, beim Zurückkehren in die App und
+ * regelmäßig abgefragt.
  */
 
 import { busy } from './autoUpdate';
 
 /** `rev`: Revision des Dokuments in genau diesem Stand (undefined = Server ohne Revisionen). */
-type Snapshot = { exists: boolean; id: string; rev?: number; data(): unknown; metadata: { fromCache: boolean; hasPendingWrites: boolean } };
+export type Snapshot = { exists: boolean; id: string; rev?: number; data(): unknown };
 /** Schreiben mit ausdrücklicher Vorbedingung: die Revision des Stands, auf dem die Änderung beruht. */
 export type WriteOpts = { rev?: number };
-type QuerySnap = { docs: Snapshot[]; size: number; empty: boolean; metadata: { fromCache: boolean; hasPendingWrites: boolean }; revs?: Record<string, number> };
+/** Alle Dokumente einer Sammlung; `revs`: alle Revisionen desselben Abrufs, auch gelöschter Dokumente (Grabsteine). */
+export type QuerySnap = { docs: Snapshot[]; revs?: Record<string, number> };
+export type WorkerDb = ReturnType<typeof createWorkerDb>;
 type ErrorCb = (e: { code?: string }) => void;
 
 /** Sitzung abgelaufen (401). `code` wie bei den anderen Fehlern, damit die App es anzeigen kann. */
@@ -55,18 +57,15 @@ export function createWorkerDb() {
   let loaded = false;
   let inflight: Promise<void> | null = null;
 
-  const meta = { fromCache: false, hasPendingWrites: false };
   const snap = (path: string): Snapshot => ({
     id: path.split('/').pop()!,
     exists: docs.has(path),
     rev: revs ? revs.get(path) ?? 0 : undefined,
     data: () => (docs.has(path) ? structuredClone(docs.get(path)) : undefined),
-    metadata: meta,
   });
   const query = (col: string): QuerySnap => {
     const list = [...docs.keys()].filter((k) => k.startsWith(`${col}/`) && k.split('/').length === 2).sort().map(snap);
-    // revs: alle Revisionen dieses Abrufs, auch gelöschte Dokumente (Grabsteine)
-    return { docs: list, size: list.length, empty: !list.length, metadata: meta, revs: revs ? Object.fromEntries(revs) : undefined };
+    return { docs: list, revs: revs ? Object.fromEntries(revs) : undefined };
   };
   const notify = () => {
     if (!loaded) return;
@@ -103,16 +102,22 @@ export function createWorkerDb() {
     report((e as { code?: string })?.code ?? 'unavailable');
   };
 
+  /** Alles vom Server holen und den Zwischenspeicher ersetzen (gemeinsam für refresh und loadAll). */
+  const fetchAll = async () => {
+    const res = await api('GET', '/api/docs');
+    const body = (await res.json()) as { docs: Record<string, unknown>; revs?: Record<string, number> | null };
+    docs.clear();
+    for (const [k, v] of Object.entries(body.docs ?? {})) docs.set(k, v);
+    revs = body.revs ? new Map(Object.entries(body.revs)) : null;
+    loaded = true;
+    return body;
+  };
+
   const refresh = () => {
     if (inflight) return inflight;
     inflight = (async () => {
       try {
-        const res = await api('GET', '/api/docs');
-        const body = (await res.json()) as { docs: Record<string, unknown>; revs?: Record<string, number> | null };
-        docs.clear();
-        for (const [k, v] of Object.entries(body.docs ?? {})) docs.set(k, v);
-        revs = body.revs ? new Map(Object.entries(body.revs)) : null;
-        loaded = true;
+        await fetchAll();
         notify();
       } catch (e) {
         fail(e);
@@ -138,10 +143,6 @@ export function createWorkerDb() {
   const docRef = (path: string) => ({
     id: path.split('/').pop()!,
     path,
-    async get() {
-      if (!loaded) await refresh();
-      return snap(path);
-    },
     /** Schreibt und liefert die neue Revision (undefined ohne Revisionen am Server). */
     async set(data: unknown, opts?: WriteOpts): Promise<number | undefined> {
       let rev: number | undefined;
@@ -192,15 +193,10 @@ export function createWorkerDb() {
      * Liefert Rohdokumente samt den dazu passenden Revisionen.
      */
     async loadAll(): Promise<{ docs: Record<string, unknown>; revs: Record<string, number> | null }> {
-      const res = await api('GET', '/api/docs').catch((e) => {
+      const body = await fetchAll().catch((e) => {
         if (e instanceof NeedsLogin) needLogin();
         throw e;
       });
-      const body = (await res.json()) as { docs: Record<string, unknown>; revs?: Record<string, number> | null };
-      docs.clear();
-      for (const [k, v] of Object.entries(body.docs ?? {})) docs.set(k, v);
-      revs = body.revs ? new Map(Object.entries(body.revs)) : null;
-      loaded = true;
       return { docs: structuredClone(body.docs ?? {}), revs: body.revs ?? null };
     },
     doc: docRef,

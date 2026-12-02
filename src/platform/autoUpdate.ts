@@ -62,16 +62,8 @@ let last = 0;
 async function check() {
   if (Date.now() - last < 60 * 1000) return;
   last = Date.now();
-  const mine = current();
-  if (!mine) return;
-  try {
-    const res = await fetch('./', { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
-    if (!res.ok) return;
-    const latest = scriptName(await res.text());
-    if (latest && latest !== mine && !busy()) window.location.reload();
-  } catch {
-    /* offline – später nochmal */
-  }
+  // offline oder nicht prüfbar (null): später nochmal
+  if ((await serverHasNewer()) && !busy()) window.location.reload();
 }
 
 export function startAutoUpdate() {

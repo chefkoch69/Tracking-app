@@ -5,7 +5,7 @@ import { exportJson } from '../core/model/storage';
 import { saveFile } from './save';
 import { useStore } from '../state/store';
 import { IS_WORKER } from '../app/env';
-import { createWorkerDb, loginUrl } from './workerDb';
+import { createWorkerDb, loginUrl, type QuerySnap, type Snapshot, type WorkerDb } from './workerDb';
 import { createSerialRunner, createSyncEngine, planOfflineMerge, retryDelay } from './syncEngine';
 import { applyConflictVersion, baseOf, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
@@ -15,8 +15,7 @@ const hasRemote = () => IS_WORKER;
 /**
  * Abgleich mit dem Online-Speicher der eigenen Cloudflare-Version (Worker-Datenbank).
  *
- * - Nur verfügbar in der Cloudflare-Version (nach der Anmeldung); sonst bleibt alles lokal. Früher auch:
- *   Eigentümer ist; sonst bleibt alles lokal (Status "local").
+ * - Nur verfügbar in der Cloudflare-Version (nach der Anmeldung); sonst bleibt alles lokal (Status "local").
  * - Erstes Öffnen mit leerer Cloud: der lokale Stand wird hochgeladen.
  * - Danach ist die Cloud maßgeblich; lokale Änderungen, die noch nicht
  *   hochgeladen waren ("dirty"), gehen beim Verbinden zuerst hinauf.
@@ -125,7 +124,7 @@ const saveConflicts = (list: SyncConflict[]): boolean => {
 };
 // Wiederherstellungspunkt (V-07): der lokale Stand, bevor er ersetzt wurde – z. B. vor einem Abgleich
 // ohne gemeinsamen Stand (Übergang/offline). Nur der letzte Punkt wird aufgehoben (Platz im Browser).
-export const BACKUP_KEY = 'byot:backup-before-merge';
+const BACKUP_KEY = 'byot:backup-before-merge';
 const RESTORE_EVENT = 'byot:restore-point';
 type RestorePoint = RestorePointInfo & { data: AppData };
 
@@ -180,8 +179,7 @@ const downloadRestorePoint = () => {
 };
 
 /** Server-Stand aus den Snapshots (Daten und Revisionen stammen aus demselben Abruf). */
-type Snap = { exists: boolean; id?: string; rev?: number; data(): unknown };
-function remoteFromSnaps(meta: Snap, weeks: Snap[], allRevs?: Record<string, number>): RemoteState {
+function remoteFromSnaps(meta: Snapshot, weeks: Snapshot[], allRevs?: Record<string, number>): RemoteState {
   const docs: Record<string, unknown> = {};
   if (meta.exists) docs['diary/meta'] = meta.data();
   for (const w of weeks) {
@@ -198,13 +196,10 @@ function remoteFromSnaps(meta: Snap, weeks: Snap[], allRevs?: Record<string, num
   return remoteFromRaw(docs, withRev ? { ...(allRevs ?? {}), ...revs } : null);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = any;
-
 export function CloudSyncProvider({ children }: { children: ReactNode }) {
   const { data, dispatch } = useStore();
   const [state, setState] = useState<SyncState>({ status: hasRemote() ? 'connecting' : 'local' });
-  const db = useRef<Db | null>(null);
+  const db = useRef<WorkerDb | null>(null);
   /** Zuletzt mit der Cloud übereinstimmender Zustand. */
   const synced = useRef<AppData | null>(null);
   /** Derselbe Stand als Server-Abbild: Rohdokumente + Revisionen (nur eigene Cloudflare-Version). */
@@ -333,10 +328,8 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
     if (!hasRemote()) return;
     let cancelled = false;
     const unsubs: (() => void)[] = [];
-    let metaSnap: (Snap & { metadata: { fromCache: boolean; hasPendingWrites: boolean } }) | null = null;
-    let weekSnap: { docs: Snap[]; revs?: Record<string, number>; metadata: { fromCache: boolean; hasPendingWrites: boolean } } | null = null;
-    let metaFinal = false;
-    let weeksFinal = false;
+    let metaSnap: Snapshot | null = null;
+    let weekSnap: QuerySnap | null = null;
     const loadTimer = window.setTimeout(() => {
       if (!ready.current && !cancelled) setState({ status: 'offline', message: 'Online-Speicher noch nicht erreichbar – du kannst ganz normal weiter eintragen.' });
     }, 10000);
@@ -349,11 +342,10 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       applyTimer = window.setTimeout(apply, ready.current ? 600 : 150);
     };
     const apply = () => {
-      if (cancelled || !metaSnap || !weekSnap || !metaFinal || !weeksFinal) return;
-      if (metaSnap.metadata.hasPendingWrites || weekSnap.metadata.hasPendingWrites) return;
+      if (cancelled || !metaSnap || !weekSnap) return;
       const remoteState = remoteFromSnaps(metaSnap, weekSnap.docs, weekSnap.revs);
       const remote = remoteState.data;
-      if (!engine.current && remoteState.revs && db.current?.hasRevisions?.()) {
+      if (!engine.current && remoteState.revs && db.current?.hasRevisions()) {
         const store = db.current;
         engine.current = createSyncEngine(
           {
@@ -451,16 +443,14 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
         setState({ status: e?.code === 'revoked' ? 'local' : 'offline', message: 'Verbindung zum Online-Speicher unterbrochen – deine Daten bleiben auf diesem Gerät.' });
       };
       unsubs.push(
-        store.doc('diary/meta').onSnapshot((s: typeof metaSnap) => {
+        store.doc('diary/meta').onSnapshot((s) => {
           metaSnap = s;
-          if (s && !s.metadata.fromCache) metaFinal = true;
           scheduleApply();
         }, onError),
       );
       unsubs.push(
-        store.collection('entries').onSnapshot((q: typeof weekSnap) => {
+        store.collection('entries').onSnapshot((q) => {
           weekSnap = q;
-          if (q && !q.metadata.fromCache) weeksFinal = true;
           scheduleApply();
         }, onError),
       );

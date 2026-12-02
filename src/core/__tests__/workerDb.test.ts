@@ -101,3 +101,53 @@ describe('Abgelaufene Anmeldung (V-08): nicht mitten aus einer Eingabe zur Anmel
     expect(errors).toEqual(['login']);
   });
 });
+
+describe('Fehlerabgleich des Clients (V-09)', () => {
+  it('409 → conflict, 428 → update_required, 413 → quota_exceeded, 500 → upstream_error, Netzfehler → unavailable', async () => {
+    fakeBrowser();
+    const cases: [number | 'netz', string][] = [
+      [409, 'conflict'],
+      [428, 'update_required'],
+      [413, 'quota_exceeded'],
+      [500, 'upstream_error'],
+      ['netz', 'unavailable'],
+    ];
+    for (const [status, code] of cases) {
+      fakeFetch({
+        'PUT /api/doc': status === 'netz' ? () => { throw new TypeError('Failed to fetch'); } : status,
+        'DELETE /api/doc': status === 'netz' ? () => { throw new TypeError('Failed to fetch'); } : status,
+      });
+      const db = createWorkerDb();
+      await expect(db.doc('diary/meta').set({ v: 1 }, { rev: 3 }), String(status)).rejects.toMatchObject({ code });
+      await expect(db.doc('entries/2026-W48').delete({ rev: 3 }), String(status)).rejects.toMatchObject({ code });
+    }
+  });
+
+  it('Revision im Schreibaufruf: ausdrücklich übergeben, sonst die zuletzt bekannte; ohne Revisionen am Server keine', async () => {
+    fakeBrowser();
+    const calls = fakeFetch({ 'GET /api/docs': () => new Response(JSON.stringify({ docs: { 'diary/meta': { v: 1 } }, revs: { 'diary/meta': 7 } })) });
+    const db = createWorkerDb();
+    await db.loadAll();
+    expect(db.hasRevisions()).toBe(true);
+    await db.doc('diary/meta').set({ v: 2 }, { rev: 5 });
+    await db.doc('diary/meta').set({ v: 3 });
+    expect(calls.filter((c) => c.startsWith('PUT'))).toEqual(['PUT /api/doc?path=diary%2Fmeta&rev=5', 'PUT /api/doc?path=diary%2Fmeta&rev=1']);
+    // alter Server ohne Revisionen
+    const calls2 = fakeFetch({ 'GET /api/docs': () => new Response(JSON.stringify({ docs: {}, revs: null })), 'PUT /api/doc': () => new Response(JSON.stringify({ ok: true, rev: null })) });
+    const old = createWorkerDb();
+    await old.loadAll();
+    expect(old.hasRevisions()).toBe(false);
+    expect(await old.doc('diary/meta').set({ v: 1 })).toBeUndefined();
+    expect(calls2.filter((c) => c.startsWith('PUT'))).toEqual(['PUT /api/doc?path=diary%2Fmeta']);
+  });
+
+  it('ein Abruf liefert Dokumente einer Sammlung samt Revisionen (auch gelöschter) an alle Beobachter', async () => {
+    fakeBrowser();
+    fakeFetch({ 'GET /api/docs': () => new Response(JSON.stringify({ docs: { 'diary/meta': { v: 1 }, 'entries/2026-W48': { week: '2026-W48' } }, revs: { 'diary/meta': 2, 'entries/2026-W48': 4, 'entries/2026-W40': 9 } })) });
+    const db = createWorkerDb();
+    const week = new Promise<{ ids: string[]; revs?: Record<string, number> }>((res) => db.collection('entries').onSnapshot((q) => res({ ids: q.docs.map((d) => d.id), revs: q.revs })));
+    const meta = new Promise<{ rev?: number; exists: boolean }>((res) => db.doc('diary/meta').onSnapshot((s) => res({ rev: s.rev, exists: s.exists })));
+    expect(await week).toEqual({ ids: ['2026-W48'], revs: { 'diary/meta': 2, 'entries/2026-W48': 4, 'entries/2026-W40': 9 } });
+    expect(await meta).toEqual({ rev: 2, exists: true });
+  });
+});
