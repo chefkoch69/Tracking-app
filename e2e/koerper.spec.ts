@@ -413,6 +413,21 @@ async function seedBody(page: Page) {
   await page.reload();
 }
 
+test('Durchsicht: Heute zeigt Beschwerden am Körper wie die Figur', async ({ page }) => {
+  await startDiary(page);
+  await seedBody(page);
+  // Kachel: stärkste Beschwerde des Tages ist „mittel“ (Knie 5/10), nicht 0
+  const tile = page.locator('.tw-tile').filter({ hasText: 'Beschwerden' });
+  await expect(tile.locator('.tw-val strong')).toHaveText('2');
+  const list = page.getByRole('region', { name: 'Beschwerden' }).first();
+  await expect(list.locator('.tw-count b')).toHaveText('1');
+  await expect(list.getByRole('listitem')).toHaveText([/Knie rechts · Schmerz.*mittel/]);
+  await expect(list).not.toContainText('Keine Beschwerden eingetragen');
+  // die Wade mit „keine“ (0/10) ist keine Beschwerde, der Beispiel-Tracker zählt nicht
+  await expect(list).not.toContainText('Wade');
+  await expect(list).not.toContainText('Hand');
+});
+
 test('Durchsicht: Körper – Zeitraum nach Tagebuch-Tag, Stärke 0, Reihenfolge, Farbe, ein Knopf', async ({ page }) => {
   await startDiary(page);
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));

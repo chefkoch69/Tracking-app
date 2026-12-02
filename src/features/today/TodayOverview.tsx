@@ -119,10 +119,10 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
                 <i className="tw-dot" style={{ background: severityColor(c.level / 3) }} />
                 <span className="tw-name">{c.label}</span>
                 <span className="tw-meter">
-                  <Segments value={c.level} max={3} n={6} color={severityColor(c.level / 3)} />
+                  <Segments value={c.noLevel ? undefined : c.level} max={3} n={6} color={severityColor(c.level / 3)} />
                   <small>{c.since ?? streakText(c.streak)}</small>
                 </span>
-                <b className="tw-lvl">{levelWord(c.level)}</b>
+                <b className="tw-lvl">{c.noLevel ? 'ohne Stärke' : levelWord(c.level)}</b>
               </li>
             ))}
           </ul>

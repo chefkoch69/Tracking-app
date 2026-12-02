@@ -60,3 +60,60 @@ describe('Tagesübersicht (D-016)', () => {
     expect(o.week[6]).toBe(7);
   });
 });
+
+describe('Tagesübersicht: Beschwerden am Körper zählen mit (Durchsicht 02.12.)', () => {
+  const body = (t: Tracker, ts: string, obs: Entry['body']): Entry => ({ id: `e${n++}`, trackerId: t.id, timestamp: ts, values: {}, body: obs });
+
+  it('eine Beschwerde nur am Körper erscheint in Kachel und Liste', () => {
+    const t = tpl();
+    const entries = [body(t, '2026-12-02T11:00:00', [{ region: 'fuss-r', feature: 'schmerz', score: 6, level: 2 }])];
+    const o = dayOverview({ entries, trackers: [t] }, t, '2026-12-02');
+    expect(o.complaints.map((c) => [c.label, c.level, c.streak])).toEqual([['Fuß rechts · Schmerz', 2, 1]]);
+    expect(o.worst).toBe(2);
+  });
+
+  it('gleiche Stelle mehrmals → eine Zeile mit der stärksten Angabe, Tage in Folge, Beginn', () => {
+    const t = tpl();
+    const kopf = fieldByLabel(t, 'Kopfschmerz')!.id;
+    const entries = [
+      body(t, '2026-12-01T10:00:00', [{ region: 'knie-r', feature: 'schmerz', score: 3, level: 1 }]),
+      body(t, '2026-12-02T09:15:00', [{ region: 'knie-r', feature: 'schmerz', score: 5, level: 2, onset: { date: '2026-11-30' } }]),
+      body(t, '2026-12-02T18:00:00', [{ region: 'knie-r', feature: 'schmerz', score: 2, level: 0.5 }]),
+      entry(t, '2026-12-02', { [kopf]: 1 }),
+    ];
+    const o = dayOverview({ entries, trackers: [t] }, t, '2026-12-02');
+    expect(o.complaints.map((c) => [c.label, c.level, c.streak])).toEqual([
+      ['Knie rechts · Schmerz', 2, 2],
+      ['Kopfschmerz', 1, 1],
+    ]);
+    expect(o.complaints[0].since).toBe('seit 30.11. (2 Tage)');
+    expect(o.worst).toBe(2);
+    expect(o.worstDelta).toBe(1);
+  });
+
+  it('Stärke 0 ist keine Beschwerde, der Tag zählt aber als eingetragen (0)', () => {
+    const t = tpl();
+    const entries = [body(t, '2026-12-02T09:00:00', [{ region: 'wade-l', feature: 'schmerz', score: 0 }])];
+    const o = dayOverview({ entries, trackers: [t] }, t, '2026-12-02');
+    expect(o.complaints).toEqual([]);
+    expect(o.worst).toBe(0);
+  });
+
+  it('Eintrag nach Mitternacht (vor 4 Uhr) gehört zum Vortag; ohne Stärke als „ohne Stärke“', () => {
+    const t = tpl();
+    const entries = [body(t, new Date(2026, 11, 3, 2, 30).toISOString(), [{ region: 'knie-l', feature: 'verletzung' }])];
+    const o = dayOverview({ entries, trackers: [t] }, t, '2026-12-02');
+    expect(o.complaints.map((c) => [c.label, c.level, c.noLevel])).toEqual([['Knie links · Verletzung', 1, true]]);
+    expect(dayOverview({ entries, trackers: [t] }, t, '2026-12-03').complaints).toEqual([]);
+  });
+
+  it('Körperstellen aus Tagebuch-Feldern zählen nicht doppelt, Beispiel-Tracker nicht neben eigenen', () => {
+    const t = tpl();
+    const demo: Tracker = { ...tpl(), id: 'demo', demo: true };
+    const kopf = fieldByLabel(t, 'Kopfschmerz')!.id;
+    const entries = [entry(t, '2026-12-02', { [kopf]: 2 }), body(demo, '2026-12-02T10:00:00', [{ region: 'fuss-r', feature: 'kaelte', level: 3 }])];
+    const o = dayOverview({ entries, trackers: [t, demo] }, t, '2026-12-02');
+    expect(o.complaints.map((c) => c.label)).toEqual(['Kopfschmerz']);
+    expect(o.worst).toBe(2);
+  });
+});
