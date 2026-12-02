@@ -69,7 +69,7 @@ const FULL = {
       status: 'healed',
       source: 'patient',
       verified: false,
-      title: 'Schlüsselbein',
+      title: 'Testverletzung',
       note: 'n',
       docIds: ['0123456789abcdef0123456789abcdef'],
       labIds: ['l1'],

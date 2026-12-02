@@ -12,7 +12,7 @@
 
 1. **Beschwerden schnell festhalten** – in unter 30 Sekunden, auch an schlechten Tagen.
 2. **Sehen, wie es mir geht** – Schlaf, Energie, Beschwerden, über Tage und Monate.
-3. **Meinen Körper als Akte haben** – was jetzt weh tut und was früher war (z. B. Schlüsselbeinbruch 2018 mit Befunden, MRT, Arztbriefen).
+3. **Meinen Körper als Akte haben** – was jetzt weh tut und was früher war, mit den zugehörigen Befunden und Dokumenten.
 4. **Beim Arzt mit Daten kommen** – eine Seite, oder gezielt freigeben.
 
 Alles, was keinem dieser vier Ziele dient, kommt unter „Mehr“ oder fällt weg.
@@ -123,7 +123,7 @@ Mehr ───┬─ Befunde ───────────────► Ve
 | # | Element | Inhalt |
 |---|---|---|
 | 1 | **3D-Figur** | Markierungen für frühere Ereignisse (eigene Farbe, z. B. violett); 2D als Rückfall |
-| 2 | **Zeitachse** | alle Ereignisse nach Jahr, auch die **ohne Körperstelle** (die erscheinen nur hier): „ca. 2018 · Schlüsselbein rechts · Bruch · Patient, nicht bestätigt · 3 Dokumente“ |
+| 2 | **Zeitachse** | alle Ereignisse nach Jahr, auch die **ohne Körperstelle** (die erscheinen nur hier): „ca. 2018 · Schulter rechts · Verletzung · eigene Angabe, nicht bestätigt · 3 Dokumente“ (Aufbau einer Zeile, keine echten Daten) |
 | 3 | **Ereignis-Fenster** | Typ (Verletzung · Operation · Erkrankung · Untersuchung · Behandlung) · Körperstelle + Seite (optional) · Beginn und Ende mit **Genauigkeit** (Tag · Monat · Jahr · „ca.“) · Status (aktiv · abgeheilt · chronisch · unbekannt) · Quelle (Patient · Arzt · Dokument) · Verifikation (ärztlich bestätigt · nicht bestätigt) · Titel · Notiz · verknüpfte Befunde und Dokumente (verknüpft, nicht kopiert) |
 | 4 | **Knopf** | „＋ Ereignis hinzufügen“ → Typ → Stelle (oder „keine Stelle“) → Wann (mit Genauigkeit) → Titel → Quelle → optional Dokumente |
 

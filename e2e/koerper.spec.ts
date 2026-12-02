@@ -47,7 +47,7 @@ test('Vorgeschichte: ungefähres Ereignis mit Stelle und eins ohne Stelle (Tor G
   await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
   const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
   await expect(sheet.getByRole('button', { name: 'Kurz beschreiben' })).toBeDisabled();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Schlüsselbein gebrochen');
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Testverletzung');
   await sheet.getByRole('combobox', { name: 'Körperstelle hinzufügen' }).selectOption('schulter-r');
   const when = sheet.getByRole('group', { name: /^Wann\?/ });
   await when.getByRole('textbox', { name: 'Jahr' }).fill('2018');
@@ -66,7 +66,7 @@ test('Vorgeschichte: ungefähres Ereignis mit Stelle und eins ohne Stelle (Tor G
 
   const tl = page.getByRole('region', { name: 'Zeitachse' });
   await expect(tl.getByRole('heading', { level: 3 })).toHaveText(['2018', '2009']);
-  const first = tl.getByRole('button', { name: /Schlüsselbein gebrochen/ });
+  const first = tl.getByRole('button', { name: /Testverletzung/ });
   await expect(first).toContainText('ca. 2018');
   await expect(first).toContainText('Schulter rechts');
   await expect(first).toContainText('eigene Angabe · nicht bestätigt');
@@ -193,7 +193,7 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
     const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     for (let o = 0; o < 6; o++) data.entries.push({ id: `a${o}`, trackerId: t.id, timestamp: day(o).toISOString(), values: { [head]: 2 } });
     data.entries.push({ id: 'n1', trackerId: t.id, timestamp: day(1).toISOString(), values: {}, body: [{ region: 'nacken', feature: 'schmerz', score: 6, onset: { date: key(day(3)), mode: 'sudden' }, worse: ['Bewegung'] }] });
-    data.history = [{ id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' }];
+    data.history = [{ id: 'h1', type: 'injury', title: 'Testverletzung', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' }];
     data.profile = { ...(data.profile ?? {}), questions: 'Kann das vom Nacken kommen?' };
   });
   await page.reload();
@@ -271,46 +271,47 @@ test.describe('K1c: Dokumente an Ereignissen', () => {
     await page.goto('/#/body?v=vorgeschichte');
     await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
     const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Schlüsselbein gebrochen');
+    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Testverletzung');
     await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2018');
     const pdf = Buffer.from('%PDF-1.4\n% synthetisch\n');
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Arztbrief Unfallchirurgie.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Testbrief.pdf', mimeType: 'application/pdf', buffer: pdf });
     const docs = sheet.getByRole('group', { name: 'Dokumente' });
-    await expect(docs.locator('.hist-doc-open').filter({ hasText: 'Arztbrief Unfallchirurgie.pdf' })).toContainText('Arztbrief');
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'MRT Schulter.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(docs.locator('.hist-doc-open').filter({ hasText: 'Testbrief.pdf' })).toBeVisible();
+    await expect(docs.getByRole('combobox', { name: 'Art von Testbrief.pdf' })).toHaveValue('letter');
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'MRT Testbild.pdf', mimeType: 'application/pdf', buffer: pdf });
     await expect(docs.locator('.hist-doc')).toHaveCount(2);
-    await expect(docs.getByRole('combobox', { name: 'Art von MRT Schulter.pdf' })).toHaveValue('imaging');
+    await expect(docs.getByRole('combobox', { name: 'Art von MRT Testbild.pdf' })).toHaveValue('imaging');
     await shot(docs, 'k1c-dokumente');
     await sheet.getByRole('button', { name: 'Speichern' }).click();
 
     const tl = page.getByRole('region', { name: 'Zeitachse' });
-    await expect(tl.getByRole('button', { name: /Schlüsselbein/ })).toContainText('📎 2 Dokumente');
+    await expect(tl.getByRole('button', { name: /Testverletzung/ })).toContainText('📎 2 Dokumente');
 
     // ansehen: PDF wird erst jetzt geladen
-    await tl.getByRole('button', { name: /Schlüsselbein/ }).click();
+    await tl.getByRole('button', { name: /Testverletzung/ }).click();
     const edit = page.getByRole('dialog', { name: 'Ereignis bearbeiten' });
-    await edit.locator('.hist-doc-open').filter({ hasText: 'MRT Schulter.pdf' }).click();
-    await expect(page.getByRole('dialog', { name: 'MRT Schulter.pdf' }).getByRole('link', { name: 'PDF öffnen' })).toBeVisible();
-    await page.getByRole('dialog', { name: 'MRT Schulter.pdf' }).getByRole('button', { name: 'Fertig' }).click();
+    await edit.locator('.hist-doc-open').filter({ hasText: 'MRT Testbild.pdf' }).click();
+    await expect(page.getByRole('dialog', { name: 'MRT Testbild.pdf' }).getByRole('link', { name: 'PDF öffnen' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'MRT Testbild.pdf' }).getByRole('button', { name: 'Fertig' }).click();
 
     // eines entfernen → erst beim Speichern gelöscht
-    await edit.getByRole('button', { name: 'MRT Schulter.pdf entfernen' }).click();
+    await edit.getByRole('button', { name: 'MRT Testbild.pdf entfernen' }).click();
     expect(deleted).toEqual([]);
     await edit.getByRole('button', { name: 'Speichern' }).click();
-    await expect(tl.getByRole('button', { name: /Schlüsselbein/ })).toContainText('📎 1 Dokument');
+    await expect(tl.getByRole('button', { name: /Testverletzung/ })).toContainText('📎 1 Dokument');
     expect(deleted).toEqual(['2'.padStart(32, 'a')]);
     // nach dem Ansehen eines Dokuments lässt sich die Seite wieder scrollen (Prüfung #64, Fund 1)
     expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
 
     // frisch hochgeladen, mit ✕ entfernt, dann gespeichert → Datei wird gelöscht (keine Waisen)
-    await tl.getByRole('button', { name: /Schlüsselbein/ }).click();
+    await tl.getByRole('button', { name: /Testverletzung/ }).click();
     await edit.getByLabel('Datei wählen').setInputFiles({ name: 'Versehen.pdf', mimeType: 'application/pdf', buffer: pdf });
     await expect(edit.locator('.hist-doc')).toHaveCount(2);
     await edit.getByRole('button', { name: 'Versehen.pdf entfernen' }).click();
     await edit.getByRole('button', { name: 'Speichern' }).click();
     await expect.poll(() => deleted.length).toBe(2);
     const docs2 = (await stored(page)).docs.map((d: { name: string }) => d.name);
-    expect(docs2).toEqual(['Arztbrief Unfallchirurgie.pdf']);
+    expect(docs2).toEqual(['Testbrief.pdf']);
 
     // neues Ereignis mit Upload, dann abbrechen → Datei wird wieder gelöscht
     await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();

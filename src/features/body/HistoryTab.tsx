@@ -81,7 +81,7 @@ export function HistoryTab() {
           <p className="muted">
             {region
               ? 'An dieser Stelle ist noch nichts eingetragen.'
-              : 'Hier erscheinen frühere Verletzungen, Operationen und Erkrankungen – z. B. „ca. 2018 Schlüsselbein gebrochen“. Ein ungefähres Jahr reicht.'}
+              : 'Hier erscheinen frühere Verletzungen, Operationen und Erkrankungen. Ein ungefähres Jahr reicht.'}
           </p>
         ) : (
           timeline.map((y) => (
@@ -303,7 +303,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
 
         <label className="hist-field">
           <span>Kurz beschrieben</span>
-          <input value={title} placeholder="z. B. Schlüsselbein gebrochen" onChange={(e) => setTitle(e.target.value)} />
+          <input value={title} placeholder="Kurz beschreiben" onChange={(e) => setTitle(e.target.value)} />
         </label>
 
         <fieldset>
