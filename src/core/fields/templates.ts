@@ -27,7 +27,7 @@ const ALL_VIEWS: ViewType[] = ['history', 'chart', 'calendar', 'stats', 'daily',
 
 const GRADES = 'Stärkegrade: 0 = keine · 1 = leicht (normale Tätigkeit nicht beeinträchtigt) · 2 = mittel (normale Tätigkeit beeinträchtigt) · 3 = schwer (normaler Tagesablauf nicht mehr möglich)';
 const graded = (label: string) => ({
-  ...makeField('scale', label, { min: 0, max: 3, scaleLabels: ['keine', 'leicht', 'mittel', 'schwer'], polarity: 'higher-worse' }),
+  ...makeField('scale', label, { min: 0, max: 3, scaleLabels: ['keine', 'leicht', 'mittel', 'stark'], polarity: 'higher-worse' }),
   description: GRADES,
 });
 const everyDay = [0, 1, 2, 3, 4, 5, 6];
@@ -50,7 +50,7 @@ const fiveStep = () =>
     { value: 0.5, label: 'sehr leicht' },
     { value: 1, label: 'leicht' },
     { value: 2, label: 'mittel' },
-    { value: 3, label: 'schwer' },
+    { value: 3, label: 'stark' },
   ]);
 /** Bristol-Stuhlformen-Skala */
 export const BRISTOL = ['1 – harte Kügelchen', '2 – hart, klumpig', '3 – rissig, geformt', '4 – glatt, weich', '5 – weiche Stücke', '6 – breiig', '7 – flüssig'];
@@ -149,6 +149,8 @@ export const TEMPLATES: TrackerTemplate[] = [
         g(KO, makeField('timerange', 'Kopfschmerz von–bis', { aggregation: 'sum', polarity: 'higher-worse', metricName: 'Kopfschmerzdauer' })),
         g(TI, symptom('Tinnitus')),
         g(TI, makeField('select', 'Tinnitus – Ohr', { options: ['links', 'rechts', 'beide', 'eher im Kopf'] })),
+        // Rückmeldung 02.12.: auch „im Kopf“ hat eine Seite
+        g(TI, makeField('select', 'Tinnitus im Kopf – Seite', { options: ['links', 'rechts', 'beide Seiten', 'mittig'] })),
         g(TI, makeField('multiselect', 'Tinnitus – Klang', { options: ['Pfeifen', 'Piepen', 'Rauschen', 'Brummen', 'Summen', 'Pulsieren / Klopfen', 'Zischen'] })),
         g(TI, makeField('select', 'Tinnitus – Verlauf', { options: ['gleichbleibend', 'schwankend', 'kommt und geht'] })),
         g(AL, symptom('Müdigkeit')),
@@ -204,6 +206,10 @@ export const TEMPLATES: TrackerTemplate[] = [
       const why = fields.find((f) => f.label === 'Finger in der Nase – warum?');
       const trig = fields.find((f) => f.label === 'Nasenbluten – Auslöser');
       if (why && trig) why.showIf = { fieldId: trig.id, equals: 'Finger in der Nase' };
+      // Seite im Kopf erst, wenn der Tinnitus „eher im Kopf“ ist
+      const headSide = fields.find((f) => f.label === 'Tinnitus im Kopf – Seite');
+      const ear = fields.find((f) => f.label === 'Tinnitus – Ohr');
+      if (headSide && ear) headSide.showIf = { fieldId: ear.id, equals: 'eher im Kopf' };
       return {
         fields,
         schedule: sched({ mode: 'times', times: ['20:00'], repeatMinutes: 30, maxRepeats: 2 }),
@@ -231,7 +237,7 @@ export const TEMPLATES: TrackerTemplate[] = [
               { value: 0.5, label: 'sehr leicht' },
               { value: 1, label: 'leicht' },
               { value: 2, label: 'mittel' },
-              { value: 3, label: 'schwer' },
+              { value: 3, label: 'stark' },
             ]),
             polarity: 'higher-worse',
           }),

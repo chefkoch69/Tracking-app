@@ -4,7 +4,7 @@ import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
 
-const ENERGY_LEVELS = [
+export const ENERGY_LEVELS = [
   { value: 1, label: 'leer' },
   { value: 2, label: 'wenig' },
   { value: 3, label: 'mittel' },
@@ -394,7 +394,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         open={false}
         onToggle={() => undefined}
         onOpen={() => openCompose('mood')}
-        summary={moodScore || morningText ? [...(moodScore ? [MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])] : []), morningText].filter(Boolean).join(' · ') : 'Antippen zum Eintragen'}
+        summary={moodScore || morningText ? [...(moodScore ? [note?.moodMidday !== undefined && note?.moodEvening !== undefined ? `Mittag ${MOOD_WORD(note.moodMidday * 2)} · Abend ${MOOD_WORD(note.moodEvening * 2)}` : MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])] : []), morningText].filter(Boolean).join(' · ') : 'Antippen zum Eintragen'}
       >
         {null}
       </DayCard>,

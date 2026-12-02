@@ -180,3 +180,15 @@ describe('Körperkarte: ein System mit dem Tagebuch', () => {
     expect(pain['knie-l'].max).toBe(2);
   });
 });
+
+import { defaultCheckin } from '../diary/moments';
+describe('Heute öffnet morgens den Morgen (Rückmeldung 02.12.)', () => {
+  it('spät aufgestanden: bis 15 Uhr zuerst der Morgen, solange er fehlt', () => {
+    expect(defaultCheckin(11, {})).toBe('morning');
+    expect(defaultCheckin(14, {})).toBe('morning');
+    expect(defaultCheckin(11, { morning: {} })).toBe('midday');
+    expect(defaultCheckin(15, {})).toBe('midday');
+    expect(defaultCheckin(20, {})).toBe('evening');
+    expect(defaultCheckin(2, {})).toBe('evening');
+  });
+});
