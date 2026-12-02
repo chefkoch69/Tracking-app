@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { dayKey, formatClock } from '../../core/model/dates';
-import { formatValue, isEmptyValue, scaleLevels } from '../../core/fields/fieldTypes';
+import { formatValue, valueFitsField } from '../../core/fields/fieldTypes';
 import { fieldByLabel } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
 import { parseSpeech } from '../../core/diary/speech';
@@ -29,18 +29,6 @@ const POINTS: { key: string; icon: string; title: string; say: string; fields: s
 ];
 
 const bodyKey = ({ region, feature }: BodyObservation) => `body:${region}:${feature}`;
-
-/** Nur Werte übernehmen, die das Feld auch kennt (z. B. vorhandene Auswahl-Optionen). */
-function fits(f: FieldDef, v: FieldValue): boolean {
-  if (f.type === 'scale') return typeof v === 'number' && scaleLevels(f.config).some((l) => l.value === v);
-  if (f.type === 'select') return typeof v === 'string' && (f.config.options ?? []).includes(v);
-  if (f.type === 'multiselect') return Array.isArray(v) && v.every((x) => (f.config.options ?? []).includes(x));
-  if (f.type === 'time') return typeof v === 'string' && /^\d{2}:\d{2}$/.test(v);
-  if (f.type === 'text' || f.type === 'bodymap') return !isEmptyValue(v);
-  if (f.type === 'measurement' || f.type === 'number')
-    return typeof v === 'number' && (f.config.min === undefined || v >= f.config.min) && (f.config.max === undefined || v <= f.config.max);
-  return false;
-}
 
 /**
  * Erzählen: sprechen (oder diktieren/tippen) – während du redest, wertet die App den Text
@@ -71,7 +59,7 @@ export function SpeakCard({ tracker, onDone }: { tracker: Tracker; onDone?: () =
       if (!f) continue;
       fieldOf[label] = f;
       const v = label in fix ? fix[label] : parsed.values[label];
-      if (v !== undefined && v !== null && fits(f, v)) values[label] = v;
+      if (v !== undefined && v !== null && valueFitsField(f, v)) values[label] = v;
     }
   const wake = excluded.includes('wake') ? undefined : parsed.wake;
   const body = parsed.body.filter((observation) => !excluded.includes(bodyKey(observation)));

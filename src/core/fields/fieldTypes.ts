@@ -323,6 +323,32 @@ export function timeToHours(f: FieldDef, v: FieldValue | undefined): number | nu
   return f.config.overnight && h < 12 ? h + 24 : h;
 }
 
+/**
+ * Passt ein erkannter (z. B. diktierter) Wert zu diesem Feld? Nur dann wird er übernommen:
+ * Skala nur mit vorhandener Stufe, Auswahl nur mit vorhandenen Optionen, Uhrzeit als gültiges „HH:MM“,
+ * Zahlen nur innerhalb von min/max. Unbekannte Feldtypen nehmen nichts an.
+ */
+export function valueFitsField(f: FieldDef, v: FieldValue): boolean {
+  switch (f.type) {
+    case 'scale':
+      return typeof v === 'number' && scaleLevels(f.config).some((l) => l.value === v);
+    case 'select':
+      return typeof v === 'string' && (f.config.options ?? []).includes(v);
+    case 'multiselect':
+      return Array.isArray(v) && v.length > 0 && v.every((x) => (f.config.options ?? []).includes(x));
+    case 'time':
+      return typeof v === 'string' && TIME_OF_DAY.test(v);
+    case 'text':
+    case 'bodymap':
+      return !isEmptyValue(v);
+    case 'measurement':
+    case 'number':
+      return typeof v === 'number' && Number.isFinite(v) && (f.config.min === undefined || v >= f.config.min) && (f.config.max === undefined || v <= f.config.max);
+    default:
+      return false;
+  }
+}
+
 /** Ist die Bedingung eines Felds erfüllt (Details erst zeigen, wenn die Beschwerde angegeben ist)? */
 export function conditionMet(field: FieldDef, fields: FieldDef[], values: Record<string, FieldValue | undefined>): boolean {
   const c = field.showIf;
