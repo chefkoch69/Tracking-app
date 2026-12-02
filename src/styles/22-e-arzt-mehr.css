@@ -1,0 +1,23 @@
+/* =========================================================
+   Anzeige-Durchsicht E (Arzt und Mehr) im hellen Design (D-022):
+   lesbare Farben statt der Nacht-Farben, nichts ragt aus Karten,
+   große Tippflächen. Farben nur im hellen Design (:root[data-theme="light"]).
+   ========================================================= */
+
+/* Befunde › Vergleich: Werte außerhalb der Norm und „näher/weiter“ lesbar auf Weiß (≥ 4,5:1) */
+:root[data-theme="light"] .lc-v.out { color: #b3261e; }
+:root[data-theme="light"] .lc-sum .lc-closer { color: #1d6b4a; background: #e2f4ea; }
+:root[data-theme="light"] .lc-sum .lc-further { color: #a8321f; background: #fde8e4; }
+:root[data-theme="light"] .lc-row.closer .lc-change > span,
+:root[data-theme="light"] .lc-row.closer .lc-change em { color: #1d6b4a; }
+:root[data-theme="light"] .lc-row.further .lc-change > span,
+:root[data-theme="light"] .lc-row.further .lc-change em { color: #a8321f; }
+:root[data-theme="light"] .lc-row.not-comparable .lc-change em { color: #8a5a00; }
+
+/* Körper › Vorgeschichte: Quellen-Abzeichen lesbar */
+:root[data-theme="light"] .hist-source { color: #5b3fb0; background: #ece6fb; }
+:root[data-theme="light"] .hist-source.ok { color: #1d6b62; background: #e0f3f0; }
+
+/* Mehr › Version: Hinweis auf neue Fassung lesbar */
+:root[data-theme="light"] .version-card .version-newer { color: #8a5a00; }
+:root[data-theme="light"] .version-card.newer { border-color: #e8c36a; }
