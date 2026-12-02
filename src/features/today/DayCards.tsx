@@ -222,7 +222,7 @@ export function SleepPanel({ tracker, day }: { tracker?: Tracker; day: string })
             <div className="stepper" role="group" aria-label="Schlafdauer">
               <button type="button" className="sr-btn" aria-label="Eine halbe Stunde weniger" disabled={!note?.sleepHours} onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.max(0, (note?.sleepHours ?? 0) - 0.5) || undefined } })}>−</button>
               <output aria-live="polite">{note?.sleepHours !== undefined ? `${fmtLevel(note.sleepHours)} h` : '–'}</output>
-              <button type="button" className="sr-btn" aria-label="Eine halbe Stunde mehr" onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.min(16, note?.sleepHours !== undefined ? note.sleepHours + 0.5 : 7) } })}>＋</button>
+              <button type="button" className="sr-btn" aria-label="Eine halbe Stunde mehr" onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.min(16, note?.sleepHours !== undefined ? note.sleepHours + 0.5 : 7) } })}>+</button>
             </div>
           </div>
           <button type="button" className="dc-sync" onClick={() => navigate('/settings/health')}>📲 Schlaf vom Armband holen <span>›</span></button>
