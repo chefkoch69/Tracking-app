@@ -115,7 +115,9 @@ export function BodyFlow({
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
   const f = features.find((x) => x.id === feature);
 
-  const steps: StepKey[] = ['where', ...(belly ? (['zone'] as StepKey[]) : []), ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'onset', 'course', 'factors', 'with', 'note'];
+  // Solange die Art offen ist, zählt der längste Weg (mit „Wie fühlt es sich an?“) –
+  // die Gesamtzahl kann dann nur noch kleiner werden, nie springen (Durchsicht).
+  const steps: StepKey[] = ['where', ...(belly ? (['zone'] as StepKey[]) : []), ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(!feature || feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'onset', 'course', 'factors', 'with', 'note'];
   const [step, setStep] = useState<StepKey>(initialRegions.some(isBelly) ? 'zone' : initialRegions.length ? (initialFeature ? (f?.graded === false ? 'onset' : 'strength') : 'what') : 'where');
   const idx = Math.max(0, steps.indexOf(step));
   const go = (d: number) => setStep(steps[Math.min(steps.length - 1, Math.max(0, idx + d))]);
@@ -236,7 +238,7 @@ export function BodyFlow({
       {step === 'strength' && (
         <div className="bfl-score">
           <div className="bfl-score-head">
-            <span>{SCORE_WORD(score ?? 0)}</span>
+            <span>{score === undefined ? 'bitte wählen' : SCORE_WORD(score)}</span>
             <b style={{ color: score ? severityColor(score / 10) : undefined }}>{score ?? '–'}/10</b>
           </div>
           {/* wie überall: schlecht (stark) links, gut (keine) rechts */}
