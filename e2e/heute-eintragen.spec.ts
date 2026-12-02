@@ -93,3 +93,27 @@ test('Nachtragen: „zuletzt …“ zeigt nur Werte vor dem Zeitpunkt, nicht von
   await expect(body).not.toContainText('09:00');
   await expect(body).not.toContainText('13:00');
 });
+
+test('Mittag nur mit Stimmung speichern; „Keine Beschwerden“ bleibt eine eigene Wahl', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  await l.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
+  await expect(l.getByRole('button', { name: '✓ Keine Beschwerden' })).toBeVisible();
+  await l.getByRole('button', { name: 'Nur Stimmung speichern' }).click();
+  await expect(l.getByRole('tab', { name: /Mittag/ })).toContainText('✓ 13:00');
+  const [e] = await stored(page);
+  expect(e.values).toEqual({ 'Was ist passiert?': ['Mittags-Check'] });
+});
+
+test('Abend lässt sich mit „Wie war dein Tag insgesamt?“ allein speichern', async ({ page }) => {
+  await startDiary(page, '2026-12-02T21:30:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Abend/ }).click();
+  const save = l.locator('.mc-save button[type=submit]');
+  await expect(save).toBeDisabled();
+  await l.getByRole('radio', { name: 'Wie war der Tag?: okay' }).click();
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(l.getByRole('tab', { name: /Abend/ })).toContainText('✓ 21:30');
+});

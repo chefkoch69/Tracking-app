@@ -83,6 +83,9 @@ export function MomentCard({
 
   const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
   const errors = validateValues(filled, values);
+  // Abends zählt „Wie war dein Tag insgesamt?“ mit (steht beim Tag, nicht im Eintrag) – damit lässt sich Abend auch damit allein speichern.
+  const dayMood = m.key === 'evening' && data.days?.[today]?.mood !== undefined;
+  const count = filled.length + (dayMood ? 1 : 0);
   const set = (f: FieldDef, v: FieldValue) => setValues((s) => ({ ...s, [f.id]: v }));
   const momentFields = m.fields.flatMap((mf) => {
     const f = fieldByLabel(tracker, mf.label);
@@ -96,7 +99,7 @@ export function MomentCard({
   const stool = fieldByLabel(tracker, 'Stuhlgang');
 
   const save = () => {
-    if (!filled.length || Object.keys(errors).length) return;
+    if (!count || Object.keys(errors).length) return;
     const minutes = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
     const ts = entryAt(momentKey, minutes);
     const shown = new Set(visible.map((f) => f.id));
@@ -268,8 +271,8 @@ export function MomentCard({
                 Abbrechen
               </button>
             )}
-            <button type="submit" className="btn primary" disabled={!filled.length}>
-              {editing ? 'Speichern' : filled.length ? `Speichern (${filled.length})` : 'Speichern'}
+            <button type="submit" className="btn primary" disabled={!count}>
+              {editing ? 'Speichern' : count ? `Speichern (${count})` : 'Speichern'}
             </button>
           </div>
         </form>

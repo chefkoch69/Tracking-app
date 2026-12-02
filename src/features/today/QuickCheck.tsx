@@ -70,6 +70,7 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
   const chosen = tiles.filter((f) => levels[f.id] !== undefined);
+  const moodOnly = momentKey === 'midday' && mood !== undefined && chosen.length === 0;
 
   const save = (raw: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {
     const m = momentKey ? momentByKey(momentKey) : undefined;
@@ -200,15 +201,23 @@ export function QuickCheck({ tracker, onSaved, momentKey }: { tracker: Tracker; 
         );
       })}
 
-      <div className="qc-actions">
+      <div className={`qc-actions ${moodOnly ? 'two' : ''}`}>
         {chosen.length > 0 ? (
           <button type="button" className="btn primary big" onClick={saveChosen}>
             Speichern
           </button>
         ) : (
-          <button type="button" className="btn big qc-good" onClick={allGood}>
-            ✓ Keine Beschwerden
-          </button>
+          <>
+            {/* Mittag ist auch mit der Stimmung allein erledigt – „Keine Beschwerden“ bleibt eine eigene Wahl */}
+            {moodOnly && (
+              <button type="button" className="btn primary big" onClick={() => save({})}>
+                Nur Stimmung speichern
+              </button>
+            )}
+            <button type="button" className="btn big qc-good" onClick={allGood}>
+              ✓ Keine Beschwerden
+            </button>
+          </>
         )}
       </div>
     </div>
