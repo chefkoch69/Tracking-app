@@ -19,6 +19,7 @@ import { dayKey, parseDayKey } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { LabTarget, LabValue } from '../../core/model/types';
 import { saveFile } from '../../platform/save';
+import { askConfirm } from '../../components/confirm';
 import { useStore } from '../../state/store';
 import { Sheet } from '../today/DayCards';
 import { LabsCompare } from './LabsCompare';
@@ -237,7 +238,7 @@ function SeriesRow({ s, open, rowRef, onToggle, onRemove, onTargets }: { s: LabS
                   {v.lab || v.code ? <small className="muted"> · {[v.lab, v.code].filter(Boolean).join(' · ')}</small> : null}
                 </span>
                 <StatusValue v={v} />
-                <button type="button" className="linkish labs-del" aria-label={`${s.name} vom ${fmtDate(v.date)} löschen`} onClick={() => onRemove(v.id)}>×</button>
+                <button type="button" className="linkish labs-del" aria-label={`${s.name} vom ${fmtDate(v.date)} löschen`} onClick={async () => (await askConfirm(`${s.name} vom ${fmtDate(v.date)} löschen?`, { okLabel: 'Löschen' })) && onRemove(v.id)}>×</button>
               </li>
             ))}
           </ul>
@@ -259,7 +260,7 @@ function SeriesRow({ s, open, rowRef, onToggle, onRemove, onTargets }: { s: LabS
                     </span>
                     <span>{rangeText(x.low, x.high, s.unit)}</span>
                     <span className="labs-tag" style={{ '--st': STATUS_COLOR[st] } as React.CSSProperties}>{st}</span>
-                    <button type="button" className="linkish labs-del" aria-label={`Bereich ${x.label} entfernen`} onClick={() => onTargets(targets.filter((_, j) => j !== i))}>×</button>
+                    <button type="button" className="linkish labs-del" aria-label={`Bereich ${x.label} entfernen`} onClick={async () => (await askConfirm(`Bereich „${x.label}“ entfernen?`, { okLabel: 'Entfernen' })) && onTargets(targets.filter((_, j) => j !== i))}>×</button>
                   </li>
                 );
               })}
