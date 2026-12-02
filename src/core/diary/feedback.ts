@@ -1,5 +1,5 @@
 import { aggregate, entriesOf } from '../analysis/analytics';
-import { addDays, dayKey, parseDayKey, startOfDay, entryDay } from '../model/dates';
+import { addDays, dayKey, diaryDay, parseDayKey, entryDay } from '../model/dates';
 import { aggregationOf, fieldSpec, fmtLevel, isEmptyValue, listItems, itemName, polarityOf, scaleLevels, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
 import { bodyComplaintsOf } from '../body/complaints';
@@ -225,7 +225,7 @@ export interface Readiness {
 /** Ab etwa einer Woche mit Einträgen lassen sich erste Muster erkennen. */
 export function insightReadiness(trackers: Tracker[], entries: Entry[], now: Date, need = 7): Readiness {
   const ids = new Set(trackers.filter((t) => !t.archived && !t.demo).map((t) => t.id));
-  const since = dayKey(addDays(startOfDay(now), -27));
+  const since = dayKey(addDays(parseDayKey(diaryDay(now)), -27));
   const days = new Set(
     entries.filter((e) => ids.has(e.trackerId)).map((e) => entryDay(e.timestamp)).filter((k) => k >= since),
   ).size;
@@ -237,7 +237,7 @@ export function insightReadiness(trackers: Tracker[], entries: Entry[], now: Dat
 
 /** Tage bis zum Termin (0 = heute, negativ = vorbei). */
 export function daysUntil(dateKey: string, now: Date): number {
-  return Math.round((parseDayKey(dateKey).getTime() - startOfDay(now).getTime()) / 86400000);
+  return Math.round((parseDayKey(dateKey).getTime() - parseDayKey(diaryDay(now)).getTime()) / 86400000);
 }
 
 export function appointmentLabel(dateKey: string, now: Date): string {

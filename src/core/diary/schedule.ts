@@ -41,8 +41,15 @@ export function slotMinutesForDay(schedule: Schedule, day: Date): number[] {
   return out;
 }
 
+/**
+ * Slots eines Tages als Zeitpunkte. In der Nacht der Zeitumstellung können zwei Minutenwerte
+ * auf denselben Zeitpunkt fallen (02:30 gibt es im März nicht → 03:30) – doppelte fallen weg.
+ */
 export function slotsForDay(schedule: Schedule, day: Date): Date[] {
-  return slotMinutesForDay(schedule, day).map((m) => atMinutes(day, m));
+  const seen = new Set<number>();
+  return slotMinutesForDay(schedule, day)
+    .map((m) => atMinutes(day, m))
+    .filter((d) => !seen.has(d.getTime()) && !!seen.add(d.getTime()));
 }
 
 export interface SlotStatus {

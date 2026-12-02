@@ -1,5 +1,5 @@
 import { aggregate, dailyValues, entriesOf, numericFields, pairMetrics, pearson } from './analytics';
-import { addDays, dayKey, startOfDay, entryDay } from '../model/dates';
+import { addDays, dayKey, diaryDay, parseDayKey, entryDay } from '../model/dates';
 import { fieldSpec, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { HEALTH_TRACKER_ID } from '../diary/health';
 import { GROUP_CAT, foodGroupsOfList, groupByCat, isFoodField } from './foodGroups';
@@ -99,7 +99,7 @@ function dailyMax(f: FieldDef, es: Entry[]): Map<string, number> {
 export function trendInsights(tracker: Tracker, entries: Entry[], now: Date): Insight[] {
   const out: Insight[] = [];
   const es = entriesOf(tracker, entries);
-  const today = startOfDay(now);
+  const today = parseDayKey(diaryDay(now)); // Tagebuch-Tag, wie die Tageswerte
   const k = (o: number) => dayKey(addDays(today, o));
   for (const f of numericFields(tracker)) {
     if (polarityOf(f) === 'neutral' || f.type === 'checkbox') continue;

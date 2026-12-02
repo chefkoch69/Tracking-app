@@ -3,7 +3,7 @@ import { navigate } from '../../app/router';
 import { useMemo, useRef, useState } from 'react';
 import { SymptomTrendCard } from '../history/SymptomTrendCard';
 import { entriesOf } from '../../core/analysis/analytics';
-import { addDays, dayKey, parseDayKey, startOfDay } from '../../core/model/dates';
+import { addDays, atMinutes, dayKey, parseDayKey, startOfDay } from '../../core/model/dates';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { factorInsights, trendInsights } from '../../core/analysis/insights';
 import { checkInDays, inRange, symptomSummary } from '../../core/analysis/report';
@@ -51,7 +51,7 @@ export function DoctorReport() {
     const ranged = inRange(data.entries, from, to);
     return [
       ...trackers.flatMap((t) => factorInsights(t, ranged).slice(0, 2)),
-      ...trackers.flatMap((t) => trendInsights(t, data.entries, parseDayKey(to))),
+      ...trackers.flatMap((t) => trendInsights(t, data.entries, atMinutes(parseDayKey(to), 12 * 60))),
     ]
       .filter((i, idx, arr) => arr.findIndex((x) => x.id === i.id) === idx)
       .sort((a, b) => b.strength - a.strength)
@@ -267,7 +267,7 @@ export function DoctorReport() {
                 tracker={t}
                 compact
                 title="Verlauf der Beschwerden"
-                end={parseDayKey(to)}
+                end={atMinutes(parseDayKey(to), 12 * 60)}
                 days={Math.min(31, Math.max(7, Math.round((parseDayKey(to).getTime() - parseDayKey(from).getTime()) / 86400000) + 1))}
               />
               <ReportSheet tracker={t} entries={es} mode={mode} />
