@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { BodyFigure } from './BodyFigure';
+import { ErrorBoundary } from './ErrorBoundary';
 import type { BodyView } from '../core/body/regions';
 
 const Body3D = lazy(() => import('./Body3D'));
@@ -56,9 +57,12 @@ export function BodyViewer(props: {
         </div>
       )}
       {mode === '3d' ? (
-        <Suspense fallback={<div className="body3d loading" aria-busy="true" />}>
-          <Body3D view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} onView={props.onViewChange} onFlat={() => pick('flat')} />
-        </Suspense>
+        // Lässt sich das 3D-Bild nicht laden oder anzeigen, bleibt die flache Figur.
+        <ErrorBoundary fallback={<BodyFigure view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} />}>
+          <Suspense fallback={<div className="body3d loading" aria-busy="true" />}>
+            <Body3D view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} onView={props.onViewChange} onFlat={() => pick('flat')} />
+          </Suspense>
+        </ErrorBoundary>
       ) : (
         <BodyFigure view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} />
       )}

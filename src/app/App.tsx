@@ -6,6 +6,7 @@ import { DoctorReport } from '../features/doctor/DoctorReport';
 import { LabsPage } from '../features/labs/LabsPage';
 import { HealthImportPage } from '../features/settings/HealthPanel';
 import { ConfirmHost } from '../components/confirm';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { DoodleDefs } from '../components/Doodle';
 import { TodayPage } from '../features/today/TodayPage';
 import { EntryForm } from '../features/entry/EntryForm';
@@ -118,7 +119,10 @@ export function App() {
           <span className="backbar-title">{sub.title}</span>
         </div>
       )}
-      <main className={sub ? 'has-back' : ''}>{page}</main>
+      <main className={sub ? 'has-back' : ''}>
+        {/* Ein Fehler in einer Seite leert nicht die ganze App: Kopf, Tab-Leiste und Zurück bleiben. */}
+        <ErrorBoundary resetKey={JSON.stringify(route)}>{page}</ErrorBoundary>
+      </main>
       <TabBar route={navRoute} />
       <ConfirmHost />
       <DoodleDefs />
