@@ -92,14 +92,38 @@ export function HistoryPage() {
   const [range, setRange] = useState<(typeof RANGES)[number]>(saved?.range ?? 30);
   current = { view, range, month, days };
   useEffect(() => {
-    writeState({ view, range, month, days });
+    // eine noch nicht angewendete Scrollposition bleibt erhalten (die Seite kann beim Zurück zweimal aufgebaut werden)
+    const pending = readState()?.scrollY;
+    writeState({ view, range, month, days, ...(pending !== undefined ? { scrollY: pending } : {}) });
   }, [view, range, month, days]);
   useEffect(() => {
     const y = saved?.scrollY;
     if (y === undefined) return;
-    // nach dem Zeichnen der Kurven an dieselbe Stelle zurück
-    const t = [0, 120, 400].map((ms) => window.setTimeout(() => window.scrollTo(0, y), ms));
-    return () => t.forEach(window.clearTimeout);
+    // nach dem Zeichnen der Kurven und Tage an dieselbe Stelle zurück: so lange versuchen, bis die Seite
+    // hoch genug ist (höchstens 2 s) – und sofort aufhören, wenn man selbst scrollt
+    let stop = false;
+    // angewendet oder aufgegeben: Position vergessen, damit sie nicht später noch einmal greift
+    const done = () => {
+      const cur = readState();
+      if (cur && cur.scrollY !== undefined) writeState({ view: cur.view, range: cur.range, month: cur.month, days: cur.days });
+    };
+    const quit = () => { stop = true; done(); };
+    const until = Date.now() + 2000;
+    const tick = () => {
+      if (stop) return;
+      window.scrollTo(0, y);
+      if (Math.abs(window.scrollY - y) > 2 && Date.now() < until) timer = window.setTimeout(tick, 60);
+      else done();
+    };
+    let timer = window.setTimeout(tick, 0);
+    window.addEventListener('touchstart', quit, { passive: true });
+    window.addEventListener('wheel', quit, { passive: true });
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+      window.removeEventListener('touchstart', quit);
+      window.removeEventListener('wheel', quit);
+    };
   }, [saved]);
   // Montags: Rückblick auf die ganze letzte Woche (Mo–So) statt auf den einen Montag
   const todayKey = diaryDay(new Date());
