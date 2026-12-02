@@ -455,6 +455,43 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
   await expect(page.getByRole('heading', { name: 'Anhang' })).toBeVisible();
 });
 
+test.describe('Arzt bei 390 px (Durchsicht)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Zeitraum: „Von“ nach „Bis“ wird getauscht, die Karte nennt den Zeitraum; doppelte Frage bleibt stehen', async ({ page }) => {
+    await startDiary(page);
+    await page.goto('/#/arzt');
+    const glance = page.getByLabel('Auf einen Blick');
+    // ohne Einträge nur ein Hinweis
+    await expect(glance).toContainText('Keine Beschwerden eingetragen.');
+    await expect(page.getByText('Keine Einträge im gewählten Zeitraum.')).toHaveCount(0);
+
+    const ago = (n: number) => { const x = new Date(); x.setDate(x.getDate() - n); return x; };
+    const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const short = (x: Date) => `${x.getDate()}.${x.getMonth() + 1}.${String(x.getFullYear()).slice(2)}`;
+    await page.getByText('Inhalt anpassen').click();
+    await expect(page.getByText('Geburtsdatum')).toBeVisible();
+    await page.getByLabel('Bis', { exact: true }).fill(iso(ago(5)));
+    await page.getByLabel('Von', { exact: true }).fill(iso(ago(2)));
+    await expect(page.getByLabel('Von', { exact: true })).toHaveValue(iso(ago(5)));
+    await expect(page.getByLabel('Bis', { exact: true })).toHaveValue(iso(ago(2)));
+    await expect(glance.locator('.op-lead')).toHaveText('4 Tage, davon an 0 etwas eingetragen.');
+    const talk = page.getByRole('region', { name: 'Was ich sagen will' });
+    await expect(talk.locator('.doc-talk-period')).toHaveText(`${short(ago(5))} – ${short(ago(2))}`);
+    await expect(talk).toContainText('Im gewählten Zeitraum ist keine Beschwerde eingetragen.');
+
+    // dieselbe Frage zweimal: Entwurf bleibt, kurzer Hinweis
+    const ask = talk.getByRole('textbox', { name: 'Neue Frage' });
+    await ask.fill('Brauche ich Physiotherapie?');
+    await ask.press('Enter');
+    await ask.fill('Brauche ich Physiotherapie?');
+    await ask.press('Enter');
+    await expect(ask).toHaveValue('Brauche ich Physiotherapie?');
+    await expect(talk.getByRole('status')).toHaveText('Steht schon auf der Liste.');
+    await expect(talk.locator('.doc-questions li')).toHaveCount(1);
+  });
+});
+
 test('Drucken: schwarze Schrift auf weißem Papier', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/arzt');

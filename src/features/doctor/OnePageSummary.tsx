@@ -1,18 +1,12 @@
 import { useMemo } from 'react';
 import { Curve, moodColor, symptomColor } from '../../components/Curve';
-import { onePage } from '../../core/analysis/onePage';
-import { MOODS } from '../../core/diary/feedback';
+import { curveWords, levelWord, onePage, reportDate } from '../../core/analysis/onePage';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
 import { historyStatusLabel, historyTypeLabel, periodText, sourceText } from '../../core/body/history';
-import { fmtLevel } from '../../core/fields/fieldTypes';
 import { labResultText, rangeText, labStatus } from '../../core/labs/labs';
-import { parseDayKey } from '../../core/model/dates';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
-
-const LEVEL_WORD = (v: number) => (v < 0.75 ? 'sehr leicht' : v < 1.5 ? 'leicht' : v < 2.5 ? 'mittel' : 'stark');
-const fmtDay = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
 /**
  * C1 – „Auf einen Blick“: der Arztbericht auf einer Seite.
@@ -22,9 +16,7 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
   const { data } = useStore();
   const p = useMemo(() => onePage(data, trackers, from, to), [data, trackers, from, to]);
   const n = p.curves.days.length;
-  const moodWord = p.moodAvg === null ? 'keine Angaben' : `meist ${MOODS[Math.max(0, Math.min(4, Math.round(p.moodAvg) - 1))].label}`;
-  const symWord = p.symptomAvg === null ? 'keine Angaben' : p.symptomAvg < 0.25 ? 'meist keine' : `meist ${LEVEL_WORD(p.symptomAvg)}`;
-  const sleepWord = p.sleepAvg === null ? 'keine Angaben' : `Ø ${fmtLevel(Math.round(p.sleepAvg * 10) / 10)} h`;
+  const { mood: moodWord, symptoms: symWord, sleep: sleepWord } = curveWords(p);
   // Stellen, die nur aus Tagebuch-Feldern abgeleitet sind (z. B. Kopfschmerz → Kopf), stehen schon bei den Beschwerden
   const spots = p.spots.filter((s) => !s.derived);
 
@@ -40,8 +32,8 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
         <Curve label="Beschwerden (stärkste des Tages)" summary={symWord} values={p.curves.symptoms} min={0} max={3} color={symptomColor} invert />
         <Curve label="Schlaf" summary={sleepWord} values={p.curves.sleep} min={0} max={10} color={() => '#6F86C9'} />
         <div className="curve-axis muted small" aria-hidden>
-          <span>{fmtDay(p.curves.days[0])}</span>
-          <span>{fmtDay(p.curves.days[n - 1])}</span>
+          <span>{reportDate(p.curves.days[0])}</span>
+          <span>{reportDate(p.curves.days[n - 1])}</span>
         </div>
       </section>
 
@@ -63,12 +55,12 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
               {p.complaints.map((c) => (
                 <tr key={c.label}>
                   <th>{c.label}</th>
-                  <td>{c.first ? fmtDay(c.first) : '–'}</td>
+                  <td>{c.first ? reportDate(c.first) : '–'}</td>
                   <td>
                     {c.daysWith} von {c.daysTracked}
                   </td>
-                  <td>{LEVEL_WORD(c.typical)}</td>
-                  <td>{LEVEL_WORD(c.max)}</td>
+                  <td>{levelWord(c.typical)}</td>
+                  <td>{levelWord(c.max)}</td>
                   <td className={c.trend ? `trend ${c.trend}` : ''}>{c.trend === 'better' ? '▼ weniger' : c.trend === 'worse' ? '▲ mehr' : c.trend === 'same' ? '= gleich' : '–'}</td>
                 </tr>
               ))}
@@ -87,7 +79,7 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
               {spots.map((s) => (
                 <li key={`${s.region}|${s.feature}`}>
                   <b>{regionName(s.region)}</b> – {featureLabel(s.feature, data.bodyFeatures)} · {s.days} {s.days === 1 ? 'Tag' : 'Tage'}
-                  {s.max !== undefined ? `, bis ${LEVEL_WORD(s.max)}` : ''}
+                  {s.max !== undefined ? `, bis ${levelWord(s.max)}` : ''}
                   {s.since ? ` · ${s.since}` : ''}
                   {s.details.length ? <small className="op-detail">{s.details.join(' · ')}</small> : null}
                 </li>
@@ -119,7 +111,7 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
           <ul className="op-list">
             {p.labs.map((l) => (
               <li key={l.id}>
-                {fmtDay(l.date)}: <b>{l.name}</b> {labResultText(l)} – {labStatus(l)}
+                {reportDate(l.date)}: <b>{l.name}</b> {labResultText(l)} – {labStatus(l)}
                 {rangeText(l.low, l.high) ? ` (Referenz des Labors ${rangeText(l.low, l.high)})` : ''}
               </li>
             ))}

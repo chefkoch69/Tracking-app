@@ -1,4 +1,4 @@
-import { labResultText, labSeries, labStatus, rangeText } from '../../core/labs/labs';
+import { labResultText, labStatus, rangeText } from '../../core/labs/labs';
 import { navigate } from '../../app/router';
 import { useMemo, useRef, useState } from 'react';
 import { SymptomTrendCard } from '../history/SymptomTrendCard';
@@ -6,13 +6,13 @@ import { entriesOf } from '../../core/analysis/analytics';
 import { addDays, dayKey, parseDayKey, startOfDay } from '../../core/model/dates';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { factorInsights, trendInsights } from '../../core/analysis/insights';
-import { checkInDays, inRange, reportText, symptomSummary } from '../../core/analysis/report';
+import { checkInDays, inRange, symptomSummary } from '../../core/analysis/report';
 import { useStore } from '../../state/store';
 import { ReportActions } from './ReportActions';
 import { OnePageSummary } from './OnePageSummary';
 import { ReportSheet } from '../builder/views/ReportSheet';
 import { appointmentLabel, questionList } from '../../core/diary/feedback';
-import { onePage } from '../../core/analysis/onePage';
+import { onePage, onePageText, reportDate, strengthText } from '../../core/analysis/onePage';
 import type { Profile } from '../../core/model/types';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
@@ -67,6 +67,21 @@ export function DoctorReport() {
     setTo(today);
   };
   const span = Math.round((parseDayKey(to).getTime() - parseDayKey(from).getTime()) / 86400000) + 1;
+  // „Von“ nach „Bis“ (der iOS-Datumswähler beachtet min/max nicht): beide Tage tauschen
+  const changeFrom = (v: string) => {
+    if (!v) return;
+    if (v > to) {
+      setFrom(to);
+      setTo(v);
+    } else setFrom(v);
+  };
+  const changeTo = (v: string) => {
+    if (!v) return;
+    if (v < from) {
+      setTo(from);
+      setFrom(v);
+    } else setTo(v);
+  };
 
   return (
     <div className="page doctor-page">
@@ -93,25 +108,26 @@ export function DoctorReport() {
           title={`Symptomtagebuch ${fmtDay(from)}–${fmtDay(to)}`}
           filename={`Arztbericht-${from}-bis-${to}`}
           sheet={sheet}
-          text={() => reportText(trackers, data.entries, showHealth ? data.health : undefined, from, to, data.profile, data.labs)}
+          // derselbe Inhalt wie die Vorschau: Tagesliste und Gesundheitsdaten nur mit dem Anhang
+          text={() => onePageText(data, trackers, from, to, { history: showHistory, appendix: showAppendix, health: showHealth })}
         />
         <details className="doc-options">
           <summary>Inhalt anpassen</summary>
           <div className="controls">
             <label className="cfg-row">
               <span>Von</span>
-              <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+              <input type="date" value={from} max={to} onChange={(e) => changeFrom(e.target.value)} />
             </label>
             <label className="cfg-row">
               <span>Bis</span>
-              <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} />
+              <input type="date" value={to} min={from} onChange={(e) => changeTo(e.target.value)} />
             </label>
             <label className="cfg-row">
               <span>Name</span>
               <input value={data.profile?.name ?? ''} autoComplete="name" onChange={(e) => dispatch({ type: 'profile/update', patch: { name: e.target.value } })} />
             </label>
             <label className="cfg-row">
-              <span>Geboren</span>
+              <span>Geburtsdatum</span>
               <input type="date" value={data.profile?.birthdate ?? ''} onChange={(e) => dispatch({ type: 'profile/update', patch: { birthdate: e.target.value } })} />
             </label>
           </div>
@@ -218,7 +234,7 @@ export function DoctorReport() {
             <ul className="report-insights">
               {labsInRange.map((l) => (
                 <li key={l.id}>
-                  {parseDayKey(l.date).toLocaleDateString('de-DE')}: <b>{l.name}</b> {labResultText(l)}
+                  {reportDate(l.date)}: <b>{l.name}</b> {labResultText(l)}
                   {rangeText(l.low, l.high) ? ` (Norm ${rangeText(l.low, l.high)})` : ''}
                   {['hoch', 'niedrig'].includes(labStatus(l)) ? ` – ${labStatus(l)}` : ''}
                 </li>
@@ -238,6 +254,8 @@ export function DoctorReport() {
             <p className="muted small">Automatisch aus den Einträgen berechnete Beobachtungen, keine Diagnose.</p>
           </section>
         )}
+
+        {!trackers.some((t) => inRange(entriesOf(t, data.entries), from, to).length) && <p className="muted">Keine Einträge im gewählten Zeitraum.</p>}
 
         {trackers.map((t) => {
           const es = inRange(entriesOf(t, data.entries), from, to);
@@ -295,7 +313,6 @@ export function DoctorReport() {
         </div>
         )}
 
-        {!trackers.some((t) => inRange(entriesOf(t, data.entries), from, to).length) && <p className="muted">Keine Einträge im gewählten Zeitraum.</p>}
         <p className="report-foot muted small">Erstellt am {new Date().toLocaleDateString('de-DE')} mit „Mein Befinden“. Selbst erfasste Angaben.</p>
       </article>
     </div>
@@ -362,24 +379,28 @@ function AppointmentCard() {
 function TalkCard({ trackers, from, to }: { trackers: Parameters<typeof onePage>[1]; from: string; to: string }) {
   const { data } = useStore();
   const p = useMemo(() => onePage(data, trackers, from, to), [data, trackers, from, to]);
-  const flagged = labSeries(data.labs ?? []).filter((s) => s.status === 'hoch' || s.status === 'niedrig');
-  const short = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
-  const word = (v: number) => (v < 0.75 ? 'sehr leicht' : v < 1.5 ? 'leicht' : v < 2.5 ? 'mittel' : 'stark');
+  // dieselben auffälligen Laborwerte wie im Bericht darunter (im Zeitraum, sonst der letzte Befund davor)
+  const flagged = [...new Set(p.labs.map((l) => l.name.trim()))];
+  const labDates = [...new Set(p.labs.map((l) => l.date))];
+  const period = to === dayKey(new Date()) ? (p.days === 1 ? 'heute' : `letzte ${p.days} Tage`) : `${reportDate(from)} – ${reportDate(to)}`;
   const points = p.complaints.slice(0, 3);
   const spots = p.spots.filter((s) => !s.derived).slice(0, 3);
   return (
     <section className="card no-print doc-talk" aria-label="Was ich sagen will">
-      <h2>Was ich sagen will</h2>
+      <div className="section-head">
+        <h2>Was ich sagen will</h2>
+        <span className="muted small doc-talk-period">{period}</span>
+      </div>
       {points.length === 0 && spots.length === 0 ? (
-        <p className="muted">In den letzten {p.days} Tagen ist keine Beschwerde eingetragen. Trag auf „Heute“ oder „Körper“ ein, was dich plagt – hier steht es dann fertig formuliert.</p>
+        <p className="muted">Im gewählten Zeitraum ist keine Beschwerde eingetragen. Trag auf „Heute“ oder „Körper“ ein, was dich plagt – hier steht es dann fertig formuliert.</p>
       ) : (
         <ul className="doc-points">
           {points.map((c) => (
             <li key={c.label}>
               <b>{c.label}</b>
               <span>
-                an {c.daysWith} von {c.daysTracked} Tagen · meist {word(c.typical)}, bis {word(c.max)}
-                {c.since ? ` · ${c.since}` : c.first ? ` · zuerst am ${short(c.first)}` : ''}
+                an {c.daysWith} von {c.daysTracked} Tagen · {strengthText(c.typical, c.max)}
+                {c.since ? ` · ${c.since}` : c.first ? ` · zuerst am ${reportDate(c.first)}` : ''}
                 {c.trend === 'worse' ? ' · mehr als davor' : c.trend === 'better' ? ' · weniger als davor' : ''}
               </span>
             </li>
@@ -396,8 +417,7 @@ function TalkCard({ trackers, from, to }: { trackers: Parameters<typeof onePage>
       )}
       {flagged.length > 0 && (
         <button type="button" className="doc-labs" onClick={() => navigate('/befunde')}>
-          <b>Befunde:</b> {flagged.length} außerhalb der Norm ({flagged.slice(0, 3).map((s) => s.name).join(', ')}
-          {flagged.length > 3 ? ' …' : ''}) ›
+          <b>{labDates.length === 1 ? `Befund vom ${reportDate(labDates[0])}:` : 'Befunde:'}</b> {flagged.length} außerhalb der Norm ({flagged.join(', ')}) ›
         </button>
       )}
       <QuestionList />
@@ -411,11 +431,20 @@ function QuestionList() {
   const list = questionList(data.profile?.questions);
   const done = new Set(data.profile?.questionsDone ?? []);
   const [draft, setDraft] = useState('');
+  const [twice, setTwice] = useState(false);
   const save = (next: string[], doneNext = [...done]) => dispatch({ type: 'profile/update', patch: { questions: next.join('\n'), questionsDone: doneNext.filter((q) => next.includes(q)) } });
   const add = (text: string) => {
     const q = text.trim();
-    if (q && !list.includes(q)) save([...list, q]);
+    if (!q) return;
+    // Frage steht schon da: Entwurf behalten und Bescheid geben statt still zu leeren
+    if (list.includes(q)) {
+      setDraft(q);
+      setTwice(true);
+      return;
+    }
+    save([...list, q]);
     setDraft('');
+    setTwice(false);
   };
   const dict = useDictation((piece) => add(piece));
   return (
@@ -439,7 +468,10 @@ function QuestionList() {
           aria-label="Neue Frage"
           value={draft}
           placeholder="z. B. Kann das vom Nacken kommen?"
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setTwice(false);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -454,7 +486,13 @@ function QuestionList() {
           </button>
         )}
       </div>
-      <small className="muted">Offene Fragen stehen oben im Bericht. Beim Termin abhaken.</small>
+      {twice ? (
+        <small className="doc-q-twice" role="status">
+          Steht schon auf der Liste.
+        </small>
+      ) : (
+        <small className="muted">Offene Fragen stehen oben im Bericht. Beim Termin abhaken.</small>
+      )}
     </div>
   );
 }

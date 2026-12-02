@@ -215,6 +215,23 @@ export function symptomSummary(trackers: Tracker[], allEntries: Entry[], from: s
   return rows;
 }
 
+/** Kopf der Textfassung: Titel, Name und die offenen Fragen (abgehakte Fragen wurden schon gestellt). */
+export function reportHeadLines(from: string, to: string, profile?: Profile): string[] {
+  const d = (k: string) => parseDayKey(k).toLocaleDateString('de-DE');
+  const lines: string[] = [];
+  lines.push(`Symptomtagebuch ${d(from)} – ${d(to)}`);
+  if (profile?.name) lines.push(`Name: ${profile.name}${profile.birthdate ? `, geb. ${d(profile.birthdate)}` : ''}`);
+  lines.push('');
+  const done = new Set(profile?.questionsDone ?? []);
+  const questions = questionList(profile?.questions).filter((q) => !done.has(q));
+  if (questions.length) {
+    lines.push('MEINE FRAGEN');
+    questions.forEach((q, i) => lines.push(`${i + 1}. ${q}`));
+    lines.push('');
+  }
+  return lines;
+}
+
 /** Textfassung (zum Kopieren in Nachrichten oder in einen Chat mit Claude). */
 export function reportText(
   trackers: Tracker[],
@@ -225,18 +242,26 @@ export function reportText(
   profile?: Profile,
   labs: LabValue[] = [],
 ): string {
+  return [...reportHeadLines(from, to, profile), ...reportDetailLines(trackers, allEntries, health, from, to, labs)].join('\n');
+}
+
+/**
+ * Ausführlicher Teil der Textfassung: Übersicht je Messgröße, alle Laborwerte im Zeitraum, Schübe
+ * und jeder Tag mit seinen Einträgen (und Gesundheitsdaten, wenn übergeben).
+ * `checkedDays`: weitere Tage mit Eintrag (z. B. nur Befinden, siehe checkInDays).
+ */
+export function reportDetailLines(
+  trackers: Tracker[],
+  allEntries: Entry[],
+  health: Record<string, HealthDay> | undefined,
+  from: string,
+  to: string,
+  labs: LabValue[] = [],
+  checkedDays: string[] = [],
+): string[] {
   const d = (k: string) => parseDayKey(k).toLocaleDateString('de-DE');
   const lines: string[] = [];
-  lines.push(`Symptomtagebuch ${d(from)} – ${d(to)}`);
-  if (profile?.name) lines.push(`Name: ${profile.name}${profile.birthdate ? `, geb. ${d(profile.birthdate)}` : ''}`);
-  lines.push('');
-  const questions = questionList(profile?.questions);
-  if (questions.length) {
-    lines.push('MEINE FRAGEN');
-    questions.forEach((q, i) => lines.push(`${i + 1}. ${q}`));
-    lines.push('');
-  }
-  const summary = symptomSummary(trackers, allEntries, from, to);
+  const summary = symptomSummary(trackers, allEntries, from, to, checkedDays);
   if (summary.length) {
     lines.push('ÜBERSICHT (Tageshöchstwerte)');
     for (const r of summary) {
@@ -250,7 +275,8 @@ export function reportText(
     lines.push('LABORWERTE');
     for (const l of labsIn) {
       const st = labStatus(l);
-      const flag = st === 'hoch' ? ' – erhöht' : st === 'niedrig' ? ' – erniedrigt' : '';
+      // dieselben Wörter wie im Bericht: „hoch“ / „niedrig“ nach dem Referenzbereich des Labors
+      const flag = st === 'hoch' || st === 'niedrig' ? ` – ${st}` : '';
       const ref = rangeText(l.low, l.high);
       lines.push(`- ${d(l.date)}: ${l.name} ${labResultText(l)}${ref ? ` (Norm ${ref})` : ''}${flag}`);
     }
@@ -305,5 +331,5 @@ export function reportText(
       }
     }
   }
-  return lines.join('\n');
+  return lines;
 }
