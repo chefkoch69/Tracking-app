@@ -335,8 +335,49 @@ export function conditionMet(field: FieldDef, fields: FieldDef[], values: Record
   return v === true;
 }
 
+/** Wert eines unbekannten Feldtyps als Text – ohne Deutung, nur lesbar. */
+function plainText(v: FieldValue): string {
+  if (isEmptyValue(v)) return '–';
+  if (typeof v === 'number') return fmtNumber(v);
+  if (typeof v === 'boolean') return v ? 'Ja' : 'Nein';
+  if (typeof v === 'string') return v;
+  if (Array.isArray(v)) return v.join(', ');
+  if (isTimeRange(v)) return `${v.from}–${v.to}`;
+  return '–';
+}
+
+const unknownSpecs = new Map<string, FieldTypeSpec>();
+
+/**
+ * Rückfall für einen unbekannten Feldtyp (z. B. von einer neueren App-Version auf einem anderen Gerät):
+ * wie ein Textfeld nur lesbar, geht in keine Auswertung ein, und der gespeicherte Wert bleibt unverändert (V-32).
+ */
+function unknownSpec(type: string): FieldTypeSpec {
+  let spec = unknownSpecs.get(type);
+  if (!spec) {
+    spec = {
+      type: type as FieldType,
+      label: 'Unbekanntes Feld',
+      hint: 'Stammt von einer neueren App-Version – hier nur lesbar.',
+      icon: '?',
+      numeric: false,
+      categorical: false,
+      defaultAggregation: 'count',
+      defaultConfig: () => ({}),
+      emptyValue: () => null,
+      validate: () => null,
+      format: (_f, v) => plainText(v),
+      toNumber: () => null,
+      categories: none,
+    };
+    unknownSpecs.set(type, spec);
+  }
+  return spec;
+}
+
+/** Beschreibung des Feldtyps – bei unbekanntem Typ ein nur lesbarer Rückfall statt eines Absturzes. */
 export function fieldSpec(field: FieldDef): FieldTypeSpec {
-  return FIELD_TYPES[field.type];
+  return Object.prototype.hasOwnProperty.call(FIELD_TYPES, field.type) ? FIELD_TYPES[field.type] : unknownSpec(String(field.type));
 }
 
 export function polarityOf(field: FieldDef): Polarity {
@@ -374,7 +415,7 @@ export function metricLabel(field: FieldDef): string {
 }
 
 export function aggregationOf(field: FieldDef): Aggregation {
-  return field.config.aggregation ?? FIELD_TYPES[field.type].defaultAggregation;
+  return field.config.aggregation ?? fieldSpec(field).defaultAggregation;
 }
 
 export function formatValue(field: FieldDef, value: FieldValue | undefined): string {
