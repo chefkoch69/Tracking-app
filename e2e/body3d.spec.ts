@@ -466,3 +466,34 @@ test('Flache Figur färbt feine Fußstellen an der übergeordneten Stelle', asyn
   expect(await fill('Knöchel links')).not.toBe('');
   expect(await fill('Zehen links')).toBe('');
 });
+
+test('Knochen-Markierung verschwindet, wenn die Stelle geschlossen wird', async ({ page }) => {
+  await page.goto('/#/body');
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
+  await page.getByRole('button', { name: 'Knochen & Gelenke' }).click();
+  await expect(figure).toHaveAttribute('data-layer', 'skeleton');
+  const canvas = figure.locator('canvas');
+  // immer von derselben Bildlage aus: nach dem Schließen wird die Seite kürzer und rollt sonst um Bruchteile eines Pixels
+  const shot = async () => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    return canvas.screenshot({ animations: 'disabled' });
+  };
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = (await canvas.boundingBox())!;
+  const kneecap: [number, number, number] = [0.0814, 0.4593, 0.0325];
+  const area = areaAround(kneecap, box.width / box.height);
+  const before = await shot();
+  const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
+  camera.updateMatrixWorld();
+  const point = new Vector3(...kneecap).project(camera);
+  await page.touchscreen.tap(box.x + (point.x + 1) * box.width / 2, box.y + (1 - point.y) * box.height / 2);
+  await expect(page.locator('.body-selection')).toHaveText('Knie links');
+  await expect.poll(async () => pixelDifference(page, before, await shot(), area)).toBeGreaterThan(3);
+  await page.getByRole('button', { name: 'Schließen', exact: true }).click();
+  await expect(page.locator('.body-selection')).toHaveText('Stelle antippen');
+  await expect(figure).toHaveAttribute('data-selected', '');
+  await expect.poll(async () => pixelDifference(page, before, await shot(), area)).toBeLessThan(0.5);
+});

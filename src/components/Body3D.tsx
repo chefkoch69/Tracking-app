@@ -235,8 +235,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       const model = models[part];
       return model ? [model] : [];
     });
+    /** angetippter Knochen/Muskel (türkis) und die Stelle, für die er gewählt wurde */
     let highlighted: THREE.Mesh | undefined;
+    let highlightedRegion: string | undefined;
     const highlight = new THREE.MeshStandardMaterial({ color: 0x2ee6d6, emissive: 0x0b5f58, roughness: 0.5 });
+    const clearHighlight = () => {
+      if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
+      highlighted = undefined;
+      highlightedRegion = undefined;
+    };
     const root = new THREE.Group();
     root.add(body);
     scene.add(root);
@@ -287,6 +294,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       el.dataset.selected = sel.join(',');
       if (sel.at(-1) !== currentSelection.at(-1)) zoomSelected = true;
       currentSelection = sel;
+      // Stelle geschlossen oder abgewählt: auch der türkis markierte Knochen/Muskel wird wieder normal
+      if (highlightedRegion && !sel.includes(highlightedRegion)) clearHighlight();
       clearMarkers();
       const dot = (id: string, color: string, r: number, opacity: number) => {
         const p = anchors[id];
@@ -622,8 +631,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       const region = boneRegion ?? pickBodyRegion(part ? meshAnchors : anchors, local.toArray(), eye, anchors !== ANCHORS && dist <= 0.95);
       if (!region) return;
       if (part && hit.object instanceof THREE.Mesh) {
-        if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
+        clearHighlight();
         highlighted = hit.object;
+        highlightedRegion = region;
         highlighted.material = highlight;
         invalidate();
       }
