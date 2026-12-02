@@ -6,3 +6,13 @@
 /* „▼ besser / ▲ schlechter / ▲ mehr“: kleine Schrift auf getönter Zeile braucht dunklere Töne (mind. 4,5:1) */
 :root[data-theme="light"] :is(.exp-effects li.better > small, .wk-symptoms li.better b) { color: #2f6b4f; }
 :root[data-theme="light"] :is(.exp-effects li.worse > small, .wk-symptoms li.worse b) { color: #a3412d; }
+
+/* Wirkungen › Raster: Spalte der Auslöser und Ecke oben links bleiben deckend stehen, nur die Werte wandern */
+:root[data-theme="light"] .imp-grid :is(tbody th, thead th:first-child) {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--soft-card);
+  /* deckt den Innenabstand links und den Zellabstand rechts ab, damit keine Wertekanten durchscheinen */
+  box-shadow: -0.5rem 0 0 var(--soft-card), 4px 0 0 var(--soft-card);
+}
