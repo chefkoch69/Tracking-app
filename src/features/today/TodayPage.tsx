@@ -542,7 +542,7 @@ function DayStory({ trackers, main, day, isToday }: { trackers: Tracker[]; main:
       {rhythm && <DayRhythmChart rhythm={rhythm} onPick={(id) => navigate(`/t/${main.id}/entry/${id}`)} />}
       {shown.length < items.length && (
         <button type="button" className="btn ghost small show-more" onClick={() => setShowAll(true)}>
-          {items.length - shown.length} frühere Einträge zeigen
+          {items.length - shown.length === 1 ? '1 früheren Eintrag zeigen' : `${items.length - shown.length} frühere Einträge zeigen`}
         </button>
       )}
       <ul className="entry-list my-day-list">

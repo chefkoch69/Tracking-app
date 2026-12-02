@@ -168,3 +168,9 @@ test('Eine selbst gewählte Beschwerde bleibt als Kachel', async ({ page }) => {
   await l.locator('.cp-chip', { hasText: 'Beschwerde' }).click();
   await expect(l.locator('.qc-tile', { hasText: 'Schwindel' })).toBeVisible();
 });
+
+test('Mein Tag: „1 früheren Eintrag zeigen“ in der Einzahl', async ({ page }) => {
+  await startDiary(page, '2026-12-02T20:00:00+01:00');
+  await seed(page, [8, 9, 10, 11, 12, 13, 14].map((h) => ({ id: `e${h}`, at: [2026, 11, 2, h, 0] as Seed['at'], values: { Müdigkeit: 1 } })));
+  await expect(page.locator('section.my-day .show-more')).toHaveText('1 früheren Eintrag zeigen');
+});
