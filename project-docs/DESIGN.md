@@ -61,6 +61,7 @@ Anpassungen je Bereich in `22-b-heute.css` bis `22-e-arzt-mehr.css`.
 
 ## Prüfen
 
-Bei Oberflächenänderungen prüfen: helles Design, Druckansicht, 3D-Bühne und große Tippflächen
-(siehe „Fertig“ in [AGENTS.md](../AGENTS.md)). Kontraste prüfen die Abläufe `e2e/anzeige-*.spec.ts`,
+Bei Oberflächenänderungen prüfen: helles Design, Druckansicht, 3D-Bühne und große Tippflächen.
+Einen Dunkelmodus gibt es nicht; das Kriterium „Hell- und Dunkelmodus“ unter „Fertig“ in
+[AGENTS.md](../AGENTS.md) passt der Eigentümer an (offene Frage). Kontraste prüfen die Abläufe `e2e/anzeige-*.spec.ts`,
 den Druck `e2e/diary.spec.ts` („Drucken: schwarze Schrift auf weißem Papier“).
