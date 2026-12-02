@@ -93,3 +93,7 @@
 :root[data-theme="light"] .entry-row .er-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
+
+/* Favoriten-Knöpfe: Symbol bleibt gleich groß, auch wenn der Text zweizeilig wird */
+:root[data-theme="light"] .fav-chip { text-align: left; }
+:root[data-theme="light"] .fav-chip :is(.doodle, svg) { flex-shrink: 0; }
