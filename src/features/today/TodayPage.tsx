@@ -8,7 +8,7 @@ import { addDays, dayKey, formatClock, entryDay, diaryDay, parseDayKey } from '.
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { uid } from '../../core/model/id';
 import { slotKey } from '../../core/diary/schedule';
-import type { Tracker } from '../../core/model/types';
+import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { DayRhythmChart } from '../../components/DayRhythm';
 import { appointmentLabel, dayRhythm, daysUntil, questionList } from '../../core/diary/feedback';
@@ -243,7 +243,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const entryAt = useEntryTime();
   const checks = dayCheckins(tracker, data.entries, today);
   const [tab, setTab] = useState<Tab>(() => (isToday ? checkinForHour(h) : 'morning'));
-  const [editing, setEditing] = useState(false);
+  /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
+  const [editing, setEditing] = useState<Entry | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);
   const [undone, setUndone] = useState(false);
   const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
@@ -252,7 +253,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const pick = (t: Tab) => {
     setLogOpen(true);
     setTab(t);
-    setEditing(false);
+    setEditing(null);
     setSaved(null);
   };
   // E1b: Karten aus „Mein Tag“ führen hierher (ein Ort zum Eintragen)
@@ -268,7 +269,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const onSaved = (s: SavedNote) => {
     setSaved(s);
     setUndone(false);
-    setEditing(false);
+    setEditing(null);
     window.setTimeout(() => document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
   const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : '');
@@ -303,7 +304,12 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
             dispatch({ type: 'entry/delete', id: saved.entry.id });
             setUndone(true);
           }}
-          onEdit={() => navigate(`/t/${tracker.id}/entry/${saved.entry.id}`)}
+          onEdit={() => {
+            // In derselben Karte ändern wie beim Eintragen; nur Was hilft, Toilette und Messen haben kein eigenes Ändern
+            if (tab === 'help' || tab === 'toilet' || tab === 'measure') return navigate(`/t/${tracker.id}/entry/${saved.entry.id}`);
+            setSaved(null);
+            setEditing(data.entries.find((e) => e.id === saved.entry.id) ?? saved.entry);
+          }}
         />
         <p className="muted small">{undone ? 'Nichts gespeichert.' : isToday ? 'Steht jetzt unten unter „Mein Tag“ und im Verlauf.' : 'Steht jetzt bei diesem Tag und im Verlauf.'}</p>
         <button type="button" className="btn big" onClick={() => setSaved(null)}>
@@ -320,15 +326,23 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
             {title} {isToday ? 'heute' : 'an diesem Tag'} um <b>{at(doneEntry)}</b> eingetragen
           </span>
         </p>
-        <button type="button" className="btn small" onClick={() => setEditing(true)}>
+        <button type="button" className="btn small" onClick={() => setEditing(doneEntry)}>
           Ändern
         </button>
       </div>
     );
-  } else if (tab === 'midday' && !editing) {
-    body = <QuickCheck key="midday" tracker={tracker} momentKey="midday" onSaved={onSaved} />;
-  } else if (tab === 'symptom') {
-    body = <QuickCheck key="symptom" tracker={tracker} onSaved={onSaved} />;
+  } else if (tab === 'midday' || tab === 'symptom') {
+    // Mittag und Beschwerde: dieselben Kacheln zum Eintragen und zum Ändern
+    body = (
+      <QuickCheck
+        key={`${tab}-${editing?.id ?? 'new'}`}
+        tracker={tracker}
+        momentKey={tab === 'midday' ? 'midday' : undefined}
+        entry={editing ?? undefined}
+        onCancel={() => setEditing(null)}
+        onSaved={onSaved}
+      />
+    );
   } else if (tab === 'help') {
     body = <HelperCard tracker={tracker} onSaved={onSaved} />;
   } else if (tab === 'toilet') {
@@ -369,17 +383,17 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           </div>
         )}
         <MomentCard
-          key={`${tab}-${editing ? doneEntry?.id : 'new'}`}
+          key={`${tab}-${editing?.id ?? 'new'}`}
           bare
           tracker={tracker}
           momentKey={tab as MomentKey}
-          entry={editing ? doneEntry : undefined}
+          entry={editing ?? undefined}
           icon=""
           title=""
           open
           closeOnSave={false}
           onSaved={onSaved}
-          onCancel={() => setEditing(false)}
+          onCancel={() => setEditing(null)}
         />
       </>
     );

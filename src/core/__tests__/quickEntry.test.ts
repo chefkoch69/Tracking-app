@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lastValueBefore } from '../diary/quickEntry';
+import { lastValueBefore, mergeQuickValues } from '../diary/quickEntry';
 import type { Entry } from '../model/types';
 
 // Nur synthetische Werte.
@@ -28,5 +28,23 @@ describe('„zuletzt …“ beim Eintragen und Nachtragen', () => {
     expect(lastValueBefore(entries, 'nase', new Date(2026, 11, 2, 6), 12)).toBeNull();
     expect(lastValueBefore(entries, 'schlaf', new Date(at(2, 9)))).toBeNull();
     expect(lastValueBefore(entries, 'nase', new Date(at(2, 13)))?.v).toBe(2);
+  });
+});
+
+describe('Schnell-Eintrag ändern (Mittag, Beschwerde)', () => {
+  const base = { ev: ['Mittags-Check'], kopf: 3, art: ['drückend'], zeit: '10:00–11:00', bauch: 0.5, uebel: 0, notiz: 'x' };
+  const symptoms = [
+    { id: 'kopf', detailIds: ['art', 'zeit'] },
+    { id: 'bauch', detailIds: [] },
+    { id: 'uebel', detailIds: [] },
+  ];
+  it('abgewählte Beschwerde fällt samt Details weg, Unberührtes bleibt', () => {
+    expect(mergeQuickValues(base, symptoms, { bauch: 0.5 })).toEqual({ ev: ['Mittags-Check'], bauch: 0.5, uebel: 0, notiz: 'x' });
+  });
+  it('geänderte Stufe und Details ersetzen die alten; 0 ohne Antippen bleibt', () => {
+    expect(mergeQuickValues(base, symptoms, { kopf: 1, zeit: '10:00–11:00', bauch: 0.5 })).toEqual({ ev: ['Mittags-Check'], kopf: 1, zeit: '10:00–11:00', bauch: 0.5, uebel: 0, notiz: 'x' });
+  });
+  it('neu gewählte Beschwerde kommt dazu (auch statt 0)', () => {
+    expect(mergeQuickValues(base, symptoms, { kopf: 3, art: ['drückend'], zeit: '10:00–11:00', bauch: 0.5, uebel: 1 }).uebel).toBe(1);
   });
 });

@@ -117,3 +117,37 @@ test('Abend lässt sich mit „Wie war dein Tag insgesamt?“ allein speichern',
   await save.click();
   await expect(l.getByRole('tab', { name: /Abend/ })).toContainText('✓ 21:30');
 });
+
+test('Mittag ändern zeigt dieselben Kacheln mit Stimmung, vorausgefüllt; „Bearbeiten“ bleibt in der Karte', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  await l.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
+  const kopf = l.getByRole('button', { name: /^Kopfschmerz/ });
+  for (let i = 0; i < 4; i++) await kopf.click();
+  await l.getByRole('button', { name: /^Bauchschmerz/ }).click();
+  await l.getByRole('button', { name: 'Speichern', exact: true }).click();
+  // „Bearbeiten“ auf der Gespeichert-Karte: dieselben Kacheln, kein anderes Formular
+  await l.getByRole('button', { name: 'Bearbeiten' }).click();
+  await expect(page).not.toHaveURL(/\/entry\//);
+  await expect(l.getByRole('button', { name: 'Kopfschmerz: stark' })).toBeVisible();
+  await expect(l.getByRole('button', { name: 'Bauchschmerz: sehr leicht' })).toBeVisible();
+  await expect(l.getByRole('radio', { name: 'Wie geht’s dir?: gut' })).toHaveAttribute('aria-checked', 'true');
+  await expect(l.getByText('Seit wann – bis wann?')).toHaveCount(0);
+  // Kopf abwählen (nach „stark“ wieder leer), speichern: derselbe Eintrag, Bauch bleibt
+  await l.getByRole('button', { name: 'Kopfschmerz: stark' }).click();
+  await l.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.getByRole('button', { name: 'Fertig', exact: true }).click();
+  let list = await stored(page);
+  expect(list).toHaveLength(1);
+  expect(list[0].values).toEqual({ 'Was ist passiert?': ['Mittags-Check'], Bauchschmerz: 0.5 });
+  // „Ändern“ beim erledigten Mittag: wieder dieselben Kacheln
+  await l.getByRole('button', { name: 'Ändern' }).click();
+  await expect(l.locator('.qc')).toBeVisible();
+  await expect(l.getByRole('button', { name: 'Bauchschmerz: sehr leicht' })).toBeVisible();
+  await expect(l.locator('.cs-row')).toHaveCount(0);
+  await l.getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(l.getByRole('button', { name: 'Ändern' })).toBeVisible();
+  list = await stored(page);
+  expect(list).toHaveLength(1);
+});

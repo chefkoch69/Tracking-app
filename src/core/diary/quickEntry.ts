@@ -19,3 +19,23 @@ export function lastValueBefore(entries: Entry[], fieldId: string, ref: Date, wi
   }
   return null;
 }
+
+/**
+ * Einen Schnell-Eintrag (Kacheln) ändern: Was die Kacheln nicht zeigen, bleibt unverändert.
+ * Abgewählte Beschwerden fallen samt ihren Details weg, gewählte bekommen die neuen Werte.
+ * Eine Beschwerde mit 0 („keine“), die nicht angetippt wurde, bleibt 0.
+ */
+export function mergeQuickValues(
+  base: Record<string, FieldValue>,
+  symptoms: { id: string; detailIds: string[] }[],
+  next: Record<string, FieldValue>,
+): Record<string, FieldValue> {
+  const out: Record<string, FieldValue> = { ...base };
+  for (const s of symptoms) {
+    const had = typeof base[s.id] === 'number' && (base[s.id] as number) > 0;
+    if (!had && !(s.id in next)) continue;
+    delete out[s.id];
+    for (const d of s.detailIds) delete out[d];
+  }
+  return { ...out, ...next };
+}
