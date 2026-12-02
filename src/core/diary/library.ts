@@ -140,17 +140,17 @@ export const INFLUENCE_LIBRARY: LibItem[] = [
 ].sort((a, b) => a.label.localeCompare(b.label, 'de-DE'));
 
 export const HELPER_LIBRARY: LibItem[] = [
-  { label: 'Wärmflasche', icon: 'cup', alias: ['wärme', 'heizkissen'] },
+  { label: 'Wärmflasche', icon: 'sun', alias: ['wärme', 'heizkissen'] },
   { label: 'Kühlpack', icon: 'cold', alias: ['kühlen', 'eis'] },
   { label: 'Hingelegt', icon: 'bed', alias: ['pause', 'ausruhen'] },
   { label: 'Nickerchen', icon: 'bed', alias: ['schläfchen', 'mittagsschlaf'] },
   { label: 'Spaziergang', icon: 'walk', alias: ['gehen', 'draußen', 'frische luft'] },
-  { label: 'Dehnen', icon: 'walk', alias: ['stretching', 'yoga'] },
+  { label: 'Dehnen', icon: 'body', alias: ['stretching', 'yoga'] },
   { label: 'Sport', icon: 'walk', alias: ['training', 'radfahren', 'laufen'] },
   { label: 'Atemübung', icon: 'nose', alias: ['atmen', 'atemübungen'] },
   { label: 'Meditation', icon: 'sprout', alias: ['achtsamkeit', 'entspannung'] },
-  { label: 'Bad / Dusche', icon: 'cup', alias: ['baden', 'duschen', 'warm'] },
-  { label: 'Massage', icon: 'walk', alias: ['massieren', 'faszienrolle'] },
+  { label: 'Bad / Dusche', icon: 'sprout', alias: ['baden', 'duschen', 'warm'] },
+  { label: 'Massage', icon: 'body', alias: ['massieren', 'faszienrolle'] },
   { label: 'Tee', icon: 'cup', alias: ['kamille', 'fenchel', 'pfefferminz', 'ingwer'] },
   { label: 'Wasser getrunken', icon: 'cup', alias: ['trinken', 'viel getrunken'] },
   { label: 'Nasenspülung', icon: 'nose', alias: ['nase spülen', 'salzwasser'] },

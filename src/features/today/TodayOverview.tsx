@@ -1,20 +1,22 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { FoldToggle, useFold } from '../../components/Fold';
 import { Doodle } from '../../components/Doodle';
 import { severityColor } from '../../components/fieldInputs';
 import { navigate } from '../../app/router';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { dayOverview, streakText } from '../../core/diary/overview';
+import { symptomStep, symptomWord } from '../../core/diary/feedback';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { openCompose } from './compose';
+import { EnergyPanel, Sheet, SleepPanel } from './DayCards';
 
+/** Wörter für Körper-Beschwerden ohne eigenes Feld (gleiche Stufen wie die Beschwerde-Felder). */
 const LEVEL_WORD: Record<string, string> = { '0.5': 'sehr leicht', '1': 'leicht', '2': 'mittel', '3': 'stark' };
 const levelWord = (v: number) => LEVEL_WORD[String(v)] ?? fmtLevel(v);
 
-/** Segmentbalken wie in der Vorlage: n Kästchen, die ersten `filled` leuchten. */
-function Segments({ value, max, color, n = 10 }: { value: number | undefined; max: number; color: string; n?: number }) {
-  const filled = value === undefined ? 0 : Math.round((Math.max(0, Math.min(max, value)) / max) * n);
+/** Segmentbalken: so viele Kästchen wie Stufen, die ersten `filled` leuchten – wie die Punkte auf den Tasten. */
+function Segments({ filled, color, n }: { filled: number; color: string; n: number }) {
   return (
     <span className="tw-seg" aria-hidden style={{ '--c': color } as CSSProperties}>
       {Array.from({ length: n }, (_, i) => (
@@ -30,7 +32,8 @@ function Ring({ part, color }: { part: number | undefined; color: string }) {
   return (
     <svg className="tw-ring" viewBox="0 0 36 36" aria-hidden>
       <circle cx="18" cy="18" r="15" className="tw-ring-bg" />
-      <circle cx="18" cy="18" r="15" className="tw-ring-fg" style={{ stroke: color, strokeDasharray: `${p * 94.25} 94.25` }} />
+      {/* ohne Wert kein Vordergrund-Kreis: mit runden Enden bliebe sonst ein einzelner Punkt stehen */}
+      {p > 0 && <circle cx="18" cy="18" r="15" className="tw-ring-fg" style={{ stroke: color, strokeDasharray: `${p * 94.25} 94.25` }} />}
     </svg>
   );
 }
@@ -43,17 +46,10 @@ function Delta({ v, unit = '', better }: { v: number | undefined; unit?: string;
     <small className={`tw-delta ${good ? 'good' : 'bad'}`}>
       {v > 0 ? '+' : '−'}
       {fmtLevel(Math.abs(v))}
-      {unit} zu gestern {v > 0 ? '↗' : '↘'}
+      {unit} zu gestern{'\u00a0'}{v > 0 ? '↗' : '↘'}
     </small>
   );
 }
-
-/** Karte in „Mein Tag“ öffnen (gleicher Eingabeablauf wie bisher). */
-const openDayCard = (id: string) => {
-  const head = document.querySelector<HTMLButtonElement>(`#dc-${id} .dc-head`);
-  head?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  head?.click();
-};
 
 /**
  * „Heute“ unter „Eintragen“ (H2, Rückmeldung 01.12.): drei Kacheln (Schlaf, Energie, Beschwerden)
@@ -65,27 +61,31 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
   const o = useMemo(() => dayOverview(data, tracker, day), [data, tracker, day]);
   const painColor = o.worst === undefined ? 'var(--muted)' : severityColor(o.worst / 3);
   const [symOpen, toggleSym] = useFold('beschwerden-heute');
+  /** Kachel öffnet ihr eigenes Fenster – auch wenn „Mein Tag“ zugeklappt oder die Karte ausgeblendet ist */
+  const [sheet, setSheet] = useState<'sleep' | 'energy' | null>(null);
+  /** Liste zeigt erst fünf Beschwerden; der Rest lässt sich aufklappen, damit Zahl und Liste zusammenpassen */
+  const [showAll, setShowAll] = useState(false);
 
   if (part === 'tiles') return (
     <div className="tw tw-top" aria-label="Tageswerte">
       <div className="tw-tiles">
-        <button type="button" className="tw-tile" onClick={() => openDayCard('sleep')}>
+        <button type="button" className="tw-tile" onClick={() => setSheet('sleep')}>
           <Doodle name="moon" size={22} />
           <b>Schlaf</b>
           <span className="tw-val">
             <strong>{o.sleepHours !== undefined ? fmtLevel(o.sleepHours) : '–'}</strong>
             {o.sleepHours !== undefined && <small> h</small>}
-            <Ring part={o.sleepHours === undefined ? undefined : o.sleepHours / 9} color="#2ee6d6" />
+            <Ring part={o.sleepHours === undefined ? undefined : o.sleepHours / 9} color="var(--n-teal)" />
           </span>
-          <Delta v={o.sleepDelta} unit=" h" better="up" />
+          <Delta v={o.sleepDelta} unit={'\u00a0h'} better="up" />
         </button>
-        <button type="button" className="tw-tile" onClick={() => openDayCard('energy')}>
+        <button type="button" className="tw-tile" onClick={() => setSheet('energy')}>
           <Doodle name="battery" size={22} />
           <b>Energie</b>
           <span className="tw-val">
             <strong>{o.energy ?? '–'}</strong>
             {o.energy !== undefined && <small>/5</small>}
-            <Ring part={o.energy === undefined ? undefined : o.energy / 5} color="#2ee6d6" />
+            <Ring part={o.energy === undefined ? undefined : o.energy / 5} color="var(--n-teal)" />
           </span>
           <Delta v={o.energyDelta} better="up" />
         </button>
@@ -100,6 +100,16 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
           <Delta v={o.worstDelta} better="down" />
         </button>
       </div>
+      {sheet === 'sleep' && (
+        <Sheet title="Schlaf (letzte Nacht)" icon="moon" color="#8C9BE0" onClose={() => setSheet(null)}>
+          <SleepPanel tracker={tracker} day={day} />
+        </Sheet>
+      )}
+      {sheet === 'energy' && (
+        <Sheet title="Energie" icon="battery" color="#E3A93B" onClose={() => setSheet(null)}>
+          <EnergyPanel day={day} />
+        </Sheet>
+      )}
     </div>
   );
   return (
@@ -114,17 +124,29 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
         </header>
         {!symOpen ? null : o.complaints.length ? (
           <ul>
-            {o.complaints.slice(0, 5).map((c) => (
+            {(showAll ? o.complaints : o.complaints.slice(0, 5)).map((c) => {
+              const f = tracker?.fields.find((x) => x.id === c.fieldId);
+              // Körper-Beschwerden (ohne Feld): Stufen 0 · ½ · 1 · 2 · 3 wie bei den Feldern → 4 Punkte
+              const step = f ? symptomStep(f, c.level) : { step: c.noLevel ? 0 : [0.5, 1, 2, 3].filter((x) => x <= c.level).length, of: 4 };
+              return (
               <li key={c.fieldId}>
                 <i className="tw-dot" style={{ background: severityColor(c.level / 3) }} />
                 <span className="tw-name">{c.label}</span>
                 <span className="tw-meter">
-                  <Segments value={c.level} max={3} n={6} color={severityColor(c.level / 3)} />
+                  <Segments filled={step.step} n={step.of} color={severityColor(c.level / 3)} />
                   <small>{c.since ?? streakText(c.streak)}</small>
                 </span>
-                <b className="tw-lvl">{levelWord(c.level)}</b>
+                <b className="tw-lvl">{c.noLevel ? 'ohne Stärke' : f ? symptomWord(f, c.level) : levelWord(c.level)}</b>
               </li>
-            ))}
+              );
+            })}
+            {o.complaints.length > 5 && (
+              <li className="tw-more">
+                <button type="button" onClick={() => setShowAll((x) => !x)} aria-expanded={showAll}>
+                  {showAll ? 'Weniger zeigen' : `+${o.complaints.length - 5} weitere zeigen`}
+                </button>
+              </li>
+            )}
           </ul>
         ) : (
           <p className="tw-empty">{o.worst === 0 ? 'Keine Beschwerden eingetragen – gut so.' : 'Noch keine Beschwerden eingetragen.'}</p>

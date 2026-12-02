@@ -75,6 +75,7 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   'Art der Kopfschmerzen': { ask: 'Wie fühlt sich der Kopfschmerz an?' },
   'Kopfschmerz von–bis': { ask: 'Seit wann – bis wann?' },
   'Tinnitus – Ohr': { ask: 'Welches Ohr?' },
+  'Tinnitus im Kopf – Seite': { ask: 'Im Kopf – welche Seite?' },
   'Tinnitus – Klang': { ask: 'Wie klingt es?' },
   'Tinnitus – Verlauf': { ask: 'Wie verläuft es?' },
   'Art der Erschöpfung': { ask: 'Wie zeigt sich die Erschöpfung?' },
@@ -287,3 +288,10 @@ export function dayCheckins(t: Tracker, entries: Entry[], day: string): Partial<
 
 /** Welcher feste Eintrag gerade dran ist: vor 11 Uhr Morgen, bis 18 Uhr Mittag, danach Abend. */
 export const checkinForHour = (h: number): CheckinKey => (h >= 4 && h < 11 ? 'morning' : h >= 4 && h < 18 ? 'midday' : 'evening');
+
+/**
+ * Welcher Eintrag beim Öffnen von „Heute“ offen ist (Rückmeldung 02.12.): Solange der Morgen noch fehlt,
+ * kommt bis 15 Uhr zuerst der Morgen (Schlaf, Befinden, Energie) – auch wenn man spät aufsteht.
+ */
+export const defaultCheckin = (h: number, done: Partial<Record<CheckinKey, unknown>>): CheckinKey =>
+  !done.morning && h >= 4 && h < 15 ? 'morning' : checkinForHour(h);

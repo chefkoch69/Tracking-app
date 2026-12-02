@@ -1,6 +1,9 @@
 import { diaryDayEnd, lastSymptomOnset, onsetText } from '../body/anamnesis';
+import { featureLabel } from '../body/features';
+import { observationLevel, observationsOf, ownTrackers, type Observation } from '../body/observations';
+import { regionName } from '../body/regions';
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
-import type { AppData, Tracker } from '../model/types';
+import type { AppData, Onset, Tracker } from '../model/types';
 import { moodScoreOf } from './mood';
 import { symptomFields } from './moments';
 
@@ -10,10 +13,13 @@ import { symptomFields } from './moments';
  */
 
 export interface ComplaintLine {
+  /** Feld-ID – bei Körperstellen `body:<Region>:<Merkmal>` */
   fieldId: string;
   label: string;
   /** Stärke des Tages 0.5–3 (höchster Wert des Tages) */
   level: number;
+  /** Körperstelle ohne Stärke (nur „ja“): zählt wie „leicht“, wie in der Figur */
+  noLevel?: boolean;
   /** wie viele Tage in Folge (bis einschließlich heute) eingetragen */
   streak: number;
   /** B3: „seit 27.11. (4 Tage), plötzlich“ – wenn ein Beginn angegeben wurde */
@@ -51,7 +57,39 @@ export function complaintLevels(tracker: Tracker, entries: AppData['entries'], d
 
 const sleepOf = (data: Pick<AppData, 'health' | 'days'>, day: string) => data.health?.[day]?.sleepHours ?? data.days?.[day]?.sleepHours;
 
-export function dayOverview(data: Pick<AppData, 'entries' | 'health' | 'days'>, tracker: Tracker | undefined, day: string): DayOverview {
+interface BodyLevel {
+  region: string;
+  feature: string;
+  level: number;
+  noLevel: boolean;
+  onset?: Onset;
+}
+
+/** Direkt am Körper eingetragene Beschwerden eines Tages, je Stelle und Art die stärkste (Stärke 0 zählt nicht). */
+function bodyLevels(obs: Observation[]): Map<string, BodyLevel> {
+  const out = new Map<string, BodyLevel>();
+  // neueste zuerst: der erste angegebene Beginn ist der aktuelle
+  for (const o of obs) {
+    const level = observationLevel(o);
+    if (level === undefined) continue;
+    const key = `body:${o.region}:${o.feature}`;
+    const noLevel = o.level === undefined && o.score === undefined;
+    const s = out.get(key);
+    if (!s) out.set(key, { region: o.region, feature: o.feature, level, noLevel, onset: o.onset });
+    else {
+      if (s.noLevel && !noLevel) Object.assign(s, { level, noLevel });
+      else if (!noLevel) s.level = Math.max(s.level, level);
+      s.onset ??= o.onset;
+    }
+  }
+  return out;
+}
+
+export function dayOverview(
+  data: Pick<AppData, 'entries' | 'health' | 'days'> & Partial<Pick<AppData, 'trackers' | 'bodyFeatures'>>,
+  tracker: Tracker | undefined,
+  day: string,
+): DayOverview {
   const prev = dayKey(addDays(parseDayKey(day), -1));
   const note = data.days?.[day];
   const sleep = sleepOf(data, day);
@@ -60,34 +98,56 @@ export function dayOverview(data: Pick<AppData, 'entries' | 'health' | 'days'>, 
   const energyPrev = data.days?.[prev]?.energy;
   const week = Array.from({ length: 7 }, (_, i) => moodScoreOf(data.days?.[dayKey(addDays(parseDayKey(day), i - 6))]));
 
-  let complaints: ComplaintLine[] = [];
-  let worst: number | undefined;
-  let worstDelta: number | undefined;
-  if (tracker) {
-    const fields = [...symptomFields(tracker).main, ...symptomFields(tracker).more];
-    const today = complaintLevels(tracker, data.entries, day);
-    const yesterday = complaintLevels(tracker, data.entries, prev);
-    const tracked = (k: string) => data.entries.some((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === k);
-    complaints = fields
-      .filter((f) => (today[f.id] ?? 0) > 0)
-      .map((f) => {
-        let streak = 1;
-        for (let i = 1; i < 60; i++) {
-          const k = dayKey(addDays(parseDayKey(day), -i));
-          if ((complaintLevels(tracker, data.entries, k)[f.id] ?? 0) > 0) streak++;
-          else break;
-        }
-        // B3: angegebener Beginn („seit 27.11.“) hat Vorrang vor der gezählten Serie
-        // Ende des Tagebuch-Tags (nächster Tag 4 Uhr) – Einträge kurz nach Mitternacht zählen noch dazu
-        const endOfDay = diaryDayEnd(day);
-        const onset = lastSymptomOnset(data.entries, f.id, endOfDay);
-        return { fieldId: f.id, label: f.label, level: today[f.id], streak, ...(onset ? { since: onsetText(onset, endOfDay) } : {}) };
-      })
-      .sort((a, b) => b.level - a.level || b.streak - a.streak);
-    // Ein eingetragener Tag ohne Beschwerde zählt als 0 (Wunsch des Eigentümers)
-    if (tracked(day)) worst = Math.max(0, ...Object.values(today));
-    if (worst !== undefined && tracked(prev)) worstDelta = worst - Math.max(0, ...Object.values(yesterday));
+  // Beschwerden am Körper (Körper-Seite, „＋ Beschwerde am Körper“) – dieselben wie in der Figur.
+  // Aus Tagebuch-Feldern abgeleitete Stellen (Kopf, Bauch, Kälte) zählen schon über ihr Feld.
+  const bodyTrackers = data.trackers ? ownTrackers(data.trackers) : tracker ? [tracker] : [];
+  const bodyByDay = new Map<string, Observation[]>();
+  for (const o of observationsOf(bodyTrackers, data.entries)) {
+    if (o.derived) continue;
+    const k = entryDay(o.timestamp);
+    bodyByDay.set(k, [...(bodyByDay.get(k) ?? []), o]);
   }
+  const bodyOn = (k: string) => bodyLevels(bodyByDay.get(k) ?? []);
+  const endOfDay = diaryDayEnd(day);
+
+  const fields = tracker ? [...symptomFields(tracker).main, ...symptomFields(tracker).more] : [];
+  const today = tracker ? complaintLevels(tracker, data.entries, day) : {};
+  const yesterday = tracker ? complaintLevels(tracker, data.entries, prev) : {};
+  const bodyToday = bodyOn(day);
+  const bodyYesterday = bodyOn(prev);
+  const streakOf = (has: (k: string) => boolean) => {
+    let streak = 1;
+    for (let i = 1; i < 60; i++) {
+      if (has(dayKey(addDays(parseDayKey(day), -i)))) streak++;
+      else break;
+    }
+    return streak;
+  };
+
+  const fieldLines: ComplaintLine[] = fields
+    .filter((f) => (today[f.id] ?? 0) > 0)
+    .map((f) => {
+      const streak = tracker ? streakOf((k) => (complaintLevels(tracker, data.entries, k)[f.id] ?? 0) > 0) : 1;
+      // B3: angegebener Beginn („seit 27.11.“) hat Vorrang vor der gezählten Serie
+      // Ende des Tagebuch-Tags (nächster Tag 4 Uhr) – Einträge kurz nach Mitternacht zählen noch dazu
+      const onset = lastSymptomOnset(data.entries, f.id, endOfDay);
+      return { fieldId: f.id, label: f.label, level: today[f.id], streak, ...(onset ? { since: onsetText(onset, endOfDay) } : {}) };
+    });
+  const bodyLines: ComplaintLine[] = [...bodyToday].map(([key, b]) => ({
+    fieldId: key,
+    label: `${regionName(b.region)} · ${featureLabel(b.feature, data.bodyFeatures)}`,
+    level: b.level,
+    ...(b.noLevel ? { noLevel: true } : {}),
+    streak: streakOf((k) => bodyOn(k).has(key)),
+    ...(b.onset ? { since: onsetText(b.onset, endOfDay) } : {}),
+  }));
+  const complaints = [...fieldLines, ...bodyLines].sort((a, b) => b.level - a.level || b.streak - a.streak);
+
+  // Ein eingetragener Tag ohne Beschwerde zählt als 0 (Wunsch des Eigentümers)
+  const tracked = (k: string) => (!!tracker && data.entries.some((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === k)) || bodyByDay.has(k);
+  const worstOf = (fieldLevels: Record<string, number>, body: Map<string, BodyLevel>) => Math.max(0, ...Object.values(fieldLevels), ...[...body.values()].map((b) => b.level));
+  const worst = tracked(day) ? worstOf(today, bodyToday) : undefined;
+  const worstDelta = worst !== undefined && tracked(prev) ? worst - worstOf(yesterday, bodyYesterday) : undefined;
 
   return {
     moodScore: moodScoreOf(note),

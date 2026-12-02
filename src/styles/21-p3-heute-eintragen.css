@@ -1,0 +1,5 @@
+/* Durchsicht „Heute · Eintragen“ (P3) – nur Ergänzungen, Farben aus den vorhandenen Variablen. */
+
+/* Mittag: „Nur Stimmung speichern“ und „Keine Beschwerden“ untereinander, gleich breit */
+.qc-actions.two { flex-direction: column; align-items: center; gap: 0.5rem; }
+.qc-actions.two .btn { width: 80%; min-width: 0; }

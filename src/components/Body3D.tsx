@@ -55,14 +55,14 @@ function markersOnMesh(model: THREE.Object3D): Record<string, V3> {
 }
 
 /**
- * K3 – „digitaler Zwilling“: dunkles Türkis mit leuchtendem Rand (Fresnel), passend zum Nacht-Design.
+ * K3 – „digitaler Zwilling“: dunkles Indigo mit hellem Lavendel-Rand (Fresnel); Farbe passend zum hellen Design (Wunsch 02.12.: nicht Türkis).
  * Beleuchtung im Blickraum, damit die Figur beim Drehen gleichmäßig plastisch bleibt.
  */
 function twinMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uBase: { value: new THREE.Color('#174a5e') },
-      uRim: { value: new THREE.Color('#5ff3e6') },
+      uBase: { value: new THREE.Color('#2b2e72') },
+      uRim: { value: new THREE.Color('#b6baff') },
       uLight: { value: new THREE.Vector3(0.35, 0.75, 0.55).normalize() },
     },
     vertexShader: `
@@ -93,6 +93,12 @@ function twinMaterial(): THREE.ShaderMaterial {
 }
 
 const VIEW_ANGLE: Record<BodyView, number> = { front: 0, back: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
+
+/** Welche Ansicht (Vorne/Hinten/Rechts/Links) liegt einem frei gedrehten Winkel am nächsten? */
+function nearestView(angle: number): BodyView {
+  const gap = (a: number) => Math.abs((((angle - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+  return (Object.keys(VIEW_ANGLE) as BodyView[]).reduce((best, v) => (gap(VIEW_ANGLE[v]) < gap(VIEW_ANGLE[best]) ? v : best));
+}
 
 /** Weiche, menschliche Figur: Rumpf als ein fließender Körper (Drehkörper), verjüngte Glieder. */
 function buildFigure(material: THREE.Material): THREE.Group {
@@ -176,6 +182,8 @@ const VIEW_TABS: [BodyView, string][] = [
 
 type Closeup = 'legs' | 'left-foot' | 'right-foot' | 'spine';
 
+const HINT_KEY = 'byot:body3d-hint-seen';
+
 export default function Body3D({ fills = {}, selected, onPick, view = 'front', onView, onFlat }: Body3DProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   const [layer, setLayer] = useState<Layer>('surface');
@@ -185,10 +193,30 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
   const [surfaceError, setSurfaceError] = useState<string>();
   const pending = layers[layer].some((part) => status[part] !== 'ready');
   const [closeup, setCloseup] = useState<Closeup | null>(null);
+  // Gesten-Hinweis nur beim ersten Mal auf diesem Gerät – er liegt kurz über dem Kopf der Figur (Anzeige-Durchsicht)
+  const [showHint] = useState(() => {
+    try {
+      return !localStorage.getItem(HINT_KEY);
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    if (!showHint) return;
+    try {
+      localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      /* privater Modus: Hinweis erscheint dann eben wieder */
+    }
+  }, [showHint]);
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void; setLayer: (layer: Layer) => void } | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
+  const viewRef = useRef({ view, onView });
+  viewRef.current = { view, onView };
+  /** Ansicht, die die Figur nach dem Drehen mit dem Finger selbst gemeldet hat – dafür nicht noch einmal hindrehen */
+  const reportedView = useRef<BodyView | null>(null);
 
   useEffect(() => {
     const el = host.current;
@@ -235,8 +263,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       const model = models[part];
       return model ? [model] : [];
     });
+    /** angetippter Knochen/Muskel (türkis) und die Stelle, für die er gewählt wurde */
     let highlighted: THREE.Mesh | undefined;
-    const highlight = new THREE.MeshStandardMaterial({ color: 0x2ee6d6, emissive: 0x0b5f58, roughness: 0.5 });
+    let highlightedRegion: string | undefined;
+    const highlight = new THREE.MeshStandardMaterial({ color: 0x9aa0ff, emissive: 0x2b2e72, roughness: 0.5 });
+    const clearHighlight = () => {
+      if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
+      highlighted = undefined;
+      highlightedRegion = undefined;
+    };
     const root = new THREE.Group();
     root.add(body);
     scene.add(root);
@@ -246,7 +281,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = -0.005;
     scene.add(shadow);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.292, 0.3, 64), new THREE.MeshBasicMaterial({ color: 0x5a8aa3, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.292, 0.3, 64), new THREE.MeshBasicMaterial({ color: 0x8a8fd6, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -0.004;
     scene.add(ring);
@@ -287,6 +322,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       el.dataset.selected = sel.join(',');
       if (sel.at(-1) !== currentSelection.at(-1)) zoomSelected = true;
       currentSelection = sel;
+      // Stelle geschlossen oder abgewählt: auch der türkis markierte Knochen/Muskel wird wieder normal
+      if (highlightedRegion && !sel.includes(highlightedRegion)) clearHighlight();
       clearMarkers();
       const dot = (id: string, color: string, r: number, opacity: number) => {
         const p = anchors[id];
@@ -315,9 +352,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
         dot(id, v.color, 0.016, 0.95);
       }
       for (const id of sel) {
-        glow(id, '#2ee6d6', 0.9, true);
+        glow(id, '#ffffff', 0.9, true);
         dot(id, '#eaf6f9', 0.03, 0.95);
-        dot(id, '#2ee6d6', 0.02, 1);
+        dot(id, '#8f95ff', 0.02, 1);
       }
       invalidate();
     };
@@ -361,7 +398,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     const refreshLayer = () => {
       const visibleModels = activeModels();
       body.visible = visibleModels.length === 0;
-      markers.visible = body.visible;
+      // Markierungen bleiben in jeder Ebene sichtbar – „Leuchtet (Zeitraum): …“ gilt auch für Muskeln und Knochen.
+      // Sie sitzen auf der (dann unsichtbaren) Oberfläche und damit vor Muskeln und Knochen.
       for (const model of Object.values(models)) model.visible = visibleModels.includes(model);
       el.dataset.layer = visibleModels.length === layers[activeLayer].length ? activeLayer : 'surface';
       invalidate();
@@ -445,6 +483,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     let pinch: { separation: number; anchor: THREE.Vector3 } | null = null;
     let pinchPending = false;
     let multiTouch = false;
+    /** mit dem Finger gedreht, seit er aufgesetzt wurde */
+    let rotated = false;
     const canvas = renderer.domElement;
     canvas.style.touchAction = 'none';
     const raycaster = new THREE.Raycaster();
@@ -573,6 +613,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
         const start = downAt;
         if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
         downAt = null;
+        rotated = true;
         goal += (e.clientX - (start?.x ?? prev.x)) * 0.012;
         angle = goal;
         pitch = THREE.MathUtils.clamp(pitch + (e.clientY - (start?.y ?? prev.y)) * 0.009, -1.32, 1.32);
@@ -596,6 +637,16 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       pointers.delete(e.pointerId);
       if (pointers.size === 0) multiTouch = false;
       beginPinch();
+      if (pointers.size === 0 && rotated) {
+        rotated = false;
+        // Knopf Vorne/Hinten/Rechts/Links folgt der Drehung – ohne die Figur einrasten zu lassen
+        const next = nearestView(goal);
+        const { view: shown, onView: report } = viewRef.current;
+        if (report && next !== shown) {
+          reportedView.current = next;
+          report(next);
+        }
+      }
     };
     const onUp = (e: PointerEvent) => {
       endPointer(e);
@@ -621,8 +672,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       const region = boneRegion ?? pickBodyRegion(part ? meshAnchors : anchors, local.toArray(), eye, anchors !== ANCHORS && dist <= 0.95);
       if (!region) return;
       if (part && hit.object instanceof THREE.Mesh) {
-        if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
+        clearHighlight();
         highlighted = hit.object;
+        highlightedRegion = region;
         highlighted.material = highlight;
         invalidate();
       }
@@ -711,7 +763,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(fills), sel.join('|')]);
   useEffect(() => {
-    api.current?.turnTo(VIEW_ANGLE[view]);
+    const own = reportedView.current === view;
+    reportedView.current = null;
+    if (!own) api.current?.turnTo(VIEW_ANGLE[view]);
   }, [view]);
 
   const selectLayer = (value: Layer) => {
@@ -744,6 +798,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => {
+                  reportedView.current = null;
                   api.current?.turnTo(VIEW_ANGLE[v]);
                   onView(v);
                 }}
@@ -759,7 +814,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
             <button type="button" role="tab" aria-selected={false} onClick={onFlat}>Flach</button>
           </div>
         )}
-        <p className="body3d-gesture body3d-hint" aria-hidden>Drehen mit einem Finger · Zoomen mit zwei</p>
+        {showHint && <p className="body3d-gesture body3d-hint" aria-hidden>Drehen mit einem Finger · Zoomen mit zwei</p>}
         <div className="body3d-controls body3d-zoom" role="group" aria-label="Zoom der 3D-Figur">
           <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
           <button type="button" className="body3d-control" aria-label="Ganze Figur" onClick={() => { setCloseup(null); api.current?.reset(); }}>⤢</button>

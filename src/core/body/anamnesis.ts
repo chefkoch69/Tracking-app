@@ -1,3 +1,4 @@
+import { BODY_MAPS } from '../fields/bodyMaps';
 import { addDays, DAY_START_HOUR, dayKey, diaryDay, parseDayKey } from '../model/dates';
 import type { BodyObservation, Entry, Onset, SymptomDetail } from '../model/types';
 import { regionName } from './regions';
@@ -85,6 +86,8 @@ export function lastOnset(obs: { region: string; feature: string; timestamp: str
 /** Alle Angaben einer Beobachtung als kurze Teile in fester Reihenfolge (für Körper, Tag, Arztbericht). */
 export function observationDetails(o: BodyObservation, ref: Date): string[] {
   const out: string[] = [];
+  // Bauch: gewählte Felder im Schema 1–6 („Wo im Bauch?“)
+  if (o.zones?.length) out.push(o.zones.map((z) => BODY_MAPS.abdomen.regions.find((r) => r.id === z)?.label ?? z).join(', '));
   if (o.quality?.length) out.push(o.quality.join(', '));
   if (o.onset) out.push(onsetText(o.onset, ref));
   if (o.context?.length) out.push(o.context.join(', '));

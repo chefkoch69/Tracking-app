@@ -17,7 +17,9 @@ import {
   validateValues,
 } from '../../core/fields/fieldTypes';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
-import { MoodFeelings, moodPatch } from '../today/MoodFeelings';
+import { MoodFeelings } from '../today/MoodFeelings';
+import { ENERGY_LEVELS } from '../today/DayCards';
+import { momentMood, momentMoodPatch } from '../../core/diary/mood';
 
 import { MOODS, dayRhythm, entryFeedback, levelText, type ValueChange } from '../../core/diary/feedback';
 import { isFoodField } from '../../core/analysis/foodGroups';
@@ -36,6 +38,7 @@ import {
   type MomentKey,
 } from '../../core/diary/moments';
 import { DayRhythmChart } from '../../components/DayRhythm';
+import { lastValueBefore } from '../../core/diary/quickEntry';
 import { useNow } from '../../platform/reminders';
 import { uid } from '../../core/model/id';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
@@ -207,18 +210,8 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
   const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
   const suggestion = suggestedMoment(tracker, data.entries, now);
 
-  /** Letzter erfasster Wert je Feld (innerhalb der letzten 24 h). */
-  const last = (f: FieldDef): { v: FieldValue; t: Date } | null => {
-    const limit = Date.now() - 24 * 3600 * 1000;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const e = entries[i];
-      const t = new Date(e.timestamp);
-      if (t.getTime() < limit) break;
-      const v = e.values[f.id];
-      if (!isEmptyValue(v)) return { v: v as FieldValue, t };
-    }
-    return null;
-  };
+  /** Letzter erfasster Wert je Feld – in den 24 h vor dem gewählten Zeitpunkt (nicht danach). */
+  const last = (f: FieldDef) => lastValueBefore(entries, f.id, when);
 
   // Ausgefüllt und sichtbar (Details nur, wenn ihre Beschwerde angegeben ist).
   const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
@@ -567,13 +560,14 @@ export function LastMealLine({ tracker, entries, now }: { tracker: Tracker; entr
   );
 }
 
+/** `today` ist der Tagebuch-Tag der Seite: nach Mitternacht (bis 4 Uhr) gehört ein Eintrag noch zum Vortag – ohne Datum. */
 export function SavedCard({ saved, undone, today, onClose, onUndo, onEdit }: { saved: SavedInfo; undone: boolean; today: string; onClose: () => void; onUndo: () => void; onEdit: () => void }) {
   const ts = new Date(saved.entry.timestamp);
   return (
     <section className={`saved-card ${undone ? 'undone' : ''}`} role="status">
       <div className="saved-head">
         <span className="saved-check" aria-hidden>{undone ? '↺' : '✓'}</span>
-        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${formatClock(ts)}${dayKey(ts) !== today ? ` am ${ts.toLocaleDateString('de-DE')}` : ''}`}</strong>
+        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${formatClock(ts)}${entryDay(saved.entry.timestamp) !== today ? ` am ${ts.toLocaleDateString('de-DE')}` : ''}`}</strong>
         <button className="btn ghost small icon-btn" onClick={onClose} aria-label="Rückmeldung schließen">✕</button>
       </div>
       {!undone && (
@@ -642,16 +636,30 @@ export function CompactScale({ field, value, prev, onChange }: { field: FieldDef
   );
 }
 
+/** Morgens: „Wie viel Energie hast du heute?“ – derselbe Tageswert wie die Karte „Energie“ (Rückmeldung 02.12.). */
+export function DayEnergyControl({ day }: { day: string }) {
+  const { data, dispatch } = useStore();
+  return (
+    <div className="field quick-field">
+      <div className="quick-label">
+        <label>Wie viel Energie hast du heute?</label>
+      </div>
+      <LevelButtons label="Energie" size="big" levels={ENERGY_LEVELS} polarity="higher-better" value={data.days?.[day]?.energy} onChange={(n) => dispatch({ type: 'day/update', date: day, patch: { energy: n } })} />
+    </div>
+  );
+}
+
 /** Abends: „Wie war der Tag?“ mit einem Tipp (gilt für den ganzen Tag). */
 export function DayMoodControl({ day }: { day: string }) {
   const { data, dispatch } = useStore();
-  const mood = data.days?.[day]?.mood;
+  // Abend getrennt vom Mittag (Rückmeldung 02.12.)
+  const mood = momentMood(data.days?.[day], 'evening');
   return (
     <div className="field quick-field">
       <div className="quick-label">
         <label>Wie war dein Tag insgesamt?</label>
       </div>
-      <LevelButtons label="Wie war der Tag?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: moodPatch(mood, v ?? mood!) })} />
+      <LevelButtons label="Wie war der Tag?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'evening', v) })} />
       {mood !== undefined && <MoodFeelings day={day} compact />}
     </div>
   );

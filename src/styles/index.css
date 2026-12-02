@@ -18,3 +18,15 @@
 @import './18-nacht.css';
 @import './19-arzt.css';
 @import './20-hell.css';
+@import './21-p1-koerper-daten.css';
+@import './21-p3-heute-eintragen.css';
+@import './21-p4-heute-tageswerte.css';
+@import './21-p5-verlauf-daten.css';
+@import './21-p6-arzt.css';
+@import './21-p7-mehr-befunde-ausprobieren.css';
+@import './21-p8-verlauf-oberflaeche.css';
+@import './22-a-global.css';
+@import './22-b-heute.css';
+@import './22-c-koerper.css';
+@import './22-d-verlauf.css';
+@import './22-e-arzt-mehr.css';

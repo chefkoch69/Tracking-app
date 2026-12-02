@@ -1,25 +1,35 @@
 import { Doodle } from '../../components/Doodle';
-import { weekReview } from '../../core/diary/week';
+import { weekReview, type WeekSymptom } from '../../core/diary/week';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { parseDayKey } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
 
 const moodIcon = (m: number | null) => (m === null ? null : <Doodle name={`face${Math.round(m)}`} size={22} />);
+/** Gleich viele Tage, aber andere Stärke: dann „stärker/schwächer“ statt „mehr/weniger“ (sonst „1 Tag statt 1 ▲ mehr“). */
+const trendLabel = (s: WeekSymptom) => {
+  if (s.direction === 'same') return '≈ gleich';
+  const sameDays = s.days === s.prevDays;
+  if (s.direction === 'better') return sameDays ? '▼ schwächer' : '▼ weniger';
+  return sameDays ? '▲ stärker' : '▲ mehr';
+};
 const weekday = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { weekday: 'long' });
 
-/** Diese Woche bis heute im Vergleich zu denselben Tagen der Vorwoche. */
-export function WeekReviewCard() {
+/**
+ * Diese Woche bis heute im Vergleich zu denselben Tagen der Vorwoche.
+ * Mit `now` = letzter Sonntag: die ganze letzte Woche (Mo–So) gegen die Woche davor (Verlauf am Montag).
+ */
+export function WeekReviewCard({ now, title = 'Diese Woche' }: { now?: Date; title?: string }) {
   const { data } = useStore();
   const trackers = data.trackers.filter((t) => !t.archived && !t.demo);
-  const r = weekReview(trackers, data.entries, new Date(), data.days, data.health);
+  const r = weekReview(trackers, data.entries, now ?? new Date(), data.days, data.health);
   if (!r.logged && r.mood === null) return null;
   const top = r.symptoms.slice(0, 4);
   return (
     <section className="card week-card">
       <div className="section-head">
-        <h2>Diese Woche</h2>
-        <small className="muted">vs. gleiche Tage der Vorwoche</small>
+        <h2>{title}</h2>
+        <small className="muted">{r.span === 7 ? 'vs. Woche davor' : 'vs. gleiche Tage der Vorwoche'}</small>
       </div>
       <div className="wk-stats">
         <div>
@@ -54,7 +64,7 @@ export function WeekReviewCard() {
                 {s.days} {s.days === 1 ? 'Tag' : 'Tage'}
                 <small> statt {s.prevDays}</small>
               </span>
-              <b>{s.direction === 'better' ? '▼ besser' : s.direction === 'worse' ? '▲ mehr' : '≈ gleich'}</b>
+              <b>{trendLabel(s)}</b>
             </li>
           ))}
         </ul>

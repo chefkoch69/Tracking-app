@@ -1,3 +1,4 @@
+import { bodyComplaintsOf } from '../body/complaints';
 import { moodFromScore } from '../diary/mood';
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData } from '../model/types';
@@ -6,7 +7,7 @@ import { healthWithManual } from './manualHealth';
 
 /**
  * E2/V2: die festen Kurven im Verlauf – Befinden, Beschwerden (stärkste oder einzeln), Schlaf, Energie, Schritte.
- * Befinden: Stimmung des Tages (1–5). Beschwerden: stärkste Beschwerde des Tages (0–3);
+ * Befinden: Stimmung des Tages (1–5). Beschwerden: stärkste Beschwerde des Tages (0–3), auch von der Körperkarte;
  * an Tagen mit Einträgen, aber ohne Beschwerde zählt 0, Tage ganz ohne Eintrag bleiben Lücken.
  * Schlaf: Stunden (Armband/Health, sonst von Hand).
  */
@@ -49,6 +50,13 @@ export function dailyCurves(data: AppData, end: string, length = 30): Curves {
       const m = byLabel.get(f.label) ?? new Map<string, number>();
       m.set(k, Math.max(m.get(k) ?? 0, v));
       byLabel.set(f.label, m);
+    }
+    // Beschwerden von der Körperkarte – wie auf „Heute“ und in der Tagesliste
+    for (const b of e.body?.length ? bodyComplaintsOf(trackers, [e], data.bodyFeatures) : []) {
+      symMax.set(k, Math.max(symMax.get(k) ?? 0, b.level));
+      const m = byLabel.get(b.label) ?? new Map<string, number>();
+      m.set(k, Math.max(m.get(k) ?? 0, b.level));
+      byLabel.set(b.label, m);
     }
   }
   for (const [k, d] of Object.entries(data.days ?? {})) if (inRange.has(k) && (d.mood !== undefined || d.moodScore !== undefined || d.energy !== undefined || d.note)) tracked.add(k);

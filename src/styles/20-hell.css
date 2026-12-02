@@ -99,3 +99,18 @@
   :root[data-theme="light"] body { background: #fff; color: #000; }
   :root[data-theme="light"] :is(.card, .composer, .reminder-card, .sheet) { background: #fff; border: 0; box-shadow: none; }
 }
+
+/* 3D-Bühne in Indigo statt Türkis (Wunsch 02.12.); Knöpfe im Bild in hellem Lavendel */
+:root[data-theme="light"] .body3d-stage {
+  --n-teal: #b6baff;
+  --n-teal-deep: #8f95ff;
+  --n-line: rgba(182, 186, 255, 0.22);
+}
+:root[data-theme="light"] .body3d-stage .body3d {
+  border-color: rgba(182, 186, 255, 0.25);
+  box-shadow: inset 0 0 40px rgba(143, 149, 255, 0.08);
+  background: radial-gradient(ellipse 60% 55% at 50% 42%, rgba(143, 149, 255, 0.16), transparent 70%), radial-gradient(ellipse at 50% 100%, #1d2050, #121433 75%) !important;
+}
+:root[data-theme="light"] :is(.body3d-zoom .body3d-control, .body3d-views, .body3d-mode) { border-color: rgba(182, 186, 255, 0.3) !important; background: rgba(18, 20, 51, 0.72) !important; }
+:root[data-theme="light"] .body3d-label { border-color: #b6baff !important; box-shadow: 0 0 12px rgba(182, 186, 255, 0.35) !important; background: rgba(18, 20, 51, 0.85) !important; }
+:root[data-theme="light"] :is(.body3d-views, .body3d-mode) button[aria-selected="true"] { background: rgba(182, 186, 255, 0.2) !important; color: #d6d9ff !important; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanHistory, endBeforeStart, fuzzyDate, fuzzyParts, fuzzyText, historyByRegion, historyTimeline, periodText, sourceText } from '../body/history';
+import { cleanHistory, defaultHistoryStatus, endBeforeStart, fuzzyDate, fuzzyParts, fuzzyText, historyByRegion, historyTimeline, impossibleDay, ongoingButEnded, periodText, sourceText } from '../body/history';
 import { fromCloud, toCloud } from '../model/cloudModel';
 import { mergeData, baseOf } from '../model/syncMerge';
 import { normalize } from '../model/storage';
@@ -35,6 +35,49 @@ describe('Vorgeschichte: ungefähre Daten', () => {
     expect(periodText({ start: { date: '2018', precision: 'year' }, end: { date: '2019', precision: 'year' }, status: 'healed' })).toBe('2018 – 2019');
     expect(periodText({ start: { date: '2020-03', precision: 'month' }, status: 'chronic' })).toBe('seit März 2020');
     expect(periodText({ start: { date: '2018', precision: 'year', approx: true }, status: 'healed' })).toBe('ca. 2018');
+  });
+  it('Durchsicht: gleiches Ende wie Beginn steht nur einmal da', () => {
+    expect(periodText({ start: { date: '2021', precision: 'year' }, end: { date: '2021', precision: 'year' }, status: 'active' })).toBe('2021');
+    expect(periodText({ start: { date: '2021-03', precision: 'month' }, end: { date: '2021-03', precision: 'month' }, status: 'healed' })).toBe('März 2021');
+    // unterschiedlich genau oder „ca.“ nur auf einer Seite: beide Angaben bleiben sichtbar
+    expect(periodText({ start: { date: '2021', precision: 'year' }, end: { date: '2021-03', precision: 'month' }, status: 'healed' })).toBe('2021 – März 2021');
+    expect(periodText({ start: { date: '2021', precision: 'year', approx: true }, end: { date: '2021', precision: 'year' }, status: 'healed' })).toBe('ca. 2021 – 2021');
+  });
+  it('Durchsicht: einen Tag, den es im Monat nicht gibt, erkennen', () => {
+    expect(impossibleDay(2019, 2, '31')).toBe(true);
+    expect(impossibleDay(2019, 2, '29')).toBe(true);
+    expect(impossibleDay(2020, 2, '29')).toBe(false);
+    expect(impossibleDay(2019, 4, '31')).toBe(true);
+    expect(impossibleDay(2019, 4, '30')).toBe(false);
+    expect(impossibleDay(2019, 4, '0')).toBe(true);
+    expect(impossibleDay(2019, 4, 'x')).toBe(true);
+    // leerer Tag oder kein Monat: ungenaueres Datum, kein Fehler
+    expect(impossibleDay(2019, 2, '')).toBe(false);
+    expect(impossibleDay(2019, undefined, '31')).toBe(false);
+    // Jahr noch nicht fertig getippt: 29. Februar gilt als möglich
+    expect(impossibleDay(20, 2, '29')).toBe(false);
+    expect(impossibleDay(20, 2, '30')).toBe(true);
+  });
+  it('Durchsicht: Vorschlag „Stand heute“ je Art', () => {
+    expect(defaultHistoryStatus('injury')).toBe('healed');
+    expect(defaultHistoryStatus('surgery')).toBe('healed');
+    expect(defaultHistoryStatus('illness')).toBe('healed');
+    expect(defaultHistoryStatus('exam')).toBe('unknown');
+    expect(defaultHistoryStatus('treatment')).toBe('unknown');
+  });
+  it('Durchsicht: „aktiv“/„chronisch“ mit vergangenem Ende passt nicht zusammen', () => {
+    const today = '2026-12-02';
+    expect(ongoingButEnded({ status: 'active', end: { date: '2021', precision: 'year' } }, today)).toBe(true);
+    expect(ongoingButEnded({ status: 'chronic', end: { date: '2026-11', precision: 'month' } }, today)).toBe(true);
+    expect(ongoingButEnded({ status: 'active', end: { date: '2026-12-01', precision: 'day' } }, today)).toBe(true);
+    // Ende heute, in diesem Monat/Jahr oder später (z. B. geplante Behandlung): in Ordnung
+    expect(ongoingButEnded({ status: 'active', end: { date: '2026-12-02', precision: 'day' } }, today)).toBe(false);
+    expect(ongoingButEnded({ status: 'active', end: { date: '2026', precision: 'year' } }, today)).toBe(false);
+    expect(ongoingButEnded({ status: 'active', end: { date: '2027-03', precision: 'month' } }, today)).toBe(false);
+    // ohne Ende oder abgeheilt/unbekannt: kein Hinweis
+    expect(ongoingButEnded({ status: 'active' }, today)).toBe(false);
+    expect(ongoingButEnded({ status: 'healed', end: { date: '2021', precision: 'year' } }, today)).toBe(false);
+    expect(ongoingButEnded({ status: 'unknown', end: { date: '2021', precision: 'year' } }, today)).toBe(false);
   });
   it('Ende vor Beginn nur, wenn es sicher davor liegt', () => {
     expect(endBeforeStart({ date: '2018-05', precision: 'month' }, { date: '2018', precision: 'year' })).toBe(false);

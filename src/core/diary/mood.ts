@@ -34,8 +34,8 @@ export function moodScoreOf(note?: DayNote): number | undefined {
 }
 
 export const MOOD_WORD = (score: number) =>
-  // E1: dieselben Wörter wie auf den Stimmungs-Tasten (schlecht · eher schlecht · okay · gut · sehr gut)
-  score <= 2 ? 'schlecht' : score <= 4 ? 'eher schlecht' : score <= 6 ? 'okay' : score <= 8 ? 'gut' : 'sehr gut';
+  // E1/D-021: dieselben Wörter wie auf den Stimmungs-Tasten und bei Schlaf/Befinden (sehr schlecht … sehr gut)
+  score <= 2 ? 'sehr schlecht' : score <= 4 ? 'schlecht' : score <= 6 ? 'okay' : score <= 8 ? 'gut' : 'sehr gut';
 
 /** Gefühle zum Antippen – gut, neutral, schwer. */
 export const FEELINGS = [
@@ -43,3 +43,26 @@ export const FEELINGS = [
   'okay', 'müde', 'gelangweilt', 'verwirrt',
   'gestresst', 'ängstlich', 'gereizt', 'frustriert', 'traurig', 'überfordert', 'einsam', 'krank', 'erschöpft',
 ];
+
+export type MoodMoment = 'midday' | 'evening';
+
+/** Wert der Mittag- bzw. Abend-Taste. Ältere Tage ohne getrennte Angabe zeigen ihren Tageswert am Mittag. */
+export function momentMood(note: DayNote | undefined, which: MoodMoment): number | undefined {
+  if (!note) return undefined;
+  if (which === 'evening') return note.moodEvening;
+  if (note.moodMidday !== undefined) return note.moodMidday;
+  return note.moodEvening === undefined ? note.mood : undefined;
+}
+
+/**
+ * Mittag und Abend getrennt speichern (Rückmeldung 02.12.). Nochmal dieselbe Taste = leeren.
+ * Der Tageswert (mood/moodScore) für Verlauf, Wirkungen und Arzt ist der Abend, sonst der Mittag.
+ */
+export function momentMoodPatch(note: DayNote | undefined, which: MoodMoment, value: number | undefined): Partial<DayNote> {
+  const current = momentMood(note, which);
+  const next = value === undefined || value === current ? undefined : value;
+  const midday = which === 'midday' ? next : momentMood(note, 'midday');
+  const evening = which === 'evening' ? next : note?.moodEvening;
+  const day = evening ?? midday;
+  return { moodMidday: midday, moodEvening: evening, mood: day, moodScore: day === undefined ? undefined : day * 2 };
+}

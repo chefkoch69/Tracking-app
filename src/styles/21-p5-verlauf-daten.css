@@ -1,0 +1,20 @@
+/* =========================================================
+   Verlauf › „Alle Einträge als Tabelle & Export“ (Durchsicht P5):
+   gemischte Tabelle auch bei 390 px ohne Querscrollen lesbar –
+   feste Spalten für Zeitpunkt und Löschen, die Werte bekommen den Rest
+   und brechen um; Datum über der Uhrzeit; Tageswerte als eigene Zeile.
+   ========================================================= */
+.data-table.dt-mixed { table-layout: fixed; }
+.data-table.dt-mixed th, .data-table.dt-mixed td { padding-left: 0.5rem; padding-right: 0.5rem; }
+.data-table.dt-mixed th:first-child { width: 5.4rem; }
+.data-table.dt-mixed th:last-child { width: 2.9rem; }
+.data-table.dt-mixed th.dt-col-tracker { width: 6.5rem; }
+.data-table.dt-mixed td.dt-tracker { white-space: normal; overflow-wrap: anywhere; }
+.data-table.dt-mixed .dt-when > b,
+.data-table.dt-mixed .dt-when > span { display: block; }
+.dt-values { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.data-table.dt-mixed .value-pill { flex-wrap: wrap; row-gap: 0.15rem; border-radius: 0.9rem; }
+.data-table.dt-mixed .vp-label { white-space: normal; overflow-wrap: anywhere; }
+.data-table.dt-mixed .vp-value { max-width: 100%; }
+.data-table .dt-day td { background: var(--n-card-2, var(--surface-2)); }
+.data-table .dt-day .vp-value { background: var(--soft-card, var(--surface)); color: var(--soft-ink, var(--text)); font-weight: 600; }

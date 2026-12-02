@@ -1,0 +1,70 @@
+/* =========================================================
+   Anzeige-Durchsicht E (Arzt und Mehr) im hellen Design (D-022):
+   lesbare Farben statt der Nacht-Farben, nichts ragt aus Karten,
+   große Tippflächen. Farben nur im hellen Design (:root[data-theme="light"]).
+   ========================================================= */
+
+/* Befunde › Vergleich: Werte außerhalb der Norm und „näher/weiter“ lesbar auf Weiß (≥ 4,5:1) */
+:root[data-theme="light"] .lc-v.out { color: #b3261e; }
+:root[data-theme="light"] .lc-sum .lc-closer { color: #1d6b4a; background: #e2f4ea; }
+:root[data-theme="light"] .lc-sum .lc-further { color: #a8321f; background: #fde8e4; }
+:root[data-theme="light"] .lc-row.closer .lc-change > span,
+:root[data-theme="light"] .lc-row.closer .lc-change em { color: #1d6b4a; }
+:root[data-theme="light"] .lc-row.further .lc-change > span,
+:root[data-theme="light"] .lc-row.further .lc-change em { color: #a8321f; }
+:root[data-theme="light"] .lc-row.not-comparable .lc-change em { color: #8a5a00; }
+
+/* Befunde › Wert geöffnet: Labor in eigener Zeile unter dem Datum, ohne hängenden Punkt */
+.labs-detail li > span > small.labs-detail-lab { display: block; }
+
+/* Arzt › Meine Fragen: lange Wörter und Adressen umbrechen, ✕ bleibt immer sichtbar */
+.doc-questions li label { min-width: 0; }
+.doc-questions li label span { min-width: 0; overflow-wrap: anywhere; }
+.doc-questions .chip-x { flex-shrink: 0; min-width: 44px; min-height: 44px; font-size: 0.95rem; }
+.report-questions li { overflow-wrap: anywhere; }
+
+/* Arzt › Termin: Inhalt bleibt in der Karte, „Termin war / löschen“ rutscht bei Bedarf unter das Datum */
+.doc-appt { grid-template-columns: minmax(0, 1fr); }
+.doc-appt-edit { flex-wrap: wrap; }
+.doc-appt-edit label { min-width: 0; flex: 1 1 9rem; }
+.doc-appt-edit .btn { white-space: normal; }
+:root[data-theme="light"] .doc-appt input,
+:root[data-theme="light"] .doc-q-add input { color-scheme: light; }
+
+/* Arzt › Bericht: beide Knöpfe passen in die Karte */
+.doc-report-card .report-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.doc-report-card .report-actions .btn { white-space: normal; min-width: 0; }
+
+/* Arzt › „Inhalt anpassen“: sichtbar aufklappbar, normale Schriftfarbe */
+.doc-options summary { color: var(--text); gap: 0.5rem; list-style: none; }
+.doc-options summary::-webkit-details-marker { display: none; }
+.doc-options summary::after { content: "›"; margin-left: auto; font-size: 1.4rem; line-height: 1; color: var(--muted); transition: transform 0.2s; }
+.doc-options[open] summary::after { transform: rotate(90deg); }
+
+/* Bericht-Tabellen: kein Wort ragt aus seiner Zelle; Freitext steht als Liste unter der Wochentabelle */
+.report-table td { overflow-wrap: anywhere; }
+.report-notes-list { margin: -0.4rem 0 1rem; display: grid; gap: 0.5rem; font-size: 0.88rem; }
+.report-notes-list ul { margin: 0.2rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; }
+.report-notes-list li { overflow-wrap: anywhere; line-height: 1.4; }
+.report-notes-list li > span { font-weight: 700; }
+@media print { .report-notes-list { break-inside: avoid; } }
+
+/* Körper › Vorgeschichte: Quellen-Abzeichen lesbar */
+:root[data-theme="light"] .hist-source { color: #5b3fb0; background: #ece6fb; }
+:root[data-theme="light"] .hist-source.ok { color: #1d6b62; background: #e0f3f0; }
+
+/* Mehr › Version: Hinweis auf neue Fassung lesbar */
+:root[data-theme="light"] .version-card .version-newer { color: #8a5a00; }
+:root[data-theme="light"] .version-card.newer { border-color: #e8c36a; }
+
+/* Mehr › Armband & Schlaf › Letzte Tage: wächst mit der Seite (kein Kasten im Kasten), erste Spalte bleibt stehen */
+.table-scroll.small-table { max-height: none; }
+.small-table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+
+/* Felder anpassen › Auswertung: gleich große, fingerfreundliche Kästchen */
+.check-card input, .radio-card input { flex-shrink: 0; width: 22px; height: 22px; accent-color: var(--primary); }
+
+/* Zurück-Leiste: auf schmalen Handys passt der ganze Titel („Daten & Sicherung“) */
+@media (max-width: 400px) {
+  .backbar { grid-template-columns: 5.25rem minmax(0, 1fr) 5.25rem; }
+}

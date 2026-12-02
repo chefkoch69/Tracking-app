@@ -127,6 +127,23 @@ export function compareReports(labs: LabValue[], aId?: string, bId?: string): La
   };
 }
 
+/**
+ * Auswahl „früher“ / „später“ immer in zeitlicher Reihenfolge: Wer unter „früher“ einen neueren
+ * Befund wählt als unter „später“, bekommt beide Auswahlen getauscht (statt still getauschter Spalten).
+ */
+export function orderPick<T extends string | undefined>(reports: LabReport[], aId: T, bId: T): [T, T] {
+  const a = reports.find((r) => r.id === aId);
+  const b = reports.find((r) => r.id === bId);
+  return a && b && a.date > b.date ? [bId, aId] : [aId, bId];
+}
+
+/** Kurzer Name eines Befunds für die Auswahl: Datum und Zahl der Werte; das Labor nur, wenn am selben Tag mehrere Befunde sind. */
+export function reportLabel(r: LabReport, reports: LabReport[]): string {
+  const [y, m, d] = r.date.split('-').map(Number);
+  const sameDay = reports.some((x) => x.id !== r.id && x.date === r.date);
+  return `${d}.${m}.${y}${sameDay && r.lab ? ` · ${r.lab}` : ''} (${r.values.length})`;
+}
+
 export type CompareFilter = 'abnormal' | 'changed' | 'all';
 
 /** nur auffällige (in einem der Befunde außerhalb) · nur veränderte · alle */

@@ -57,7 +57,8 @@ export default function TrendChart({
     const opts: uPlot.Options = {
       width: Math.max(120, el.clientWidth),
       height,
-      padding: [6, 6, 0, 6],
+      // Platz links und rechts, damit das erste und letzte Datum nicht abgeschnitten wird
+      padding: [6, 10, 0, 10],
       legend: { show: false },
       cursor: {
         sync: { key: sync },
@@ -71,7 +72,7 @@ export default function TrendChart({
       },
       axes: [
         {
-          stroke: '#7a8199',
+          stroke: '#5f6680',
           font: '600 11px Nunito, system-ui, sans-serif',
           size: 22,
           gap: 2,

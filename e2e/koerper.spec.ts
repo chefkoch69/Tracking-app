@@ -246,6 +246,18 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await page.reload();
   await expect(page.getByRole('region', { name: 'Termin' })).toContainText('in 10 Tagen');
   await expect(page.getByRole('region', { name: 'Termin' }).getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
+
+  // Datum leeren (iOS „Löschen“) löscht den Termin nicht nebenbei
+  await appt.locator('input[type="date"]').fill('');
+  await expect(appt).toContainText('in 10 Tagen');
+
+  // „Termin war“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  await expect(appt).toContainText('Abgehakte Fragen fallen dabei weg');
+  await appt.getByRole('button', { name: 'Termin war / löschen' }).click();
+  await expect(talk.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
+  await expect(talk.getByRole('checkbox', { name: 'Brauche ich Physiotherapie?' })).not.toBeChecked();
+  await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
+  await expect(appt.getByLabel('Termin')).toHaveValue('');
 });
 
 test.describe('K1c: Dokumente an Ereignissen', () => {
@@ -377,4 +389,283 @@ test('B3 auch bei Morgen/Abend: Beschwerde genauer, wird gespeichert', async ({ 
   await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.length))).toBeGreaterThan(0);
   const e = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1));
   expect(Object.values(e.symptomDetails)[0]).toMatchObject({ pattern: 'constant' });
+});
+
+/**
+ * Durchsicht 02.12.: Synthetische Daten, alles relativ zum Tagebuch-Tag (beginnt um 4 Uhr).
+ * - heute: Knie rechts 5/10, Wade links 0/10 („keine“), Beispiel-Tracker mit kalten Füßen
+ * - kurz vor 4 Uhr (zählt zu gestern): kalte Füße aus dem Tagebuch, rechts kälter
+ * - vor 3 Tagen Schulter rechts 8/10, vor 2 Tagen Zehen rechts, genau 7 Kalendertage alt: Nacken
+ * - vor 4 Tagen im Tagebuch: „ganzer Körper“ kalt (keine Stelle auf der Figur)
+ */
+async function seedBody(page: Page) {
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('byot:data')!);
+    const t = data.trackers[0];
+    const fid = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+    const now = new Date();
+    const dayStart = new Date(now);
+    if (dayStart.getHours() < 4) dayStart.setDate(dayStart.getDate() - 1);
+    dayStart.setHours(4, 0, 0, 0);
+    const ago = (days: number, h = 12) => { const d = new Date(dayStart); d.setDate(d.getDate() - days); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+    const demo = { ...t, id: 'demo-t', quick: false, demo: true, name: 'Beispiel (Demo)' };
+    data.trackers.push(demo);
+    data.entries.push(
+      { id: 'knie', trackerId: t.id, timestamp: now.toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', score: 5, level: 2 }] },
+      { id: 'wade', trackerId: t.id, timestamp: now.toISOString(), values: {}, body: [{ region: 'wade-l', feature: 'schmerz', score: 0 }] },
+      { id: 'demo1', trackerId: demo.id, timestamp: now.toISOString(), values: { [fid('Kälteempfinden')]: 2, [fid('Wo kalt?')]: ['Hände'] } },
+      { id: 'kalt', trackerId: t.id, timestamp: new Date(dayStart.getTime() - 90 * 60000).toISOString(), values: { [fid('Kälteempfinden')]: 2, [fid('Wo kalt?')]: ['Füße'], [fid('Kälte – welche Seite?')]: 'rechts kälter' } },
+      { id: 'schulter', trackerId: t.id, timestamp: ago(3), values: {}, body: [{ region: 'schulter-r', feature: 'schmerz', score: 8, level: 3 }] },
+      { id: 'zehen', trackerId: t.id, timestamp: ago(2), values: {}, body: [{ region: 'zehen-r', feature: 'kribbeln', level: 1 }] },
+      { id: 'nacken', trackerId: t.id, timestamp: ago(7), values: {}, body: [{ region: 'nacken', feature: 'verspannung', level: 1 }] },
+      { id: 'ganz', trackerId: t.id, timestamp: ago(4), values: { [fid('Kälteempfinden')]: 1, [fid('Wo kalt?')]: ['ganzer Körper'] } },
+    );
+    localStorage.setItem('byot:data', JSON.stringify(data));
+  });
+  await page.reload();
+}
+
+test('Durchsicht: Heute zeigt Beschwerden am Körper wie die Figur', async ({ page }) => {
+  await startDiary(page);
+  await seedBody(page);
+  // Kachel: stärkste Beschwerde des Tages ist „mittel“ (Knie 5/10), nicht 0
+  const tile = page.locator('.tw-tile').filter({ hasText: 'Beschwerden' });
+  await expect(tile.locator('.tw-val strong')).toHaveText('2');
+  const list = page.getByRole('region', { name: 'Beschwerden' }).first();
+  await expect(list.locator('.tw-count b')).toHaveText('1');
+  await expect(list.getByRole('listitem')).toHaveText([/Knie rechts · Schmerz.*mittel/]);
+  await expect(list).not.toContainText('Keine Beschwerden eingetragen');
+  // die Wade mit „keine“ (0/10) ist keine Beschwerde, der Beispiel-Tracker zählt nicht
+  await expect(list).not.toContainText('Wade');
+  await expect(list).not.toContainText('Hand');
+});
+
+test('Durchsicht: Körper – Zeitraum nach Tagebuch-Tag, Stärke 0, Reihenfolge, Farbe, ein Knopf', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
+  await seedBody(page);
+  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  const range = page.getByRole('group', { name: 'Zeitraum' });
+  const lit = page.locator('.body-lit');
+  const top = page.getByRole('region', { name: 'Häufigste Stellen' });
+
+  // Heute = Tagebuch-Tag: die Füße von kurz vor 4 Uhr gehören zu gestern, die Wade (0/10) und der Beispiel-Tracker leuchten nicht
+  await range.getByRole('button', { name: 'Heute' }).click();
+  await expect(lit).toHaveText('Leuchtet (Heute): Knie rechts');
+  await expect(top.getByRole('listitem')).toHaveCount(1);
+  await expect(page.locator('.body-cold-all')).toHaveCount(0);
+
+  // 7 T = heute und 6 Tage davor: der 7 Kalendertage alte Nacken fehlt; „rechts kälter“ zeigt beide Füße
+  await range.getByRole('button', { name: '7 T' }).click();
+  await expect(lit).toContainText('Fuß rechts');
+  await expect(lit).toContainText('Fuß links');
+  await expect(lit).not.toContainText('Nacken');
+  // „ganzer Körper“ kalt hat keine Stelle – steht als Hinweis unter „Leuchtet“
+  await expect(page.locator('.body-cold-all')).toHaveText('Dazu: ganzer Körper kalt (1×, aus dem Tagebuch)');
+
+  // 30 T: sechs Stellen, alle einmal – die stärkste (Schulter 8/10) steht oben, der Rest „und 1 weitere“
+  await range.getByRole('button', { name: '30 T' }).click();
+  await expect(top.getByRole('listitem')).toHaveCount(5);
+  await expect(top.getByRole('listitem').first()).toContainText('Schulter rechts');
+  await expect(top.getByRole('listitem').nth(1)).toContainText('Knie rechts');
+  await expect(top).toContainText('und 1 weitere');
+
+  // Filter „Art“: Farbe bleibt die Stärke-Farbe (wie Legende und Listenpunkte), nicht die Merkmalsfarbe
+  await page.getByRole('combobox').filter({ hasText: 'Alle Beschwerden' }).selectOption('kaelte');
+  const foot = page.locator('.bf-region.has[aria-label="Fuß rechts"]');
+  await expect(foot).toBeVisible();
+  const footColor = await foot.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--bf'));
+  expect(footColor.toLowerCase()).not.toBe('#4fb3c4');
+  const dot = await top.getByRole('button', { name: /Fuß rechts/ }).locator('i').evaluate((el) => (el as HTMLElement).style.background);
+  expect(await foot.evaluate((el, c) => { const s = document.createElement('i'); s.style.background = c; return s.style.background; }, footColor)).toBe(dot);
+  await page.getByRole('combobox').filter({ hasText: 'Kälte' }).selectOption('');
+
+  // ohne gewählte Stelle: großer Knopf; mit gewählter Stelle nur „Beschwerde hier eintragen“ und das Stellen-Fenster
+  await expect(page.getByRole('button', { name: '＋ Beschwerde eintragen' })).toBeVisible();
+  await top.getByRole('button', { name: /Knie rechts/ }).click();
+  await expect(page.getByRole('heading', { name: 'Knie rechts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '＋ Beschwerde eintragen' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Beschwerde hier eintragen' })).toBeVisible();
+
+  // nach dem Speichern: Bestätigung sichtbar oben bei der Figur
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
+  for (let i = 0; i < 12 && !(await flow.getByRole('button', { name: 'Speichern', exact: true }).isVisible()); i++) await flow.getByRole('button', { name: /Weiter|Überspringen/ }).first().click();
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Gespeichert um' })).toBeInViewport();
+});
+
+test('Durchsicht: Zeitraffer nennt die Woche, letzte Woche endet heute', async ({ page }) => {
+  await startDiary(page);
+  await seedBody(page);
+  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  const range = page.getByRole('group', { name: 'Zeitraum' });
+  const lastWeek = await page.evaluate(() => {
+    const d = new Date();
+    if (d.getHours() < 4) d.setDate(d.getDate() - 1);
+    d.setDate(d.getDate() - 6);
+    return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  });
+  await page.getByRole('button', { name: /Zeitraffer/ }).click();
+  await expect(range.getByRole('button', { name: '30 T' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('region', { name: 'Häufigste Stellen' }).getByRole('heading')).toContainText('Woche ab');
+  await expect(page.locator('.body-lit')).toContainText(`Leuchtet (Woche ab ${lastWeek}): `, { timeout: 20000 });
+  await expect(page.locator('.body-lit')).toContainText('Knie rechts');
+  await expect(range.getByRole('button', { name: '30 T' })).toHaveAttribute('aria-pressed', 'true', { timeout: 5000 });
+});
+
+test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurück behält Stelle und Zeitraum', async ({ page }) => {
+  await startDiary(page);
+  await seedBody(page);
+  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '7 T' }).click();
+
+  // Tagebuch-Angabe (kalte Füße) öffnet den Tagebuch-Eintrag; Zurück → gleiche Stelle, gleicher Zeitraum
+  await page.getByRole('region', { name: 'Häufigste Stellen' }).getByRole('button', { name: /Fuß rechts/ }).click();
+  await page.locator('.rp-history').getByRole('button', { name: /aus dem Tagebuch/ }).click();
+  await expect(page).toHaveURL(/#\/t\/.+\/entry\/kalt/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Fuß rechts' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '7 T' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Körper-Angabe: bleibt auf der Seite, zeigt „Angabe löschen“; löschen entfernt nur diese
+  await page.getByRole('region', { name: 'Häufigste Stellen' }).getByRole('button', { name: /Knie rechts/ }).click();
+  const row = page.locator('.rp-history li').filter({ hasText: '5/10' });
+  await row.getByRole('button').first().click();
+  await expect(page).toHaveURL(/#\/body/);
+  await row.getByRole('button', { name: 'Angabe löschen' }).click();
+  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(page.locator('.rp-history')).toHaveCount(0);
+  await expect(page.getByText('Hier ist noch nichts eingetragen.')).toBeVisible();
+  const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.map((e: { id: string }) => e.id));
+  expect(ids).not.toContain('knie');
+  expect(ids).toContain('wade');
+});
+
+test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
+  await startDiary(page);
+  // flache Figur: dort lässt sich die Farbe der Stelle direkt ablesen
+  await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
+  await page.goto('/#/body?r=knie-r');
+  await page.reload();
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  const count = flow.locator('.bfl-head .muted');
+  await expect(flow.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
+  await expect(count).toHaveText('2/9');
+  await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
+  await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
+  // Gesamtzahl springt nicht, und solange nichts gewählt ist, steht dort nicht „keine“
+  await expect(count).toHaveText('3/9');
+  await expect(flow.locator('.bfl-score-head span')).toHaveText('bitte wählen');
+  await flow.getByRole('button', { name: '5', exact: true }).click();
+  await expect(flow.locator('.bfl-score-head span')).toHaveText('mittel');
+  // helles Design: die Stärke-Farbe ist die Fläche hinter der dunklen Zahl (Lesbarkeit, Anzeige-Durchsicht)
+  const flowColor = await flow.locator('.bfl-score-head b').evaluate((e) => getComputedStyle(e).backgroundColor);
+
+  // Abbrechen mit Eingaben fragt nach – „Abbrechen“ im Dialog lässt alles stehen
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Eingaben verwerfen?');
+  await ask.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(flow.locator('.bfl-score-head b')).toHaveText('5/10');
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText(/Gespeichert um/)).toBeVisible();
+
+  // gleiche Stärke = gleiche Farbe im Ablauf und auf der Figur
+  const knee = page.locator('.body-figure').getByRole('button', { name: 'Knie rechts', exact: true });
+  const figureColor = await knee.evaluate((e) => (e as SVGElement).style.getPropertyValue('--bf'));
+  expect(figureColor).toBe(flowColor);
+
+  // ohne eigene Eingaben schließt Abbrechen sofort
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(flow).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  // mit Eingaben: „Verwerfen“ schließt ohne zu speichern
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await flow.getByRole('button', { name: 'Kälte', exact: true }).click();
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(flow).toHaveCount(0);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  expect(stored.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
+});
+
+test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht still verwerfen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDiary(page);
+  await page.goto('/#/body?v=vorgeschichte');
+  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+  const tl = page.getByRole('region', { name: 'Zeitachse' });
+
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Fuß umgeknickt');
+  const when = sheet.getByRole('group', { name: /^Wann\?/ });
+  await when.getByRole('textbox', { name: 'Jahr' }).fill('2019');
+  await when.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Feb' });
+  await when.getByRole('textbox', { name: 'Tag' }).fill('31');
+  // 31. Februar: Hinweis statt still „Februar 2019“, Speichern gesperrt
+  await expect(when).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
+  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
+  await shot(page, 'vorgeschichte-tag-pruefen');
+  // auch im Ende
+  const until = sheet.getByRole('group', { name: /^Bis wann\?/ });
+  await until.getByRole('textbox', { name: 'Jahr' }).fill('2019');
+  await until.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Apr' });
+  await until.getByRole('textbox', { name: 'Tag' }).fill('31');
+  await when.getByRole('textbox', { name: 'Tag' }).fill('28');
+  await expect(when).not.toContainText('Diesen Tag gibt es');
+  await expect(until).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
+  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
+  await until.getByRole('textbox', { name: 'Tag' }).fill('30');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tl.getByRole('button', { name: /Fuß umgeknickt/ })).toContainText('28.02.2019 – 30.04.2019');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).history[0]);
+  expect(stored.start).toEqual({ date: '2019-02-28', precision: 'day' });
+});
+
+test('Durchsicht: Vorgeschichte – Stand je Art, gleiches Jahr einmal, „aktiv“ mit vergangenem Ende', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDiary(page);
+  await page.goto('/#/body?v=vorgeschichte');
+  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+  const tl = page.getByRole('region', { name: 'Zeitachse' });
+  const status = (name: string) => sheet.getByRole('button', { name, exact: true });
+
+  // Untersuchung startet nicht als „abgeheilt“; zurück zu Verletzung → wieder „abgeheilt“
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
+  await expect(status('unbekannt')).toHaveAttribute('aria-pressed', 'true');
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'false');
+  await sheet.getByRole('button', { name: /Verletzung/ }).click();
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
+  // selbst gewählter Stand bleibt beim Wechsel der Art
+  await status('chronisch').click();
+  await sheet.getByRole('button', { name: /Behandlung/ }).click();
+  await expect(status('chronisch')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
+  await status('unbekannt').click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('MRT Knie');
+  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2023');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tl.getByRole('button', { name: /MRT Knie/ })).toContainText('2023 · Untersuchung · ohne Körperstelle · unbekannt');
+
+  // gleiches Jahr am Anfang und Ende: einmal; „aktiv“ mit vergangenem Ende bekommt einen Hinweis
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await sheet.getByRole('button', { name: /Erkrankung/ }).click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Gürtelrose');
+  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+  await sheet.getByRole('group', { name: /^Bis wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+  await status('aktiv').click();
+  await expect(sheet).toContainText('„aktiv“, aber schon vorbei? Bitte Stand oder „Bis wann?“ prüfen.');
+  await shot(page, 'vorgeschichte-aktiv-mit-ende');
+  await status('abgeheilt').click();
+  await expect(sheet).not.toContainText('schon vorbei');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  const item = tl.getByRole('button', { name: /Gürtelrose/ });
+  await expect(item).toContainText('2021 · Erkrankung');
+  await expect(item).not.toContainText('2021 – 2021');
 });

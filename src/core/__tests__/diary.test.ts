@@ -28,9 +28,9 @@ describe('Eintrag als lesbare Zeile', () => {
     expect(s.none).toEqual(['Übelkeit']);
     expect(s.facts[0]).toMatch(/^Stuhlgang: 3/);
   });
-  it('Aufgestanden mit Schlaf', () => {
+  it('Morgen mit Schlaf (heißt wie der Knopf beim Eintragen)', () => {
     const s = entryStory(t, entry('2026-11-24T06:30', { 'Was ist passiert?': ['aufgestanden'], Schlafqualität: 4 }));
-    expect(s.title).toBe('Aufgestanden');
+    expect(s.title).toBe('Morgen');
     expect(s.facts[0]).toMatch(/^Schlaf: 4/);
   });
 });
@@ -173,9 +173,22 @@ describe('Körperkarte: ein System mit dem Tagebuch', () => {
     const e2 = entry('2026-11-30T12:00', { Bauchschmerz: 1, Lokalisation: ['1', '6'] });
     const e3 = { ...entry('2026-11-30T13:00', {}), body: [{ region: 'knie-l', feature: 'schmerz', level: 2, context: ['nach Sport'] }] };
     const obs = observationsOf([t], [e1, e2, e3]);
-    expect(obs.map((o) => `${o.region}:${o.feature}`).sort()).toEqual(['knie-l:schmerz', 'oberbauch:schmerz', 'zehen-r:kaelte']);
+    // „rechts kälter“: beide Seiten kalt, rechts stärker (Durchsicht 02.12.)
+    expect(obs.map((o) => `${o.region}:${o.feature}`).sort()).toEqual(['knie-l:schmerz', 'oberbauch:schmerz', 'zehen-l:kaelte', 'zehen-r:kaelte']);
     const pain = regionStats(obs, { feature: 'schmerz' });
     expect(Object.keys(pain).sort()).toEqual(['knie-l', 'oberbauch']);
     expect(pain['knie-l'].max).toBe(2);
+  });
+});
+
+import { defaultCheckin } from '../diary/moments';
+describe('Heute öffnet morgens den Morgen (Rückmeldung 02.12.)', () => {
+  it('spät aufgestanden: bis 15 Uhr zuerst der Morgen, solange er fehlt', () => {
+    expect(defaultCheckin(11, {})).toBe('morning');
+    expect(defaultCheckin(14, {})).toBe('morning');
+    expect(defaultCheckin(11, { morning: {} })).toBe('midday');
+    expect(defaultCheckin(15, {})).toBe('midday');
+    expect(defaultCheckin(20, {})).toBe('evening');
+    expect(defaultCheckin(2, {})).toBe('evening');
   });
 });

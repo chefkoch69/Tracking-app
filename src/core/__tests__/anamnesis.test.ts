@@ -65,6 +65,10 @@ describe('B2: Beschreibung in fester Reihenfolge', () => {
   it('„nichts hilft“ allein', () => {
     expect(observationDetails({ region: 'kopf', feature: 'schmerz', better: ['nichts hilft'] }, ref)).toEqual(['nichts hilft']);
   });
+  it('„Wo im Bauch?“: gewählte Felder stehen vorne (Durchsicht 02.12.)', () => {
+    expect(observationDetails({ region: 'oberbauch', feature: 'schmerz', zones: ['1', '2'], quality: ['krampfartig'] }, ref)).toEqual(['Oberbauch Mitte, Oberbauch rechts', 'krampfartig']);
+    expect(observationDetails({ region: 'unterbauch', feature: 'schmerz', zones: ['6', '9'] }, ref)).toEqual(['Nabelregion, 9']);
+  });
   it('alte Einträge ohne neue Angaben bleiben gleich lesbar', () => {
     expect(observationDetails({ region: 'kopf', feature: 'schmerz', context: ['schon länger'] }, ref)).toEqual(['schon länger']);
   });
