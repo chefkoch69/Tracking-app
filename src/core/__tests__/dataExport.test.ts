@@ -58,7 +58,7 @@ describe('Tabelle & Export: Körperkarte und Tageswerte (Durchsicht 23)', () => 
       { field: 'Notiz', value: 'Spaziergang; „lang“' },
     ]);
     // ältere Tage mit Stimmung 1–5: nur das Wort, keine erfundene 1–10-Zahl
-    expect(dayValues({ mood: 2 })).toEqual([{ field: 'Stimmung', value: 'eher schlecht' }]);
+    expect(dayValues({ mood: 2 })).toEqual([{ field: 'Stimmung', value: 'schlecht' }]);
     expect(dayValues({ closed: true })).toEqual([]);
     const csv = exportLongCsv([{ kind: 'day', date: '2026-12-01', values }]);
     expect(csv).toContain('01.12.2026;;Tageswerte;Stimmung;gut (7/10)');
