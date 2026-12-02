@@ -29,3 +29,6 @@
 .dz-block .field.quick-field { margin: 0; }
 .dz-help { display: flex; flex-direction: column; gap: 0.45rem; }
 .dz-help .mc-sub { margin: 0.2rem 0 0; }
+/* Ungültiger Wert im Block (z. B. Puls 500): Knopf mit „!“ statt „✓“, Block bleibt offen */
+.dz-chip.bad { border-color: var(--bad); }
+.dz-mark.bad { color: var(--bad); }

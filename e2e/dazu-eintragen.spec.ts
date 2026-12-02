@@ -114,3 +114,144 @@ test('Morgen: „Dazu eintragen“ mit Toilette allein speichert „Toilette“ 
   const [e] = await stored(page);
   expect(e.values).toMatchObject({ 'Was ist passiert?': ['aufgestanden', 'Toilette'], Puls: 64 });
 });
+
+// Review D-025: Fehler in einem zugeklappten Block, verwaistes „Hat es geholfen?“, nur angetippte Toilette,
+// Nachfrage-Hinweis beim Nachtragen
+
+test('Ungültiger Wert: Block bleibt offen, „Speichern“ zeigt den Hinweis statt still nichts zu tun (Morgen)', async ({ page }) => {
+  await startDiary(page, '2026-12-02T08:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Morgen/ }).click();
+  const row = l.getByRole('group', { name: 'Dazu eintragen' });
+  await row.getByRole('button', { name: 'Messen' }).click();
+  await block(page, 'Messen').getByLabel('Puls').fill('500');
+  await expect(block(page, 'Messen')).toContainText('Höchstens 220.');
+  // Zuklappen geht nicht, solange der Wert ungültig ist – der Knopf zeigt „!“ statt „✓“
+  await row.getByRole('button', { name: /Messen/ }).click();
+  await expect(block(page, 'Messen')).toBeVisible();
+  await expect(row.getByRole('button', { name: /Messen/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(row.getByRole('button', { name: /Messen/ })).toContainText('!');
+  await expect(row.getByRole('button', { name: /Messen/ })).not.toContainText('✓');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await l.locator('.mc-save button[type=submit]').click();
+  await expect(block(page, 'Messen').locator('.error')).toBeInViewport();
+  await expect(block(page, 'Messen').getByLabel('Puls')).toBeFocused();
+  expect(await stored(page)).toEqual([]);
+  // Korrigiert: Block lässt sich wieder zuklappen, Speichern klappt
+  await block(page, 'Messen').getByLabel('Puls').fill('64');
+  await row.getByRole('button', { name: /Messen/ }).click();
+  await expect(block(page, 'Messen')).toHaveCount(0);
+  await l.locator('.mc-save button[type=submit]').click();
+  await expect(l.getByRole('status')).toContainText('Gespeichert');
+  expect((await stored(page))[0].values).toMatchObject({ Puls: 64 });
+});
+
+test('Mittag: ungültiger Messwert verhindert das Speichern sichtbar', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  const row = l.getByRole('group', { name: 'Dazu eintragen' });
+  await row.getByRole('button', { name: 'Messen' }).click();
+  await block(page, 'Messen').getByLabel('Puls').fill('500');
+  await row.getByRole('button', { name: /Messen/ }).click();
+  await expect(block(page, 'Messen')).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(block(page, 'Messen').locator('.error')).toBeInViewport();
+  expect(await stored(page)).toEqual([]);
+});
+
+test('„Hat es geholfen?“ ohne Maßnahme wird nicht gespeichert', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  const row = l.getByRole('group', { name: 'Dazu eintragen' });
+  await row.getByRole('button', { name: 'Medizin & was hilft' }).click();
+  const med = block(page, 'Medizin & was hilft');
+  await med.getByLabel('Was hast du gemacht?').fill('Wärm');
+  await med.getByRole('button', { name: /^Wärmflasche/ }).click();
+  await med.getByRole('button', { name: 'etwas', exact: true }).click();
+  // Maßnahme wieder abwählen: die Antwort fällt mit weg, der Block hat keine Angaben mehr
+  await med.getByLabel('Was hast du gemacht?').fill('Wärm');
+  await med.getByRole('button', { name: /^Wärmflasche/ }).click();
+  await expect(med.getByRole('button', { name: 'etwas', exact: true })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /Medizin & was hilft/ })).not.toContainText('✓');
+  await row.getByRole('button', { name: 'Essen & Trinken' }).click();
+  await block(page, 'Essen & Trinken').getByLabel('Was hast du gegessen?').fill('Brot');
+  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(l.getByRole('status')).toContainText('Gespeichert');
+  const [e] = await stored(page);
+  expect(e.values).toEqual({ 'Was ist passiert?': ['Mittags-Check', 'gegessen'], 'Was gegessen?': 'Brot' });
+});
+
+test('„Toilette“ nur angetippt und wieder zugeklappt zählt nicht als Toilettengang', async ({ page }) => {
+  await startDiary(page, '2026-12-02T08:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Morgen/ }).click();
+  const row = l.getByRole('group', { name: 'Dazu eintragen' });
+  await row.getByRole('button', { name: 'Toilette' }).click();
+  await expect(row.getByRole('button', { name: /Toilette/ })).toContainText('✓');
+  await row.getByRole('button', { name: /Toilette/ }).click();
+  await expect(block(page, 'Toilette')).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /Toilette/ })).not.toContainText('✓');
+  await row.getByRole('button', { name: 'Messen' }).click();
+  await block(page, 'Messen').getByLabel('Puls').fill('64');
+  const save = l.locator('.mc-save button[type=submit]');
+  await expect(save).toHaveText('Speichern (1)');
+  await save.click();
+  await expect(l.getByRole('status')).toContainText('Gespeichert');
+  const [e] = await stored(page);
+  expect(e.values).toEqual({ 'Was ist passiert?': ['aufgestanden'], Puls: 64 });
+});
+
+test('Ändern: ein gespeicherter Toilettengang bleibt, wenn der Block nur zugeklappt wird; „Leeren“ klappt Blöcke zu', async ({ page }) => {
+  await startDiary(page, '2026-12-02T08:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Morgen/ }).click();
+  const row = l.getByRole('group', { name: 'Dazu eintragen' });
+  // „Leeren“ setzt auch die offenen Blöcke zurück
+  await row.getByRole('button', { name: 'Messen' }).click();
+  await block(page, 'Messen').getByLabel('Puls').fill('64');
+  await l.locator('.mc-save').getByRole('button', { name: 'Leeren' }).click();
+  await expect(block(page, 'Messen')).toHaveCount(0);
+
+  await row.getByRole('button', { name: 'Toilette' }).click();
+  await l.locator('.mc-save button[type=submit]').click();
+  await expect(l.getByRole('status')).toContainText('Gespeichert');
+  await l.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await l.getByRole('button', { name: 'Ändern' }).click();
+  await expect(block(page, 'Toilette')).toBeVisible();
+  await row.getByRole('button', { name: /Toilette/ }).click();
+  await expect(block(page, 'Toilette')).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /Toilette/ })).toContainText('✓');
+  await l.locator('.mc-save button[type=submit]').click();
+  await expect(l.getByRole('status')).toContainText('Gespeichert');
+  const [e] = await stored(page);
+  expect(e.values).toEqual({ 'Was ist passiert?': ['aufgestanden', 'Toilette'] });
+});
+
+test('Nachtragen: Mittag mit Essen verspricht keine Nachfrage (die gibt es nur heute)', async ({ page }) => {
+  await startDiary(page, '2026-12-02T16:00:00+01:00');
+  await page.getByRole('button', { name: 'Tag davor' }).click();
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  const row = l.getByRole('group', { name: 'Dazu eintragen' });
+  await row.getByRole('button', { name: 'Essen & Trinken' }).click();
+  await block(page, 'Essen & Trinken').getByLabel('Was hast du gegessen?').fill('Brot');
+  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(l.getByRole('status')).toContainText('Gespeichert');
+  await expect(l).not.toContainText('frage ich nach');
+  const [e] = await stored(page);
+  expect(e.timestamp.startsWith('2026-12-01')).toBe(true);
+});
+
+test('Heute: Mittag mit Essen kündigt die Nachfrage weiterhin an', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  const row = l.getByRole('group', { name: 'Dazu eintragen' });
+  await row.getByRole('button', { name: 'Essen & Trinken' }).click();
+  await block(page, 'Essen & Trinken').getByLabel('Was hast du gegessen?').fill('Brot');
+  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(l.getByRole('status')).toContainText('frage ich nach');
+});

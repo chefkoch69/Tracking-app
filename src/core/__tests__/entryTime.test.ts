@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryTime, resolveEntryDay } from '../diary/entryTime';
+import { entryTime, isCurrentDiaryDay, resolveEntryDay } from '../diary/entryTime';
 import { diaryDay } from '../model/dates';
 
 describe('Zeitpunkt beim Nachtragen (FB-01)', () => {
@@ -23,5 +23,18 @@ describe('Tag beim Eintragen (ein gemeinsamer Kontext, V-41)', () => {
   });
   it('ein gewählter Tag bleibt', () => {
     expect(resolveEntryDay('2026-11-28', new Date(2026, 11, 2, 3, 0))).toBe('2026-11-28');
+  });
+});
+
+describe('Nachfrage-Hinweis nur für heute (Review D-025)', () => {
+  const now = new Date(2026, 11, 2, 13, 0);
+  it('heute ja, beim Nachtragen eines früheren Tags nein', () => {
+    expect(isCurrentDiaryDay(entryTime(null, 'midday', 0, now), now)).toBe(true);
+    expect(isCurrentDiaryDay(entryTime('2026-12-01', 'midday', 0, now).toISOString(), now)).toBe(false);
+  });
+  it('folgt dem Tagebuch-Tag: 02:30 nachts zählt noch zum Vortag', () => {
+    const night = new Date(2026, 11, 3, 2, 30);
+    expect(isCurrentDiaryDay(new Date(2026, 11, 2, 21, 0), night)).toBe(true);
+    expect(isCurrentDiaryDay(new Date(2026, 11, 3, 5, 0), new Date(2026, 11, 3, 3, 0))).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import {
   openExtras,
   wasToilet,
   withExtraValues,
+  withoutOrphanHelped,
 } from '../diary/extras';
 import { dayCheckins, momentByKey, withEvent } from '../diary/moments';
 import { entryStory } from '../diary/story';
@@ -102,6 +103,31 @@ describe('Dazu eintragen: Werte und Ereignisse zusammenführen', () => {
     const out = withExtraValues(base, fields, { [id('Was gegessen?')]: 'Suppe', [id('Was getrunken?')]: '' });
     expect(out).toEqual(vals({ 'Was gegessen?': 'Suppe', Kopfschmerz: 1 }));
     expect(base[id('Was getrunken?')]).toBe('Tee');
+  });
+});
+
+describe('Dazu eintragen: „Hat es geholfen?“ nur mit Maßnahme (Review D-025)', () => {
+  it('ohne Maßnahme zählt die Antwort nicht als Angabe des Blocks', () => {
+    expect(extraFilled(t, 'med', vals({ 'Hat es geholfen?': 'etwas' }))).toBe(false);
+    expect(openExtras(t, vals({ 'Hat es geholfen?': 'etwas' }), CHECKIN_EXTRAS)).toEqual([]);
+    expect(extraFilled(t, 'med', vals({ Maßnahmen: 'Wärmflasche', 'Hat es geholfen?': 'etwas' }))).toBe(true);
+  });
+  it('wird beim Speichern ohne Maßnahme nicht gespeichert (Mittag + Essen)', () => {
+    const own = withEvent(t, midday, vals({ 'Was gegessen?': 'Brot', 'Hat es geholfen?': 'etwas' }));
+    const out = mergeExtras(t, own, { moment: midday });
+    expect(out).toEqual(vals({ 'Was ist passiert?': ['Mittags-Check', 'gegessen'], 'Was gegessen?': 'Brot' }));
+  });
+  it('mit Maßnahme bleibt die Antwort', () => {
+    const v = vals({ Maßnahmen: 'Wärmflasche', 'Hat es geholfen?': 'etwas' });
+    expect(withoutOrphanHelped(t, v)).toBe(v);
+  });
+  it('beim Ändern: Maßnahme entfernt → Antwort fällt weg; alter Eintrag, schon ohne Maßnahme, bleibt unverändert', () => {
+    const before = vals({ Maßnahmen: 'Wärmflasche', 'Hat es geholfen?': 'etwas', Kopfschmerz: 1 });
+    expect(withoutOrphanHelped(t, vals({ 'Hat es geholfen?': 'etwas', Kopfschmerz: 1 }), before)).toEqual(vals({ Kopfschmerz: 1 }));
+    const legacy = vals({ 'Hat es geholfen?': 'nein', Kopfschmerz: 1 });
+    expect(withoutOrphanHelped(t, legacy, legacy)).toBe(legacy);
+    // neue, andere Antwort ohne Maßnahme wird nicht gespeichert
+    expect(withoutOrphanHelped(t, vals({ 'Hat es geholfen?': 'etwas', Kopfschmerz: 1 }), legacy)).toEqual(vals({ Kopfschmerz: 1 }));
   });
 });
 

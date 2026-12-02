@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import {
+  HELPED_LABEL,
+  HELP_LABEL,
   MEASURE_HINT,
   TOILET_HINT,
   extraFields,
@@ -17,6 +19,18 @@ import { QuickField } from '../entry/EntryPage';
 import { FieldRows } from './FieldsCard';
 import { HelperPicker } from './HelperCard';
 
+/**
+ * „Speichern“ mit einem ungültigen Wert: nicht still nichts tun, sondern den ersten Hinweis ins Bild holen
+ * und das Eingabefeld dazu fokussieren (Blöcke mit Fehlern sind ohnehin offen).
+ */
+export function revealFirstError(root: HTMLElement | null) {
+  const el = root?.querySelector<HTMLElement>('.error');
+  if (!el) return;
+  // erst fokussieren, dann rollen – ein Fokuswechsel bricht sanftes Rollen sonst ab
+  el.closest('.field')?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 const BLOCKS: Record<ExtraKey, { label: string; icon: string; color: string }> = {
   symptom: { label: 'Beschwerde', icon: 'head', color: '#E06A78' },
   meal: { label: 'Essen & Trinken', icon: 'plate', color: '#E8835F' },
@@ -31,7 +45,8 @@ type Prev = (f: FieldDef) => { v: FieldValue; t: Date } | null;
  * „Dazu eintragen“ (D-025) in Morgen, Mittag und Abend: eine ruhige Reihe kleiner Knöpfe;
  * ein Tipp klappt den Block in derselben Karte auf. Die Werte gehören zum Formular der Karte
  * (`values`/`onChange`) – gespeichert wird alles zusammen mit einem „Speichern“.
- * Blöcke mit Angaben sind beim Öffnen (z. B. „Ändern“) gleich offen.
+ * Blöcke mit Angaben sind beim Öffnen (z. B. „Ändern“) gleich offen. Ein Block mit einem ungültigen Wert
+ * bleibt offen, damit der Hinweis sichtbar ist (sonst schlüge „Speichern“ still fehl).
  */
 export function ExtraBlocks({
   tracker,
@@ -45,6 +60,7 @@ export function ExtraBlocks({
   errors,
   symptoms,
   onClearSymptoms,
+  symptomError = false,
 }: {
   tracker: Tracker;
   moment?: Moment;
@@ -59,9 +75,13 @@ export function ExtraBlocks({
   /** Inhalt des Blocks „Beschwerde“ (die Beschwerde-Zeilen der Karte samt „＋ Andere Beschwerde“). */
   symptoms?: React.ReactNode;
   onClearSymptoms?: () => void;
+  /** Eine Angabe im Block „Beschwerde“ ist ungültig (die Fehler der Beschwerde-Zeilen kennt nur die Karte). */
+  symptomError?: boolean;
 }) {
   const [open, setOpen] = useState<ExtraKey[]>(() => openExtras(tracker, values, keys, moment));
   const [focus, setFocus] = useState<ExtraKey | null>(null);
+  // „Toilette“ nur angetippt (zum Ansehen): wieder zuklappen heißt „nein“ – ein schon gespeicherter Toilettengang bleibt
+  const [peekToilet, setPeekToilet] = useState(false);
 
   // Neu aufgeklappten Block ins Bild holen (über der festen Speichern-Leiste, siehe scroll-margin)
   useEffect(() => {
@@ -70,19 +90,35 @@ export function ExtraBlocks({
   }, [focus]);
 
   const has = (k: ExtraKey) => extraFilled(tracker, k, values, moment) || (k === 'toilet' && toilet);
+  /** Ein Wert im Block ist ungültig (z. B. Puls 500) – der Block bleibt offen, bis er stimmt oder entfernt ist. */
+  const bad = (k: ExtraKey) => (k === 'symptom' ? symptomError : extraFields(tracker, k, moment).some((f) => !!errors?.[f.id]));
+  const isOpen = (k: ExtraKey) => open.includes(k) || bad(k);
   const toggle = (k: ExtraKey) => {
+    if (bad(k)) {
+      if (!open.includes(k)) setOpen([...open, k]);
+      document.getElementById(`dz-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
     if (open.includes(k)) {
       setOpen(open.filter((x) => x !== k));
+      if (k === 'toilet' && peekToilet && !extraFilled(tracker, 'toilet', values, moment)) onToilet(false);
+      if (k === 'toilet') setPeekToilet(false);
       return;
     }
     setOpen([...open, k]);
     setFocus(k);
-    if (k === 'toilet') onToilet(true);
+    if (k === 'toilet' && !toilet) {
+      onToilet(true);
+      setPeekToilet(true);
+    }
   };
   /** Block leeren und zuklappen – „doch nicht“. */
   const clear = (k: ExtraKey) => {
     for (const f of extraFields(tracker, k, moment)) onChange(f, FIELD_TYPES[f.type].emptyValue(f));
-    if (k === 'toilet') onToilet(false);
+    if (k === 'toilet') {
+      onToilet(false);
+      setPeekToilet(false);
+    }
     if (k === 'symptom') onClearSymptoms?.();
     setOpen(open.filter((x) => x !== k));
   };
@@ -101,8 +137,8 @@ export function ExtraBlocks({
         </>
       );
     if (k === 'med') {
-      const help = fieldByLabel(tracker, 'Maßnahmen');
-      const helped = fieldByLabel(tracker, 'Hat es geholfen?');
+      const help = fieldByLabel(tracker, HELP_LABEL);
+      const helped = fieldByLabel(tracker, HELPED_LABEL);
       return (
         <>
           {fields.filter((f) => f !== help && f !== helped).map(quick)}
@@ -112,7 +148,11 @@ export function ExtraBlocks({
               <HelperPicker
                 tracker={tracker}
                 chosen={helperItems(values[help.id])}
-                onChosen={(c) => onChange(help, c.join(', '))}
+                onChosen={(c) => {
+                  onChange(help, c.join(', '));
+                  // Ohne Maßnahme keine Antwort auf „Hat es geholfen?“ (wie in „Zwischendurch“)
+                  if (!c.length && helped) onChange(helped, null);
+                }}
                 helped={helped && typeof values[helped.id] === 'string' ? (values[helped.id] as string) : undefined}
                 onHelped={(h) => helped && onChange(helped, h ?? null)}
               />
@@ -139,26 +179,30 @@ export function ExtraBlocks({
           <button
             key={k}
             type="button"
-            className={`dz-chip ${open.includes(k) ? 'on' : ''} ${has(k) ? 'has' : ''}`}
+            className={`dz-chip ${isOpen(k) ? 'on' : ''} ${has(k) ? 'has' : ''} ${bad(k) ? 'bad' : ''}`}
             style={{ '--cat': BLOCKS[k].color } as React.CSSProperties}
-            aria-expanded={open.includes(k)}
+            aria-expanded={isOpen(k)}
             aria-controls={`dz-${k}`}
             onClick={() => toggle(k)}
           >
             <Doodle name={BLOCKS[k].icon} size={18} /> {BLOCKS[k].label}
-            {has(k) && <span className="dz-mark" aria-label="mit Angaben"> ✓</span>}
+            {bad(k) ? (
+              <span className="dz-mark bad" aria-label="bitte prüfen"> !</span>
+            ) : (
+              has(k) && <span className="dz-mark" aria-label="mit Angaben"> ✓</span>
+            )}
           </button>
         ))}
       </div>
       {shown
-        .filter((k) => open.includes(k))
+        .filter(isOpen)
         .map((k) => (
           <section key={k} id={`dz-${k}`} className="dz-block" style={{ '--cat': BLOCKS[k].color } as React.CSSProperties} aria-label={BLOCKS[k].label}>
             <div className="dz-block-head">
               <h3 className="mc-sub">
                 <Doodle name={BLOCKS[k].icon} size={20} /> {BLOCKS[k].label}
               </h3>
-              {has(k) && (
+              {(has(k) || bad(k)) && (
                 <button type="button" className="linkish dz-clear" onClick={() => clear(k)}>
                   Entfernen
                 </button>

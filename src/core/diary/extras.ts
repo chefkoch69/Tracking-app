@@ -23,12 +23,16 @@ export const TOILET_HINT = 'Bristol: 1–2 hart · 3–4 normal · 5–7 weich b
 export const MEASURE_HINT = 'Nur ausfüllen, was du gerade gemessen hast.';
 export const TOILET_EVENT = 'Toilette';
 
+/** „Was hilft“: die Maßnahmen und ob sie geholfen haben – „Hat es geholfen?“ gibt es nur zu einer Maßnahme. */
+export const HELP_LABEL = 'Maßnahmen';
+export const HELPED_LABEL = 'Hat es geholfen?';
+
 const MEAL = momentByKey('meal')!;
 const MED = momentByKey('med')!;
 
 const LABELS: Record<Exclude<ExtraKey, 'symptom'>, string[]> = {
   meal: MEAL.fields.map((f) => f.label),
-  med: [...MED.fields.map((f) => f.label), 'Hat es geholfen?'],
+  med: [...MED.fields.map((f) => f.label), HELPED_LABEL],
   toilet: TOILET_LABELS,
   measure: MEASURE_LABELS,
 };
@@ -60,10 +64,30 @@ export function extraSymptoms(t: Tracker, moment?: Moment): FieldDef[] {
   return symptomFields(t).more.filter((f) => !own.has(normLabel(f.label)));
 }
 
+/** „Hat es geholfen?“ ohne Maßnahme – zählt nicht als Angabe (siehe {@link withoutOrphanHelped}). */
+const orphanHelped = (t: Tracker, f: FieldDef, values: Record<string, FieldValue>) => {
+  if (!same(f.label, HELPED_LABEL)) return false;
+  const help = fieldByLabel(t, HELP_LABEL);
+  return !help || !filled(values[help.id]);
+};
+
 /** Hat der Block Angaben? (Beschwerde: eine weitere Beschwerde mit Stärke) */
 export function extraFilled(t: Tracker, key: ExtraKey, values: Record<string, FieldValue>, moment?: Moment): boolean {
   if (key === 'symptom') return extraSymptoms(t, moment).some((f) => typeof values[f.id] === 'number');
-  return extraFields(t, key, moment).some((f) => filled(values[f.id]));
+  return extraFields(t, key, moment).some((f) => filled(values[f.id]) && !orphanHelped(t, f, values));
+}
+
+/**
+ * „Hat es geholfen?“ gehört zu einer Maßnahme (wie in „Zwischendurch“): ohne Maßnahme fällt die Antwort weg,
+ * sonst stünde sie verwaist in Verlauf, Arzt und „Was hilft“. Ein alter Eintrag, der schon so gespeichert war
+ * (`before` mit derselben Antwort ohne Maßnahme), bleibt beim Ändern unverändert.
+ */
+export function withoutOrphanHelped(t: Tracker, values: Record<string, FieldValue>, before?: Record<string, FieldValue>): Record<string, FieldValue> {
+  const helped = fieldByLabel(t, HELPED_LABEL);
+  if (!helped || !filled(values[helped.id]) || !orphanHelped(t, helped, values)) return values;
+  if (before && before[helped.id] === values[helped.id] && orphanHelped(t, helped, before)) return values;
+  const { [helped.id]: _drop, ...rest } = values;
+  return rest;
 }
 
 const hasEvent = (t: Tracker, values: Record<string, FieldValue>, ev: string) => {
@@ -105,6 +129,7 @@ export function mergeExtras(
   values: Record<string, FieldValue>,
   opts: { moment?: Moment; toilet?: boolean; before?: Record<string, FieldValue> } = {},
 ): Record<string, FieldValue> {
+  values = withoutOrphanHelped(t, values, opts.before);
   const ev = eventField(t);
   if (!ev) return values;
   let probe: Record<string, FieldValue> = { ...values, [ev.id]: [] };

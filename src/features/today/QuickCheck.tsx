@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
@@ -19,7 +19,8 @@ import { useEntryDay, useEntryTime } from '../../components/entryContext';
 import { MIDDAY_EXTRAS, extraFields, mergeExtras, wasToilet, withExtraValues } from '../../core/diary/extras';
 import { entriesOf } from '../../core/analysis/analytics';
 import { nextHint } from '../entry/EntryPage';
-import { ExtraBlocks } from './ExtraBlocks';
+import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
+import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
@@ -99,6 +100,9 @@ export function QuickCheck({
     Object.fromEntries(extraDefs.flatMap((f) => (editing && !isEmptyValue(editing.values[f.id]) ? [[f.id, editing.values[f.id]]] : []))),
   );
   const [toilet, setToilet] = useState(() => withExtras && !!editing && wasToilet(tracker, editing.values));
+  // Nach dem Speichern starten die Blöcke wieder zugeklappt
+  const [blocksKey, setBlocksKey] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
   const extraFilled = extraDefs.filter((f) => !isEmptyValue(extra[f.id]) && extra[f.id] !== false);
   const extraErrors = validateValues(extraFilled, extra);
   const extraCount = extraFilled.length + (toilet ? 1 : 0);
@@ -106,7 +110,10 @@ export function QuickCheck({
   const moodOnly = !editing && momentKey === 'midday' && mood !== undefined && chosen.length === 0 && extraCount === 0;
 
   const save = (raw: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {
-    if (Object.keys(extraErrors).length) return;
+    if (Object.keys(extraErrors).length) {
+      revealFirstError(rootRef.current);
+      return;
+    }
     const m = moment;
     const sd = symptomDetails && Object.keys(symptomDetails).length ? { symptomDetails } : {};
     /** Dazu Eingetragenes übernehmen (Geleertes fällt weg) und sein Ereignis ergänzen. */
@@ -122,12 +129,13 @@ export function QuickCheck({
       entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom').toISOString(), values: vals, ...sd };
     }
     dispatch({ type: 'entry/save', entry });
-    onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: withExtras ? nextHint(tracker, entry.values) : null });
+    onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: withExtras && isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, entry.values) : null });
     setLevels({});
     setDetails({});
     setMore({});
     setExtra({});
     setToilet(false);
+    setBlocksKey((k) => k + 1);
   };
   const saveChosen = () => {
     const vals: Record<string, FieldValue> = Object.fromEntries(chosen.map((f) => [f.id, levels[f.id]]));
@@ -154,7 +162,7 @@ export function QuickCheck({
   };
 
   return (
-    <div className="qc" data-dirty={chosen.length > 0 || extraCount > 0 ? 'true' : undefined}>
+    <div className="qc" ref={rootRef} data-dirty={chosen.length > 0 || extraCount > 0 ? 'true' : undefined}>
       <div className="qc-row-head">
         <span className="qc-label">Stimmung</span>
       </div>
@@ -234,6 +242,7 @@ export function QuickCheck({
 
       {withExtras && (
         <ExtraBlocks
+          key={blocksKey}
           tracker={tracker}
           moment={moment}
           keys={MIDDAY_EXTRAS}

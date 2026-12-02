@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { entriesOf } from '../../core/analysis/analytics';
 import { dayKey, formatClock } from '../../core/model/dates';
@@ -14,7 +14,8 @@ import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickFiel
 import { EntryDayProvider, useEntryDay, useEntryTime } from '../../components/entryContext';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 import { CHECKIN_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
-import { ExtraBlocks } from './ExtraBlocks';
+import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
+import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
 
 export interface SavedNote {
@@ -76,6 +77,9 @@ export function MomentCard({
   // D-025: Morgen und Abend nehmen Beschwerden, Essen, Medizin, Toilette und Messwerte gleich mit
   const withExtras = momentKey === 'morning' || momentKey === 'evening';
   const [toilet, setToilet] = useState(() => !!editing && wasToilet(tracker, editing.values));
+  // Nach „Leeren“ und „Speichern“ starten die Blöcke wieder zugeklappt (ihr Auf/Zu steckt in ExtraBlocks)
+  const [blocksKey, setBlocksKey] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
   const today = useEntryDay();
   const entryAt = useEntryTime();
@@ -104,7 +108,11 @@ export function MomentCard({
   const stool = fieldByLabel(tracker, 'Stuhlgang');
 
   const save = () => {
-    if (!count || Object.keys(errors).length) return;
+    if (!count) return;
+    if (Object.keys(errors).length) {
+      revealFirstError(formRef.current);
+      return;
+    }
     const minutes = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
     const ts = entryAt(momentKey, minutes);
     const shown = new Set(visible.map((f) => f.id));
@@ -125,7 +133,7 @@ export function MomentCard({
     dispatch({ type: 'entry/save', entry });
     const key = dayKey(ts);
     if (m.wake && !editing && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
-    onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: nextHint(tracker, vals) });
+    onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, vals) : null });
     setValues(empty());
     setTimeKey('now');
     setShowMore(false);
@@ -134,6 +142,7 @@ export function MomentCard({
     setSym({});
     setMoreFor(null);
     setToilet(false);
+    setBlocksKey((k) => k + 1);
     if (closeOnSave) onToggle?.(false);
   };
 
@@ -176,6 +185,9 @@ export function MomentCard({
 
   const body = (
         <form
+          ref={formRef}
+          // Eigene Prüfung mit sichtbarem Hinweis am Feld – die Browser-Prüfung (min/max) hielte „Speichern“ sonst still auf
+          noValidate
           data-dirty={filled.length > 0 ? 'true' : undefined}
           className="mc-body"
           onSubmit={(e) => {
@@ -246,6 +258,7 @@ export function MomentCard({
 
             {withExtras && (
               <ExtraBlocks
+                key={blocksKey}
                 tracker={tracker}
                 moment={m}
                 keys={CHECKIN_EXTRAS}
@@ -255,6 +268,7 @@ export function MomentCard({
                 onToilet={setToilet}
                 prev={last}
                 errors={errors}
+                symptomError={more.some((f) => detailsOf(tracker, f).some((d) => !!errors[d.id]))}
                 onClearSymptoms={() => setValues((s) => ({ ...s, ...Object.fromEntries(more.map((f) => [f.id, null])) }))}
                 symptoms={
                   <>
@@ -295,7 +309,7 @@ export function MomentCard({
             </label>
             )}
             {filled.length > 0 && !editing && (
-              <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); setToilet(false); }}>
+              <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); setToilet(false); setBlocksKey((k) => k + 1); }}>
                 Leeren
               </button>
             )}
