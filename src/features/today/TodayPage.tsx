@@ -53,12 +53,13 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
 
   const today = diaryDay(now);
   const isToday = day === today;
-  const shift = (n: number) => {
-    setDay((selected) => {
-      const next = dayKey(addDays(parseDayKey(selected), n));
-      return next <= today ? next : selected;
-    });
+  /** Tag wechseln – auch in der Adresse (#/?d=…), damit „Zurück“ z. B. nach dem Bearbeiten wieder hierher führt. */
+  const goDay = (next: string) => {
+    if (next > today || next === day) return;
+    setDay(next);
+    window.location.replace(next === today ? '#/' : `#/?d=${next}`);
   };
+  const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
 
   return (
     <div className="page today">
@@ -89,7 +90,7 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
         </div>
         {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
         {!isToday && (
-          <button type="button" className="btn small dn-today" onClick={() => setDay(today)}>Zurück zu heute</button>
+          <button type="button" className="btn small dn-today" onClick={() => goDay(today)}>Zurück zu heute</button>
         )}
       </header>
 
@@ -431,9 +432,12 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
                 <Doodle name={x.icon} size={18} /> {x.label}
               </button>
             ))}
-            <button type="button" className="cp-chip" style={{ '--cat': '#A584D6' } as React.CSSProperties} onClick={() => navigate('/now/talk')}>
-              <Doodle name="mic" size={18} /> Erzählen
-            </button>
+            {/* Erzählen speichert immer „jetzt“ – beim Nachtragen eines anderen Tages nicht anbieten */}
+            {isToday && (
+              <button type="button" className="cp-chip" style={{ '--cat': '#A584D6' } as React.CSSProperties} onClick={() => navigate('/now/talk')}>
+                <Doodle name="mic" size={18} /> Erzählen
+              </button>
+            )}
           </div>
           </>
           )}
@@ -442,7 +446,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           <>
             <div className="cp-body">{body}</div>
             <div className="cp-foot">
-              <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit oder alle Felder ›</button>
+              <button className="linkish" onClick={() => navigate(isToday ? '/now?m=all' : `/now?m=all&at=${day}`)}>Andere Uhrzeit oder alle Felder ›</button>
             </div>
           </>
         )}

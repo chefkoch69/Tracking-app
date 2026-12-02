@@ -54,3 +54,27 @@ test('Nachfrage nach dem Essen nur heute, nicht beim Nachtragen eines Vortags', 
   await expect(log(page).getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
   await expect(page.locator('.followup-card')).toHaveCount(0);
 });
+
+test('Nachtragen behält den Tag: nach dem Bearbeiten, „Alle Felder“ und Zurück', async ({ page }) => {
+  await startDiary(page, '2026-12-02T16:00:00+01:00');
+  await seed(page, [{ id: 'gestern', at: [2026, 11, 1, 12, 0], values: { Kopfschmerz: 1 } }]);
+  const title = page.locator('.today-head h1');
+  await page.getByRole('button', { name: 'Tag davor' }).click();
+  await expect(title).toContainText('Dienstag');
+  // Eintrag öffnen, speichern: zurück auf demselben Tag
+  await page.locator('section.my-day .er-btn').first().click();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(title).toContainText('Dienstag');
+  await expect(log(page).getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
+  // Erzählen speichert immer „jetzt“ – beim Nachtragen nicht anbieten
+  await expect(log(page).getByRole('button', { name: 'Erzählen' })).toHaveCount(0);
+  // „Andere Uhrzeit oder alle Felder“ ist auf den gewählten Tag gestellt
+  await log(page).getByRole('button', { name: /Andere Uhrzeit oder alle Felder/ }).click();
+  await expect(page).toHaveURL(/at=2026-12-01/);
+  await expect(page.locator('.quick-save button[type=submit]')).toContainText('1.12.');
+  await page.goBack();
+  await expect(title).toContainText('Dienstag');
+  await page.getByRole('button', { name: 'Zurück zu heute' }).click();
+  await expect(title).toContainText('Heute');
+  await expect(log(page).getByRole('button', { name: 'Erzählen' })).toBeVisible();
+});
