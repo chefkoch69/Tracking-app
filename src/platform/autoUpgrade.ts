@@ -14,7 +14,11 @@ const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 export function useAutoUpgrade() {
   const { data, dispatch } = useStore();
   const sync = useSyncStatus();
-  const ready = sync.status === 'synced' || sync.status === 'local';
+  // Einmal abgeglichen, bleibt bereit – die Vorlage wird danach nur bei Tracker-Änderungen geprüft,
+  // nicht nach jeder Speicherung (saving → synced).
+  const readyOnce = useRef(false);
+  if (sync.status === 'synced' || sync.status === 'local') readyOnce.current = true;
+  const ready = readyOnce.current;
   useEffect(() => {
     if (!ready) return;
     const tpl = TEMPLATES.find((t) => t.key === 'now')!.build();
