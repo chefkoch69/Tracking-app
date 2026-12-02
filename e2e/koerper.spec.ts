@@ -35,6 +35,11 @@ test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen
   // Zeitraum „Heute“: nur der heutige Eintrag
   await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: 'Heute' }).click();
   await expect(top.getByRole('listitem')).toHaveCount(1);
+  // was leuchtet, steht unter der Figur – und passt zu den Einträgen des Zeitraums (Rückmeldung 02.12.)
+  await expect(page.locator('.body-lit')).toContainText('Leuchtet (Heute): Knie rechts');
+  await expect(page.locator('.body-lit')).not.toContainText('Nacken');
+  const b3d = page.locator('.body3d');
+  if (await b3d.count()) await expect(b3d).toHaveAttribute('data-marked', 'knie-r');
   await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '30 T' }).click();
   await shot(page, 'koerper-jetzt');
 

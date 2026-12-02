@@ -378,12 +378,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           open
           closeOnSave={false}
           onSaved={onSaved}
+          onCancel={() => setEditing(false)}
         />
-        {editing && (
-          <button type="button" className="linkish cp-cancel" onClick={() => setEditing(false)}>
-            Abbrechen
-          </button>
-        )}
       </>
     );
   }

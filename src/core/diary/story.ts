@@ -52,6 +52,7 @@ const EVENTS: [string, string, string, string?][] = [
 const SHORT: Record<string, string> = {
   Schlafqualität: 'Schlaf',
   'Befinden beim Aufstehen': 'Morgens',
+  'Gefühle beim Aufstehen': 'Gefühle',
   'Wecker gestellt auf': 'Wecker',
   'Handy weggelegt um': 'Handy weg',
   'Gleich aufgestanden?': 'Aufgestanden',

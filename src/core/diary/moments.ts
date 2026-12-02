@@ -51,6 +51,7 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   'Wecker gestellt auf': { ask: 'Worauf war der Wecker gestellt?' },
   Schlafqualität: { ask: 'Wie hast du geschlafen?' },
   'Befinden beim Aufstehen': { ask: 'Wie fühlst du dich nach dem Aufstehen?' },
+  'Gefühle beim Aufstehen': { ask: 'Welche Gefühle? (mehrere möglich)' },
   'Handy weggelegt um': { ask: 'Wann hast du das Handy weggelegt?' },
   Nasenpflaster: { ask: 'Mit Nasenpflaster geschlafen?' },
   'Nase zu': { ask: 'Wie zu war die Nase beim Aufwachen?' },
@@ -102,6 +103,7 @@ export const MOMENTS: Moment[] = [
     fields: [
       { label: 'Schlafqualität' },
       { label: 'Befinden beim Aufstehen' },
+      { label: 'Gefühle beim Aufstehen' },
       { label: 'Nase zu' },
       { label: 'Mund trocken' },
       { label: 'Blut im Rachen / Nasenbluten' },

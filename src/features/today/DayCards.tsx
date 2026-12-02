@@ -247,7 +247,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   };
 
   // --- Schlaf
-  const sleepFields = fieldsOf(['Schlafqualität', 'Befinden beim Aufstehen', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
+  const sleepFields = fieldsOf(['Schlafqualität', 'Befinden beim Aufstehen', 'Gefühle beim Aufstehen', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
   const sleepQ = byLabel('Schlafqualität');
   const sleepFilled = health?.sleepHours !== undefined || note?.sleepHours !== undefined || (sleepQ ? d.value(sleepQ) !== undefined : false);
 

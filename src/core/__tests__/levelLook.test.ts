@@ -11,12 +11,19 @@ describe('E1: ein Skala-System', () => {
     expect(l.every((x) => x.face === undefined)).toBe(true);
   });
 
-  it('Befinden mit 5 Stufen (Stimmung, Schlaf, Energie): Gesichter 1–5, schlecht = rot, gut = grün', () => {
+  it('Befinden mit 5 Stufen (Stimmung, Schlaf, Energie): Gesichter 1–5, gut (grün) links wie bei Beschwerden', () => {
     const l = levelLooks([1, 2, 3, 4, 5].map((value) => ({ value, label: `s${value}` })), 'higher-better');
-    expect(l.map((x) => x.face)).toEqual([1, 2, 3, 4, 5]);
-    expect(l[0].color).toBe(LEVEL_COLORS[0]);
-    expect(l[4].color).toBe(LEVEL_COLORS[4]);
+    expect(l.map((x) => x.value)).toEqual([5, 4, 3, 2, 1]);
+    expect(l.map((x) => x.face)).toEqual([5, 4, 3, 2, 1]);
+    expect(l[0].color).toBe(LEVEL_COLORS[4]);
+    expect(l[4].color).toBe(LEVEL_COLORS[0]);
     expect(l[2].label).toBe('s3');
+  });
+
+  it('Reihenfolge überall gleich: links grün (gut), rechts rot (schlecht)', () => {
+    const mood = levelLooks([1, 2, 3, 4, 5].map((value) => ({ value, label: '' })), 'higher-better');
+    const pain = levelLooks([0, 0.5, 1, 2, 3].map((value) => ({ value, label: '' })), 'higher-worse');
+    expect(mood.map((x) => x.color)).toEqual(pain.map((x) => x.color));
   });
 
   it('eigene Wörter des Feldes gehen vor; die gespeicherten Werte bleiben unverändert', () => {

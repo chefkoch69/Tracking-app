@@ -37,6 +37,7 @@ export function MomentCard({
   done,
   bare = false,
   entry: editing,
+  onCancel,
 }: {
   tracker: Tracker;
   momentKey: MomentKey;
@@ -53,6 +54,8 @@ export function MomentCard({
   bare?: boolean;
   /** Bestehenden Eintrag bearbeiten (Formular vorausgefüllt, gleicher Zeitpunkt). */
   entry?: Entry;
+  /** Bearbeiten abbrechen – Knopf in der Speichern-Leiste */
+  onCancel?: () => void;
 }) {
   const { data, dispatch } = useStore();
   const m = momentByKey(momentKey)!;
@@ -190,7 +193,12 @@ export function MomentCard({
                     {symptomRows([f])}
                   </div>
                 );
-              if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) return null;
+              if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) {
+                // Details einer Beschwerde stehen bei der Beschwerde; andere Folgefragen (z. B. Gefühle nach dem Befinden) erst, wenn die Bedingung erfüllt ist
+                const parent = tracker.fields.find((p) => p.id === f.showIf!.fieldId);
+                const parentIsSymptom = parent?.type === 'scale' && polarityOf(parent) === 'higher-worse';
+                if (parentIsSymptom || !conditionMet(f, visible, values)) return null;
+              }
               return (
                 <div key={f.id} className="mc-field-wrap">
                   {head}
@@ -262,8 +270,13 @@ export function MomentCard({
                 Leeren
               </button>
             )}
+            {editing && onCancel && (
+              <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>
+                Abbrechen
+              </button>
+            )}
             <button type="submit" className="btn primary" disabled={!filled.length}>
-              {editing ? 'Änderungen speichern' : filled.length ? `Speichern (${filled.length})` : 'Speichern'}
+              {editing ? 'Speichern' : filled.length ? `Speichern (${filled.length})` : 'Speichern'}
             </button>
           </div>
         </form>

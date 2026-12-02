@@ -6,6 +6,8 @@ import type { Polarity, ScaleLevel } from '../model/types';
  *  - Befinden (höher = besser, z. B. Stimmung, Schlaf, Energie): Gesichter.
  *  - Beschwerden (höher = schlechter): Punkte für die Stärke, „keine“ = grün.
  *  - Neutral oder sehr viele Stufen: die Zahl.
+ *  - Reihenfolge überall gleich (Rückmeldung 02.12.): links gut (grün), rechts schlecht (rot) –
+ *    bei Beschwerden „keine … stark“, beim Befinden „sehr gut … sehr schlecht“.
  * Die gespeicherten Werte ändern sich nicht – nur die Darstellung.
  */
 
@@ -39,7 +41,7 @@ export function levelColor(goodness: number): string {
 export function levelLooks(levels: ScaleLevel[], polarity: Polarity): LevelLook[] {
   const sorted = [...levels].sort((a, b) => a.value - b.value);
   const n = sorted.length;
-  return sorted.map((l, i) => {
+  const looks = sorted.map((l, i) => {
     const pos = n > 1 ? i / (n - 1) : 0;
     const base = { value: l.value, label: l.label || '' };
     if (polarity === 'neutral') return { ...base, label: base.label || String(l.value), goodness: null, color: NEUTRAL };
@@ -50,4 +52,6 @@ export function levelLooks(levels: ScaleLevel[], polarity: Polarity): LevelLook[
     if (!look.label) look.label = polarity === 'higher-worse' ? SYMPTOM_WORDS[String(l.value)] ?? String(l.value) : String(l.value);
     return look;
   });
+  // gut zuerst: beim Befinden die höchste Stufe links
+  return polarity === 'higher-better' ? looks.reverse() : looks;
 }

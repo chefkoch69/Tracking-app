@@ -464,3 +464,20 @@
 .mc-body .mc-group { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0.8rem 0 0.1rem; padding-top: 0.6rem; border-top: 1px solid var(--n-line-soft); }
 .cs-more { margin: 0.2rem 0 0.4rem; }
 .cs-more .add-more { text-align: left; }
+
+/* ---------- Speichern-Leiste beim Eintragen (Rückmeldung 02.12.: „schneidet viel weg“) ---------- */
+/* Die Reiter-Leiste ist 69–70 px hoch; der Abstand war 62 px → die Speichern-Leiste lag teils darunter. */
+@media (max-width: 760px) {
+  :root { --nav-space: calc(70px + env(safe-area-inset-bottom, 0px)); }
+  body.typing { --nav-space: 0px; }
+}
+/* schmal und einzeilig, leicht durchscheinend, damit möglichst wenig verdeckt wird */
+.mc-save { flex-wrap: nowrap; gap: 0.4rem !important; padding: 0.4rem 0.9rem !important; background: color-mix(in srgb, var(--n-card) 92%, transparent) !important; backdrop-filter: blur(8px); border-top: 1px solid var(--n-line) !important; box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.18); }
+.mc-save .btn.primary { min-height: 44px; padding: 0 1.1rem; font-size: 1rem; flex-shrink: 0; }
+.mc-save .btn.ghost.small { min-height: 40px; padding: 0 0.6rem; }
+.mc-save .mc-when select { min-height: 40px; max-width: 9.5rem; }
+.mc-body { padding-bottom: 0.2rem; }
+/* „hidden“ machte die Karte zum Scroll-Behälter – die Leiste haftete dann nicht am Bildschirmrand. „clip“ schneidet nur die Ecken. */
+.composer, .page.today .composer { overflow: clip !important; }
+.body-lit { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.35; }
+.body-lit b { color: var(--text); }
