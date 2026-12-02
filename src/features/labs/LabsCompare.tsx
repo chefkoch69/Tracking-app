@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { CHANGE_TEXT, compareReports, filterRows, LAB_GROUPS, type CompareFilter, type CompareRow } from '../../core/labs/compare';
+import { CHANGE_TEXT, compareReports, filterRows, LAB_GROUPS, orderPick, reportLabel, type CompareFilter, type CompareRow } from '../../core/labs/compare';
 import { labReports, labResultText, labStatus, rangeText } from '../../core/labs/labs';
 import { parseDayKey } from '../../core/model/dates';
 import type { LabValue } from '../../core/model/types';
 
 const short = (d: string) => parseDayKey(d).toLocaleDateString('de-DE', { month: 'short', year: '2-digit' });
-const long = (d: string) => parseDayKey(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
 const FILTERS: { id: CompareFilter; label: string }[] = [
   { id: 'abnormal', label: 'nur auffällige' },
@@ -27,9 +26,11 @@ export function LabsCompare({ labs, onOpen }: { labs: LabValue[]; onOpen: (key: 
   if (reports.length < 2) return <p className="card muted">Zum Vergleichen braucht es mindestens zwei Befunde.</p>;
 
   const rows = c ? filterRows(c.rows, filter) : [];
-  const label = (id: string) => {
-    const r = reports.find((x) => x.id === id)!;
-    return `${long(r.date)}${r.lab ? ` · ${r.lab}` : ''} (${r.values.length})`;
+  // falsche Reihenfolge gewählt → beide Auswahlen tauschen, damit sie zu den Spalten passen
+  const pick = (a: string, b: string) => {
+    const [na, nb] = orderPick(reports, a, b);
+    setAId(na);
+    setBId(nb);
   };
 
   return (
@@ -37,14 +38,14 @@ export function LabsCompare({ labs, onOpen }: { labs: LabValue[]; onOpen: (key: 
       <div className="lc-pick">
         <label>
           <span>früher</span>
-          <select value={aId} onChange={(e) => setAId(e.target.value)}>
-            {reports.map((r) => <option key={r.id} value={r.id}>{label(r.id)}</option>)}
+          <select value={aId} onChange={(e) => pick(e.target.value, bId)}>
+            {reports.map((r) => <option key={r.id} value={r.id}>{reportLabel(r, reports)}</option>)}
           </select>
         </label>
         <label>
           <span>später</span>
-          <select value={bId} onChange={(e) => setBId(e.target.value)}>
-            {reports.map((r) => <option key={r.id} value={r.id}>{label(r.id)}</option>)}
+          <select value={bId} onChange={(e) => pick(aId, e.target.value)}>
+            {reports.map((r) => <option key={r.id} value={r.id}>{reportLabel(r, reports)}</option>)}
           </select>
         </label>
       </div>
