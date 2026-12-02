@@ -72,7 +72,7 @@ export default function TrendChart({
       },
       axes: [
         {
-          stroke: '#7a8199',
+          stroke: '#5f6680',
           font: '600 11px Nunito, system-ui, sans-serif',
           size: 22,
           gap: 2,
