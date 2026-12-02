@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/*.mjs"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{js,mjs}", "e2e/**/*.ts"],
+  "ignore": ["scripts/worker-template.js"],
+  "ignoreDependencies": ["@gltf-transform/core", "@gltf-transform/extensions", "@gltf-transform/functions", "meshoptimizer"]
+}

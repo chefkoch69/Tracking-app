@@ -26,6 +26,8 @@ jobs:
       - run: npm run typecheck
       # React-Hook-Regeln: in src/platform und src/state Fehler, sonst Warnungen (V-23)
       - run: npm run lint
+      # Ungenutzte Exporte, Dateien und Abhängigkeiten (knip): zunächst nur Bericht, bricht nicht ab (V-52)
+      - run: npm run lint:unused
       - run: npm test
       # dieselben Unit-Tests in der Zeitzone des Eigentümers (Tagesgrenze 4 Uhr, Sommerzeit; V-25)
       - run: npm run test:tz

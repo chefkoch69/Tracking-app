@@ -14,6 +14,7 @@
     "test:tz": "TZ=Europe/Berlin vitest run src",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
+    "lint:unused": "knip --no-exit-code",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -34,6 +35,7 @@
     "@vitejs/plugin-react": "^4.4.1",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "knip": "^6.50.0",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^6.3.5",
