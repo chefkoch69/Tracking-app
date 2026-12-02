@@ -3,8 +3,8 @@ import { TEMPLATES } from '../core/fields/templates';
 import { applyUpgrades, hasUpgrades, templateUpgrades } from '../core/fields/trackerEdit';
 import { useStore } from '../state/store';
 import { useSyncStatus } from './cloudSync';
+import { normLabel } from '../core/fields/labels';
 
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 
 /**
  * Hält „Mein Befinden“ auf dem Stand der Vorlage: neue Felder, Abschnitte und aufklappende
@@ -24,7 +24,7 @@ export function useAutoUpgrade() {
     const tpl = TEMPLATES.find((t) => t.key === 'now')!.build();
     for (const t of data.trackers) {
       if (!t.quick || t.demo || t.archived) continue;
-      const related = t.fields.filter((f) => tpl.fields.some((tf) => norm(tf.label) === norm(f.label))).length >= 3;
+      const related = t.fields.filter((f) => tpl.fields.some((tf) => normLabel(tf.label) === normLabel(f.label))).length >= 3;
       if (!related) continue;
       const up = templateUpgrades(t, tpl);
       const rename = t.name === 'Befinden jetzt';

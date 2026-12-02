@@ -27,13 +27,13 @@ import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
 import { openCompose } from './compose';
+import { fieldByLabel, normLabel } from '../../core/fields/labels';
 
 /**
  * „Heute“ als Tageskarten: Stimmung, Beschwerden, Einflüsse, Schlaf, Energie, Messwerte, Notiz.
  * Alle Karten schreiben in EINEN Tageseintrag (daily) – Zeit-Einträge (Essen, Check-ins) bleiben daneben.
  */
 
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen']);
 
 /** Tageseintrag lesen und ändern (für heute oder einen vergangenen Tag). */
@@ -127,13 +127,13 @@ const EVENING_LABELS = new Set(['handy weggelegt um']);
 export function useSleep(tracker: Tracker, day: string) {
   const { data, dispatch } = useStore();
   const d = useDaily(tracker, day);
-  const fields = SLEEP_LABELS.map((l) => tracker.fields.find((f) => norm(f.label) === norm(l) && !f.hidden)).filter((f): f is FieldDef => !!f);
+  const fields = SLEEP_LABELS.map((l) => fieldByLabel(tracker, l)).filter((f): f is FieldDef => !!f);
   const morning = dayCheckins(tracker, data.entries, day).morning;
   const evening = dayCheckins(tracker, data.entries, dayKey(addDays(parseDayKey(day), -1))).evening;
   const sourceOf = (f: FieldDef): Entry | undefined => {
-    if (EVENING_LABELS.has(norm(f.label))) return evening;
+    if (EVENING_LABELS.has(normLabel(f.label))) return evening;
     // Wecker: heute Morgen angegeben, sonst am Abend davor
-    if (norm(f.label) === 'wecker gestellt auf' && morning?.values[f.id] === undefined && evening?.values[f.id] !== undefined) return evening;
+    if (normLabel(f.label) === 'wecker gestellt auf' && morning?.values[f.id] === undefined && evening?.values[f.id] !== undefined) return evening;
     return morning;
   };
   const valueOf = (f: FieldDef): FieldValue | undefined => sourceOf(f)?.values[f.id] ?? d.entry?.values[f.id];
@@ -147,7 +147,7 @@ export function useSleep(tracker: Tracker, day: string) {
     // alter Wert im Tageseintrag würde sonst widersprechen
     if (d.entry?.values[f.id] !== undefined) d.set({ [f.id]: undefined });
   };
-  const sleepQ = fields.find((f) => norm(f.label) === 'schlafqualität');
+  const sleepQ = fields.find((f) => normLabel(f.label) === 'schlafqualität');
   /** Schlafqualität für die Zusammenfassung – notfalls aus anderen Einträgen mit Uhrzeit */
   const quality = sleepQ ? valueOf(sleepQ) ?? d.value(sleepQ) : undefined;
   return { fields, sleepQ, valueOf, change, quality, d };
@@ -228,7 +228,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const toggle = (id: string) => setOpen((cards) => cards.includes(id) ? cards.filter((card) => card !== id) : [...cards, id]);
   const note = data.days?.[day];
   const health = data.health?.[day];
-  const byLabel = (l: string) => tracker.fields.find((f) => norm(f.label) === norm(l) && !f.hidden);
+  const byLabel = (l: string) => fieldByLabel(tracker, l);
   /** vergangener Tag: „an diesem Tag“ statt „heute“ */
   const isToday = day === diaryDay(new Date());
   const fieldsOf = (labels: string[]) => labels.map(byLabel).filter((f): f is FieldDef => !!f);
@@ -259,18 +259,18 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
       if (typeof v === 'string') return v.split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
       if (Array.isArray(v)) return v;
       return [];
-    }))].filter((x) => !META_EVENTS.has(norm(x)));
+    }))].filter((x) => !META_EVENTS.has(normLabel(x)));
   };
   const evField = byLabel('Was ist passiert?');
   const dailyEvents = (evField && Array.isArray(d.entry?.values[evField.id]) ? (d.entry!.values[evField.id] as string[]) : []) as string[];
   const influence = [
     // ohne die Einflüsse aus „Heute war“ – die zählen schon mit Stärke (dailyEvents), sonst doppelt
-    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(norm(x)) && !dailyEvents.some((y) => norm(y) === norm(x))) },
+    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(normLabel(x)) && !dailyEvents.some((y) => normLabel(y) === normLabel(x))) },
     { key: 'food', label: 'Essen & Trinken', icon: 'plate', items: [...listOf('Was gegessen?'), ...listOf('Was getrunken?')] },
     { key: 'med', label: 'Medikamente', icon: 'pill', items: listOf('Medikamente') },
     { key: 'help', label: 'Was hilft', icon: 'sprout', items: listOf('Maßnahmen') },
   ];
-  const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(norm(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(norm(o)));
+  const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(normLabel(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(normLabel(o)));
   const infCount = influence.reduce((n, g) => n + g.items.length, 0);
   /** Stärke je Einfluss (FB-05): Tippen schaltet aus → wenig → mittel → viel → aus */
   const STRENGTH = ['', 'wenig', 'mittel', 'viel'];
@@ -290,7 +290,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const addInfluence = (label: string) => {
     setAddInf(false);
     if (!evField) return;
-    if (!(evField.config.options ?? []).some((o) => norm(o) === norm(label)))
+    if (!(evField.config.options ?? []).some((o) => normLabel(o) === normLabel(label)))
       dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: tracker.fields.map((f) => (f.id === evField.id ? { ...f, config: { ...f.config, options: [...(f.config.options ?? []), label] } } : f)) } });
     if (!dailyEvents.includes(label)) {
       d.set({ [evField.id]: [...dailyEvents, label] });
@@ -415,7 +415,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           <div className="inf-group">
             <h4><Doodle name="zap" size={18} /> {isToday ? 'Heute war' : 'An diesem Tag war'} <small className="muted">(mehrmals tippen = stärker)</small></h4>
             <div className="chips inf-chips">
-              {[...new Set([...evOptions, ...dailyEvents.filter((x) => !META_EVENTS.has(norm(x)))])].map((o) => {
+              {[...new Set([...evOptions, ...dailyEvents.filter((x) => !META_EVENTS.has(normLabel(x)))])].map((o) => {
                 const n = strengthOf(o);
                 return (
                   <button key={o} type="button" className={`chip inf-chip lvl${n} ${n ? 'active' : ''}`} aria-pressed={n > 0} aria-label={n ? `${o}: ${STRENGTH[n]}` : o} onClick={() => cycleEvent(o)}>

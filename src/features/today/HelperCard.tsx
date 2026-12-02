@@ -6,9 +6,9 @@ import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
 import { useEntryTime } from '../../components/entryContext';
+import { normLabel } from '../../core/fields/labels';
 
 const HELPED = ['ja, deutlich', 'etwas', 'nein', 'eher schlechter'];
-const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 
 /** Was hast du gemacht, damit es dir besser geht? – und hat es geholfen? Auswertung je Maßnahme. */
 export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s: SavedNote) => void }) {
@@ -29,7 +29,7 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
       if (typeof v !== 'string' || !v.trim()) continue;
       const h = helpedField ? (e.values[helpedField.id] as string | undefined) : undefined;
       for (const item of v.split(/[,;]+/).map((x) => x.trim()).filter(Boolean)) {
-        const k = norm(item);
+        const k = normLabel(item);
         const s = m.get(k) ?? { label: item, n: 0, good: 0, rated: 0 };
         s.n++;
         if (h) {
@@ -44,7 +44,7 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
 
   if (!field) return <p className="muted">Dieses Tagebuch hat kein Feld „Maßnahmen“.</p>;
 
-  const toggle = (l: string) => setChosen((c) => (c.some((x) => norm(x) === norm(l)) ? c.filter((x) => norm(x) !== norm(l)) : [...c, l]));
+  const toggle = (l: string) => setChosen((c) => (c.some((x) => normLabel(x) === normLabel(l)) ? c.filter((x) => normLabel(x) !== normLabel(l)) : [...c, l]));
   const save = () => {
     if (!chosen.length) return;
     const entry: Entry = {
@@ -66,7 +66,7 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
           <small className="muted">Schon gemacht – antippen zum Auswählen:</small>
           <div className="fav-chips">
             {stats.slice(0, 8).map((s) => (
-              <button key={s.label} type="button" className={`fav-chip ${chosen.some((c) => norm(c) === norm(s.label)) ? 'on' : ''}`} onClick={() => toggle(s.label)}>
+              <button key={s.label} type="button" className={`fav-chip ${chosen.some((c) => normLabel(c) === normLabel(s.label)) ? 'on' : ''}`} onClick={() => toggle(s.label)}>
                 {s.label}
                 {s.rated > 0 && <small className="helper-rate"> · geholfen {s.good}/{s.rated}</small>}
               </button>
