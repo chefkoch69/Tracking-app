@@ -23,3 +23,8 @@
    Weiß hatte auf Gelb/Grün/Orange nur 1,7–2,3:1; #141b33 hat auf allen Stufen-Farben mindestens 4,7:1. */
 :root[data-theme="light"] .lv-btn.on :is(.lv-sign, small),
 :root[data-theme="light"] .er-sym b { color: #141b33; }
+
+/* Datum-, Uhrzeit- und Auswahlfelder: helles Farbschema, damit Kalender-/Uhr-Symbole dunkel
+   gezeichnet werden und die Auswahl des Systems hell aufgeht (18-nacht.css setzt sonst „dark“).
+   Die 3D-Bühne bleibt dunkel. */
+:root[data-theme="light"] :is(input, select, textarea):not(.body3d-stage *) { color-scheme: light; }
