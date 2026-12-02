@@ -59,12 +59,15 @@ export function ImpactsPage() {
                 <option key={o.id} value={o.id}>{o.label}</option>
               ))}
             </select>
-            <select value={lag} onChange={(e) => setLag(Number(e.target.value) as 0 | 1)} aria-label="Wann">
-              {LAGS.map((l) => (
-                <option key={l.v} value={l.v}>{l.label}</option>
-              ))}
-            </select>
-            <span>?</span>
+            {/* das Fragezeichen hängt am letzten Feld, damit es nicht allein in eine Zeile rutscht */}
+            <span className="imp-last">
+              <select value={lag} onChange={(e) => setLag(Number(e.target.value) as 0 | 1)} aria-label="Wann">
+                {LAGS.map((l) => (
+                  <option key={l.v} value={l.v}>{l.label}</option>
+                ))}
+              </select>
+              ?
+            </span>
           </section>
 
           {list.length ? (
@@ -87,6 +90,9 @@ export function ImpactsPage() {
   );
 }
 
+/** „30 % schlechter“ / „12 % besser“ – das Wort sagt die Richtung, nicht das Vorzeichen. */
+const impactText = (i: Impact) => `${Math.abs(i.pct)}\u00a0% ${i.pct > 0 ? 'besser' : 'schlechter'}`;
+
 function ImpactRow({ i }: { i: Impact }) {
   const w = Math.min(50, Math.abs(i.pct) / 2);
   const good = i.pct > 0;
@@ -97,16 +103,14 @@ function ImpactRow({ i }: { i: Impact }) {
           {!i.solid && <span className="imp-tag">noch unsicher</span>}
           {i.factor.label}
         </span>
-        <b className={good ? 'imp-good' : 'imp-bad'}>
-          {good ? '+' : '−'}
-          {Math.abs(i.pct)} %
-        </b>
+        {/* ohne Vorzeichen: „−30 %“ läse sich bei Schmerzen wie „30 % weniger Schmerz“ */}
+        <b className={good ? 'imp-good' : 'imp-bad'}>{impactText(i)}</b>
       </div>
       <div className="imp-bar" aria-hidden>
         <i className={good ? 'good' : 'bad'} style={good ? { left: '50%', width: `${w}%` } : { right: '50%', width: `${w}%` }} />
       </div>
       <small className="muted">
-        {i.withDays} Tage mit · {i.withoutDays} ohne · {good ? 'besser' : 'schlechter'}
+        {i.withDays} Tage mit · {i.withoutDays} ohne{i.outcome.higherBetter ? '' : ` · ${good ? 'weniger' : 'mehr'} ${i.outcome.label}`}
       </small>
     </li>
   );
@@ -145,8 +149,8 @@ function ImpactGrid({ factors, outcomes, lag, setLag }: { factors: ReturnType<ty
                 {cells.map((c, ci) => {
                   const i = c.get(f.id);
                   return (
-                    <td key={ci} className={i ? (i.pct > 0 ? 'good' : 'bad') : ''} style={i ? ({ '--a': Math.min(1, Math.abs(i.pct) / 40) } as React.CSSProperties) : undefined} title={i && !i.solid ? 'noch unsicher' : undefined}>
-                      {i ? `${i.pct > 0 ? '+' : '−'}${Math.abs(i.pct)}` : '·'}
+                    <td key={ci} className={i ? (i.pct > 0 ? 'good' : 'bad') : ''} style={i ? ({ '--a': Math.min(1, Math.abs(i.pct) / 40) } as React.CSSProperties) : undefined} title={i ? `${impactText(i)}${i.solid ? '' : ' (noch unsicher)'}` : undefined}>
+                      {i ? <>{Math.abs(i.pct)}<span className="sr-only"> % {i.pct > 0 ? 'besser' : 'schlechter'}</span></> : '·'}
                       {i && !i.solid && <sup>?</sup>}
                     </td>
                   );
@@ -156,7 +160,7 @@ function ImpactGrid({ factors, outcomes, lag, setLag }: { factors: ReturnType<ty
           </tbody>
         </table>
       </section>
-      <p className="muted small imp-note">Zahlen in % der Skala. Grün = besser, Rot = schlechter, „?“ = noch zu wenige Tage. Zum Seitwärts-Schieben wischen.</p>
+      <p className="muted small imp-note">Zahlen = Unterschied in % der Skala: grün = besser, rot = schlechter. „?“ = noch zu wenige Tage. Zum Seitwärts-Schieben wischen.</p>
     </>
   );
 }
