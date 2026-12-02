@@ -93,3 +93,57 @@ test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeich
   expect(saved.labs).toHaveLength(1);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).labs ?? [])).toEqual([]);
 });
+
+test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochmal“ behält den alten Versuch', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('byot:data')!);
+    const t = data.trackers.find((x: { quick?: boolean }) => x.quick);
+    const field = (label: string) => t.fields.find((f: { label: string }) => f.label === label);
+    const head = field('Kopfschmerz');
+    const sleep = field('Schlafqualität');
+    const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const now = new Date();
+    if (now.getHours() < 4) now.setDate(now.getDate() - 1); // Tagebuch-Tag beginnt um 4 Uhr
+    const ago = (n: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - n, 13, 0);
+    // 20–7 Tage vorher: an 10 von 14 Tagen Kopfschmerz; die letzten 6 Tage: an 3 von 6.
+    // An den übrigen Tagen ist nur Schlafqualität gespeichert – wie beim Kurz-Check, der nur Angetipptes speichert.
+    const headDays = new Set([20, 19, 18, 16, 15, 13, 12, 10, 9, 7, 5, 3, 1]);
+    data.entries = [];
+    data.days = {};
+    for (let n = 20; n >= 1; n--) {
+      const values: Record<string, number> = { [sleep.id]: n >= 7 ? (sleep.config.min ?? 0) + 1 : (sleep.config.max ?? 4) - 1 };
+      if (headDays.has(n)) values[head.id] = 2;
+      data.entries.push({ id: `e${n}`, trackerId: t.id, timestamp: ago(n).toISOString(), values });
+    }
+    data.experiments = [
+      { id: 'run', title: 'Kein Kaffee nach 12 Uhr', category: 'Essen & Trinken', status: 'running', startedAt: key(ago(6)), createdAt: ago(7).toISOString() },
+      { id: 'old', title: 'Magnesium', category: 'Medizinisches', status: 'done', startedAt: '2026-09-01', endedAt: '2026-10-01', verdict: 'partly', createdAt: '2026-08-31T10:00:00.000Z' },
+    ];
+    localStorage.setItem('byot:data', JSON.stringify(data));
+  });
+  await page.goto('/#/try');
+  await page.reload();
+
+  const card = page.locator('.exp-card.running');
+  const head = card.locator('.exp-effects li').filter({ hasText: 'Kopfschmerz' });
+  // früher: „Ø 2 → 2 ≈ gleich“, weil nur Tage mit gespeichertem Wert zählten
+  await expect(head).toContainText('an 10 von 14 Tagen → 3 von 6');
+  await expect(head).toContainText('▼ besser');
+  await expect(head).toHaveClass(/better/);
+  // Schlafqualität steigt: Pfeil nach oben, trotzdem „besser“
+  const sleep = card.locator('.exp-effects li').filter({ hasText: 'Schlafqualität' });
+  await expect(sleep).toContainText('▲ besser');
+  // nie eingetragene Beschwerden erscheinen nicht als „Ø 0 → 0“
+  await expect(card.locator('.exp-effects li').filter({ hasText: 'Tinnitus' })).toHaveCount(0);
+
+  // „Nochmal ausprobieren“ startet einen neuen Versuch, der alte bleibt mit Zeitraum und Urteil
+  const old = page.locator('.exp-card.done').filter({ hasText: 'Magnesium' });
+  await expect(old).toContainText('etwas geholfen');
+  await old.getByRole('button', { name: 'Nochmal ausprobieren' }).click();
+  await expect(page.locator('.exp-card.running').filter({ hasText: 'Magnesium' })).toHaveCount(1);
+  await expect(old).toContainText('etwas geholfen');
+  await expect(old).toContainText('bis 1.10.');
+  await expect(old.getByRole('button', { name: 'Nochmal ausprobieren' })).toHaveCount(0);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/ausprobieren.png`, fullPage: true });
+});

@@ -1,6 +1,6 @@
 import { navigate } from '../../app/router';
 import { useState } from 'react';
-import { dayKey, parseDayKey } from '../../core/model/dates';
+import { diaryDay, parseDayKey } from '../../core/model/dates';
 import { EXPERIMENT_CATEGORIES, EXPERIMENT_IDEAS, VERDICTS, experimentDay, experimentEffect, type ExperimentEffect } from '../../core/diary/experiments';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { uid } from '../../core/model/id';
@@ -25,7 +25,7 @@ export function ExperimentsPage() {
   const [category, setCategory] = useState<string | undefined>();
   const list = data.experiments ?? [];
   const tracker = data.trackers.find((t) => t.quick && !t.demo && !t.archived) ?? data.trackers.find((t) => t.quick);
-  const today = dayKey(new Date());
+  const today = diaryDay(new Date());
   const save = (x: Experiment) => dispatch({ type: 'experiment/save', experiment: x });
   const add = (t: string, cat: string | undefined, start: boolean) => {
     const clean = t.trim();
@@ -38,6 +38,7 @@ export function ExperimentsPage() {
   const ideas = list.filter((x) => x.status === 'idea');
   const done = list.filter((x) => x.status === 'done').sort((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? ''));
   const have = new Set(list.map((x) => x.title.toLocaleLowerCase('de-DE')));
+  const runningTitles = new Set(running.map((x) => x.title.toLocaleLowerCase('de-DE')));
 
   return (
     <div className="page">
@@ -146,13 +147,17 @@ export function ExperimentsPage() {
 
       <section className="exp-section">
         <h2>Schon ausprobiert</h2>
-        {done.length ? done.map((x) => <ExperimentCard key={x.id} x={x} tracker={tracker} />) : <p className="muted small">Noch nichts abgeschlossen.</p>}
+        {done.length ? (
+          done.map((x) => <ExperimentCard key={x.id} x={x} tracker={tracker} repeatable={!runningTitles.has(x.title.toLocaleLowerCase('de-DE'))} />)
+        ) : (
+          <p className="muted small">Noch nichts abgeschlossen.</p>
+        )}
       </section>
     </div>
   );
 }
 
-function ExperimentCard({ x, tracker }: { x: Experiment; tracker?: Tracker }) {
+function ExperimentCard({ x, tracker, repeatable }: { x: Experiment; tracker?: Tracker; repeatable?: boolean }) {
   const { data, dispatch } = useStore();
   const [ending, setEnding] = useState(false);
   const now = new Date();
@@ -210,7 +215,7 @@ function ExperimentCard({ x, tracker }: { x: Experiment; tracker?: Tracker }) {
             <small className="muted">Wie war es?</small>
             <div className="chips">
               {(Object.keys(VERDICTS) as (keyof typeof VERDICTS)[]).map((v) => (
-                <button key={v} className="chip small" onClick={() => save({ status: 'done', endedAt: dayKey(now), verdict: v })}>
+                <button key={v} className="chip small" onClick={() => save({ status: 'done', endedAt: diaryDay(now), verdict: v })}>
                   {VERDICTS[v]}
                 </button>
               ))}
@@ -224,9 +229,20 @@ function ExperimentCard({ x, tracker }: { x: Experiment; tracker?: Tracker }) {
         ))}
       {x.status === 'done' && (
         <div className="actions start">
-          <button className="btn small ghost" onClick={() => save({ status: 'running', startedAt: dayKey(now), endedAt: undefined, verdict: undefined })}>
-            Nochmal ausprobieren
-          </button>
+          {/* Neuer Versuch als eigener Eintrag – der abgeschlossene mit Zeitraum und Urteil bleibt erhalten. */}
+          {repeatable && (
+            <button
+              className="btn small ghost"
+              onClick={() =>
+                dispatch({
+                  type: 'experiment/save',
+                  experiment: { id: uid(), title: x.title, category: x.category, status: 'running', startedAt: diaryDay(now), createdAt: new Date().toISOString() },
+                })
+              }
+            >
+              Nochmal ausprobieren
+            </button>
+          )}
           <button
             className="btn small ghost danger"
             onClick={async () => (await askConfirm(`„${x.title}“ löschen?`, { okLabel: 'Löschen' })) && dispatch({ type: 'experiment/delete', id: x.id })}
