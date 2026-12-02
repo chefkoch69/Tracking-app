@@ -30,3 +30,21 @@
   min-height: 44px; width: 100%; padding: 0; border: 0; background: none; text-align: left;
   color: var(--soft-blue); font: inherit; font-weight: 700; cursor: pointer;
 }
+
+/* Kopfzeile eines vergangenen Tages: ein Titel, der als Ganzes umbricht („Donnerstag,“ / „26. November“) */
+:root[data-theme="light"] .page.today > .today-head { grid-template-columns: minmax(0, 1fr); }
+:root[data-theme="light"] .page.today .day-nav h1 { display: block; min-width: 0; text-wrap: balance; }
+:root[data-theme="light"] .page.today .day-nav h1 small { display: inline; white-space: nowrap; }
+:root[data-theme="light"] .page.today .day-nav h1 small::before { white-space: normal; }
+
+/* Einrichten „Wie ausführlich?“: Name und Beschreibung untereinander */
+:root[data-theme="light"] .ob-detail > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+/* Platzhalter, die nicht passen, enden mit „…“ statt mitten im Wort */
+:root[data-theme="light"] :is(.soc-input, .ob-card input, .page.onboarding .weather-card input) { text-overflow: ellipsis; }
+
+/* Speichern-Leiste direkt auf der hellen Reiter-Leiste (61 px statt 70 px im Nacht-Design) */
+@media (max-width: 760px) {
+  :root[data-theme="light"] { --nav-space: calc(61px + env(safe-area-inset-bottom, 0px)); }
+  :root[data-theme="light"] body.typing { --nav-space: 0px; }
+}

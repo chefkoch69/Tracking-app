@@ -74,7 +74,7 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
           </div>
         </div>
       )}
-      <SearchOrCreate library={HELPER_LIBRARY} own={stats.map((s) => s.label)} taken={chosen} placeholder="Was hast du gemacht? Suchen oder anlegen" onPick={toggle} limit={8} />
+      <SearchOrCreate library={HELPER_LIBRARY} own={stats.map((s) => s.label)} taken={chosen} placeholder="Was hast du gemacht?" onPick={toggle} limit={8} />
       {chosen.length > 0 && (
         <>
           <p className="helper-chosen">
