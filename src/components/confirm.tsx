@@ -43,13 +43,23 @@ export function ConfirmHost() {
       open = null;
     };
   }, []);
+  // Je Frage einmal: Fokus auf „OK“, Escape bricht ab; beim Schließen geht der Fokus dorthin zurück,
+  // wo er vorher war (z. B. auf den Löschen-Knopf).
   useEffect(() => {
     if (!req) return;
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     okRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      req.resolve(false);
+      setReq(null);
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (before?.isConnected) before.focus({ preventScroll: true });
+    };
+  }, [req]);
   if (!req) return null;
   const close = (ok: boolean) => {
     req.resolve(ok);

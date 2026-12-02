@@ -26,7 +26,7 @@ import type { DocFile, FuzzyDate, HistoryEvent } from '../../core/model/types';
 import { DOC_ACCEPT, DOC_KINDS, docKindLabel, docsOf, sizeText } from '../../core/docs/documents';
 import { deleteDoc, fetchDoc, uploadDoc, UploadError } from '../../platform/files';
 import { useStore } from '../../state/store';
-import { Sheet } from '../today/DayCards';
+import { Sheet } from '../../components/Sheet';
 
 /** Eigene Farbe für frühere Ereignisse – deutlich anders als die Stärke-Farben von „Jetzt“. */
 export const HISTORY_COLOR = '#a78bfa';
