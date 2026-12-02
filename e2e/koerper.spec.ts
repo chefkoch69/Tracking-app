@@ -378,3 +378,52 @@ test('B3 auch bei Morgen/Abend: Beschwerde genauer, wird gespeichert', async ({ 
   const e = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1));
   expect(Object.values(e.symptomDetails)[0]).toMatchObject({ pattern: 'constant' });
 });
+
+test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
+  await startDiary(page);
+  // flache Figur: dort lässt sich die Farbe der Stelle direkt ablesen
+  await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
+  await page.goto('/#/body?r=knie-r');
+  await page.reload();
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  const count = flow.locator('.bfl-head .muted');
+  await expect(flow.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
+  await expect(count).toHaveText('2/9');
+  await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
+  await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
+  // Gesamtzahl springt nicht, und solange nichts gewählt ist, steht dort nicht „keine“
+  await expect(count).toHaveText('3/9');
+  await expect(flow.locator('.bfl-score-head span')).toHaveText('bitte wählen');
+  await flow.getByRole('button', { name: '5', exact: true }).click();
+  await expect(flow.locator('.bfl-score-head span')).toHaveText('mittel');
+  const flowColor = await flow.locator('.bfl-score-head b').evaluate((e) => getComputedStyle(e).color);
+
+  // Abbrechen mit Eingaben fragt nach – „Abbrechen“ im Dialog lässt alles stehen
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Eingaben verwerfen?');
+  await ask.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(flow.locator('.bfl-score-head b')).toHaveText('5/10');
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText(/Gespeichert um/)).toBeVisible();
+
+  // gleiche Stärke = gleiche Farbe im Ablauf und auf der Figur
+  const knee = page.locator('.body-figure').getByRole('button', { name: 'Knie rechts', exact: true });
+  const figureColor = await knee.evaluate((e) => (e as SVGElement).style.getPropertyValue('--bf'));
+  expect(figureColor).toBe(flowColor);
+
+  // ohne eigene Eingaben schließt Abbrechen sofort
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(flow).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  // mit Eingaben: „Verwerfen“ schließt ohne zu speichern
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await flow.getByRole('button', { name: 'Kälte', exact: true }).click();
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(flow).toHaveCount(0);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  expect(stored.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
+});

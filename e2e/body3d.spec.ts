@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { meshAnchors } from '../src/core/body/anchors3d';
 
@@ -381,4 +381,88 @@ test('früher gewähltes „Flach“ startet einmalig wieder in 3D', async ({ pa
   await page.goto('/#/body');
   await expect(page.getByRole('tab', { name: '3D' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'aligned');
+});
+
+/** Tagebuch starten und synthetische Körpereinträge (vor `daysAgo` Tagen) anlegen. */
+async function withBodyEntries(page: Page, items: { region: string; score: number; daysAgo: number }[]) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Los geht’s' }).click();
+  const start = page.getByRole('button', { name: 'Tagebuch starten' });
+  for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
+  await start.click();
+  await page.evaluate((list) => {
+    const data = JSON.parse(localStorage.getItem('byot:data')!);
+    const t = data.trackers[0].id;
+    list.forEach((x, i) => data.entries.push({ id: `s${i}`, trackerId: t, timestamp: new Date(Date.now() - x.daysAgo * 86400000).toISOString(), values: {}, body: [{ region: x.region, feature: 'schmerz', score: x.score, level: 3 }] }));
+    localStorage.setItem('byot:data', JSON.stringify(data));
+  }, items);
+}
+
+/** Mittlerer Unterschied zweier Bilder in einem Ausschnitt (Anteile 0–1 von Breite/Höhe). */
+async function pixelDifference(page: Page, first: Buffer, second: Buffer, area = { x: 0, y: 0, w: 1, h: 1 }) {
+  return page.evaluate(async ({ images, area }) => {
+    const pixels = await Promise.all(images.map(async (encoded) => {
+      const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const sx = Math.round(area.x * bitmap.width);
+      const sy = Math.round(area.y * bitmap.height);
+      const sw = Math.max(1, Math.round(area.w * bitmap.width));
+      const sh = Math.max(1, Math.round(area.h * bitmap.height));
+      const context = new OffscreenCanvas(sw, sh).getContext('2d')!;
+      context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+      return context.getImageData(0, 0, sw, sh).data;
+    }));
+    return pixels[0].reduce((sum, value, index) => sum + Math.abs(value - pixels[1][index]), 0) / pixels[0].length;
+  }, { images: [first.toString('base64'), second.toString('base64')], area });
+}
+
+/** Ausschnitt (Anteile) um einen Punkt der Figur in der Ausgangsansicht von vorne. */
+function areaAround(point: [number, number, number], aspect: number, size = 0.16) {
+  const camera = new PerspectiveCamera(30, aspect, 0.1, 20);
+  camera.position.set(0, 0.915, 4.3);
+  camera.lookAt(0, 0.865, 0);
+  camera.updateMatrixWorld();
+  const p = new Vector3(...point).project(camera);
+  const cx = (p.x + 1) / 2;
+  const cy = (1 - p.y) / 2;
+  return { x: cx - size / 2, y: cy - (size * aspect) / 2, w: size, h: size * aspect };
+}
+
+test('Eingetragene Stellen leuchten auch in den Ebenen Knochen und Muskeln', async ({ page }) => {
+  await withBodyEntries(page, [{ region: 'knie-r', score: 9, daysAgo: 2 }]);
+  await page.goto('/#/body');
+  await page.reload();
+  const figure = page.locator('.body3d');
+  await expect(figure).toHaveAttribute('data-model', 'aligned');
+  const canvas = figure.locator('canvas');
+  const shot = () => canvas.screenshot({ animations: 'disabled' });
+  const box = (await canvas.boundingBox())!;
+  const knee = areaAround(meshAnchors['knie-r'], box.width / box.height);
+  for (const layer of ['Knochen & Gelenke', 'Muskeln'] as const) {
+    await page.getByRole('button', { name: layer, exact: true }).click();
+    await expect(figure).toHaveAttribute('data-layer', layer === 'Muskeln' ? 'muscles' : 'skeleton');
+    await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '30 T' }).click();
+    await expect(page.locator('.body-lit')).toContainText('Knie rechts');
+    await expect(figure).toHaveAttribute('data-marked', 'knie-r');
+    const lit = await shot();
+    // „Heute“: nichts eingetragen – der Leuchtfleck am Knie muss verschwinden
+    await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: 'Heute' }).click();
+    await expect(figure).toHaveAttribute('data-marked', '');
+    await expect.poll(async () => pixelDifference(page, lit, await shot(), knee)).toBeGreaterThan(3);
+  }
+});
+
+test('Flache Figur färbt feine Fußstellen an der übergeordneten Stelle', async ({ page }) => {
+  await withBodyEntries(page, [{ region: 'zeh-1-r', score: 8, daysAgo: 2 }, { region: 'achillessehne-l', score: 8, daysAgo: 2 }]);
+  await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
+  await page.goto('/#/body');
+  await page.reload();
+  await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '7 T' }).click();
+  await expect(page.locator('.body-lit')).toContainText('Großer Zeh rechts');
+  await expect(page.locator('.body-lit')).toContainText('Achillessehne links');
+  const flat = page.locator('.body-figure');
+  const fill = (name: string) => flat.getByRole('button', { name, exact: true }).first().evaluate((e) => (e as SVGElement).style.getPropertyValue('--bf'));
+  expect(await fill('Zehen rechts')).not.toBe('');
+  expect(await fill('Knöchel links')).not.toBe('');
+  expect(await fill('Zehen links')).toBe('');
 });
