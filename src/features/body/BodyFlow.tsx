@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
+import { askConfirm } from '../../components/confirm';
 import { COMPANIONS, QUALITIES, allFeatures } from '../../core/body/features';
 import { BETTER, CAUSES, DAYTIMES, EPISODES, PATTERNS, WORSE, lastOnset, onsetFrom, onsetText, type OnsetChoice } from '../../core/body/anamnesis';
 import { observationsOf } from '../../core/body/observations';
@@ -17,6 +18,11 @@ import { severityColor } from '../../components/fieldInputs';
 
 type StepKey = 'where' | 'zone' | 'what' | 'strength' | 'quality' | 'onset' | 'course' | 'factors' | 'with' | 'note';
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
+/**
+ * Farbe einer Stärke 0–10 – dieselbe wie auf der Figur und in „Häufigste Stellen“,
+ * die nach der Stufe (levelFromScore, 0–3) färben. 0 = keine Beschwerde.
+ */
+const SCORE_COLOR = (n: number) => (n === 0 ? '#3bb5aa' : severityColor((levelFromScore(n) ?? 0) / 3));
 
 function withCustom(values: string[], draft: string): string[] {
   const clean = draft.trim();
@@ -115,12 +121,25 @@ export function BodyFlow({
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
   const f = features.find((x) => x.id === feature);
 
-  const steps: StepKey[] = ['where', ...(belly ? (['zone'] as StepKey[]) : []), ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'onset', 'course', 'factors', 'with', 'note'];
+  // Solange die Art offen ist, zählt der längste Weg (mit „Wie fühlt es sich an?“) –
+  // die Gesamtzahl kann dann nur noch kleiner werden, nie springen (Durchsicht).
+  const steps: StepKey[] = ['where', ...(belly ? (['zone'] as StepKey[]) : []), ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(!feature || feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'onset', 'course', 'factors', 'with', 'note'];
   const [step, setStep] = useState<StepKey>(initialRegions.some(isBelly) ? 'zone' : initialRegions.length ? (initialFeature ? (f?.graded === false ? 'onset' : 'strength') : 'what') : 'where');
   const idx = Math.max(0, steps.indexOf(step));
   const go = (d: number) => setStep(steps[Math.min(steps.length - 1, Math.max(0, idx + d))]);
   const canSave = regions.length > 0 && !!feature;
   const canNext = step === 'where' ? regions.length > 0 : step === 'what' ? !!feature : true;
+
+  // Hat die Person schon etwas eingegeben (mehr als die mitgegebene Stelle/Art)? Dann fragt „Abbrechen“ nach.
+  const touched =
+    regions.join('|') !== initialRegions.join('|') || feature !== initialFeature || score !== undefined ||
+    [quality, why, withs, daytime, worse, better, radiates, zones].some((list) => list.length > 0) ||
+    [whyDraft, withDraft, note, onsetDate, onsetTime].some((text) => text.trim() !== '') ||
+    onsetChoice !== undefined || onsetApprox || onsetMode !== undefined || pattern !== undefined || episode !== undefined || flare;
+  const cancel = async () => {
+    if (touched && !(await askConfirm('Eingaben verwerfen?', { okLabel: 'Verwerfen', danger: true }))) return;
+    onClose();
+  };
 
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const toggle2 = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -178,7 +197,7 @@ export function BodyFlow({
   return (
     <section className="card body-flow" data-dirty={regions.length || feature ? 'true' : undefined} aria-label="Beschwerde eintragen">
       <div className="bfl-head">
-        <button type="button" className="btn ghost small" onClick={onClose}>Abbrechen</button>
+        <button type="button" className="btn ghost small" onClick={() => void cancel()}>Abbrechen</button>
         <h2>{TITLE[step]}</h2>
         <span className="muted small">{idx + 1}/{steps.length}</span>
       </div>
@@ -236,8 +255,8 @@ export function BodyFlow({
       {step === 'strength' && (
         <div className="bfl-score">
           <div className="bfl-score-head">
-            <span>{SCORE_WORD(score ?? 0)}</span>
-            <b style={{ color: score ? severityColor(score / 10) : undefined }}>{score ?? '–'}/10</b>
+            <span>{score === undefined ? 'bitte wählen' : SCORE_WORD(score)}</span>
+            <b style={{ color: score ? SCORE_COLOR(score) : undefined }}>{score ?? '–'}/10</b>
           </div>
           {/* wie überall: schlecht (stark) links, gut (keine) rechts */}
           <input type="range" dir="rtl" min={0} max={10} step={1} value={score ?? 0} aria-label="Stärke von 0 bis 10" onChange={(e) => setScore(Number(e.target.value))} className="bfl-range" />
@@ -248,7 +267,7 @@ export function BodyFlow({
           </div>
           <div className="bfl-score-nums">
             {Array.from({ length: 11 }, (_, i) => 10 - i).map((n) => (
-              <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': n === 0 ? '#3bb5aa' : severityColor(n / 10) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
+              <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': SCORE_COLOR(n) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
                 {n}
               </button>
             ))}

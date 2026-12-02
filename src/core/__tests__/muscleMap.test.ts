@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOTSPOTS, regionOfMuscle } from '../body/muscleMap';
+import { HOTSPOTS, flatFills, flatRegionOf, regionOfMuscle } from '../body/muscleMap';
 import { REGIONS, regionById } from '../body/regions';
 import { MUSCLE_PATHS } from '../../components/bodymap/paths';
 
@@ -26,5 +26,28 @@ describe('K2: 2D-Körperkarte → stabile Regionen', () => {
     const reachable = new Set([...MUSCLE_PATHS.map(([id]) => regionOfMuscle(id)), ...HOTSPOTS.map((h) => h.region)]);
     const base = REGIONS.filter((r) => !/^(achillessehne|innenknoechel|aussenknoechel|fussballen|zeh-\d)-/.test(r.id)).map((r) => r.id);
     expect(base.filter((id) => !reachable.has(id))).toEqual([]);
+  });
+  it('jede Region ist auf der flachen Karte zu sehen – feine Fußstellen bei ihrer Grund-Region', () => {
+    const drawable = new Set([...MUSCLE_PATHS.map(([id]) => regionOfMuscle(id)), ...HOTSPOTS.map((h) => h.region)]);
+    expect(REGIONS.map((r) => r.id).filter((id) => !drawable.has(flatRegionOf(id)))).toEqual([]);
+    expect(flatRegionOf('zeh-1-r')).toBe('zehen-r');
+    expect(flatRegionOf('achillessehne-l')).toBe('knoechel-l');
+    expect(flatRegionOf('fussballen-l')).toBe('fusssohle-l');
+    expect(flatRegionOf('knie-r')).toBe('knie-r');
+    expect(flatRegionOf('kopf')).toBe('kopf');
+  });
+  it('feine Stellen färben die Grund-Region mit, die kräftigere Farbe gewinnt', () => {
+    const fills = flatFills({
+      'zeh-1-r': { color: 'rot', opacity: 0.95 },
+      'zehen-r': { color: 'gelb', opacity: 0.5 },
+      'zeh-5-r': { color: 'grün', opacity: 0.4 },
+      'achillessehne-l': { color: 'gelb', opacity: 0.6 },
+      'knie-r': { color: 'orange', opacity: 0.7 },
+    });
+    expect(fills).toEqual({
+      'zehen-r': { color: 'rot', opacity: 0.95 },
+      'knoechel-l': { color: 'gelb', opacity: 0.6 },
+      'knie-r': { color: 'orange', opacity: 0.7 },
+    });
   });
 });

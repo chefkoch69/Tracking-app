@@ -529,4 +529,129 @@ test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurü
   const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.map((e: { id: string }) => e.id));
   expect(ids).not.toContain('knie');
   expect(ids).toContain('wade');
+
+test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
+  await startDiary(page);
+  // flache Figur: dort lässt sich die Farbe der Stelle direkt ablesen
+  await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
+  await page.goto('/#/body?r=knie-r');
+  await page.reload();
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  const count = flow.locator('.bfl-head .muted');
+  await expect(flow.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
+  await expect(count).toHaveText('2/9');
+  await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
+  await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
+  // Gesamtzahl springt nicht, und solange nichts gewählt ist, steht dort nicht „keine“
+  await expect(count).toHaveText('3/9');
+  await expect(flow.locator('.bfl-score-head span')).toHaveText('bitte wählen');
+  await flow.getByRole('button', { name: '5', exact: true }).click();
+  await expect(flow.locator('.bfl-score-head span')).toHaveText('mittel');
+  const flowColor = await flow.locator('.bfl-score-head b').evaluate((e) => getComputedStyle(e).color);
+
+  // Abbrechen mit Eingaben fragt nach – „Abbrechen“ im Dialog lässt alles stehen
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Eingaben verwerfen?');
+  await ask.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(flow.locator('.bfl-score-head b')).toHaveText('5/10');
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByText(/Gespeichert um/)).toBeVisible();
+
+  // gleiche Stärke = gleiche Farbe im Ablauf und auf der Figur
+  const knee = page.locator('.body-figure').getByRole('button', { name: 'Knie rechts', exact: true });
+  const figureColor = await knee.evaluate((e) => (e as SVGElement).style.getPropertyValue('--bf'));
+  expect(figureColor).toBe(flowColor);
+
+  // ohne eigene Eingaben schließt Abbrechen sofort
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await expect(flow).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  // mit Eingaben: „Verwerfen“ schließt ohne zu speichern
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await flow.getByRole('button', { name: 'Kälte', exact: true }).click();
+  await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click();
+  await expect(flow).toHaveCount(0);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  expect(stored.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
+});
+
+test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht still verwerfen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDiary(page);
+  await page.goto('/#/body?v=vorgeschichte');
+  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+  const tl = page.getByRole('region', { name: 'Zeitachse' });
+
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Fuß umgeknickt');
+  const when = sheet.getByRole('group', { name: /^Wann\?/ });
+  await when.getByRole('textbox', { name: 'Jahr' }).fill('2019');
+  await when.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Feb' });
+  await when.getByRole('textbox', { name: 'Tag' }).fill('31');
+  // 31. Februar: Hinweis statt still „Februar 2019“, Speichern gesperrt
+  await expect(when).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
+  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
+  await shot(page, 'vorgeschichte-tag-pruefen');
+  // auch im Ende
+  const until = sheet.getByRole('group', { name: /^Bis wann\?/ });
+  await until.getByRole('textbox', { name: 'Jahr' }).fill('2019');
+  await until.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Apr' });
+  await until.getByRole('textbox', { name: 'Tag' }).fill('31');
+  await when.getByRole('textbox', { name: 'Tag' }).fill('28');
+  await expect(when).not.toContainText('Diesen Tag gibt es');
+  await expect(until).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
+  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
+  await until.getByRole('textbox', { name: 'Tag' }).fill('30');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tl.getByRole('button', { name: /Fuß umgeknickt/ })).toContainText('28.02.2019 – 30.04.2019');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).history[0]);
+  expect(stored.start).toEqual({ date: '2019-02-28', precision: 'day' });
+});
+
+test('Durchsicht: Vorgeschichte – Stand je Art, gleiches Jahr einmal, „aktiv“ mit vergangenem Ende', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDiary(page);
+  await page.goto('/#/body?v=vorgeschichte');
+  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+  const tl = page.getByRole('region', { name: 'Zeitachse' });
+  const status = (name: string) => sheet.getByRole('button', { name, exact: true });
+
+  // Untersuchung startet nicht als „abgeheilt“; zurück zu Verletzung → wieder „abgeheilt“
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
+  await expect(status('unbekannt')).toHaveAttribute('aria-pressed', 'true');
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'false');
+  await sheet.getByRole('button', { name: /Verletzung/ }).click();
+  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
+  // selbst gewählter Stand bleibt beim Wechsel der Art
+  await status('chronisch').click();
+  await sheet.getByRole('button', { name: /Behandlung/ }).click();
+  await expect(status('chronisch')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
+  await status('unbekannt').click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('MRT Knie');
+  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2023');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await expect(tl.getByRole('button', { name: /MRT Knie/ })).toContainText('2023 · Untersuchung · ohne Körperstelle · unbekannt');
+
+  // gleiches Jahr am Anfang und Ende: einmal; „aktiv“ mit vergangenem Ende bekommt einen Hinweis
+  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+  await sheet.getByRole('button', { name: /Erkrankung/ }).click();
+  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Gürtelrose');
+  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+  await sheet.getByRole('group', { name: /^Bis wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
+  await status('aktiv').click();
+  await expect(sheet).toContainText('„aktiv“, aber schon vorbei? Bitte Stand oder „Bis wann?“ prüfen.');
+  await shot(page, 'vorgeschichte-aktiv-mit-ende');
+  await status('abgeheilt').click();
+  await expect(sheet).not.toContainText('schon vorbei');
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  const item = tl.getByRole('button', { name: /Gürtelrose/ });
+  await expect(item).toContainText('2021 · Erkrankung');
+  await expect(item).not.toContainText('2021 – 2021');
 });

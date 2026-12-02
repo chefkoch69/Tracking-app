@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { askConfirm } from '../../components/confirm';
 import {
+  defaultHistoryStatus,
   endBeforeStart,
   fuzzyDate,
   fuzzyParts,
@@ -9,6 +10,8 @@ import {
   historyStatusLabel,
   historyTimeline,
   historyTypeLabel,
+  impossibleDay,
+  ongoingButEnded,
   HISTORY_SOURCES,
   HISTORY_STATUS,
   HISTORY_TYPES,
@@ -17,6 +20,7 @@ import {
 } from '../../core/body/history';
 import { labReports } from '../../core/labs/labs';
 import { REGIONS, regionName, viewsOf, type BodyView } from '../../core/body/regions';
+import { diaryDay } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { DocFile, FuzzyDate, HistoryEvent } from '../../core/model/types';
 import { DOC_ACCEPT, DOC_KINDS, docKindLabel, docsOf, sizeText } from '../../core/docs/documents';
@@ -134,13 +138,21 @@ export function ViewSeg({ view, onChange }: { view: BodyView; onChange: (v: Body
 
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
-/** Datum mit Genauigkeit: Jahr Pflicht, Monat und Tag optional, „ungefähr“ als Haken. */
-function FuzzyInput({ label, value, onChange, optional }: { label: string; value?: FuzzyDate; onChange: (d: FuzzyDate | undefined) => void; optional?: boolean }) {
+/**
+ * Datum mit Genauigkeit: Jahr Pflicht, Monat und Tag optional, „ungefähr“ als Haken.
+ * Einen Tag, den es im Monat nicht gibt (31. Februar), meldet sie über `onInvalid` – sonst würde still nur der Monat gespeichert.
+ */
+function FuzzyInput({ label, value, onChange, onInvalid, optional }: { label: string; value?: FuzzyDate; onChange: (d: FuzzyDate | undefined) => void; onInvalid: (bad: boolean) => void; optional?: boolean }) {
   const p = value ? fuzzyParts(value) : undefined;
   const [year, setYear] = useState(p ? String(p.year) : '');
   const [month, setMonth] = useState(p?.month ? String(p.month) : '');
   const [day, setDay] = useState(p?.day ? String(p.day) : '');
   const [approx, setApprox] = useState(!!value?.approx);
+  const badDay = impossibleDay(Number(year), Number(month) || undefined, day);
+  useEffect(() => {
+    onInvalid(badDay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [badDay]);
   const emit = (y: string, m: string, d: string, a: boolean) => onChange(fuzzyDate(Number(y), Number(m) || undefined, Number(d) || undefined, a) ?? undefined);
   const id = label.replace(/\W+/g, '-').toLowerCase();
   return (
@@ -167,6 +179,7 @@ function FuzzyInput({ label, value, onChange, optional }: { label: string; value
           <input inputMode="numeric" maxLength={2} placeholder="–" disabled={!month} value={day} onChange={(e) => { setDay(e.target.value); emit(year, month, e.target.value, approx); }} />
         </label>
       </div>
+      {badDay && <p className="warn small">Diesen Tag gibt es in diesem Monat nicht.</p>}
       <label className="check">
         <input type="checkbox" checked={approx} onChange={(e) => { setApprox(e.target.checked); emit(year, month, day, e.target.checked); }} /> ungefähr („ca.“)
       </label>
@@ -185,7 +198,13 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
   const [regions, setRegions] = useState<string[]>(event?.regions ?? (presetRegion ? [presetRegion] : []));
   const [start, setStart] = useState<FuzzyDate | undefined>(event?.start);
   const [end, setEnd] = useState<FuzzyDate | undefined>(event?.end);
-  const [status, setStatus] = useState<HistoryEvent['status']>(event?.status ?? 'healed');
+  const [status, setStatus] = useState<HistoryEvent['status']>(event?.status ?? defaultHistoryStatus(type));
+  // Neues Ereignis: „Stand heute“ folgt der Art (Untersuchung → „unbekannt“), bis man ihn selbst wählt
+  const [statusChosen, setStatusChosen] = useState(!!event);
+  const chooseType = (t: HistoryEvent['type']) => {
+    setType(t);
+    if (!statusChosen) setStatus(defaultHistoryStatus(t));
+  };
   const [source, setSource] = useState<HistoryEvent['source']>(event?.source ?? 'patient');
   const [verified, setVerified] = useState(event?.verified ?? false);
   const [note, setNote] = useState(event?.note ?? '');
@@ -251,7 +270,9 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
     if (fileInput.current) fileInput.current.value = '';
   };
   const badEnd = !!start && endBeforeStart(start, end);
-  const ready = !!title.trim() && !!start && !badEnd;
+  // Tag, den es im Monat nicht gibt (31. Februar) – erst korrigieren, dann speichern
+  const [badDay, setBadDay] = useState({ start: false, end: false });
+  const ready = !!title.trim() && !!start && !badEnd && !badDay.start && !badDay.end;
 
   const save = () => {
     if (!ready || !start || busy) return;
@@ -291,7 +312,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           <legend>Was war es?</legend>
           <div className="chips">
             {HISTORY_TYPES.map((t) => (
-              <button key={t.id} type="button" className={`chip ${type === t.id ? 'active' : ''}`} aria-pressed={type === t.id} onClick={() => setType(t.id)}>
+              <button key={t.id} type="button" className={`chip ${type === t.id ? 'active' : ''}`} aria-pressed={type === t.id} onClick={() => chooseType(t.id)}>
                 {t.icon} {t.label}
               </button>
             ))}
@@ -332,19 +353,20 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
           <small className="muted">Schlüsselbein und Schulterblatt gehören zur Stelle „Schulter“.</small>
         </fieldset>
 
-        <FuzzyInput label="Wann?" value={start} onChange={setStart} />
-        <FuzzyInput label="Bis wann?" value={end} onChange={setEnd} optional />
+        <FuzzyInput label="Wann?" value={start} onChange={setStart} onInvalid={(bad) => setBadDay((b) => ({ ...b, start: bad }))} />
+        <FuzzyInput label="Bis wann?" value={end} onChange={setEnd} onInvalid={(bad) => setBadDay((b) => ({ ...b, end: bad }))} optional />
         {badEnd && <p className="warn small">Das Ende liegt vor dem Beginn.</p>}
 
         <fieldset>
           <legend>Stand heute</legend>
           <div className="chips">
             {HISTORY_STATUS.map((s) => (
-              <button key={s.id} type="button" className={`chip ${status === s.id ? 'active' : ''}`} aria-pressed={status === s.id} onClick={() => setStatus(s.id)}>
+              <button key={s.id} type="button" className={`chip ${status === s.id ? 'active' : ''}`} aria-pressed={status === s.id} onClick={() => { setStatus(s.id); setStatusChosen(true); }}>
                 {s.label}
               </button>
             ))}
           </div>
+          {ongoingButEnded({ status, end }, diaryDay(new Date())) && <p className="warn small">„{historyStatusLabel(status)}“, aber schon vorbei? Bitte Stand oder „Bis wann?“ prüfen.</p>}
         </fieldset>
 
         <fieldset>
