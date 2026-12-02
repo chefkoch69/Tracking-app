@@ -182,6 +182,8 @@ const VIEW_TABS: [BodyView, string][] = [
 
 type Closeup = 'legs' | 'left-foot' | 'right-foot' | 'spine';
 
+const HINT_KEY = 'byot:body3d-hint-seen';
+
 export default function Body3D({ fills = {}, selected, onPick, view = 'front', onView, onFlat }: Body3DProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   const [layer, setLayer] = useState<Layer>('surface');
@@ -191,6 +193,22 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
   const [surfaceError, setSurfaceError] = useState<string>();
   const pending = layers[layer].some((part) => status[part] !== 'ready');
   const [closeup, setCloseup] = useState<Closeup | null>(null);
+  // Gesten-Hinweis nur beim ersten Mal auf diesem Gerät – er liegt kurz über dem Kopf der Figur (Anzeige-Durchsicht)
+  const [showHint] = useState(() => {
+    try {
+      return !localStorage.getItem(HINT_KEY);
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    if (!showHint) return;
+    try {
+      localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      /* privater Modus: Hinweis erscheint dann eben wieder */
+    }
+  }, [showHint]);
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void; setLayer: (layer: Layer) => void } | null>(null);
   const pickRef = useRef(onPick);
@@ -796,7 +814,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
             <button type="button" role="tab" aria-selected={false} onClick={onFlat}>Flach</button>
           </div>
         )}
-        <p className="body3d-gesture body3d-hint" aria-hidden>Drehen mit einem Finger · Zoomen mit zwei</p>
+        {showHint && <p className="body3d-gesture body3d-hint" aria-hidden>Drehen mit einem Finger · Zoomen mit zwei</p>}
         <div className="body3d-controls body3d-zoom" role="group" aria-label="Zoom der 3D-Figur">
           <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
           <button type="button" className="body3d-control" aria-label="Ganze Figur" onClick={() => { setCloseup(null); api.current?.reset(); }}>⤢</button>

@@ -24,6 +24,9 @@ const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : 
  */
 const SCORE_COLOR = (n: number) => (n === 0 ? '#3bb5aa' : severityColor((levelFromScore(n) ?? 0) / 3));
 
+/** Farbe der gewählten Felder in „Wo im Bauch?“ – auch für die Touch-Regel in 22-c-koerper.css */
+const ZONE_COLOR = '#E8835F';
+
 function withCustom(values: string[], draft: string): string[] {
   const clean = draft.trim();
   return clean && !values.some((value) => value.toLocaleLowerCase('de-DE') === clean.toLocaleLowerCase('de-DE'))
@@ -189,8 +192,8 @@ export function BodyFlow({
     quality: 'Wie fühlt es sich an?',
     onset: 'Seit wann?',
     course: 'Wie verläuft es?',
-    factors: 'Was macht es schlimmer, was besser?',
-    with: 'Strahlt es aus? Ist noch etwas da?',
+    factors: 'Schlimmer oder besser?',
+    with: 'Strahlt es aus? Und sonst?',
     note: 'Noch etwas dazu?',
   };
 
@@ -220,9 +223,9 @@ export function BodyFlow({
       )}
 
       {step === 'zone' && (
-        <div className="bfl-zone">
+        <div className="bfl-zone" style={{ '--zone-on': ZONE_COLOR } as React.CSSProperties}>
           <p className="muted small center">Wie auf dem Arztbogen: Blick von vorne, deine rechte Seite ist links im Bild. Tippe ein oder mehrere Felder an.</p>
-          <BodyMapSvg kind="abdomen" selected={zones} color="#E8835F" onToggle={(z) => toggle(zones, setZones, z)} />
+          <BodyMapSvg kind="abdomen" selected={zones} color={ZONE_COLOR} onToggle={(z) => toggle(zones, setZones, z)} />
           <ul className="bfl-zone-legend">
             {BODY_MAPS.abdomen.regions.map((r) => (
               <li key={r.id} className={zones.includes(r.id) ? 'on' : ''}>
@@ -256,7 +259,8 @@ export function BodyFlow({
         <div className="bfl-score">
           <div className="bfl-score-head">
             <span>{score === undefined ? 'bitte wählen' : SCORE_WORD(score)}</span>
-            <b style={{ color: score ? SCORE_COLOR(score) : undefined }}>{score ?? '–'}/10</b>
+            {/* Farbe über --c: im hellen Design als Fläche hinter dunkler Zahl (22-c-koerper.css) */}
+            <b style={score ? ({ '--c': SCORE_COLOR(score) } as React.CSSProperties) : undefined}>{score ?? '–'}/10</b>
           </div>
           {/* wie überall: schlecht (stark) links, gut (keine) rechts */}
           <input type="range" dir="rtl" min={0} max={10} step={1} value={score ?? 0} aria-label="Stärke von 0 bis 10" onChange={(e) => setScore(Number(e.target.value))} className="bfl-range" />
