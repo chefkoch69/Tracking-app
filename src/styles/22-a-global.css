@@ -8,5 +8,13 @@
     /* Nebentext: #7a8199 hatte nur 3,9:1 auf Weiß; #5f6680 hat 5,7:1 (Weiß) und 4,8:1 (#e9ecf7).
        --muted und --n-muted verweisen auf diesen Wert. */
     --soft-muted: #5f6680;
+    /* Gefüllte Knöpfe mit weißer Schrift (Speichern, Weiter, Fertig, Starten …): #3aa79a hatte 2,9:1.
+       Dunkleres Türkis #1f7a70 hat 5,2:1. Gilt auch für türkise Hinweise und die Pille „in 5 Tagen“. */
+    --soft-accent: #1f7a70;
+    --soft-accent-deep: #17635b;
+    --n-teal: #1f7a70;
+    --n-teal-deep: #17635b;
+    /* Rot für „Löschen“ und Fehlertexte: #d0604a hatte 3,9:1, #b4472f hat 5,4:1 */
+    --bad: #b4472f;
   }
 }
