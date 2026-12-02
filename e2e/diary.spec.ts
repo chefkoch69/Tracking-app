@@ -163,15 +163,15 @@ test('Vortag: Morgen · Mittag · Abend zum Nachtragen, landet am gewählten Tag
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
   await expect(log.getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
   await log.getByRole('tab', { name: /Mittag/ }).click();
-  await log.getByRole('radio', { name: 'Wie geht’s dir?: eher schlecht' }).click();
+  await log.getByRole('radio', { name: 'Wie geht’s dir?: schlecht', exact: true }).click();
   await log.getByRole('button', { name: 'müde', exact: true }).click();
   await log.locator('.qc-tile').first().click();
   await log.getByRole('button', { name: /Speichern/ }).first().click();
-  await expect(page.locator('#dc-mood')).toContainText('eher schlecht');
+  await expect(page.locator('#dc-mood')).toContainText('schlecht · müde');
   await expect(log.getByText(/an diesem Tag|Steht jetzt bei diesem Tag/).first()).toBeVisible();
   // Heute bleibt unberührt
   await page.getByRole('button', { name: 'Zurück zu heute' }).click();
-  await expect(page.locator('#dc-mood')).not.toContainText('eher schlecht');
+  await expect(page.locator('#dc-mood')).not.toContainText('schlecht');
 });
 
 test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b, synthetische Werte)', async ({ page }) => {
@@ -338,7 +338,7 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
 
 test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf „Heute“', async ({ page }) => {
   await startDiary(page);
-  // synthetisch: vor drei Tagen Stimmung „eher schlecht“ und eine Beschwerde
+  // synthetisch: vor drei Tagen Stimmung „schlecht“ und eine Beschwerde
   await page.evaluate(() => {
     const key = 'byot:data';
     const data = JSON.parse(localStorage.getItem(key)!);
@@ -359,12 +359,14 @@ test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf �
   await expect(curves).toContainText('Noch 6 Tage mit Einträgen');
   // Tageszeile: Befinden als Wort, Beschwerde mit Punkten (●●● = mittel)
   const row = page.getByRole('region', { name: 'Tage', exact: true }).getByRole('button').first();
-  await expect(row).toContainText('eher schlecht');
+  await expect(row).toContainText('schlecht');
+  await expect(row).not.toContainText('sehr schlecht');
   await expect(row.locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(3);
   await row.click();
   // „Heute“ an diesem Tag: Nachtragen statt Eintragen
   await expect(page.getByRole('region', { name: 'Eintragen mit Uhrzeit' }).getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
-  await expect(page.locator('#dc-mood')).toContainText('eher schlecht');
+  await expect(page.locator('#dc-mood')).toContainText('schlecht');
+  await expect(page.locator('#dc-mood')).not.toContainText('sehr schlecht');
 });
 
 test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste darunter (Rückmeldung 01.12.)', async ({ page }) => {
@@ -471,4 +473,104 @@ test('Tab-Leiste: alle Reiter gleich breit über die ganze Breite', async ({ pag
   const right = await tabs.nth(n - 1).evaluate((e) => e.getBoundingClientRect().right);
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(2);
   expect(right).toBeGreaterThan(390 - 20);
+});
+
+test('Durchsicht Tageswerte: Werte mit Uhrzeit, Schlaf = Morgen, Kacheln, Wörter, Tagesverlauf (synthetisch)', async ({ page }) => {
+  await startDiary(page);
+  await page.evaluate(() => {
+    const key = 'byot:data';
+    const d = JSON.parse(localStorage.getItem(key)!);
+    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
+    const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+    const at = (h: number) => { const x = new Date(); x.setHours(h, 0, 0, 0); return x.toISOString(); };
+    const ev = id('Was ist passiert?');
+    d.entries.push(
+      { id: 'dt-morning', trackerId: t.id, timestamp: at(7), values: { [ev]: ['aufgestanden'], [id('Schlafqualität')]: 4, [id('Befinden beim Aufstehen')]: 4, [id('Gefühle beim Aufstehen')]: ['ruhig'], [id('Nase zu')]: 2 } },
+      { id: 'dt-midday', trackerId: t.id, timestamp: at(13), values: { [ev]: ['Mittags-Check'], [id('Kopfschmerz')]: 3, [id('Bauchschmerz')]: 0.5, [id('Art der Kopfschmerzen')]: ['pochend / pulsierend'] } },
+      { id: 'dt-measure', trackerId: t.id, timestamp: at(14), values: { [id('Blutdruck oben')]: 128, [id('Puls')]: 72 } },
+      { id: 'dt-wc', trackerId: t.id, timestamp: at(14), values: { [ev]: ['Toilette'], [id('Stuhl – Form (Bristol)')]: '4 – glatt, weich' } },
+      { id: 'dt-meal', trackerId: t.id, timestamp: at(14), values: { [ev]: ['gegessen'], [id('Was gegessen?')]: 'Brot, Käse' } },
+      { id: 'dt-help', trackerId: t.id, timestamp: at(14), values: { [id('Maßnahmen')]: 'Wärmflasche' } },
+    );
+    localStorage.setItem(key, JSON.stringify(d));
+  });
+  await page.reload();
+
+  // Einflüsse: „Stress“ aus „Heute war“ zählt nur einmal
+  await page.locator('#dc-inf .dc-head').click();
+  await page.locator('.sheet').getByRole('button', { name: 'Stress', exact: true }).click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(page.locator('#dc-inf .dc-count')).toHaveText('4');
+  await expect(page.locator('#dc-inf .dc-summary')).toHaveText('Stress (wenig) · Brot · Käse · Wärmflasche');
+
+  // Messen und Toilette erscheinen in ihren Karten
+  await page.getByRole('button', { name: 'Karten anpassen', exact: true }).click();
+  for (const n of ['Messwerte', 'Toilette']) { const c = page.getByRole('checkbox', { name: n }); if (await c.count() && !(await c.isChecked())) await c.check(); }
+  await page.getByRole('button', { name: 'Fertig mit Anpassen' }).click();
+  await expect(page.locator('#dc-measure .dc-summary')).toHaveText('Blutdruck oben 128 mmHg · Puls 72 bpm');
+  await expect(page.locator('#dc-wc .dc-summary')).toHaveText('4 – glatt, weich');
+
+  // Stimmung zeigt den Morgen, Beschwerden stärkste zuerst mit Wörtern
+  await expect(page.locator('#dc-mood .dc-summary')).toHaveText('morgens gut, ruhig');
+  await expect(page.locator('#dc-sym .dc-summary')).toHaveText('Kopfschmerz stark · Nase zu mittel · Bauchschmerz sehr leicht');
+  // Liste oben: 4 Kästchen wie die 4 Punkte auf den Tasten
+  const first = page.getByRole('region', { name: 'Beschwerden' }).getByRole('listitem').first();
+  await expect(first.locator('.tw-seg i')).toHaveCount(4);
+  await expect(first.locator('.tw-seg i.on')).toHaveCount(4);
+
+  // „Mein Tag“: Namen wie beim Eintragen, Stärke als Wort, Details ohne losen Punkt am Zeilenanfang
+  const myDay = page.locator('section.my-day');
+  await expect(myDay.locator('.er-title')).toContainText(['Morgen', 'Mittag', 'Messen', 'Toilette', 'Gegessen: Brot, Käse', 'Was hilft: Wärmflasche']);
+  const midday = myDay.locator('.entry-row', { hasText: 'Mittag' });
+  await expect(midday.locator('.er-sym b')).toHaveText(['stark', 'sehr leicht']);
+  await expect(midday.locator('.er-sym-text').first()).toHaveText('Kopfschmerz · pochend / pulsierend');
+  // Tagesverlauf: Mittag ist kein Essen, Tageswerte (Stress) nicht auf der Achse, 14 Uhr nebeneinander
+  await expect(myDay.getByRole('button', { name: /Mittags-Check/ })).toHaveCount(0);
+  await expect(myDay.getByRole('button', { name: /^\d\d:\d\d Stress$/ })).toHaveCount(0);
+  const xs = await myDay.locator('.rh-cluster').last().locator('.rh-event').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+  expect(xs.length).toBe(3);
+  expect(new Set(xs.map(Math.round)).size).toBe(3);
+
+  // Schlaf-Fenster zeigt die Morgen-Antworten; Ändern ändert den Morgen-Eintrag
+  await page.locator('#dc-sleep .dc-head').click();
+  const sheet = page.locator('.sheet');
+  await expect(sheet.getByRole('radio', { name: 'Schlafqualität: gut' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('button', { name: 'ruhig', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('radio', { name: 'Schlafqualität: sehr gut' }).click();
+  const stored = await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('byot:data')!);
+    const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
+    const q = t.fields.find((f: { label: string }) => f.label === 'Schlafqualität').id;
+    return { morning: d.entries.find((e: { id: string }) => e.id === 'dt-morning').values[q], daily: d.entries.find((e: { daily?: boolean }) => e.daily)?.values[q] };
+  });
+  expect(stored).toEqual({ morning: 5, daily: undefined });
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+
+  // Beschwerden-Fenster: Knopftext ganz sichtbar
+  await page.locator('#dc-sym .dc-head').click();
+  const compose = sheet.getByRole('button', { name: '＋ Beschwerde ohne Körperstelle eintragen' });
+  expect(await compose.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+
+  // „Tag abschließen“: weiße Karte, dunkle Schrift (helles Design)
+  const bar = page.locator('.day-close-bar');
+  expect(await bar.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector('b')!).color])).toEqual(['rgb(255, 255, 255)', 'rgb(31, 43, 77)']);
+
+  // Kacheln öffnen ihr Fenster auch bei zugeklapptem „Mein Tag“
+  await page.getByRole('button', { name: 'Mein Tag einklappen' }).click();
+  const tiles = page.getByLabel('Tageswerte', { exact: true });
+  await tiles.getByRole('button', { name: /Schlaf/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Schlaf (letzte Nacht)' }).getByRole('group', { name: 'Schlafdauer' })).toBeVisible();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await tiles.getByRole('button', { name: /Energie/ }).click();
+  await page.getByRole('dialog', { name: 'Energie' }).getByRole('radio', { name: /gut$/ }).first().click();
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await expect(tiles.getByRole('button', { name: /Energie/ })).toContainText('4/5');
+
+  // Vortag: „an diesem Tag“ statt „heute“
+  await page.getByRole('button', { name: 'Mein Tag ausklappen' }).click();
+  await page.getByRole('button', { name: 'Tag davor' }).click();
+  await expect(page.locator('#dc-energy .dc-summary')).toHaveText('Wie viel Kraft hattest du?');
+  await page.locator('#dc-inf .dc-head').click();
+  await expect(page.locator('.sheet .inf-group h4').first()).toContainText('An diesem Tag war');
 });

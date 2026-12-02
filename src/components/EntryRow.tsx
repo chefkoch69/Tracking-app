@@ -5,7 +5,7 @@ import type { Entry, Tracker } from '../core/model/types';
 import { navigate } from '../app/router';
 import { severityColor } from './fieldInputs';
 
-const ICON_COLOR: Record<string, string> = { '🚶': '#7C93C9', '☀️': '#F0B43C', '🌙': '#7F8FD6', '🍽': '#E8835F', '🥤': '#5E9FD8', '💊': '#4FAF92', '🤕': '#E06A78', '😊': '#8DBA5E', '📝': '#A584D6' };
+const ICON_COLOR: Record<string, string> = { '🚶': '#7C93C9', '☀️': '#F0B43C', '🌙': '#7F8FD6', '🙂': '#4FAF92', sprout: '#4FAF92', '❤️': '#C95A66', '🍽': '#E8835F', '🥤': '#5E9FD8', '💊': '#4FAF92', '🤕': '#E06A78', '😊': '#8DBA5E', '📝': '#A584D6' };
 
 /** Ein Eintrag als lesbare Zeile – antippen öffnet ihn zum Bearbeiten (dort auch Löschen). */
 export function EntryRow({ tracker, entry, showTracker }: { tracker: Tracker; entry: Entry; showTracker?: boolean }) {
@@ -24,9 +24,12 @@ export function EntryRow({ tracker, entry, showTracker }: { tracker: Tracker; en
             <span className="er-symptoms">
               {s.symptoms.map((x) => (
                 <span key={x.label} className="er-sym">
-                  <b style={{ background: severityColor(x.level) }}>{x.text.split(' · ')[0]}</b>
-                  {x.label}
-                  {x.details.length > 0 && <small> · {x.details.join(', ')}</small>}
+                  <b style={{ background: severityColor(x.level) }}>{x.word}</b>
+                  {/* Name und Details in einem Textfluss: beim Umbruch kein loses „·“ am Zeilenanfang */}
+                  <span className="er-sym-text">
+                    {x.label}
+                    {x.details.length > 0 && <small> · {x.details.join(', ')}</small>}
+                  </span>
                 </span>
               ))}
             </span>

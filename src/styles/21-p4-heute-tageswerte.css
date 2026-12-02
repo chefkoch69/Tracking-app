@@ -1,0 +1,26 @@
+/* =========================================================
+   Heute · Tageswerte (Durchsicht 02.12.): Feinschliff im hellen Design (D-022).
+   Nur vorhandene Farben (--soft-*, --n-*).
+   ========================================================= */
+
+/* „Tag abschließen“: weiße Karte wie die anderen, gut lesbare Schrift (vorher grau auf grau) */
+.today .day-close-bar {
+  background: var(--soft-card);
+  box-shadow: var(--soft-shadow);
+}
+.today .day-close-bar b { color: var(--soft-ink); }
+.today .day-close-bar.done b { color: var(--soft-accent-deep, var(--soft-accent)); }
+.today .day-close-bar small { color: var(--soft-muted); }
+
+/* Beschwerden-Fenster: langer Knopftext bricht um statt abgeschnitten zu werden */
+.sheet .sym-compose { white-space: normal; height: auto; min-height: 52px; line-height: 1.3; }
+
+/* Tagesverlauf: Ereignisse zur selben Zeit nebeneinander statt übereinander */
+.rh-cluster { position: absolute; top: 0; bottom: 0; }
+.rh-cluster .rh-event { width: 24px; height: 24px; transform: translateY(-50%); }
+.rh-cluster .rh-event + .rh-event { box-shadow: -2px 0 0 var(--soft-card), var(--shadow, none); }
+
+/* „Mein Tag“: Stärke als Wort, Name und Details zusammen in einer Textzeile */
+.er-sym { flex-wrap: nowrap; }
+.er-sym b { white-space: nowrap; flex: none; }
+.er-sym-text { flex: 1 1 auto; min-width: 0; }
