@@ -28,3 +28,9 @@
   background: linear-gradient(180deg, var(--band-1), var(--band-2)) !important;
   box-shadow: 0 6px 20px rgba(85, 89, 198, 0.16);
 }
+
+/* Verlauf-Zeile: „+N“ bleibt bei der letzten Beschwerde */
+.vl-sym-tail { display: inline-flex; align-items: center; gap: 0.7rem; min-width: 0; max-width: 100%; }
+.vl-sym-tail > .vl-sym { min-width: 0; }
+.vl-sym-tail > .vl-sym.more { flex-shrink: 0; }
+
