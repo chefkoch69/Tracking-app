@@ -455,7 +455,7 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
   await expect(page.getByRole('heading', { name: 'Anhang' })).toBeVisible();
 });
 
-test('Drucken im Nacht-Design: schwarze Schrift auf weißem Papier', async ({ page }) => {
+test('Drucken: schwarze Schrift auf weißem Papier', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/arzt');
   await page.emulateMedia({ media: 'print' });

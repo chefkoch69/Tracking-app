@@ -10,6 +10,8 @@ import { parseDayKey } from '../core/model/dates';
  * (oben = besser). Mehrere Kurven mit gleichem `sync` zeigen beim Antippen denselben Tag.
  */
 export type TrendTone = 'good-high' | 'good-low' | 'neutral';
+/** neutrale Kurve (z. B. Schritte) – Blau des hellen Designs (D-022) */
+const NEUTRAL = '#4a68b5';
 
 export default function TrendChart({
   days,
@@ -44,9 +46,9 @@ export default function TrendChart({
     const xs = days.map((k) => parseDayKey(k).getTime() / 1000 + 43200);
     const many = days.length > 40;
     const paint = (u: uPlot) => {
-      if (tone === 'neutral') return '#7cc6f0';
+      if (tone === 'neutral') return NEUTRAL;
       const { top, height: h } = u.bbox;
-      if (!h) return '#7cc6f0';
+      if (!h) return NEUTRAL;
       const g = u.ctx.createLinearGradient(0, top + h, 0, top);
       // „oben = besser“: unten rot, oben grün (bei Beschwerden ist die Achse umgedreht)
       for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, levelColor(i / 4));
@@ -61,7 +63,7 @@ export default function TrendChart({
         sync: { key: sync },
         y: false,
         drag: { x: false, y: false, setScale: false },
-        points: { size: 9, width: 2, stroke: '#eaf6f9' },
+        points: { size: 9, width: 2, stroke: '#ffffff' },
       },
       scales: {
         x: { time: true },
@@ -69,7 +71,7 @@ export default function TrendChart({
       },
       axes: [
         {
-          stroke: '#8fa9ba',
+          stroke: '#7a8199',
           font: '600 11px Nunito, system-ui, sans-serif',
           size: 22,
           gap: 2,
@@ -84,7 +86,7 @@ export default function TrendChart({
           values: () => [],
           ticks: { show: false },
           splits: () => [min, (min + max) / 2, max],
-          grid: { stroke: 'rgba(234, 246, 249, 0.07)', width: 1 },
+          grid: { stroke: 'rgba(31, 43, 77, 0.08)', width: 1 },
         },
       ],
       series: [
@@ -116,4 +118,4 @@ export default function TrendChart({
 
 /** Farbe eines Werts in derselben Leiter (für Text neben der Kurve). */
 export const toneColor = (v: number, min: number, max: number, tone: TrendTone) =>
-  tone === 'neutral' ? '#7cc6f0' : levelColor(tone === 'good-high' ? (v - min) / (max - min || 1) : 1 - (v - min) / (max - min || 1));
+  tone === 'neutral' ? NEUTRAL : levelColor(tone === 'good-high' ? (v - min) / (max - min || 1) : 1 - (v - min) / (max - min || 1));
