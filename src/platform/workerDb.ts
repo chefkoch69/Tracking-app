@@ -5,6 +5,8 @@
  * in die App und regelmäßig abgefragt.
  */
 
+import { busy } from './autoUpdate';
+
 /** `rev`: Revision des Dokuments in genau diesem Stand (undefined = Server ohne Revisionen). */
 type Snapshot = { exists: boolean; id: string; rev?: number; data(): unknown; metadata: { fromCache: boolean; hasPendingWrites: boolean } };
 /** Schreiben mit ausdrücklicher Vorbedingung: die Revision des Stands, auf dem die Änderung beruht. */
@@ -12,7 +14,15 @@ export type WriteOpts = { rev?: number };
 type QuerySnap = { docs: Snapshot[]; size: number; empty: boolean; metadata: { fromCache: boolean; hasPendingWrites: boolean }; revs?: Record<string, number> };
 type ErrorCb = (e: { code?: string }) => void;
 
-class NeedsLogin extends Error {}
+/** Sitzung abgelaufen (401). `code` wie bei den anderen Fehlern, damit die App es anzeigen kann. */
+class NeedsLogin extends Error {
+  code = 'login';
+}
+
+/** Adresse der Anmeldung, die danach an dieselbe Stelle der App zurückführt. */
+export function loginUrl(): string {
+  return `/login?next=${encodeURIComponent(window.location.pathname + window.location.hash)}`;
+}
 
 async function api(method: string, path: string, body?: unknown): Promise<Response> {
   const res = await fetch(path, {
@@ -63,15 +73,34 @@ export function createWorkerDb() {
     docListeners.forEach((set, path) => set.forEach((l) => l.next(snap(path))));
     colListeners.forEach((set, col) => set.forEach((l) => l.next(query(col))));
   };
-  const fail = (e: unknown) => {
-    if (e instanceof NeedsLogin) {
-      // Sitzung abgelaufen: zur Anmeldung (danach zurück in die App).
-      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + window.location.hash)}`;
-      return;
-    }
-    const code = (e as { code?: string })?.code ?? 'unavailable';
+  const report = (code: string) => {
     docListeners.forEach((set) => set.forEach((l) => l.err?.({ code })));
     colListeners.forEach((set) => set.forEach((l) => l.err?.({ code })));
+  };
+  /**
+   * Sitzung abgelaufen: zur Anmeldung (danach zurück in die App) – aber nie mitten aus einer
+   * Eingabe heraus (V-08). Dann erst melden („Bitte neu anmelden“) und umleiten, sobald nicht mehr
+   * getippt wird (beim Zurückkehren in die App, beim Verlassen des Felds oder spätestens beim
+   * nächsten Prüfen).
+   */
+  let loginPending = false;
+  const toLogin = () => {
+    loginPending = false;
+    window.location.href = loginUrl();
+  };
+  const needLogin = () => {
+    if (!busy()) return toLogin();
+    if (!loginPending) {
+      loginPending = true;
+      report('login');
+    }
+  };
+  const loginIfIdle = () => {
+    if (loginPending && !busy()) toLogin();
+  };
+  const fail = (e: unknown) => {
+    if (e instanceof NeedsLogin) return needLogin();
+    report((e as { code?: string })?.code ?? 'unavailable');
   };
 
   const refresh = () => {
@@ -96,11 +125,15 @@ export function createWorkerDb() {
 
   // Neue Stände von anderen Geräten: beim Zurückkehren in die App und jede Minute.
   document.addEventListener('visibilitychange', () => {
+    loginIfIdle();
     if (document.visibilityState === 'visible') void refresh();
   });
   window.setInterval(() => {
     if (document.visibilityState === 'visible') void refresh();
   }, 60000);
+  // Ausstehende Anmeldung nachholen, sobald die Eingabe fertig ist.
+  document.addEventListener('focusout', () => window.setTimeout(loginIfIdle, 0));
+  window.setInterval(loginIfIdle, 5000);
 
   const docRef = (path: string) => ({
     id: path.split('/').pop()!,
@@ -117,7 +150,7 @@ export function createWorkerDb() {
         const body = (await res.json().catch(() => ({}))) as { rev?: number | null };
         if (typeof body.rev === 'number') rev = body.rev;
       } catch (e) {
-        if (e instanceof NeedsLogin) fail(e);
+        if (e instanceof NeedsLogin) needLogin();
         throw Object.assign(new Error('save failed'), { code: (e as { code?: string })?.code ?? 'unavailable' });
       }
       docs.set(path, structuredClone(data));
@@ -132,7 +165,7 @@ export function createWorkerDb() {
         const body = (await res.json().catch(() => ({}))) as { rev?: number | null };
         if (typeof body.rev === 'number') rev = body.rev;
       } catch (e) {
-        if (e instanceof NeedsLogin) fail(e);
+        if (e instanceof NeedsLogin) needLogin();
         throw Object.assign(new Error('delete failed'), { code: (e as { code?: string })?.code ?? 'unavailable' });
       }
       docs.delete(path);
@@ -159,7 +192,10 @@ export function createWorkerDb() {
      * Liefert Rohdokumente samt den dazu passenden Revisionen.
      */
     async loadAll(): Promise<{ docs: Record<string, unknown>; revs: Record<string, number> | null }> {
-      const res = await api('GET', '/api/docs');
+      const res = await api('GET', '/api/docs').catch((e) => {
+        if (e instanceof NeedsLogin) needLogin();
+        throw e;
+      });
       const body = (await res.json()) as { docs: Record<string, unknown>; revs?: Record<string, number> | null };
       docs.clear();
       for (const [k, v] of Object.entries(body.docs ?? {})) docs.set(k, v);

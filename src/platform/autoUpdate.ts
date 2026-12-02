@@ -16,8 +16,12 @@ function current(): string | null {
   return s ? scriptName(s.src) : null;
 }
 
-/** Nie neu laden, während getippt wird oder ein Formular halb ausgefüllt ist. */
-function busy(): boolean {
+/**
+ * Wird gerade getippt oder ist ein Formular halb ausgefüllt? Dann weder neu laden noch zur
+ * Anmeldung springen (die Eingabe ginge verloren).
+ */
+export function busy(): boolean {
+  if (typeof document === 'undefined') return false;
   const el = document.activeElement;
   if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable)) return true;
   return !!document.querySelector('[data-dirty="true"]');

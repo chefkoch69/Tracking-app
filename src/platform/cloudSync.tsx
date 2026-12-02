@@ -3,7 +3,7 @@ import { cloudDiff, sameData, type CloudWeek } from '../core/model/cloudModel';
 import type { AppData } from '../core/model/types';
 import { useStore } from '../state/store';
 import { IS_WORKER } from '../app/env';
-import { createWorkerDb } from './workerDb';
+import { createWorkerDb, loginUrl } from './workerDb';
 import { createSerialRunner, createSyncEngine, planOfflineMerge, retryDelay } from './syncEngine';
 import { applyConflictVersion, baseOf, remoteFromRaw, type RemoteState, type SyncBase, type SyncConflict } from '../core/model/syncMerge';
 
@@ -28,7 +28,11 @@ interface SyncState {
   status: SyncStatus;
   message?: string;
   lastSaved?: Date;
+  /** Sitzung abgelaufen – „Neu anmelden“ anbieten (V-08). */
+  needsLogin?: boolean;
 }
+
+const LOGIN_MESSAGE = 'Anmeldung abgelaufen – bitte neu anmelden. Deine Änderungen bleiben auf diesem Gerät und werden danach hochgeladen.';
 
 interface SyncCtx extends SyncState {
   conflicts: SyncConflict[];
@@ -239,8 +243,11 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       const code = (e as { code?: string })?.code;
       setState({
         status: code === 'unavailable' ? 'offline' : 'error',
+        ...(code === 'login' ? { needsLogin: true } : {}),
         message:
-          code === 'update_required'
+          code === 'login'
+            ? LOGIN_MESSAGE
+            : code === 'update_required'
             ? 'Die App wurde aktualisiert – bitte einmal neu laden. Deine Änderungen bleiben auf diesem Gerät und werden danach zusammengeführt.'
             : code === 'quota_exceeded'
             ? 'Der Online-Speicher ist voll. Sichere alte Einträge als Datei und lösche sie dann.'
@@ -387,6 +394,7 @@ export function CloudSyncProvider({ children }: { children: ReactNode }) {
       db.current = store;
       const onError = (e: { code?: string }) => {
         window.clearTimeout(loadTimer);
+        if (e?.code === 'login') return setState({ status: 'error', needsLogin: true, message: LOGIN_MESSAGE });
         setState({ status: e?.code === 'revoked' ? 'local' : 'offline', message: 'Verbindung zum Online-Speicher unterbrochen – deine Daten bleiben auf diesem Gerät.' });
       };
       unsubs.push(
@@ -472,6 +480,11 @@ export function SyncInfo() {
         {s.lastSaved && s.status === 'synced' && <span className="muted"> · zuletzt {s.lastSaved.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>}
         {s.message && <span className="muted"> · {s.message}</span>}
       </p>
+      {s.needsLogin && (
+        <p>
+          <a className="btn small" href={loginUrl()}>Neu anmelden</a>
+        </p>
+      )}
       {s.paused && (
         <div className="sync-conflicts">
           <p className="small">
