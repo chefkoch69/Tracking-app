@@ -42,14 +42,15 @@ export function docProblem(type: string, size: number): string | null {
   return null;
 }
 
-const KINDS = new Set(DOC_KINDS.map((k) => k.id));
-
-/** Eingelesene/synchronisierte Angaben prüfen – Unvollständiges wird verworfen. */
+/**
+ * Eingelesene/synchronisierte Angaben prüfen – Unvollständiges wird verworfen. Eine unbekannte Art
+ * (z. B. von einer neueren App-Version) bleibt erhalten und heißt in der Anzeige „Dokument“ (V-32).
+ */
 export function cleanDocs(raw: unknown): DocFile[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((d): d is DocFile => {
     const x = d as DocFile;
-    return !!x && typeof x.id === 'string' && /^[0-9a-f]{32}$/.test(x.id) && typeof x.name === 'string' && typeof x.type === 'string' && typeof x.size === 'number' && KINDS.has(x.kind) && typeof x.addedAt === 'string' && (x.date === undefined || /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+    return !!x && typeof x.id === 'string' && /^[0-9a-f]{32}$/.test(x.id) && typeof x.name === 'string' && typeof x.type === 'string' && typeof x.size === 'number' && typeof x.kind === 'string' && x.kind.trim() !== '' && typeof x.addedAt === 'string' && (x.date === undefined || /^\d{4}-\d{2}-\d{2}$/.test(x.date));
   });
 }
 

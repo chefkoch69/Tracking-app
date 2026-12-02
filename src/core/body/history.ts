@@ -113,21 +113,24 @@ export function historyByRegion(events: HistoryEvent[]): Record<string, HistoryE
   return out;
 }
 
-const TYPES = new Set(HISTORY_TYPES.map((t) => t.id));
-const STATUS = new Set(HISTORY_STATUS.map((s) => s.id));
-const SOURCES = new Set(HISTORY_SOURCES.map((s) => s.id));
+const word = (x: unknown) => typeof x === 'string' && x.trim() !== '';
 const PRECISION: Record<DatePrecision, RegExp> = { year: /^\d{4}$/, month: /^\d{4}-\d{2}$/, day: /^\d{4}-\d{2}-\d{2}$/ };
 const isFuzzy = (d: unknown): d is FuzzyDate => {
   const x = d as FuzzyDate;
   return !!x && typeof x.date === 'string' && x.precision in PRECISION && PRECISION[x.precision].test(x.date);
 };
 
-/** Eingelesene/synchronisierte Ereignisse prüfen: Unvollständiges wird verworfen, nichts erfunden. */
+/**
+ * Eingelesene/synchronisierte Ereignisse prüfen: Unvollständiges wird verworfen, nichts erfunden.
+ * Geprüft wird nur die Form. Unbekannte Art, Stand oder Quelle (z. B. von einer neueren App-Version
+ * auf einem anderen Gerät) bleiben unverändert erhalten – sonst würde der nächste Abgleich sie online
+ * löschen. Angezeigt werden sie über die Rückfälle der Beschriftungen (V-32).
+ */
 export function cleanHistory(raw: unknown): HistoryEvent[] {
   if (!Array.isArray(raw)) return [];
   return raw.filter((e): e is HistoryEvent => {
     const x = e as HistoryEvent;
-    return !!x && typeof x.id === 'string' && typeof x.title === 'string' && TYPES.has(x.type) && STATUS.has(x.status) && SOURCES.has(x.source) && typeof x.verified === 'boolean' && isFuzzy(x.start) && (x.end === undefined || isFuzzy(x.end));
+    return !!x && typeof x.id === 'string' && typeof x.title === 'string' && word(x.type) && word(x.status) && word(x.source) && typeof x.verified === 'boolean' && isFuzzy(x.start) && (x.end === undefined || isFuzzy(x.end));
   });
 }
 

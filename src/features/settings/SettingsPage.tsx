@@ -8,6 +8,7 @@ import { SessionsCard } from './SessionsCard';
 import { WeatherCard } from './WeatherCard';
 import { dayKey, parseDayKey } from '../../core/model/dates';
 import { saveFile } from '../../platform/save';
+import { DATA_KEY, listUnreadable, loadRestorePoint, readRaw, removeUnreadable, saveRestorePoint, UNREADABLE_PREFIX, type RestorePoint } from '../../platform/localStore';
 import { askConfirm } from '../../components/confirm';
 import { APP_VERSION, IS_WORKER } from '../../app/env';
 import { hardReload, serverHasNewer } from '../../platform/autoUpdate';
@@ -38,14 +39,25 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   const online = sync.status !== 'local';
 
+  const [restore, setRestore] = useState<RestorePoint | null>(null);
+  useEffect(() => {
+    if (sub === 'data') setRestore(loadRestorePoint());
+  }, [sub]);
+
   const onImport = async (file: File) => {
     try {
       const imported = normalize(JSON.parse(await file.text()));
-      if (!(await askConfirm(`${imported.trackers.length} Tracker und ${imported.entries.length} Einträge aus der Datei übernehmen? Deine jetzigen Daten werden dabei ersetzt – vorher wird der jetzige Stand automatisch als Datei gesichert.`, { okLabel: 'Sichern und übernehmen' }))) return;
-      // Schutz vor Datenverlust (R2-15): jetzigen Stand zuerst als Datei sichern
-      await saveFile(`mein-befinden-vor-dem-einlesen-${new Date().toISOString().slice(0, 10)}.json`, exportJson(data), 'application/json');
+      if (!(await askConfirm(`${imported.trackers.length} Tracker und ${plural(imported.entries.length, 'Eintrag', 'Einträge')} aus der Datei übernehmen? Deine jetzigen Daten werden dabei ersetzt. Der jetzige Stand wird vorher auf diesem Gerät aufgehoben – du findest ihn danach hier unter „Stand vor dem Einlesen“.`, { okLabel: 'Übernehmen' }))) return;
+      // Schutz vor Datenverlust (V-46): ein Download kann still scheitern (z. B. in der Home-Bildschirm-App),
+      // darum zuerst einen prüfbaren Wiederherstellungspunkt auf dem Gerät schreiben.
+      const kept = saveRestorePoint('import', data);
+      if (!kept && !(await askConfirm('Der jetzige Stand ließ sich auf diesem Gerät nicht aufheben (Speicher voll?). Sichere ihn zuerst mit „Als Datei sichern“ und prüfe, ob die Datei angekommen ist. Trotzdem jetzt ersetzen?', { okLabel: 'Trotzdem ersetzen' }))) {
+        setMsg('Nichts geändert. Deine jetzigen Daten sind unverändert.');
+        return;
+      }
       dispatch({ type: 'data/replace', data: imported });
-      setMsg('Sicherung übernommen. Der vorherige Stand liegt als Datei „mein-befinden-vor-dem-einlesen-…“ bei deinen Downloads.');
+      setRestore(kept ? loadRestorePoint() : null);
+      setMsg(kept ? 'Sicherung übernommen. Der vorherige Stand liegt unten unter „Stand vor dem Einlesen“.' : 'Sicherung übernommen.');
     } catch (e) {
       setMsg(`Die Datei ließ sich nicht lesen: ${(e as Error).message}`);
     }
@@ -106,6 +118,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
   if (sub === 'data')
     return (
       <div className="page">
+      <LocalStorageNotes />
       <section className="card">
         <h2>Wo deine Daten liegen</h2>
         <SyncInfo />
@@ -141,6 +154,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
         </div>
         {msg && <p className="info">{msg}</p>}
       </section>
+      {restore && <RestorePointCard point={restore} />}
       <section className="card">
         <h2>Für den Arztbericht</h2>
         <p className="muted">Steht oben im Bericht. Wird mit deinen Einträgen gespeichert.</p>
@@ -202,6 +216,69 @@ export function SettingsPage({ sub }: { sub?: string }) {
 
       <VersionCard />
     </div>
+  );
+}
+
+const when = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fileDay = () => new Date().toISOString().slice(0, 10);
+
+/** „Stand vor dem Einlesen“: der Wiederherstellungspunkt dieses Geräts, als Datei abrufbar (V-46). */
+function RestorePointCard({ point }: { point: RestorePoint }) {
+  return (
+    <section className="card restore-point">
+      <h2>Stand vor dem Einlesen</h2>
+      <p className="muted small">
+        Vom {when(point.savedAt)}: {point.data.trackers.length} Tracker, {plural(point.data.entries.length, 'Eintrag', 'Einträge')}. Liegt nur auf diesem Gerät; es gibt immer nur den letzten.
+      </p>
+      <button className="btn" onClick={() => void saveFile(`mein-befinden-vor-dem-einlesen-${point.savedAt.slice(0, 10)}.json`, exportJson(point.data), 'application/json')}>
+        Als Datei sichern
+      </button>
+    </section>
+  );
+}
+
+/** Probleme mit dem Speicher dieses Geräts – sichtbar statt still (V-01). */
+function LocalStorageNotes() {
+  const { storage } = useStore();
+  const [kept, setKept] = useState(listUnreadable);
+  const stuck = storage.loadProblem?.keptAs === null;
+  if (!storage.saveFailed && !stuck && !kept.length) return null;
+  const saveRaw = (key: string) => {
+    const raw = readRaw(key);
+    if (raw !== null) void saveFile(`mein-befinden-unlesbar-${fileDay()}.txt`, raw, 'text/plain');
+  };
+  const drop = async (key: string) => {
+    if (!(await askConfirm('Diesen unlesbaren Stand von diesem Gerät entfernen? Sichere ihn vorher als Datei, wenn du ihn noch brauchst.', { okLabel: 'Entfernen' }))) return;
+    removeUnreadable(key);
+    setKept(listUnreadable());
+  };
+  return (
+    <section className="card storage-notes" aria-label="Speicher auf diesem Gerät">
+      <h2>Speicher auf diesem Gerät</h2>
+      {storage.saveFailed && !stuck && (
+        <p className="warn">Speichern auf diesem Gerät ist zuletzt gescheitert (Speicher voll?). Sichere deine Daten als Datei.</p>
+      )}
+      {stuck && (
+        <div className="storage-note">
+          <p className="warn">
+            Der gespeicherte Stand ließ sich nicht lesen und auch nicht beiseitelegen (Speicher voll?). Er bleibt unverändert; neue Änderungen werden auf diesem Gerät
+            vorerst nicht gespeichert.
+          </p>
+          <button className="btn" onClick={() => saveRaw(DATA_KEY)}>Unlesbaren Stand als Datei sichern</button>
+        </div>
+      )}
+      {kept.map((k) => (
+        <div key={k.key} className="storage-note">
+          <p className="muted small">
+            Ein früher gespeicherter Stand ließ sich nicht lesen und wurde unverändert aufgehoben ({k.key.slice(UNREADABLE_PREFIX.length, UNREADABLE_PREFIX.length + 10).split('-').reverse().join('.')}, {Math.max(1, Math.round(k.size / 1024))} KB).
+          </p>
+          <div className="actions start">
+            <button className="btn" onClick={() => saveRaw(k.key)}>Als Datei sichern</button>
+            <button className="btn ghost" onClick={() => void drop(k.key)}>Entfernen</button>
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }
 
