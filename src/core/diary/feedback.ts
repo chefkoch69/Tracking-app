@@ -2,6 +2,7 @@ import { aggregate, entriesOf } from '../analysis/analytics';
 import { addDays, dayKey, parseDayKey, startOfDay, entryDay } from '../model/dates';
 import { aggregationOf, fieldSpec, fmtLevel, isEmptyValue, listItems, itemName, polarityOf, scaleLevels, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
+import { bodyComplaintsOf } from '../body/complaints';
 
 /**
  * Rückmeldungen rund ums Eintragen: Was hat sich seit dem letzten Mal verändert,
@@ -279,7 +280,7 @@ export interface DaySummary {
   steps?: number;
   /** Stärkste Beschwerde des Tages. */
   worst?: { label: string; value: number; level: number; text: string };
-  /** Alle Beschwerden des Tages (Tageshöchstwert ≥ 1), stärkste zuerst. */
+  /** Alle Beschwerden des Tages (Tageshöchstwert über „keine“, auch von der Körperkarte), stärkste zuerst. */
   symptoms: { label: string; value: number; level: number }[];
 }
 
@@ -290,6 +291,7 @@ export function daySummary(
   date: string,
   health?: Record<string, { wake?: string; sleepHours?: number; steps?: number }>,
   days?: Record<string, { mood?: number; note?: string }>,
+  bodyFeatures?: { id: string; label: string }[],
 ): DaySummary {
   const ids = new Set(trackers.map((t) => t.id));
   const es = entries.filter((e) => ids.has(e.trackerId) && entryDay(e.timestamp) === date);
@@ -302,9 +304,16 @@ export function daySummary(
       const v = e.values[f.id];
       if (typeof v !== 'number') continue;
       const lv = severity(f, v) ?? 0;
-      if (v >= 1 && (!max[f.label] || v > max[f.label].value)) max[f.label] = { value: v, level: lv };
+      // auch ½ („sehr leicht“) – wie Kurve und Monatskalender
+      if (v > (f.config.min ?? 0) && (!max[f.label] || v > max[f.label].value)) max[f.label] = { value: v, level: lv };
       if (lv > 0 && (!worst || lv > worst.level)) worst = { label: f.label, value: v, level: lv, text: levelText(f, v) };
     }
+  }
+  // Beschwerden von der Körperkarte (wie auf „Heute“), Stärke 0,5–3 wie die Tagebuch-Skalen
+  for (const b of bodyComplaintsOf(trackers, es, bodyFeatures)) {
+    const lv = b.level / 3;
+    if (!max[b.label] || b.level > max[b.label].value) max[b.label] = { value: b.level, level: lv };
+    if (!worst || lv > worst.level) worst = { label: b.label, value: b.level, level: lv, text: b.text };
   }
   const h = health?.[date];
   const d = days?.[date];
