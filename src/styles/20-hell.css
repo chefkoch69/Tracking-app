@@ -1,0 +1,101 @@
+/* =========================================================
+   Helles Design (D-022, Wahl des Eigentümers am 02.12. nach seinem Bild):
+   helle Fläche, weiße Karten, blau-violettes Kopfband, dunkelblaue Schrift.
+   <html data-theme="light"> schaltet das Nacht-Design (18-nacht.css) ab.
+   Neuere Bausteine nutzen die --n-*-Farben – hier bekommen sie helle Werte.
+   Nur die 3D-Bühne bleibt dunkel (leuchtende Figur).
+   ========================================================= */
+:root[data-theme="light"] {
+  --band-1: #5559c6;
+  --band-2: #6fa0de;
+  --soft-bg: #f1f2f9;
+  --n-bg: var(--soft-bg);
+  --n-bg-2: #e9ecf7;
+  --n-card: var(--soft-card);
+  --n-card-2: #f5f6fc;
+  --n-line: rgba(63, 91, 168, 0.18);
+  --n-line-soft: rgba(31, 43, 77, 0.09);
+  --n-teal: #2f9d91;
+  --n-teal-deep: #24857b;
+  --n-glow: var(--soft-shadow);
+  --n-text: var(--soft-ink);
+  --n-muted: var(--soft-muted);
+  color-scheme: light;
+}
+
+/* 3D-Bühne: bleibt dunkel, mit den Nacht-Farben nur innerhalb der Bühne */
+:root[data-theme="light"] .body3d-stage {
+  --n-teal: #2ee6d6;
+  --n-teal-deep: #14b8ab;
+  --n-line: rgba(94, 234, 222, 0.16);
+  --n-line-soft: rgba(255, 255, 255, 0.1);
+  --n-text: #eaf6f9;
+  --n-muted: #a6bfce;
+  --muted: #a6bfce;
+  color: #eaf6f9;
+}
+
+/* Kopf von „Heute“ wie im Bild: Band mit Verlauf, Datum mittig, runde Pfeile links und rechts */
+:root[data-theme="light"] .page.today > .today-head {
+  padding: 1.1rem max(16px, calc(50vw - 480px + 16px)) 1.5rem !important;
+  margin-bottom: 0.4rem !important;
+  background: linear-gradient(180deg, var(--band-1), var(--band-2)) !important;
+  border-radius: 0 0 28px 28px;
+  box-shadow: 0 6px 20px rgba(85, 89, 198, 0.18);
+}
+:root[data-theme="light"] .page.today .day-nav h1 {
+  order: 0;
+  justify-content: center;
+  text-align: center;
+  color: #fff;
+  font-family: var(--hand);
+  font-weight: 800;
+  font-size: clamp(1.25rem, 5.4vw, 1.6rem);
+  gap: 0;
+}
+:root[data-theme="light"] .page.today .day-nav h1::after { display: none; }
+:root[data-theme="light"] .page.today .day-nav h1 small { color: #fff !important; font-size: inherit; font-weight: inherit; }
+:root[data-theme="light"] .page.today .day-nav h1 small::before { content: ", "; }
+:root[data-theme="light"] .page.today .day-nav .dn-btn {
+  width: 44px; height: 44px; min-width: 44px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12); border: 1.5px solid rgba(255, 255, 255, 0.45); color: #fff; box-shadow: none;
+}
+:root[data-theme="light"] .page.today .day-nav .dn-btn:disabled { opacity: 0.35; }
+:root[data-theme="light"] .page.today > .today-head .muted { color: rgba(255, 255, 255, 0.9) !important; text-align: center; }
+:root[data-theme="light"] .page.today > .today-head .dn-today { align-self: center; background: #fff; color: var(--band-1); border: 0; }
+
+/* Flächen, die im Nacht-Design weiß-transparent waren */
+:root[data-theme="light"] .tw-rows li { background: var(--n-card-2); }
+:root[data-theme="light"] .tw-seg i { background: rgba(31, 43, 77, 0.1); }
+:root[data-theme="light"] .tw-ring-bg { stroke: rgba(31, 43, 77, 0.1); }
+:root[data-theme="light"] .anam-more { background: var(--n-card-2); }
+:root[data-theme="light"] .tw-act.primary { background: var(--soft-blue); color: #fff; box-shadow: 0 6px 18px rgba(74, 104, 181, 0.25); }
+
+/* Gewählte Knöpfe auf Blau/Türkis: weiße Schrift */
+:root[data-theme="light"] :is(.body-page > .page-head.body-head .seg button.active, .history > .page-head.vl-head .seg button.active) { background: #fff; color: var(--band-1); }
+:root[data-theme="light"] .doc-appt-count { color: #fff; }
+:root[data-theme="light"] .body3d-layers .body3d-control[aria-pressed="true"] { background: var(--soft-blue); color: #fff; }
+:root[data-theme="light"] .body3d-layers .body3d-control { color: var(--soft-muted); }
+
+/* Speichern-Leiste beim Eintragen: hell, leicht durchscheinend */
+:root[data-theme="light"] .mc-save { box-shadow: 0 -6px 16px rgba(31, 43, 77, 0.08); }
+
+/* Kopfband auf allen Seiten gleich wie auf „Heute“: Verlauf von Violett zu Blau, ohne Wolken und ohne Strich */
+:root[data-theme="light"] .page > .page-head:not(.today-head) {
+  background: linear-gradient(180deg, var(--band-1), var(--band-2)) !important;
+  box-shadow: 0 6px 20px rgba(85, 89, 198, 0.16);
+}
+:root[data-theme="light"] .page > .page-head h1::after { display: none; }
+
+/* Druck: immer schwarz auf weiß */
+@media print {
+  :root[data-theme="light"] {
+    --bg: #fff; --paper: #fff; --surface: #fff; --surface-2: #f1f1f1; --surface-3: #e6e6e6;
+    --text: #000; --muted: #444; --outline: #777; --border: #bbb; --primary: #11615a; --accent: #11615a;
+    --soft-bg: #fff; --soft-card: #fff; --soft-ink: #000; --soft-muted: #444; --soft-line: #bbb;
+    --calm-band: #f1f1f1; --calm-band-text: #000; --calm-line: #bbb;
+    --n-bg: #fff; --n-card: #fff; --n-card-2: #fff; --n-line: #bbb; --n-line-soft: #ddd; --n-text: #000; --n-muted: #444;
+  }
+  :root[data-theme="light"] body { background: #fff; color: #000; }
+  :root[data-theme="light"] :is(.card, .composer, .reminder-card, .sheet) { background: #fff; border: 0; box-shadow: none; }
+}
