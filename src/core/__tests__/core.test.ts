@@ -960,3 +960,21 @@ describe('Ausprobieren', () => {
     expect(only.direction).toBe('same');
   });
 });
+
+describe('Tinnitus im Kopf mit Seite (Rückmeldung 02.12.)', () => {
+  it('fragt die Seite nur bei „eher im Kopf“; bestehende Tagebücher bekommen die Frage mit richtiger Bedingung', () => {
+    const tpl = TEMPLATES.find((x) => x.key === 'now')!.build();
+    const t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
+    const ear = t.fields.find((f) => f.label === 'Tinnitus – Ohr')!;
+    const side = t.fields.find((f) => f.label === 'Tinnitus im Kopf – Seite')!;
+    expect(side.showIf).toEqual({ fieldId: ear.id, equals: 'eher im Kopf' });
+    expect(conditionMet(side, t.fields, { [ear.id]: 'eher im Kopf' })).toBe(true);
+    expect(conditionMet(side, t.fields, { [ear.id]: 'links' })).toBe(false);
+    // ein Tagebuch von vor der Änderung
+    const old = { ...t, fields: t.fields.filter((f) => f.id !== side.id) };
+    const next = applyUpgrades(old, templateUpgrades(old, tpl), tpl);
+    const added = next.fields.find((f) => f.label === 'Tinnitus im Kopf – Seite')!;
+    expect(added.showIf).toEqual({ fieldId: ear.id, equals: 'eher im Kopf' });
+    expect(next.fields.findIndex((f) => f.id === added.id)).toBe(next.fields.findIndex((f) => f.id === ear.id) + 1);
+  });
+});

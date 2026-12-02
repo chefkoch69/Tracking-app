@@ -75,6 +75,7 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   'Art der Kopfschmerzen': { ask: 'Wie fühlt sich der Kopfschmerz an?' },
   'Kopfschmerz von–bis': { ask: 'Seit wann – bis wann?' },
   'Tinnitus – Ohr': { ask: 'Welches Ohr?' },
+  'Tinnitus im Kopf – Seite': { ask: 'Im Kopf – welche Seite?' },
   'Tinnitus – Klang': { ask: 'Wie klingt es?' },
   'Tinnitus – Verlauf': { ask: 'Wie verläuft es?' },
   'Art der Erschöpfung': { ask: 'Wie zeigt sich die Erschöpfung?' },
