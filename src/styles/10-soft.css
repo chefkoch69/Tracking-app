@@ -127,8 +127,8 @@ main.has-back .page > .page-head { padding-top: 1rem; }
 .bfl-score-head { display: flex; justify-content: space-between; align-items: baseline; font: 700 1.1rem var(--hand); }
 .bfl-score-head b { font-size: 2rem; }
 .bfl-range { width: 100%; height: 34px; -webkit-appearance: none; appearance: none; background: transparent; }
-.bfl-range::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, #7fb069, #e0b34a, #e08a4a, #c9473f); }
-.bfl-range::-moz-range-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, #7fb069, #e0b34a, #e08a4a, #c9473f); }
+.bfl-range::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, #c9473f, #e08a4a, #e0b34a, #7fb069); }
+.bfl-range::-moz-range-track { height: 10px; border-radius: 999px; background: linear-gradient(90deg, #c9473f, #e08a4a, #e0b34a, #7fb069); }
 .bfl-range::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -10px; border-radius: 50%; background: #fff; border: 3px solid var(--soft-ink); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); }
 .bfl-range::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid var(--soft-ink); }
 .bfl-score-scale { display: flex; justify-content: space-between; }

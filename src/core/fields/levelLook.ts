@@ -6,8 +6,8 @@ import type { Polarity, ScaleLevel } from '../model/types';
  *  - Befinden (höher = besser, z. B. Stimmung, Schlaf, Energie): Gesichter.
  *  - Beschwerden (höher = schlechter): Punkte für die Stärke, „keine“ = grün.
  *  - Neutral oder sehr viele Stufen: die Zahl.
- *  - Reihenfolge überall gleich (Rückmeldung 02.12.): links gut (grün), rechts schlecht (rot) –
- *    bei Beschwerden „keine … stark“, beim Befinden „sehr gut … sehr schlecht“.
+ *  - Reihenfolge überall gleich (Entscheidung des Eigentümers 02.12.): links schlecht (rot), rechts gut (grün) –
+ *    beim Befinden „sehr schlecht … sehr gut“, bei Beschwerden „stark … keine“.
  * Die gespeicherten Werte ändern sich nicht – nur die Darstellung.
  */
 
@@ -52,6 +52,6 @@ export function levelLooks(levels: ScaleLevel[], polarity: Polarity): LevelLook[
     if (!look.label) look.label = polarity === 'higher-worse' ? SYMPTOM_WORDS[String(l.value)] ?? String(l.value) : String(l.value);
     return look;
   });
-  // gut zuerst: beim Befinden die höchste Stufe links
-  return polarity === 'higher-better' ? looks.reverse() : looks;
+  // schlecht zuerst: bei Beschwerden die stärkste Stufe links, „keine“ ganz rechts
+  return polarity === 'higher-worse' ? looks.reverse() : looks;
 }
