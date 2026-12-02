@@ -1,0 +1,4 @@
+/* Durchsicht „Mehr · Befunde · Ausprobieren“ (helles Design, D-022) */
+
+/* Befunde: geöffneter Wert landet unter der Zurück-Leiste, nicht dahinter */
+.labs-row-item { scroll-margin-top: 4.5rem; }
