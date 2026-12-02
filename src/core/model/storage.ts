@@ -37,6 +37,18 @@ export function emptyData(): AppData {
   return { version: 1, trackers: [], entries: [], reminders: {} };
 }
 
+/**
+ * Beschwerde-Stufe „schwer“ heißt überall „stark“ (Wahl des Eigentümers 02.12.).
+ * Nur die Beschriftung ändert sich; Werte und IDs bleiben gleich.
+ */
+export function strongNotHeavy(f: FieldDef): FieldDef {
+  if (f.type !== 'scale' || f.config?.polarity !== 'higher-worse') return f;
+  const rename = (l: string) => (l === 'schwer' ? 'stark' : l);
+  const c = f.config;
+  if (!c.scaleLabels?.includes('schwer') && !c.levels?.some((l) => l.label === 'schwer')) return f;
+  return { ...f, config: { ...c, ...(c.scaleLabels ? { scaleLabels: c.scaleLabels.map(rename) } : {}), ...(c.levels ? { levels: c.levels.map((l) => ({ ...l, label: rename(l.label) })) } : {}) } };
+}
+
 /** Validiert/ergänzt importierte oder gespeicherte Daten (tolerant). */
 export function normalize(raw: unknown): AppData {
   if (!raw || typeof raw !== 'object') throw new Error('Ungültige Datei.');
@@ -53,7 +65,7 @@ export function normalize(raw: unknown): AppData {
     createdAt: new Date().toISOString(),
     ...t,
     schedule: { ...defaultSchedule(), ...(t.schedule ?? {}) },
-    fields: ((t.fields ?? []) as Partial<FieldDef>[]).map((f) => ({ required: false, config: {}, ...f }) as FieldDef),
+    fields: ((t.fields ?? []) as Partial<FieldDef>[]).map((f) => strongNotHeavy({ required: false, config: {}, ...f } as FieldDef)),
   }) as Tracker);
   const ids = new Set(trackers.map((t) => t.id));
   const entries: Entry[] = r.entries.filter((e) => ids.has(e.trackerId) && typeof e.timestamp === 'string');

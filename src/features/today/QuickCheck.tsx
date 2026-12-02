@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
-import { MoodFeelings, moodPatch } from './MoodFeelings';
+import { MoodFeelings } from './MoodFeelings';
+import { momentMood, momentMoodPatch } from '../../core/diary/mood';
 import { LevelButtons } from '../../components/LevelButtons';
 import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
@@ -61,7 +62,7 @@ export function QuickCheck({
   const { data, dispatch } = useStore();
   const today = useEntryDay();
   const entryAt = useEntryTime();
-  const mood = data.days?.[today]?.mood;
+  const mood = momentMood(data.days?.[today], 'midday');
   const [extras, setExtras] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
   const sf = symptomFields(tracker);
@@ -142,7 +143,7 @@ export function QuickCheck({
       <div className="qc-row-head">
         <span className="qc-label">Stimmung</span>
       </div>
-      <LevelButtons label="Wie geht’s dir?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: today, patch: moodPatch(mood, v ?? mood!) })} />
+      <LevelButtons label="Wie geht’s dir?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: today, patch: momentMoodPatch(data.days?.[today], 'midday', v) })} />
       {mood !== undefined && <MoodFeelings day={today} compact />}
 
       <div className="qc-row-head">

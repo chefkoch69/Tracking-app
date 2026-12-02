@@ -25,3 +25,25 @@ describe('Beschwerden mit Körperstelle', () => {
     expect(SYMPTOM_LIBRARY.find((x) => x.label === 'Übelkeit')?.body).toBeUndefined();
   });
 });
+
+import { momentMood, momentMoodPatch } from '../diary/mood';
+describe('Stimmung Mittag und Abend getrennt (Rückmeldung 02.12.)', () => {
+  it('Abend überschreibt den Mittag nicht mehr; Tageswert = Abend, sonst Mittag', () => {
+    let day = { ...momentMoodPatch(undefined, 'midday', 4) };
+    expect(day).toMatchObject({ moodMidday: 4, mood: 4, moodScore: 8 });
+    day = { ...day, ...momentMoodPatch(day, 'evening', 2) };
+    expect(day).toMatchObject({ moodMidday: 4, moodEvening: 2, mood: 2, moodScore: 4 });
+    expect(momentMood(day, 'midday')).toBe(4);
+    expect(momentMood(day, 'evening')).toBe(2);
+    // Abend wieder leeren → Tageswert ist wieder der Mittag
+    day = { ...day, ...momentMoodPatch(day, 'evening', 2) };
+    expect(day).toMatchObject({ moodMidday: 4, moodEvening: undefined, mood: 4, moodScore: 8 });
+  });
+  it('ältere Tage ohne getrennte Angabe: Tageswert erscheint am Mittag und bleibt erhalten', () => {
+    const old = { mood: 3, moodScore: 6 };
+    expect(momentMood(old, 'midday')).toBe(3);
+    expect(momentMood(old, 'evening')).toBeUndefined();
+    expect(momentMoodPatch(old, 'evening', 5)).toMatchObject({ moodMidday: 3, moodEvening: 5, mood: 5 });
+    expect(momentMoodPatch(old, 'midday', 3)).toMatchObject({ moodMidday: undefined, mood: undefined });
+  });
+});

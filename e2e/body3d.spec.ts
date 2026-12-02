@@ -146,7 +146,9 @@ test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden',
   await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
   await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
 
-  for (const name of ['Kalte Hände', 'Kalte Füße', 'Mir ist allgemein kalt']) {
+  // „Kalte Hände/Füße“ gibt es nicht mehr (Kälte erfasst das Tagebuch)
+  await expect(flow.getByRole('button', { name: 'Kalte Hände', exact: true })).toHaveCount(0);
+  for (const name of ['müde', 'Mir ist allgemein kalt']) {
     await flow.getByRole('button', { name, exact: true }).click();
   }
   await flow.getByRole('textbox', { name: 'Eigene Begleitbeschwerde' }).fill('Kribbeln in der Hand');
@@ -158,13 +160,13 @@ test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden',
     feature: 'schmerz',
     score: 6,
     context: ['im Sitzen bei Büroarbeit'],
-    with: ['Kalte Hände', 'Kalte Füße', 'Mir ist allgemein kalt', 'Kribbeln in der Hand'],
+    with: ['müde', 'Mir ist allgemein kalt', 'Kribbeln in der Hand'],
   });
   await page.goto('/#/body?r=ruecken-mitte-r');
   await page.reload();
   const history = page.locator('.rp-history');
   await expect(history).toContainText('im Sitzen bei Büroarbeit');
-  await expect(history).toContainText('Kalte Hände, Kalte Füße, Mir ist allgemein kalt, Kribbeln in der Hand');
+  await expect(history).toContainText('müde, Mir ist allgemein kalt, Kribbeln in der Hand');
 });
 
 test('Knochenebene wird erst auf Wunsch geladen und lässt eine Kniescheibe auswählen', async ({ page }) => {

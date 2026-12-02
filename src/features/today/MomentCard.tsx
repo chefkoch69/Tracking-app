@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { entriesOf } from '../../core/analysis/analytics';
 import { dayKey, formatClock } from '../../core/model/dates';
@@ -11,7 +11,7 @@ import { AnamnesisEditor } from '../../components/AnamnesisEditor';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { EntryDayContext } from '../../components/entryContext';
-import { CompactScale, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
+import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
 import { useEntryDay, useEntryTime } from './entryDay';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 
@@ -188,16 +188,21 @@ export function MomentCard({
                     {symptomRows([f])}
                   </div>
                 );
+              // Morgens gleich nach dem Befinden (und den Gefühlen): die Energie des Tages (Rückmeldung 02.12.)
+              const energy = m.key === 'morning' && f.label === 'Gefühle beim Aufstehen' ? <DayEnergyControl key="energy" day={today} /> : null;
               if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) {
                 // Details einer Beschwerde stehen bei der Beschwerde; andere Folgefragen (z. B. Gefühle nach dem Befinden) erst, wenn die Bedingung erfüllt ist
                 const parent = tracker.fields.find((p) => p.id === f.showIf!.fieldId);
                 const parentIsSymptom = parent?.type === 'scale' && polarityOf(parent) === 'higher-worse';
-                if (parentIsSymptom || !conditionMet(f, visible, values)) return null;
+                if (parentIsSymptom || !conditionMet(f, visible, values)) return energy;
               }
               return (
-                <div key={f.id} className="mc-field-wrap">
-                  {field(f, ask)}
-                </div>
+                <Fragment key={f.id}>
+                  <div className="mc-field-wrap">
+                    {field(f, ask)}
+                  </div>
+                  {energy}
+                </Fragment>
               );
             })}
 
