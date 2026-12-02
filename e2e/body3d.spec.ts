@@ -324,15 +324,18 @@ test('Ein liegen gebliebener Finger dreht die Figur nach dem Zoom nicht', async 
       }
     }, events);
   };
-  const before = await canvas.screenshot();
+  // Der Hinweis „Drehen mit einem Finger …“ blendet nach 4–6 s aus; auf langsamen Rechnern fiele das
+  // zwischen die Aufnahmen. Darum ohne laufende Animationen vergleichen (Endzustand).
+  const shot = () => canvas.screenshot({ animations: 'disabled' });
+  const before = await shot();
   await gesture([
     ['pointerdown', 1, x - 20, y], ['pointerdown', 2, x + 20, y],
     ['pointermove', 1, x - 55, y], ['pointermove', 2, x + 55, y],
     ['pointerup', 1, x - 55, y],
   ]);
-  const zoomed = await canvas.screenshot();
+  const zoomed = await shot();
   await gesture([['pointermove', 2, x + 80, y + 32], ['pointerup', 2, x + 80, y + 32]]);
-  const after = await canvas.screenshot();
+  const after = await shot();
   const difference = async (first: Buffer, second: Buffer) => page.evaluate(async (images) => {
     const pixels = await Promise.all(images.map(async (encoded) => {
       const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
