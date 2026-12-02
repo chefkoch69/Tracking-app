@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lastValueBefore, mergeQuickValues } from '../diary/quickEntry';
+import { OWN_SYMPTOM_GROUP, extraSymptomTiles, lastValueBefore, mergeQuickValues } from '../diary/quickEntry';
+import type { FieldDef } from '../model/types';
 import type { Entry } from '../model/types';
 
 // Nur synthetische Werte.
@@ -46,5 +47,16 @@ describe('Schnell-Eintrag ändern (Mittag, Beschwerde)', () => {
   });
   it('neu gewählte Beschwerde kommt dazu (auch statt 0)', () => {
     expect(mergeQuickValues(base, symptoms, { kopf: 3, art: ['drückend'], zeit: '10:00–11:00', bauch: 0.5, uebel: 1 }).uebel).toBe(1);
+  });
+});
+
+describe('weitere Beschwerden als Kachel', () => {
+  const f = (id: string, group?: string) => ({ id, label: id, type: 'scale', config: {}, group }) as FieldDef;
+  const more = [f('sodbrennen', 'Bauch & Verdauung'), f('schwindel', OWN_SYMPTOM_GROUP), f('halskratzen', 'Nacht & Nase')];
+  const ref = new Date(2026, 11, 2, 13);
+  it('selbst angelegte bleiben, kürzlich eingetragene kommen dazu, alte und 0 nicht', () => {
+    const entries = [e('a', at(1, 9), { sodbrennen: 2, halskratzen: 0 }), e('b', new Date(2026, 10, 1, 9).toISOString(), { halskratzen: 1 })];
+    expect(extraSymptomTiles(more, entries, ref).map((x) => x.id)).toEqual(['sodbrennen', 'schwindel']);
+    expect(extraSymptomTiles(more, [], ref).map((x) => x.id)).toEqual(['schwindel']);
   });
 });

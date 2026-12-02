@@ -11,7 +11,7 @@ import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anam
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { conditionMet, fmtLevel, formatValue, isEmptyValue } from '../../core/fields/fieldTypes';
-import { mergeQuickValues } from '../../core/diary/quickEntry';
+import { OWN_SYMPTOM_GROUP, extraSymptomTiles, mergeQuickValues } from '../../core/diary/quickEntry';
 import type { SavedNote } from './MomentCard';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
@@ -66,6 +66,8 @@ export function QuickCheck({
   const [searching, setSearching] = useState(false);
   const sf = symptomFields(tracker);
   const allSymptoms = [...sf.main, ...sf.more];
+  // Selbst gewählte Beschwerden bleiben als Kachel (nicht nur bis zum Speichern)
+  const keep = new Set(extraSymptomTiles(sf.more, data.entries, new Date()).map((f) => f.id));
   // Beim Ändern: die eingetragenen Stufen, Details und genauen Angaben vorausgefüllt
   const had = (f: FieldDef) => typeof editing?.values[f.id] === 'number' && (editing.values[f.id] as number) > 0;
   const [levels, setLevels] = useState<Record<string, number>>(() => Object.fromEntries(allSymptoms.filter(had).map((f) => [f.id, editing!.values[f.id] as number])));
@@ -74,12 +76,12 @@ export function QuickCheck({
   );
   const tiles = [
     ...sf.main.filter((f) => TILE[f.label] || had(f)),
-    ...sf.more.filter((f) => extras.includes(f.label) || had(f)),
+    ...sf.more.filter((f) => extras.includes(f.label) || had(f) || keep.has(f.id)),
   ];
   const tileOf = (f: FieldDef) => TILE[f.label] ?? { icon: SYMPTOM_LIBRARY.find((x) => x.label === f.label)?.icon ?? 'note', name: f.label, color: '#8f9bbf' };
   const addSymptom = (label: string) => {
     const exists = tracker.fields.find((f) => f.label.toLocaleLowerCase('de-DE') === label.toLocaleLowerCase('de-DE'));
-    if (!exists) dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: [...tracker.fields, { ...symptomField(label), group: 'Weitere Beschwerden' }] } });
+    if (!exists) dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: [...tracker.fields, { ...symptomField(label), group: OWN_SYMPTOM_GROUP }] } });
     const l = exists?.label ?? label;
     if (!TILE[l]) setExtras((x) => (x.includes(l) ? x : [...x, l]));
     setSearching(false);

@@ -1,5 +1,5 @@
 import { isEmptyValue } from '../fields/fieldTypes';
-import type { Entry, FieldValue } from '../model/types';
+import type { Entry, FieldDef, FieldValue } from '../model/types';
 
 /**
  * „zuletzt …“ beim Eintragen: der letzte Wert eines Felds VOR dem Zeitpunkt, für den gerade
@@ -38,4 +38,24 @@ export function mergeQuickValues(
     for (const d of s.detailIds) delete out[d];
   }
   return { ...out, ...next };
+}
+
+/** Gruppe, in die „＋ Andere Beschwerde“ selbst angelegte Beschwerden legt. */
+export const OWN_SYMPTOM_GROUP = 'Weitere Beschwerden';
+
+/**
+ * Welche weiteren Beschwerden (außer den festen Kacheln) als Kachel bleiben:
+ * selbst angelegte und solche, die in den letzten `days` Tagen eingetragen wurden.
+ */
+export function extraSymptomTiles(more: FieldDef[], entries: Entry[], ref: Date, days = 14): FieldDef[] {
+  const since = ref.getTime() - days * 86400000;
+  const used = new Set<string>();
+  for (const e of entries) {
+    if (new Date(e.timestamp).getTime() < since) continue;
+    for (const f of more) {
+      const v = e.values[f.id];
+      if (typeof v === 'number' && v > 0) used.add(f.id);
+    }
+  }
+  return more.filter((f) => f.group === OWN_SYMPTOM_GROUP || used.has(f.id));
 }

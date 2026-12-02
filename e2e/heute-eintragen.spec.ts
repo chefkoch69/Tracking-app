@@ -151,3 +151,20 @@ test('Mittag ändern zeigt dieselben Kacheln mit Stimmung, vorausgefüllt; „Be
   list = await stored(page);
   expect(list).toHaveLength(1);
 });
+
+test('Eine selbst gewählte Beschwerde bleibt als Kachel', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.locator('.cp-chip', { hasText: 'Beschwerde' }).click();
+  await l.getByRole('button', { name: '＋ Andere Beschwerde' }).click();
+  await l.getByRole('searchbox', { name: 'Beschwerde suchen oder anlegen' }).fill('Schwind');
+  await l.getByRole('button', { name: 'Schwindel', exact: true }).click();
+  const tile = l.locator('.qc-tile', { hasText: 'Schwindel' });
+  for (let i = 0; i < 3; i++) await tile.click();
+  await expect(tile).toHaveAttribute('aria-label', 'Schwindel: mittel');
+  await l.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await page.reload();
+  await l.locator('.cp-chip', { hasText: 'Beschwerde' }).click();
+  await expect(l.locator('.qc-tile', { hasText: 'Schwindel' })).toBeVisible();
+});
