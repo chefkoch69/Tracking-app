@@ -13,6 +13,7 @@ import { useStore } from '../../state/store';
 import { EntryDayContext } from '../../components/entryContext';
 import { CompactScale, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
 import { useEntryDay, useEntryTime } from './entryDay';
+import { lastValueBefore } from '../../core/diary/quickEntry';
 
 export interface SavedNote {
   entry: Entry;
@@ -74,20 +75,17 @@ export function MomentCard({
   const today = useEntryDay();
   const entryAt = useEntryTime();
 
-  const last = (f: FieldDef): { v: FieldValue; t: Date } | null => {
-    const limit = Date.now() - 24 * 3600 * 1000;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const e = entries[i];
-      const t = new Date(e.timestamp);
-      if (t.getTime() < limit) break;
-      const v = e.values[f.id];
-      if (!isEmptyValue(v)) return { v: v as FieldValue, t };
-    }
-    return null;
-  };
+  // Bezug für „zuletzt …“ und „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“
+  // oder ein früherer Tag beim Nachtragen) – beim Ändern der Zeitpunkt des Eintrags.
+  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
+  /** Letzter Wert vor diesem Zeitpunkt (nicht aus späteren Tagen beim Nachtragen). */
+  const last = (f: FieldDef) => lastValueBefore(entries, f.id, refDate);
 
   const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
   const errors = validateValues(filled, values);
+  // Abends zählt „Wie war dein Tag insgesamt?“ mit (steht beim Tag, nicht im Eintrag) – damit lässt sich Abend auch damit allein speichern.
+  const dayMood = m.key === 'evening' && data.days?.[today]?.mood !== undefined;
+  const count = filled.length + (dayMood ? 1 : 0);
   const set = (f: FieldDef, v: FieldValue) => setValues((s) => ({ ...s, [f.id]: v }));
   const momentFields = m.fields.flatMap((mf) => {
     const f = fieldByLabel(tracker, mf.label);
@@ -101,7 +99,7 @@ export function MomentCard({
   const stool = fieldByLabel(tracker, 'Stuhlgang');
 
   const save = () => {
-    if (!filled.length || Object.keys(errors).length) return;
+    if (!count || Object.keys(errors).length) return;
     const minutes = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
     const ts = entryAt(momentKey, minutes);
     const shown = new Set(visible.map((f) => f.id));
@@ -155,8 +153,6 @@ export function MomentCard({
       </div>
     ));
   const showSymptoms = m.symptoms === 'main' || m.symptoms === 'all' || showOptional || (!!editing && main.some((f) => typeof values[f.id] === 'number'));
-  // Bezug für „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“ usw.)
-  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
   const moreOpen = showMore || more.some((f) => filled.includes(f));
 
   const head = (
@@ -183,13 +179,12 @@ export function MomentCard({
             {m.wake && <WakeControl day={today} />}
             {m.key === 'evening' && <DayMoodControl day={today} />}
             {m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={new Date()} />}
-            {momentFields.filter(({ f, extra }) => !extra || showAllFields || !isEmptyValue(values[f.id])).map(({ f, ask }, i, shown) => {
-              const head = f.group && f.group !== shown[i - 1]?.f.group && i > 0 ? <h3 className="mc-sub mc-group">{f.group}</h3> : null;
+            {/* Ohne Gruppen-Überschriften: die Gruppen der Vorlage passen nicht zu den kurzen Moment-Formularen */}
+            {momentFields.filter(({ f, extra }) => !extra || showAllFields || !isEmptyValue(values[f.id])).map(({ f, ask }, _i, shown) => {
               // Beschwerden als Stärke-Zeile (mit ihren Details), Details selbst nicht doppelt
               if (f.type === 'scale' && polarityOf(f) === 'higher-worse')
                 return (
                   <div key={f.id} className="mc-field-wrap">
-                    {head}
                     {symptomRows([f])}
                   </div>
                 );
@@ -201,7 +196,6 @@ export function MomentCard({
               }
               return (
                 <div key={f.id} className="mc-field-wrap">
-                  {head}
                   {field(f, ask)}
                 </div>
               );
@@ -275,8 +269,8 @@ export function MomentCard({
                 Abbrechen
               </button>
             )}
-            <button type="submit" className="btn primary" disabled={!filled.length}>
-              {editing ? 'Speichern' : filled.length ? `Speichern (${filled.length})` : 'Speichern'}
+            <button type="submit" className="btn primary" disabled={!count}>
+              {editing ? 'Speichern' : count ? `Speichern (${count})` : 'Speichern'}
             </button>
           </div>
         </form>

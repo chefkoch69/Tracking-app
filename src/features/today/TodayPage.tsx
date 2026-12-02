@@ -8,7 +8,7 @@ import { addDays, dayKey, formatClock, entryDay, diaryDay, parseDayKey } from '.
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { uid } from '../../core/model/id';
 import { slotKey } from '../../core/diary/schedule';
-import type { Tracker } from '../../core/model/types';
+import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { DayRhythmChart } from '../../components/DayRhythm';
 import { appointmentLabel, dayRhythm, daysUntil, questionList } from '../../core/diary/feedback';
@@ -53,12 +53,13 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
 
   const today = diaryDay(now);
   const isToday = day === today;
-  const shift = (n: number) => {
-    setDay((selected) => {
-      const next = dayKey(addDays(parseDayKey(selected), n));
-      return next <= today ? next : selected;
-    });
+  /** Tag wechseln – auch in der Adresse (#/?d=…), damit „Zurück“ z. B. nach dem Bearbeiten wieder hierher führt. */
+  const goDay = (next: string) => {
+    if (next > today || next === day) return;
+    setDay(next);
+    window.location.replace(next === today ? '#/' : `#/?d=${next}`);
   };
+  const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
 
   return (
     <div className="page today">
@@ -89,7 +90,7 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
         </div>
         {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
         {!isToday && (
-          <button type="button" className="btn small dn-today" onClick={() => setDay(today)}>Zurück zu heute</button>
+          <button type="button" className="btn small dn-today" onClick={() => goDay(today)}>Zurück zu heute</button>
         )}
       </header>
 
@@ -242,7 +243,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const entryAt = useEntryTime();
   const checks = dayCheckins(tracker, data.entries, today);
   const [tab, setTab] = useState<Tab>(() => (isToday ? checkinForHour(h) : 'morning'));
-  const [editing, setEditing] = useState(false);
+  /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
+  const [editing, setEditing] = useState<Entry | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);
   const [undone, setUndone] = useState(false);
   const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
@@ -251,7 +253,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const pick = (t: Tab) => {
     setLogOpen(true);
     setTab(t);
-    setEditing(false);
+    setEditing(null);
     setSaved(null);
   };
   // E1b: Karten aus „Mein Tag“ führen hierher (ein Ort zum Eintragen)
@@ -267,7 +269,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const onSaved = (s: SavedNote) => {
     setSaved(s);
     setUndone(false);
-    setEditing(false);
+    setEditing(null);
     window.setTimeout(() => document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
   const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : '');
@@ -302,7 +304,12 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
             dispatch({ type: 'entry/delete', id: saved.entry.id });
             setUndone(true);
           }}
-          onEdit={() => navigate(`/t/${tracker.id}/entry/${saved.entry.id}`)}
+          onEdit={() => {
+            // In derselben Karte ändern wie beim Eintragen; nur Was hilft, Toilette und Messen haben kein eigenes Ändern
+            if (tab === 'help' || tab === 'toilet' || tab === 'measure') return navigate(`/t/${tracker.id}/entry/${saved.entry.id}`);
+            setSaved(null);
+            setEditing(data.entries.find((e) => e.id === saved.entry.id) ?? saved.entry);
+          }}
         />
         <p className="muted small">{undone ? 'Nichts gespeichert.' : isToday ? 'Steht jetzt unten unter „Mein Tag“ und im Verlauf.' : 'Steht jetzt bei diesem Tag und im Verlauf.'}</p>
         <button type="button" className="btn big" onClick={() => setSaved(null)}>
@@ -319,15 +326,23 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
             {title} {isToday ? 'heute' : 'an diesem Tag'} um <b>{at(doneEntry)}</b> eingetragen
           </span>
         </p>
-        <button type="button" className="btn small" onClick={() => setEditing(true)}>
+        <button type="button" className="btn small" onClick={() => setEditing(doneEntry)}>
           Ändern
         </button>
       </div>
     );
-  } else if (tab === 'midday' && !editing) {
-    body = <QuickCheck key="midday" tracker={tracker} momentKey="midday" onSaved={onSaved} />;
-  } else if (tab === 'symptom') {
-    body = <QuickCheck key="symptom" tracker={tracker} onSaved={onSaved} />;
+  } else if (tab === 'midday' || tab === 'symptom') {
+    // Mittag und Beschwerde: dieselben Kacheln zum Eintragen und zum Ändern
+    body = (
+      <QuickCheck
+        key={`${tab}-${editing?.id ?? 'new'}`}
+        tracker={tracker}
+        momentKey={tab === 'midday' ? 'midday' : undefined}
+        entry={editing ?? undefined}
+        onCancel={() => setEditing(null)}
+        onSaved={onSaved}
+      />
+    );
   } else if (tab === 'help') {
     body = <HelperCard tracker={tracker} onSaved={onSaved} />;
   } else if (tab === 'toilet') {
@@ -368,17 +383,17 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           </div>
         )}
         <MomentCard
-          key={`${tab}-${editing ? doneEntry?.id : 'new'}`}
+          key={`${tab}-${editing?.id ?? 'new'}`}
           bare
           tracker={tracker}
           momentKey={tab as MomentKey}
-          entry={editing ? doneEntry : undefined}
+          entry={editing ?? undefined}
           icon=""
           title=""
           open
           closeOnSave={false}
           onSaved={onSaved}
-          onCancel={() => setEditing(false)}
+          onCancel={() => setEditing(null)}
         />
       </>
     );
@@ -386,7 +401,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
 
   return (
     <>
-      <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />
+      {/* Die Nachfrage gilt dem Essen von heute (jetzt) – beim Nachtragen eines anderen Tages nicht zeigen */}
+      {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />}
 
       <section className={`card composer ${logOpen ? '' : 'folded'}`}>
         <div className="cp-head">
@@ -430,9 +446,12 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
                 <Doodle name={x.icon} size={18} /> {x.label}
               </button>
             ))}
-            <button type="button" className="cp-chip" style={{ '--cat': '#A584D6' } as React.CSSProperties} onClick={() => navigate('/now/talk')}>
-              <Doodle name="mic" size={18} /> Erzählen
-            </button>
+            {/* Erzählen speichert immer „jetzt“ – beim Nachtragen eines anderen Tages nicht anbieten */}
+            {isToday && (
+              <button type="button" className="cp-chip" style={{ '--cat': '#A584D6' } as React.CSSProperties} onClick={() => navigate('/now/talk')}>
+                <Doodle name="mic" size={18} /> Erzählen
+              </button>
+            )}
           </div>
           </>
           )}
@@ -441,7 +460,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           <>
             <div className="cp-body">{body}</div>
             <div className="cp-foot">
-              <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit oder alle Felder ›</button>
+              <button className="linkish" onClick={() => navigate(isToday ? '/now?m=all' : `/now?m=all&at=${day}`)}>Andere Uhrzeit oder alle Felder ›</button>
             </div>
           </>
         )}
@@ -523,7 +542,7 @@ function DayStory({ trackers, main, day, isToday }: { trackers: Tracker[]; main:
       {rhythm && <DayRhythmChart rhythm={rhythm} onPick={(id) => navigate(`/t/${main.id}/entry/${id}`)} />}
       {shown.length < items.length && (
         <button type="button" className="btn ghost small show-more" onClick={() => setShowAll(true)}>
-          {items.length - shown.length} frühere Einträge zeigen
+          {items.length - shown.length === 1 ? '1 früheren Eintrag zeigen' : `${items.length - shown.length} frühere Einträge zeigen`}
         </button>
       )}
       <ul className="entry-list my-day-list">
