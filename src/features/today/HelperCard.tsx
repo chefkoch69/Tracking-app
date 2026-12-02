@@ -7,44 +7,21 @@ import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
 import { useEntryTime } from '../../components/entryContext';
 import { normLabel } from '../../core/fields/labels';
+import { helperItems } from '../../core/diary/extras';
 
 const HELPED = ['ja, deutlich', 'etwas', 'nein', 'eher schlechter'];
 
 /** Was hast du gemacht, damit es dir besser geht? – und hat es geholfen? Auswertung je Maßnahme. */
 export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s: SavedNote) => void }) {
-  const { data, dispatch } = useStore();
+  const { dispatch } = useStore();
   const entryAt = useEntryTime();
   const field = tracker.fields.find((f) => f.label === 'Maßnahmen');
   const helpedField = tracker.fields.find((f) => f.label === 'Hat es geholfen?');
   const [chosen, setChosen] = useState<string[]>([]);
   const [helped, setHelped] = useState<string | undefined>();
 
-  // bisher benutzte Maßnahmen + wie oft sie geholfen haben
-  const stats = useMemo(() => {
-    const m = new Map<string, { label: string; n: number; good: number; rated: number }>();
-    if (!field) return [];
-    for (const e of data.entries) {
-      if (e.trackerId !== tracker.id) continue;
-      const v = e.values[field.id];
-      if (typeof v !== 'string' || !v.trim()) continue;
-      const h = helpedField ? (e.values[helpedField.id] as string | undefined) : undefined;
-      for (const item of v.split(/[,;]+/).map((x) => x.trim()).filter(Boolean)) {
-        const k = normLabel(item);
-        const s = m.get(k) ?? { label: item, n: 0, good: 0, rated: 0 };
-        s.n++;
-        if (h) {
-          s.rated++;
-          if (h === 'ja, deutlich' || h === 'etwas') s.good++;
-        }
-        m.set(k, s);
-      }
-    }
-    return [...m.values()].sort((a, b) => b.n - a.n);
-  }, [data.entries, field, helpedField, tracker.id]);
-
   if (!field) return <p className="muted">Dieses Tagebuch hat kein Feld „Maßnahmen“.</p>;
 
-  const toggle = (l: string) => setChosen((c) => (c.some((x) => normLabel(x) === normLabel(l)) ? c.filter((x) => normLabel(x) !== normLabel(l)) : [...c, l]));
   const save = () => {
     if (!chosen.length) return;
     const entry: Entry = {
@@ -61,6 +38,65 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
 
   return (
     <div className="helper-card" data-dirty={chosen.length ? 'true' : undefined}>
+      <HelperPicker tracker={tracker} chosen={chosen} onChosen={setChosen} helped={helped} onHelped={setHelped} />
+      {chosen.length > 0 && (
+        <button type="button" className="btn primary big" onClick={save}>
+          Speichern
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Auswahl „Was hilft“: schon benutzte Maßnahmen (mit „geholfen x/y“), Suchen oder anlegen,
+ * danach „Hat es geholfen?“. Auch in „Dazu eintragen“ bei Morgen, Mittag und Abend.
+ */
+export function HelperPicker({
+  tracker,
+  chosen,
+  onChosen,
+  helped,
+  onHelped,
+}: {
+  tracker: Tracker;
+  chosen: string[];
+  onChosen: (c: string[]) => void;
+  helped: string | undefined;
+  onHelped: (h: string | undefined) => void;
+}) {
+  const { data } = useStore();
+  const field = tracker.fields.find((f) => f.label === 'Maßnahmen');
+  const helpedField = tracker.fields.find((f) => f.label === 'Hat es geholfen?');
+
+  // bisher benutzte Maßnahmen + wie oft sie geholfen haben
+  const stats = useMemo(() => {
+    const m = new Map<string, { label: string; n: number; good: number; rated: number }>();
+    if (!field) return [];
+    for (const e of data.entries) {
+      if (e.trackerId !== tracker.id) continue;
+      const v = e.values[field.id];
+      if (typeof v !== 'string' || !v.trim()) continue;
+      const h = helpedField ? (e.values[helpedField.id] as string | undefined) : undefined;
+      for (const item of helperItems(v)) {
+        const k = normLabel(item);
+        const s = m.get(k) ?? { label: item, n: 0, good: 0, rated: 0 };
+        s.n++;
+        if (h) {
+          s.rated++;
+          if (h === 'ja, deutlich' || h === 'etwas') s.good++;
+        }
+        m.set(k, s);
+      }
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n);
+  }, [data.entries, field, helpedField, tracker.id]);
+
+  if (!field) return null;
+  const toggle = (l: string) => onChosen(chosen.some((x) => normLabel(x) === normLabel(l)) ? chosen.filter((x) => normLabel(x) !== normLabel(l)) : [...chosen, l]);
+
+  return (
+    <>
       {stats.length > 0 && (
         <div className="fav-inline">
           <small className="muted">Schon gemacht – antippen zum Auswählen:</small>
@@ -80,21 +116,20 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
           <p className="helper-chosen">
             <b>Gewählt:</b> {chosen.join(', ')}
           </p>
-          <div className="field">
-            <label>Hat es geholfen? <small className="muted">(geht auch später)</small></label>
-            <div className="chips">
-              {HELPED.map((h) => (
-                <button key={h} type="button" className={`chip ${helped === h ? 'active' : ''}`} onClick={() => setHelped(helped === h ? undefined : h)}>
-                  {h}
-                </button>
-              ))}
+          {helpedField && (
+            <div className="field">
+              <label>Hat es geholfen? <small className="muted">(geht auch später)</small></label>
+              <div className="chips">
+                {HELPED.map((h) => (
+                  <button key={h} type="button" className={`chip ${helped === h ? 'active' : ''}`} onClick={() => onHelped(helped === h ? undefined : h)}>
+                    {h}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <button type="button" className="btn primary big" onClick={save}>
-            Speichern
-          </button>
+          )}
         </>
       )}
-    </div>
+    </>
   );
 }

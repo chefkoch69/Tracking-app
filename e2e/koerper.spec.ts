@@ -425,7 +425,6 @@ test('B3 auch bei Morgen/Abend: Beschwerde genauer, wird gespeichert', async ({ 
     await l.dispatchEvent('click');
   };
   await log.getByRole('tab', { name: /Abend/ }).click();
-  await tap(log.getByRole('button', { name: /Wie geht’s dir gerade\?/ }));
   await tap(log.getByRole('radio', { name: /^Kopfschmerz: mittel/ }).first());
   await tap(log.getByRole('button', { name: /Kopfschmerz genauer/ }));
   await tap(log.getByRole('group', { name: 'Seit wann' }).getByRole('button', { name: 'heute' }));

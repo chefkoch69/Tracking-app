@@ -3,7 +3,7 @@ import { FieldInput } from '../../components/fieldInputs';
 import { questionFor } from '../../core/diary/moments';
 import { isEmptyValue } from '../../core/fields/fieldTypes';
 import { uid } from '../../core/model/id';
-import type { Entry, FieldValue, Tracker } from '../../core/model/types';
+import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
 import { TIME_CHOICES } from '../entry/EntryPage';
@@ -36,12 +36,7 @@ export function FieldsCard({ tracker, labels, event, onSaved, hint }: { tracker:
   return (
     <div className="fields-card" data-dirty={filled.length ? 'true' : undefined}>
       {hint && <p className="muted small">{hint}</p>}
-      {fields.map((f) => (
-        <div key={f.id} className="field quick-field">
-          <label htmlFor={`fc-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
-          <FieldInput id={`fc-${f.id}`} field={f} value={vals[f.id] ?? null} onChange={(v) => setVals((s) => ({ ...s, [f.id]: v }))} />
-        </div>
-      ))}
+      <FieldRows fields={fields} values={vals} onChange={(f, v) => setVals((s) => ({ ...s, [f.id]: v }))} />
       <div className="mc-save">
         <label className="mc-when">
           <span className="sr-only">Zeitpunkt</span>
@@ -58,5 +53,20 @@ export function FieldsCard({ tracker, labels, event, onSaved, hint }: { tracker:
         </button>
       </div>
     </div>
+  );
+}
+
+/** Die Eingaben von „Toilette“ und „Messen“ – auch in „Dazu eintragen“ bei Morgen, Mittag und Abend. */
+export function FieldRows({ fields, values, onChange, idPrefix = 'fc', errors }: { fields: FieldDef[]; values: Record<string, FieldValue>; onChange: (f: FieldDef, v: FieldValue) => void; idPrefix?: string; errors?: Record<string, string> }) {
+  return (
+    <>
+      {fields.map((f) => (
+        <div key={f.id} className="field quick-field">
+          <label htmlFor={`${idPrefix}-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
+          <FieldInput id={`${idPrefix}-${f.id}`} field={f} value={values[f.id] ?? null} onChange={(v) => onChange(f, v)} />
+          {errors?.[f.id] && <small className="error">{errors[f.id]}</small>}
+        </div>
+      ))}
+    </>
   );
 }

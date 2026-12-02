@@ -20,3 +20,11 @@ export function entryTime(day: string | null | undefined, moment?: string, minut
   base.setHours(MOMENT_HOUR[moment ?? ''] ?? 12, 0, 0, 0);
   return new Date(base.getTime() - minutesAgo * 60000);
 }
+
+/**
+ * Liegt der Zeitpunkt im aktuellen Tagebuch-Tag? Nur dann passt „ich frage später nach“ (die Nachfrage
+ * nach dem Essen erscheint nur für heute) – beim Nachtragen eines früheren Tags nicht.
+ */
+export function isCurrentDiaryDay(ts: string | Date, now = new Date()): boolean {
+  return diaryDay(new Date(ts)) === diaryDay(now);
+}

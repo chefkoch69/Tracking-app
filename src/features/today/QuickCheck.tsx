@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
@@ -11,13 +11,17 @@ import { AnamnesisEditor } from '../../components/AnamnesisEditor';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
-import { conditionMet, fmtLevel, formatValue, isEmptyValue } from '../../core/fields/fieldTypes';
-import { OWN_SYMPTOM_GROUP, extraSymptomTiles, mergeQuickValues } from '../../core/diary/quickEntry';
+import { conditionMet, fmtLevel, formatValue, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
+import { extraSymptomTiles, lastValueBefore, mergeQuickValues } from '../../core/diary/quickEntry';
 import type { SavedNote } from './MomentCard';
-import { SearchOrCreate } from '../../components/SearchOrCreate';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
-import { symptomField } from '../../core/fields/templates';
 import { useEntryDay, useEntryTime } from '../../components/entryContext';
+import { MIDDAY_EXTRAS, extraFields, mergeExtras, wasToilet, withExtraValues } from '../../core/diary/extras';
+import { entriesOf } from '../../core/analysis/analytics';
+import { nextHint } from '../entry/EntryPage';
+import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
+import { isCurrentDiaryDay } from '../../core/diary/entryTime';
+import { SymptomSearch } from './SymptomSearch';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
 const TILE: Record<string, { icon: string; name: string; color: string }> = {
@@ -63,7 +67,6 @@ export function QuickCheck({
   const entryAt = useEntryTime();
   const mood = momentMood(data.days?.[today], 'midday');
   const [extras, setExtras] = useState<string[]>([]);
-  const [searching, setSearching] = useState(false);
   const sf = symptomFields(tracker);
   const allSymptoms = [...sf.main, ...sf.more];
   // Selbst gewählte Beschwerden bleiben als Kachel (nicht nur bis zum Speichern)
@@ -79,12 +82,8 @@ export function QuickCheck({
     ...sf.more.filter((f) => extras.includes(f.label) || had(f) || keep.has(f.id)),
   ];
   const tileOf = (f: FieldDef) => TILE[f.label] ?? { icon: SYMPTOM_LIBRARY.find((x) => x.label === f.label)?.icon ?? 'note', name: f.label, color: '#8f9bbf' };
-  const addSymptom = (label: string) => {
-    const exists = tracker.fields.find((f) => f.label.toLocaleLowerCase('de-DE') === label.toLocaleLowerCase('de-DE'));
-    if (!exists) dispatch({ type: 'tracker/save', tracker: { ...tracker, fields: [...tracker.fields, { ...symptomField(label), group: OWN_SYMPTOM_GROUP }] } });
-    const l = exists?.label ?? label;
+  const addSymptom = (l: string) => {
     if (!TILE[l]) setExtras((x) => (x.includes(l) ? x : [...x, l]));
-    setSearching(false);
   };
   // B3: seit wann, Verlauf, schlimmer/besser … je Beschwerde
   const [more, setMore] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
@@ -92,26 +91,51 @@ export function QuickCheck({
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
   const chosen = tiles.filter((f) => levels[f.id] !== undefined);
-  const moodOnly = !editing && momentKey === 'midday' && mood !== undefined && chosen.length === 0;
+
+  // D-025: Mittag nimmt Essen, Medizin, Toilette und Messwerte gleich mit („Dazu eintragen“)
+  const moment = momentKey ? momentByKey(momentKey) : undefined;
+  const withExtras = momentKey === 'midday';
+  const extraDefs = withExtras ? MIDDAY_EXTRAS.flatMap((k) => extraFields(tracker, k, moment)) : [];
+  const [extra, setExtra] = useState<Record<string, FieldValue>>(() =>
+    Object.fromEntries(extraDefs.flatMap((f) => (editing && !isEmptyValue(editing.values[f.id]) ? [[f.id, editing.values[f.id]]] : []))),
+  );
+  const [toilet, setToilet] = useState(() => withExtras && !!editing && wasToilet(tracker, editing.values));
+  // Nach dem Speichern starten die Blöcke wieder zugeklappt
+  const [blocksKey, setBlocksKey] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const extraFilled = extraDefs.filter((f) => !isEmptyValue(extra[f.id]) && extra[f.id] !== false);
+  const extraErrors = validateValues(extraFilled, extra);
+  const extraCount = extraFilled.length + (toilet ? 1 : 0);
+  const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
+  const moodOnly = !editing && momentKey === 'midday' && mood !== undefined && chosen.length === 0 && extraCount === 0;
 
   const save = (raw: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {
-    const m = momentKey ? momentByKey(momentKey) : undefined;
+    if (Object.keys(extraErrors).length) {
+      revealFirstError(rootRef.current);
+      return;
+    }
+    const m = moment;
     const sd = symptomDetails && Object.keys(symptomDetails).length ? { symptomDetails } : {};
+    /** Dazu Eingetragenes übernehmen (Geleertes fällt weg) und sein Ereignis ergänzen. */
+    const addExtras = (v: Record<string, FieldValue>) => (withExtras ? mergeExtras(tracker, withExtraValues(v, extraDefs, extra), { moment: m, toilet, before: editing?.values }) : v);
     let entry: Entry;
     if (editing) {
       // Derselbe Eintrag, derselbe Zeitpunkt; was die Kacheln nicht zeigen, bleibt erhalten
-      const vals = mergeQuickValues(editing.values, allSymptoms.map((f) => ({ id: f.id, detailIds: detailsOf(tracker, f).map((d) => d.id) })), raw);
+      const vals = addExtras(mergeQuickValues(editing.values, allSymptoms.map((f) => ({ id: f.id, detailIds: detailsOf(tracker, f).map((d) => d.id) })), raw));
       const { symptomDetails: _old, ...rest } = editing;
       entry = { ...rest, values: vals, ...sd };
     } else {
-      const vals = m ? withEvent(tracker, m, raw) : raw;
+      const vals = addExtras(m ? withEvent(tracker, m, raw) : raw);
       entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom').toISOString(), values: vals, ...sd };
     }
     dispatch({ type: 'entry/save', entry });
-    onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: null });
+    onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: withExtras && isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, entry.values) : null });
     setLevels({});
     setDetails({});
     setMore({});
+    setExtra({});
+    setToilet(false);
+    setBlocksKey((k) => k + 1);
   };
   const saveChosen = () => {
     const vals: Record<string, FieldValue> = Object.fromEntries(chosen.map((f) => [f.id, levels[f.id]]));
@@ -138,7 +162,7 @@ export function QuickCheck({
   };
 
   return (
-    <div className="qc" data-dirty={chosen.length > 0 ? 'true' : undefined}>
+    <div className="qc" ref={rootRef} data-dirty={chosen.length > 0 || extraCount > 0 ? 'true' : undefined}>
       <div className="qc-row-head">
         <span className="qc-label">Stimmung</span>
       </div>
@@ -176,23 +200,7 @@ export function QuickCheck({
         })}
       </div>
 
-      {searching ? (
-        <div className="qc-search">
-          <SearchOrCreate
-            library={SYMPTOM_LIBRARY}
-            limit={500}
-            own={sf.more.map((f) => f.label)}
-            taken={tiles.map((f) => f.label)}
-            placeholder="Beschwerde suchen oder anlegen"
-            onPick={addSymptom}
-          />
-          <button type="button" className="btn ghost small" onClick={() => setSearching(false)}>Schließen</button>
-        </div>
-      ) : (
-        <button type="button" className="btn ghost small qc-more" onClick={() => setSearching(true)}>
-          ＋ Andere Beschwerde
-        </button>
-      )}
+      <SymptomSearch tracker={tracker} taken={tiles.map((f) => f.label)} onAdded={addSymptom} />
 
       {chosen.map((f) => {
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
@@ -232,7 +240,22 @@ export function QuickCheck({
         );
       })}
 
-      <div className={`qc-actions ${moodOnly || editing ? 'two' : ''}`}>
+      {withExtras && (
+        <ExtraBlocks
+          key={blocksKey}
+          tracker={tracker}
+          moment={moment}
+          keys={MIDDAY_EXTRAS}
+          values={extra}
+          onChange={(f, v) => setExtra((s) => ({ ...s, [f.id]: v }))}
+          toilet={toilet}
+          onToilet={setToilet}
+          prev={(f) => lastValueBefore(entries, f.id, refDate)}
+          errors={extraErrors}
+        />
+      )}
+
+      <div className={`qc-actions ${moodOnly || editing || (chosen.length === 0 && extraCount > 0) ? 'two' : ''}`}>
         {editing ? (
           <>
             <button type="button" className="btn primary big" onClick={saveChosen}>
@@ -248,6 +271,16 @@ export function QuickCheck({
           <button type="button" className="btn primary big" onClick={saveChosen}>
             Speichern
           </button>
+        ) : extraCount > 0 ? (
+          <>
+            {/* Nur „Dazu eingetragen“ (z. B. Essen): speichern ohne Beschwerde – „Keine Beschwerden“ bleibt eine eigene Wahl */}
+            <button type="button" className="btn primary big" onClick={() => save({})}>
+              Speichern
+            </button>
+            <button type="button" className="btn big qc-good" onClick={allGood}>
+              ✓ Keine Beschwerden
+            </button>
+          </>
         ) : (
           <>
             {/* Mittag ist auch mit der Stimmung allein erledigt – „Keine Beschwerden“ bleibt eine eigene Wahl */}

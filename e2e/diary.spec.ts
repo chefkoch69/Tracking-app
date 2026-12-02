@@ -322,10 +322,11 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
   await expect(nose.locator('.lv-btn')).toHaveCount(5);
   // keine alte Zahlen-Legende mehr
   await expect(page.getByText('0 keine · ½ sehr leicht')).toHaveCount(0);
-  // Abend: Tag insgesamt mit derselben Taste, Beschwerden nur auf Wunsch
+  // Abend: Tag insgesamt mit derselben Taste, Beschwerden direkt wie am Morgen (D-025)
   await page.getByRole('tab', { name: /Abend/ }).click();
   await expect(page.getByRole('radiogroup', { name: 'Wie war der Tag?' }).locator('.lv-btn')).toHaveCount(5);
-  await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Beschwerden am Abend' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toHaveCount(0);
 });
 
 test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf „Heute“', async ({ page }) => {
