@@ -98,6 +98,17 @@ export const TEMPLATES: TrackerTemplate[] = [
           ]),
           polarity: 'higher-better',
         })),
+        // Rückmeldung 02.12.: „wie man sich nach dem Aufstehen fühlt“
+        g(SL, makeField('scale', 'Befinden beim Aufstehen', {
+          ...withLevels([
+            { value: 1, label: 'sehr schlecht' },
+            { value: 2, label: 'schlecht' },
+            { value: 3, label: 'okay' },
+            { value: 4, label: 'gut' },
+            { value: 5, label: 'sehr gut' },
+          ]),
+          polarity: 'higher-better',
+        })),
         g(SL, makeField('time', 'Handy weggelegt um', { overnight: true })),
         // Nacht & Nase: morgens beim Aufstehen – Nasenpflaster, Nase zu, trockener Mund, Blut im Rachen, Klo
         g(NA, makeField('select', 'Nasenpflaster', { options: ['ja, noch drauf', 'ja, aber abgefallen', 'nein'] })),

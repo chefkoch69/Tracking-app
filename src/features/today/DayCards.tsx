@@ -135,7 +135,8 @@ export function Sheet({ title, icon, color, onClose, children, doneLabel = 'Fert
     openSheets.push(me);
     document.body.style.overflow = 'hidden';
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && openSheets[openSheets.length - 1] === me) me.close();
+      // eine offene Bestätigungsfrage fängt Escape selbst ab – das Fenster darunter bleibt offen
+      if (e.key === 'Escape' && openSheets[openSheets.length - 1] === me && !document.querySelector('.dialog-backdrop')) me.close();
     };
     window.addEventListener('keydown', esc);
     return () => {
@@ -246,7 +247,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   };
 
   // --- Schlaf
-  const sleepFields = fieldsOf(['Schlafqualität', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
+  const sleepFields = fieldsOf(['Schlafqualität', 'Befinden beim Aufstehen', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
   const sleepQ = byLabel('Schlafqualität');
   const sleepFilled = health?.sleepHours !== undefined || note?.sleepHours !== undefined || (sleepQ ? d.value(sleepQ) !== undefined : false);
 

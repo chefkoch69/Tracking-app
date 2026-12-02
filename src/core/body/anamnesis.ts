@@ -1,4 +1,4 @@
-import { addDays, dayKey, diaryDay, parseDayKey } from '../model/dates';
+import { addDays, DAY_START_HOUR, dayKey, diaryDay, parseDayKey } from '../model/dates';
 import type { BodyObservation, Entry, Onset, SymptomDetail } from '../model/types';
 import { regionName } from './regions';
 
@@ -38,8 +38,9 @@ export function onsetFrom(choice: OnsetChoice, ref: Date, opts: { date?: string;
   if (choice === 'now') {
     date = dayKey(ref);
     time = hhmm(ref);
-  } else if (choice === 'today') date = dayKey(ref);
-  else if (choice === 'yesterday') date = dayKey(addDays(ref, -1));
+    // „heute“/„gestern“ meinen den Tagebuch-Tag (bis 4 Uhr zählt noch der Vortag)
+  } else if (choice === 'today') date = diaryDay(ref);
+  else if (choice === 'yesterday') date = dayKey(addDays(parseDayKey(diaryDay(ref)), -1));
   else date = opts.date && /^\d{4}-\d{2}-\d{2}$/.test(opts.date) ? opts.date : undefined;
   if (!date || date > dayKey(ref)) return undefined;
   return { date, ...(time ? { time } : {}), ...(opts.approx && choice === 'date' ? { approx: true } : {}), ...(opts.mode ? { mode: opts.mode } : {}) };
@@ -119,12 +120,14 @@ export function hasDetail(d: SymptomDetail | undefined): boolean {
 export function lastSymptomOnset(entries: Entry[], fieldId: string, ref: Date): Onset | undefined {
   const iso = ref.toISOString();
   const mine = entries.filter((e) => e.timestamp <= iso);
-  const hit = mine.filter((e) => e.symptomDetails?.[fieldId]?.onset).sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+  const positive = (e: Entry) => typeof e.values?.[fieldId] === 'number' && (e.values[fieldId] as number) > 0;
+  // nur Angaben, bei denen die Beschwerde in diesem Eintrag (noch) eingetragen ist – nach dem Bearbeiten auf „keine“ zählt sie nicht
+  const hit = mine.filter((e) => e.symptomDetails?.[fieldId]?.onset && positive(e)).sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
   if (!hit) return undefined;
   if ((ref.getTime() - new Date(hit.timestamp).getTime()) / 86400000 > 60) return undefined;
   const later = mine.filter((e) => e.timestamp > hit.timestamp);
   if (later.some((e) => e.values?.[fieldId] === 0)) return undefined;
-  const lastSeen = [hit, ...later.filter((e) => typeof e.values?.[fieldId] === 'number' && (e.values[fieldId] as number) > 0)].map((e) => e.timestamp).sort().pop()!;
+  const lastSeen = [hit, ...later.filter(positive)].map((e) => e.timestamp).sort().pop()!;
   if ((ref.getTime() - new Date(lastSeen).getTime()) / 86400000 > 3) return undefined;
   return hit.symptomDetails![fieldId].onset;
 }
@@ -137,4 +140,11 @@ export function cleanDetail(d: SymptomDetail): SymptomDetail | undefined {
   if (d.pattern === 'episodes' && d.episode) out.episode = d.episode;
   for (const k of ['daytime', 'worse', 'better', 'with', 'context'] as const) if (d[k]?.length) out[k] = d[k];
   return hasDetail(out) ? out : undefined;
+}
+
+/** Ende eines Tagebuch-Tags (nächster Kalendertag 4 Uhr, minus 1 ms) – in Ortszeit, auch bei Zeitumstellung richtig. */
+export function diaryDayEnd(day: string): Date {
+  const d = addDays(parseDayKey(day), 1);
+  d.setHours(DAY_START_HOUR, 0, 0, 0);
+  return new Date(d.getTime() - 1);
 }

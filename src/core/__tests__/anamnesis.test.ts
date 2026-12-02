@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '../model/types';
-import { cleanDetail, detailParts, lastOnset, lastSymptomOnset, observationDetails, onsetDays, onsetFrom, onsetText } from '../body/anamnesis';
+import { cleanDetail, detailParts, diaryDayEnd, lastOnset, lastSymptomOnset, observationDetails, onsetDays, onsetFrom, onsetText } from '../body/anamnesis';
 
 const ref = new Date(2026, 11, 1, 14, 20); // 1.12.2026, 14:20
 
@@ -87,5 +87,26 @@ describe('B3: jede Beschwerde genau (ohne Körperstelle)', () => {
     // seit mehr als 3 Tagen nicht mehr eingetragen → neue Episode
     expect(lastSymptomOnset([e('a', 20, 2, { date: '2026-11-19' })], 'kopf', ref)).toBeUndefined();
     expect(lastSymptomOnset(entries, 'kopf', new Date(2027, 1, 15))).toBeUndefined();
+  });
+});
+
+describe('Tagebuch-Tag (bis 4 Uhr zählt der Vortag)', () => {
+  const night = new Date(2026, 11, 2, 1, 30); // 2.12. 01:30 → Tagebuch-Tag 1.12.
+  it('„heute“ und „gestern“ meinen den Tagebuch-Tag; „gerade eben“ das echte Datum', () => {
+    expect(onsetFrom('today', night)).toEqual({ date: '2026-12-01' });
+    expect(onsetFrom('yesterday', night)).toEqual({ date: '2026-11-30' });
+    expect(onsetFrom('now', night)).toEqual({ date: '2026-12-02', time: '01:30' });
+    expect(onsetText({ date: '2026-12-02', time: '01:30' }, night)).toBe('seit heute 01:30');
+    expect(onsetText({ date: '2026-11-30' }, night)).toBe('seit gestern');
+  });
+  it('Ende des Tagebuch-Tags: nächster Tag 03:59:59.999 – auch bei Zeitumstellung in Ortszeit', () => {
+    const end = diaryDayEnd('2026-03-28');
+    expect([end.getDate(), end.getHours(), end.getMinutes()]).toEqual([29, 3, 59]);
+    const end2 = diaryDayEnd('2026-12-31');
+    expect([end2.getFullYear(), end2.getMonth(), end2.getDate(), end2.getHours()]).toEqual([2027, 0, 1, 3]);
+  });
+  it('„wie zuletzt“ ignoriert Angaben, deren Eintrag später auf „keine“ geändert wurde', () => {
+    const changed: Entry = { id: 'x', trackerId: 't', timestamp: new Date(2026, 10, 30, 12).toISOString(), values: { kopf: 0 }, symptomDetails: { kopf: { onset: { date: '2026-11-29' } } } };
+    expect(lastSymptomOnset([changed], 'kopf', ref)).toBeUndefined();
   });
 });

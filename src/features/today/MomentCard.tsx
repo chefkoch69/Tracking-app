@@ -152,7 +152,8 @@ export function MomentCard({
       </div>
     ));
   const showSymptoms = m.symptoms === 'main' || m.symptoms === 'all' || showOptional || (!!editing && main.some((f) => typeof values[f.id] === 'number'));
-  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey);
+  // Bezug für „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“ usw.)
+  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
   const moreOpen = showMore || more.some((f) => filled.includes(f));
 
   const head = (
@@ -212,7 +213,7 @@ export function MomentCard({
                   </button>
                 ) : (
                   <>
-                    {m.fields.length > 0 || m.wake ? <h3 className="mc-sub">Wie geht’s dir?</h3> : null}
+                    {m.fields.length > 0 || m.wake ? <h3 className="mc-sub">{m.wake ? 'Beschwerden nach dem Aufstehen' : 'Wie geht’s dir?'}</h3> : null}
                     {symptomRows(main)}
                     {more.length > 0 &&
                       (moreOpen ? (
@@ -257,7 +258,7 @@ export function MomentCard({
             </label>
             )}
             {filled.length > 0 && !editing && (
-              <button type="button" className="btn ghost small" onClick={() => setValues(empty())}>
+              <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); }}>
                 Leeren
               </button>
             )}

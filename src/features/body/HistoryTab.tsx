@@ -207,6 +207,20 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
     dispatch({ type: 'doc/delete', id });
     void deleteDoc(id);
   };
+  // Formular verschwindet ohne Abbrechen/Speichern (z. B. Zurück-Geste, anderer Reiter):
+  // frisch Hochgeladenes nicht verwaist liegen lassen
+  const freshRef = useRef<string[]>([]);
+  freshRef.current = fresh;
+  const savedRef = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      if (closed.current) return;
+      closed.current = true;
+      if (!savedRef.current) for (const id of freshRef.current) dropDoc(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const cancel = () => {
     // auch während eines Uploads: was danach noch fertig wird, löscht addFiles gleich wieder
     closed.current = true;
@@ -218,6 +232,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
     setBusy(true);
     setDocError(null);
     for (const f of Array.from(files)) {
+      if (closed.current) break; // Formular schon zu – restliche Dateien gar nicht erst hochladen
       try {
         const up = await uploadDoc(f);
         if (closed.current) {
@@ -241,6 +256,7 @@ export function HistoryForm({ event, presetRegion, onClose }: { event?: HistoryE
   const save = () => {
     if (!ready || !start || busy) return;
     closed.current = true;
+    savedRef.current = true;
     const now = new Date().toISOString();
     dispatch({
       type: 'history/save',

@@ -50,6 +50,7 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   'Gleich aufgestanden?': { ask: 'Bist du gleich aufgestanden?' },
   'Wecker gestellt auf': { ask: 'Worauf war der Wecker gestellt?' },
   Schlafqualität: { ask: 'Wie hast du geschlafen?' },
+  'Befinden beim Aufstehen': { ask: 'Wie fühlst du dich nach dem Aufstehen?' },
   'Handy weggelegt um': { ask: 'Wann hast du das Handy weggelegt?' },
   Nasenpflaster: { ask: 'Mit Nasenpflaster geschlafen?' },
   'Nase zu': { ask: 'Wie zu war die Nase beim Aufwachen?' },
@@ -100,6 +101,7 @@ export const MOMENTS: Moment[] = [
     hint: 'Aufgestanden: wie hast du geschlafen?',
     fields: [
       { label: 'Schlafqualität' },
+      { label: 'Befinden beim Aufstehen' },
       { label: 'Nase zu' },
       { label: 'Mund trocken' },
       { label: 'Blut im Rachen / Nasenbluten' },
@@ -111,8 +113,8 @@ export const MOMENTS: Moment[] = [
       { label: 'Gleich aufgestanden?', extra: true },
       { label: 'Wecker gestellt auf', extra: true },
     ],
-    // E1: Beschwerden haben ihren Ort bei Mittag/Zwischendurch; morgens nur auf Wunsch
-    symptoms: 'optional',
+    // Rückmeldung 02.12.: morgens Kopfweh & Co. wieder direkt anwählbar (E1 hatte sie versteckt)
+    symptoms: 'main',
     event: 'aufgestanden',
     wake: true,
   },

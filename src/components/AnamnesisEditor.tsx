@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { BETTER, DAYTIMES, EPISODES, PATTERNS, WORSE, onsetFrom, onsetText, type OnsetChoice } from '../core/body/anamnesis';
 import { COMPANIONS } from '../core/body/features';
-import { dayKey } from '../core/model/dates';
+import { diaryDay } from '../core/model/dates';
 import type { Onset, SymptomDetail } from '../core/model/types';
 
 /**
@@ -52,7 +52,7 @@ export function AnamnesisEditor({ value, onChange, refDate, prev, idPrefix }: { 
           )}
         </div>
         {choice === 'date' && (
-          <input id={`${idPrefix}-date`} type="date" aria-label="Seit welchem Datum" max={dayKey(refDate)} value={date} onChange={(e) => { setDate(e.target.value); setOnset('date', { date: e.target.value }); }} />
+          <input id={`${idPrefix}-date`} type="date" aria-label="Seit welchem Datum" max={diaryDay(refDate)} value={date} onChange={(e) => { setDate(e.target.value); setOnset('date', { date: e.target.value }); }} />
         )}
         {(choice === 'today' || choice === 'yesterday' || choice === 'date') && (
           <input type="time" aria-label="Uhrzeit (wenn bekannt)" value={time} onChange={(e) => { setTime(e.target.value); setOnset(choice, { time: e.target.value }); }} />
