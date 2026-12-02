@@ -1,5 +1,12 @@
 # Verbindliches Design – „Mein Befinden“
 
+> **Seit 02.12. gilt das helle Design (D-022)** nach dem Bild des Eigentümers: helle Fläche (`#f1f2f9`),
+> weiße Karten mit weichem Schatten, Kopfband mit Verlauf von Violett (`#5559c6`) zu Blau (`#6fa0de`), Datum
+> mittig mit runden Pfeilen, dunkelblaue Schrift (`#1f2b4d`), Überschriften in Handschrift (Shantell Sans).
+> `<html data-theme="light">` schaltet das Nacht-Design ab; `src/styles/20-hell.css` gibt neueren Bausteinen helle
+> Werte. Die 3D-Bühne bleibt dunkel (leuchtende Figur). Bewertungen: links schlecht (rot), rechts gut (grün) (D-021).
+> Der Abschnitt zum Nacht-Design darunter gilt nicht mehr.
+
 > **Seit 01.12. gilt das Nacht-Design (D-016).** Vorlage ist das Bild des Eigentümers: dunkles Blau
 > (`#061421`), Karten als dunkles Glas (`#0d2234` → `#12293d`) mit feiner türkiser Kante, Akzent Türkis
 > (`#2ee6d6`), klare Schrift (Nunito) ohne Handschrift. Die App ist immer dunkel; nur Export und Druck

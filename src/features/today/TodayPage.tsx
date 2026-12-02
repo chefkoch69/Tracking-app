@@ -83,7 +83,7 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
           <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
           <h1>
             {isToday ? 'Heute' : parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long' })}
-            <small>{parseDayKey(day).toLocaleDateString('de-DE', isToday ? { weekday: 'short', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' })}</small>
+            <small>{parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</small>
           </h1>
           <button type="button" className="dn-btn" aria-label="Tag danach" disabled={isToday} onClick={() => shift(1)}>›</button>
         </div>
