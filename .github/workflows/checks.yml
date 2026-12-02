@@ -27,6 +27,8 @@ jobs:
       # React-Hook-Regeln: in src/platform und src/state Fehler, sonst Warnungen (V-23)
       - run: npm run lint
       - run: npm test
+      # dieselben Unit-Tests in der Zeitzone des Eigentümers (Tagesgrenze 4 Uhr, Sommerzeit; V-25)
+      - run: npm run test:tz
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
       # Spuren nur bei Fehlern behalten; sie enthalten ausschließlich synthetische Testdaten.

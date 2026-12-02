@@ -11,6 +11,7 @@
     "deploy:staging": "npm run build:worker && node scripts/upload-static.mjs --env staging && npx --yes wrangler@4.166.0 deploy --env staging",
     "preview": "vite preview",
     "test": "vitest run src",
+    "test:tz": "TZ=Europe/Berlin vitest run src",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test:e2e": "playwright test"
