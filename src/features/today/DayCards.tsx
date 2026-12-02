@@ -13,13 +13,14 @@ const ENERGY_LEVELS = [
 ];
 import { SearchOrCreate } from '../../components/SearchOrCreate';
 import { MOOD_COLORS, MOOD_WORD, faceOf, moodScoreOf } from '../../core/diary/mood';
+import { dayFieldValue, symptomWord } from '../../core/diary/feedback';
 import { BodyFlow } from '../body/BodyFlow';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
 import { INFLUENCE_LIBRARY } from '../../core/diary/library';
-import { questionFor } from '../../core/diary/moments';
+import { dayCheckins, questionFor } from '../../core/diary/moments';
 import { fmtLevel, formatValue, isEmptyValue, polarityOf, scaleLevels } from '../../core/fields/fieldTypes';
-import { diaryDay, entryDay, parseDayKey } from '../../core/model/dates';
+import { addDays, dayKey, diaryDay, entryDay, parseDayKey } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { navigate } from '../../app/router';
@@ -34,7 +35,6 @@ import { openCompose } from './compose';
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
 const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen']);
-const short = (v: number) => (v === 0.5 ? '½' : fmtLevel(v));
 
 /** Tageseintrag lesen und ändern (für heute oder einen vergangenen Tag). */
 export function useDaily(tracker: Tracker, day: string) {
@@ -53,16 +53,8 @@ export function useDaily(tracker: Tracker, day: string) {
     if (!Object.keys(values).length && entry && !entry.body?.length && !entry.flare) dispatch({ type: 'entry/delete', id: entry.id });
     else dispatch({ type: 'entry/save', entry: next });
   };
-  /** Wert des Tages: Tageseintrag zuerst, sonst (bei Skalen) der höchste Wert aus den Einträgen des Tages. */
-  const value = (f: FieldDef): FieldValue | undefined => {
-    const v = entry?.values[f.id];
-    if (v !== undefined) return v;
-    if (f.type === 'scale') {
-      const xs = dayEntries.map((e) => e.values[f.id]).filter((x): x is number => typeof x === 'number');
-      return xs.length ? Math.max(...xs) : undefined;
-    }
-    return undefined;
-  };
+  /** Wert des Tages: Tageseintrag zuerst, sonst aus den Einträgen mit Uhrzeit (Skala: höchster, Messwert: wie im Verlauf, Auswahl: letzter). */
+  const value = (f: FieldDef): FieldValue | undefined => dayFieldValue(f, dayEntries, entry);
   return { entry, dayEntries, set, value };
 }
 
@@ -176,6 +168,112 @@ export function ScaleRow({ field, value, onChange }: { field: FieldDef; value: F
   return <LevelButtons label={field.label} levels={scaleLevels(field.config)} polarity={polarityOf(field)} value={typeof value === 'number' ? value : undefined} onChange={onChange} />;
 }
 
+const SLEEP_LABELS = ['Schlafqualität', 'Befinden beim Aufstehen', 'Gefühle beim Aufstehen', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um'];
+/** Gehört zum Abend davor (wird beim Schlafengehen gefragt). */
+const EVENING_LABELS = new Set(['handy weggelegt um']);
+
+/**
+ * Schlaf der letzten Nacht: dieselben Angaben wie beim Check-in „Morgen“ (und „Handy weggelegt“ vom Abend davor).
+ * Anzeigen und Ändern betreffen genau diesen Eintrag – kein zweiter, abweichender Wert im Tageseintrag.
+ * Ohne Check-in bleibt es beim Tageseintrag.
+ */
+export function useSleep(tracker: Tracker, day: string) {
+  const { data, dispatch } = useStore();
+  const d = useDaily(tracker, day);
+  const fields = SLEEP_LABELS.map((l) => tracker.fields.find((f) => norm(f.label) === norm(l) && !f.hidden)).filter((f): f is FieldDef => !!f);
+  const morning = dayCheckins(tracker, data.entries, day).morning;
+  const evening = dayCheckins(tracker, data.entries, dayKey(addDays(parseDayKey(day), -1))).evening;
+  const sourceOf = (f: FieldDef): Entry | undefined => {
+    if (EVENING_LABELS.has(norm(f.label))) return evening;
+    // Wecker: heute Morgen angegeben, sonst am Abend davor
+    if (norm(f.label) === 'wecker gestellt auf' && morning?.values[f.id] === undefined && evening?.values[f.id] !== undefined) return evening;
+    return morning;
+  };
+  const valueOf = (f: FieldDef): FieldValue | undefined => sourceOf(f)?.values[f.id] ?? d.entry?.values[f.id];
+  const change = (f: FieldDef, v: FieldValue | undefined) => {
+    const src = sourceOf(f);
+    if (!src) return d.set({ [f.id]: v });
+    const values = { ...src.values };
+    if (v === undefined || v === null || isEmptyValue(v)) delete values[f.id];
+    else values[f.id] = v;
+    dispatch({ type: 'entry/save', entry: { ...src, values } });
+    // alter Wert im Tageseintrag würde sonst widersprechen
+    if (d.entry?.values[f.id] !== undefined) d.set({ [f.id]: undefined });
+  };
+  const sleepQ = fields.find((f) => norm(f.label) === 'schlafqualität');
+  /** Schlafqualität für die Zusammenfassung – notfalls aus anderen Einträgen mit Uhrzeit */
+  const quality = sleepQ ? valueOf(sleepQ) ?? d.value(sleepQ) : undefined;
+  return { fields, sleepQ, valueOf, change, quality, d };
+}
+
+/** Inhalt von „Schlaf (letzte Nacht)“ – in der Tageskarte und hinter der Kachel oben gleich. */
+export function SleepPanel({ tracker, day }: { tracker?: Tracker; day: string }) {
+  const { data, dispatch } = useStore();
+  const note = data.days?.[day];
+  const health = data.health?.[day];
+  return (
+    <>
+      {health?.sleepHours !== undefined ? (
+        <p className="dc-health"><Doodle name="moon" size={18} /> {fmtLevel(health.sleepHours)} h{health.sleepStart && health.wake ? ` · ${health.sleepStart} bis ${health.wake}` : ''} <small className="muted">(vom Armband)</small></p>
+      ) : (
+        <>
+          <div className="sleep-hours">
+            <span className="sleep-hours-label"><Doodle name="bed" size={20} /> Geschlafen</span>
+            <div className="stepper" role="group" aria-label="Schlafdauer">
+              <button type="button" className="sr-btn" aria-label="Eine halbe Stunde weniger" disabled={!note?.sleepHours} onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.max(0, (note?.sleepHours ?? 0) - 0.5) || undefined } })}>−</button>
+              <output aria-live="polite">{note?.sleepHours !== undefined ? `${fmtLevel(note.sleepHours)} h` : '–'}</output>
+              <button type="button" className="sr-btn" aria-label="Eine halbe Stunde mehr" onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.min(16, note?.sleepHours !== undefined ? note.sleepHours + 0.5 : 7) } })}>＋</button>
+            </div>
+          </div>
+          <button type="button" className="dc-sync" onClick={() => navigate('/settings/health')}>📲 Schlaf vom Armband holen <span>›</span></button>
+        </>
+      )}
+      {tracker && <SleepFields tracker={tracker} day={day} />}
+    </>
+  );
+}
+
+function SleepFields({ tracker, day }: { tracker: Tracker; day: string }) {
+  const s = useSleep(tracker, day);
+  return (
+    <>
+      {[...s.fields.filter((f) => f === s.sleepQ), ...s.fields.filter((f) => f !== s.sleepQ)].map((f) => {
+        const v = s.valueOf(f);
+        return (
+          <div key={f.id} className="field quick-field">
+            <label htmlFor={`ds-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
+            {f.type === 'scale' ? (
+              <>
+                <ScaleRow field={f} value={v} onChange={(n) => s.change(f, n)} />
+                {v === undefined && s.d.value(f) !== undefined && (
+                  <small className="muted">Aus Einträgen mit Uhrzeit: {formatValue(f, s.d.value(f)!)}</small>
+                )}
+              </>
+            ) : (
+              <FieldInput id={`ds-${f.id}`} field={f} value={v ?? null} onChange={(x) => s.change(f, x)} />
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Energie des Tages – in der Tageskarte und hinter der Kachel oben gleich. */
+export function EnergyPanel({ day }: { day: string }) {
+  const { data, dispatch } = useStore();
+  return (
+    <LevelButtons
+      label="Energie"
+      size="big"
+      levels={ENERGY_LEVELS}
+      polarity="higher-better"
+      value={data.days?.[day]?.energy}
+      onChange={(n) => dispatch({ type: 'day/update', date: day, patch: { energy: n } })}
+    />
+  );
+}
+
 export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const { data, dispatch } = useStore();
   const d = useDaily(tracker, day);
@@ -184,11 +282,17 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const note = data.days?.[day];
   const health = data.health?.[day];
   const byLabel = (l: string) => tracker.fields.find((f) => norm(f.label) === norm(l) && !f.hidden);
+  /** vergangener Tag: „an diesem Tag“ statt „heute“ */
+  const isToday = day === diaryDay(new Date());
   const fieldsOf = (labels: string[]) => labels.map(byLabel).filter((f): f is FieldDef => !!f);
 
   // --- Beschwerden
   const symptoms = tracker.fields.filter((f) => !f.hidden && f.type === 'scale' && polarityOf(f) === 'higher-worse');
-  const withValue = symptoms.filter((f) => typeof d.value(f) === 'number' && (d.value(f) as number) > 0);
+  // stärkste zuerst – wie in der Beschwerdeliste oben
+  const withValue = symptoms
+    .filter((f) => typeof d.value(f) === 'number' && (d.value(f) as number) > 0)
+    .sort((a, b) => (d.value(b) as number) - (d.value(a) as number));
+  const symText = (f: FieldDef) => `${f.label} ${symptomWord(f, d.value(f) as number)}`;
   const answered = symptoms.filter((f) => typeof d.value(f) === 'number');
   /** Körper-Ablauf im Beschwerden-Fenster (S-03): null = zu, sonst ggf. mit vorgewähltem Merkmal */
   const [bodyFlow, setBodyFlow] = useState<{ feature?: string } | null>(null);
@@ -210,15 +314,16 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
       return [];
     }))].filter((x) => !META_EVENTS.has(norm(x)));
   };
+  const evField = byLabel('Was ist passiert?');
+  const dailyEvents = (evField && Array.isArray(d.entry?.values[evField.id]) ? (d.entry!.values[evField.id] as string[]) : []) as string[];
   const influence = [
-    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(norm(x))) },
+    // ohne die Einflüsse aus „Heute war“ – die zählen schon mit Stärke (dailyEvents), sonst doppelt
+    { key: 'ev', label: 'Was war los?', icon: 'zap', items: listOf('Was ist passiert?').filter((x) => !['gegessen', 'getrunken', 'medikament genommen', 'toilette'].includes(norm(x)) && !dailyEvents.some((y) => norm(y) === norm(x))) },
     { key: 'food', label: 'Essen & Trinken', icon: 'plate', items: [...listOf('Was gegessen?'), ...listOf('Was getrunken?')] },
     { key: 'med', label: 'Medikamente', icon: 'pill', items: listOf('Medikamente') },
     { key: 'help', label: 'Was hilft', icon: 'sprout', items: listOf('Maßnahmen') },
   ];
-  const evField = byLabel('Was ist passiert?');
   const evOptions = (evField?.config.options ?? []).filter((o) => !META_EVENTS.has(norm(o)) && !['gegessen', 'getrunken', 'medikament genommen', 'toilette', 'geschlafen'].includes(norm(o)));
-  const dailyEvents = (evField && Array.isArray(d.entry?.values[evField.id]) ? (d.entry!.values[evField.id] as string[]) : []) as string[];
   const infCount = influence.reduce((n, g) => n + g.items.length, 0);
   /** Stärke je Einfluss (FB-05): Tippen schaltet aus → wenig → mittel → viel → aus */
   const STRENGTH = ['', 'wenig', 'mittel', 'viel'];
@@ -247,13 +352,15 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   };
 
   // --- Schlaf
-  const sleepFields = fieldsOf(['Schlafqualität', 'Befinden beim Aufstehen', 'Gefühle beim Aufstehen', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
-  const sleepQ = byLabel('Schlafqualität');
-  const sleepFilled = health?.sleepHours !== undefined || note?.sleepHours !== undefined || (sleepQ ? d.value(sleepQ) !== undefined : false);
+  const sleep = useSleep(tracker, day);
+  const sleepQ = sleep.sleepQ;
+  const sleepFilled = health?.sleepHours !== undefined || note?.sleepHours !== undefined || sleep.quality !== undefined;
 
   // --- Messwerte
   const measureFields = fieldsOf(['Blutdruck oben', 'Blutdruck unten', 'Puls', 'Körpertemperatur', 'Gewicht', 'Sauerstoff']);
   const measured = measureFields.filter((f) => d.value(f) !== undefined);
+  /** Werte nur aus Einträgen mit Uhrzeit (z. B. „Messen“) – geändert wird dort */
+  const fromTimed = (f: FieldDef) => d.entry?.values[f.id] === undefined && d.value(f) !== undefined;
   const healthPills = [
     health?.restingHr !== undefined && `Ruhepuls ${health.restingHr}`,
     health?.hrv !== undefined && `HRV ${health.hrv} ms`,
@@ -266,18 +373,28 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
 
 
   const moodScore = moodScoreOf(note);
+  // Morgen-Check-in: Befinden und Gefühle beim Aufstehen gehören auch zur Stimmung
+  const morning = dayCheckins(tracker, data.entries, day).morning;
+  const wakeMoodField = byLabel('Befinden beim Aufstehen');
+  const wakeFeelField = byLabel('Gefühle beim Aufstehen');
+  const wakeMood = wakeMoodField && typeof morning?.values[wakeMoodField.id] === 'number' ? (morning.values[wakeMoodField.id] as number) : undefined;
+  const wakeFeel = wakeFeelField && Array.isArray(morning?.values[wakeFeelField.id]) ? (morning!.values[wakeFeelField.id] as string[]) : [];
+  const morningText = wakeMood !== undefined || wakeFeel.length
+    ? `morgens ${[wakeMood !== undefined && wakeMoodField ? scaleLevels(wakeMoodField.config).find((l) => l.value === wakeMood)?.label ?? fmtLevel(wakeMood) : '', ...wakeFeel].filter(Boolean).join(', ')}`
+    : '';
+  const moodFace = moodScore ?? (wakeMood !== undefined ? wakeMood * 2 : undefined);
 
   const cards = [
       <DayCard
         key="mood" id="mood"
-        icon={moodScore ? faceOf(moodScore) : 'face3'}
+        icon={moodFace ? faceOf(moodFace) : 'face3'}
         title="Stimmung"
-        filled={moodScore !== undefined}
-        color={moodScore ? MOOD_COLORS[moodScore] : undefined}
+        filled={moodFace !== undefined}
+        color={moodFace ? MOOD_COLORS[moodFace] : undefined}
         open={false}
         onToggle={() => undefined}
         onOpen={() => openCompose('mood')}
-        summary={moodScore ? [MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])].join(' · ') : 'Antippen zum Eintragen'}
+        summary={moodScore || morningText ? [...(moodScore ? [MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])] : []), morningText].filter(Boolean).join(' · ') : 'Antippen zum Eintragen'}
       >
         {null}
       </DayCard>,
@@ -292,7 +409,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         onToggle={() => { setBodyFlow(null); toggle('sym'); }}
         hideFoot={!!bodyFlow}
         badge={withValue.length + bodyToday.length ? <span className="dc-count">{withValue.length + bodyToday.length}</span> : undefined}
-        summary={withValue.length || bodyToday.length ? [...bodyToday.map((b) => bodyText(b.o)), ...withValue.map((f) => `${f.label} ${short(d.value(f) as number)}`)].join(' · ') : answered.length ? 'keine Beschwerden' : 'Antippen zum Eintragen'}
+        summary={withValue.length || bodyToday.length ? [...bodyToday.map((b) => bodyText(b.o)), ...withValue.map(symText)].join(' · ') : answered.length ? 'keine Beschwerden' : 'Antippen zum Eintragen'}
       >
         {bodyFlow ? (
           <BodyFlow feature={bodyFlow.feature} at={flowAt} onClose={() => setBodyFlow(null)} />
@@ -315,12 +432,12 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             {withValue.map((f) => (
               <li key={f.id}>
                 <span className="sym-body-dot" style={{ background: severityColor((d.value(f) as number) / 3) }} />
-                {f.label} {short(d.value(f) as number)}
+                {symText(f)}
               </li>
             ))}
           </ul>
         )}
-        {!withValue.length && !bodyToday.length && <p className="muted">{answered.length ? 'Heute keine Beschwerden eingetragen.' : 'Noch nichts eingetragen.'}</p>}
+        {!withValue.length && !bodyToday.length && <p className="muted">{answered.length ? (isToday ? 'Heute keine Beschwerden eingetragen.' : 'An diesem Tag keine Beschwerden eingetragen.') : 'Noch nichts eingetragen.'}</p>}
         <button
           type="button"
           className="btn big sym-compose"
@@ -349,7 +466,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
       >
         {evField && evOptions.length > 0 && (
           <div className="inf-group">
-            <h4><Doodle name="zap" size={18} /> Heute war <small className="muted">(mehrmals tippen = stärker)</small></h4>
+            <h4><Doodle name="zap" size={18} /> {isToday ? 'Heute war' : 'An diesem Tag war'} <small className="muted">(mehrmals tippen = stärker)</small></h4>
             <div className="chips inf-chips">
               {[...new Set([...evOptions, ...dailyEvents.filter((x) => !META_EVENTS.has(norm(x)))])].map((o) => {
                 const n = strengthOf(o);
@@ -376,7 +493,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             {g.items.length ? <p className="inf-items">{g.items.join(', ')}</p> : <p className="muted small">noch nichts</p>}
           </div>
         ))}
-        {day === diaryDay(new Date()) ? (
+        {isToday ? (
           <p className="muted small">Essen, Medikamente und „Was hilft“ trägst du mit Uhrzeit oben unter „Eintragen“ ein.</p>
         ) : (
           <button type="button" className="btn ghost small" onClick={() => navigate(`/t/${tracker.id}/entry?d=${day}`)}>＋ Für diesen Tag nachtragen</button>
@@ -394,50 +511,14 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         summary={[
           health?.sleepHours !== undefined ? `${fmtLevel(health.sleepHours)} h` : note?.sleepHours !== undefined && `${fmtLevel(note.sleepHours)} h`,
           health?.sleepStart && health?.wake && `${health.sleepStart}–${health.wake}`,
-          sleepQ && d.value(sleepQ) !== undefined && `Qualität ${formatValue(sleepQ, d.value(sleepQ)!)}`,
+          sleepQ && sleep.quality !== undefined && `Qualität ${formatValue(sleepQ, sleep.quality)}`,
         ].filter(Boolean).join(' · ') || 'Wie hast du geschlafen?'}
       >
-        {health?.sleepHours !== undefined ? (
-          <p className="dc-health"><Doodle name="moon" size={18} /> {fmtLevel(health.sleepHours)} h{health.sleepStart && health.wake ? ` · ${health.sleepStart} bis ${health.wake}` : ''} <small className="muted">(vom Armband)</small></p>
-        ) : (
-          <>
-            <div className="sleep-hours">
-              <span className="sleep-hours-label"><Doodle name="bed" size={20} /> Geschlafen</span>
-              <div className="stepper" role="group" aria-label="Schlafdauer">
-                <button type="button" className="sr-btn" aria-label="Eine halbe Stunde weniger" disabled={!note?.sleepHours} onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.max(0, (note?.sleepHours ?? 0) - 0.5) || undefined } })}>−</button>
-                <output aria-live="polite">{note?.sleepHours !== undefined ? `${fmtLevel(note.sleepHours)} h` : '–'}</output>
-                <button type="button" className="sr-btn" aria-label="Eine halbe Stunde mehr" onClick={() => dispatch({ type: 'day/update', date: day, patch: { sleepHours: Math.min(16, note?.sleepHours !== undefined ? note.sleepHours + 0.5 : 7) } })}>＋</button>
-              </div>
-            </div>
-            <button type="button" className="dc-sync" onClick={() => navigate('/settings/health')}>📲 Schlaf vom Armband holen <span>›</span></button>
-          </>
-        )}
-        {[...sleepFields.filter((f) => f === sleepQ), ...sleepFields.filter((f) => f !== sleepQ)].map((f) => (
-          <div key={f.id} className="field quick-field">
-            <label htmlFor={`ds-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
-            {f.type === 'scale' ? (
-              <>
-                <ScaleRow field={f} value={d.entry?.values[f.id]} onChange={(n) => d.set({ [f.id]: n })} />
-                {d.entry?.values[f.id] === undefined && d.value(f) !== undefined && (
-                  <small className="muted">Aus Einträgen mit Uhrzeit: {formatValue(f, d.value(f)!)}</small>
-                )}
-              </>
-            ) : (
-              <FieldInput id={`ds-${f.id}`} field={f} value={d.entry?.values[f.id] ?? null} onChange={(v) => d.set({ [f.id]: v })} />
-            )}
-          </div>
-        ))}
+        <SleepPanel tracker={tracker} day={day} />
       </DayCard>,
 
-      <DayCard key="energy" id="energy" icon="battery" title="Energie" color="#E3A93B" filled={note?.energy !== undefined} open={open.includes('energy')} onToggle={() => toggle('energy')} summary={note?.energy ? `${note.energy} von 5` : 'Wie viel Kraft hast du heute?'}>
-        <LevelButtons
-          label="Energie"
-          size="big"
-          levels={ENERGY_LEVELS}
-          polarity="higher-better"
-          value={note?.energy}
-          onChange={(n) => dispatch({ type: 'day/update', date: day, patch: { energy: n } })}
-        />
+      <DayCard key="energy" id="energy" icon="battery" title="Energie" color="#E3A93B" filled={note?.energy !== undefined} open={open.includes('energy')} onToggle={() => toggle('energy')} summary={note?.energy ? `${note.energy} von 5` : isToday ? 'Wie viel Kraft hast du heute?' : 'Wie viel Kraft hattest du?'}>
+        <EnergyPanel day={day} />
       </DayCard>,
 
       (measureFields.length > 0 || healthPills.length > 0) && (
@@ -462,9 +543,10 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           )}
           <ul className="measure-list">
             {measureFields.map((f) => (
-              <MeasureRow key={f.id} field={f} value={d.entry?.values[f.id]} onSave={(v) => d.set({ [f.id]: v })} />
+              <MeasureRow key={f.id} field={f} value={d.value(f)} onSave={(v) => d.set({ [f.id]: v })} />
             ))}
           </ul>
+          {measureFields.some(fromTimed) && <p className="muted small">Werte mit Uhrzeit (Messen) änderst du unter „Mein Tag“.</p>}
         </DayCard>
       ),
 
@@ -483,12 +565,13 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
             <div key={f.id} className="field quick-field">
               <label htmlFor={`dw-${f.id}`}>{questionFor(f.label, f.description).ask}</label>
               <FieldInput id={`dw-${f.id}`} field={f} value={d.entry?.values[f.id] ?? null} onChange={(v) => d.set({ [f.id]: v })} />
+              {fromTimed(f) && <small className="muted">Aus Einträgen mit Uhrzeit: {formatValue(f, d.value(f)!)}</small>}
             </div>
           ))}
         </DayCard>
       ),
 
-      <DayCard key="note" id="note" icon="note" title="Notiz" color="#6f9bd8" filled={!!note?.note?.trim()} open={open.includes('note')} onToggle={() => toggle('note')} summary={note?.note?.trim() || 'Was war heute besonders?'}>
+      <DayCard key="note" id="note" icon="note" title="Notiz" color="#6f9bd8" filled={!!note?.note?.trim()} open={open.includes('note')} onToggle={() => toggle('note')} summary={note?.note?.trim() || (isToday ? 'Was war heute besonders?' : 'Was war an diesem Tag besonders?')}>
         <NoteBox value={note?.note ?? ''} onSave={(v) => dispatch({ type: 'day/update', date: day, patch: { note: v } })} />
       </DayCard>,
   ];
