@@ -241,11 +241,12 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     root.add(body);
     scene.add(root);
     // Boden: leuchtender Ring statt Schatten (Nacht-Design)
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 48), new THREE.MeshBasicMaterial({ color: 0x2ee6d6, transparent: true, opacity: 0.07, depthWrite: false }));
+    // dezent: darf nicht wie eine leuchtende Markierung an den Füßen wirken (Rückmeldung 02.12.)
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 48), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = -0.005;
     scene.add(shadow);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.285, 0.3, 64), new THREE.MeshBasicMaterial({ color: 0x2ee6d6, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.292, 0.3, 64), new THREE.MeshBasicMaterial({ color: 0x5a8aa3, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -0.004;
     scene.add(ring);
@@ -281,6 +282,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     };
     const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
       currentFills = f;
+      // für Tests und Fehlersuche: welche Stellen gerade leuchten (eingetragen) bzw. gewählt sind
+      el.dataset.marked = Object.keys(f ?? {}).sort().join(',');
+      el.dataset.selected = sel.join(',');
       if (sel.at(-1) !== currentSelection.at(-1)) zoomSelected = true;
       currentSelection = sel;
       clearMarkers();

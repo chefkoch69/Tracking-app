@@ -95,6 +95,15 @@ export function BodyPage({ region: initialRegion, feature: initialFeature, past 
             <div className="body-stage">
               <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} onViewChange={setView} />
               <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Stelle antippen'}</p>
+              <p className="body-lit" aria-live="polite">
+                <b>Leuchtet ({play !== null ? `Woche ab ${weekStart(play).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}` : r.label}):</b>{' '}
+                {Object.keys(stats).length
+                  ? Object.entries(stats)
+                      .sort((a, b) => b[1].max - a[1].max || b[1].count - a[1].count)
+                      .map(([id]) => regionName(id))
+                      .join(', ')
+                  : 'nichts – in diesem Zeitraum ist keine Körperstelle eingetragen'}
+              </p>
               {region && (
                 <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>
                   Beschwerde hier eintragen

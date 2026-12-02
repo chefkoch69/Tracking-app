@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lastOnset, observationDetails, onsetDays, onsetFrom, onsetText } from '../body/anamnesis';
+import type { Entry } from '../model/types';
+import { cleanDetail, detailParts, diaryDayEnd, lastOnset, lastSymptomOnset, observationDetails, onsetDays, onsetFrom, onsetText } from '../body/anamnesis';
 
 const ref = new Date(2026, 11, 1, 14, 20); // 1.12.2026, 14:20
 
@@ -66,5 +67,46 @@ describe('B2: Beschreibung in fester Reihenfolge', () => {
   });
   it('alte Einträge ohne neue Angaben bleiben gleich lesbar', () => {
     expect(observationDetails({ region: 'kopf', feature: 'schmerz', context: ['schon länger'] }, ref)).toEqual(['schon länger']);
+  });
+});
+
+describe('B3: jede Beschwerde genau (ohne Körperstelle)', () => {
+  it('Teile wie bei Körperstellen, leere Angaben werden nicht gespeichert', () => {
+    expect(detailParts({ onset: { date: '2026-11-29', mode: 'gradual' }, pattern: 'episodes', episode: 'hours', worse: ['Essen'], with: ['müde'] }, ref)).toEqual(['seit 29.11. (2 Tage), allmählich', 'kommt und geht (je Stunden)', 'schlimmer bei Essen', 'dazu: müde']);
+    expect(detailParts(undefined, ref)).toEqual([]);
+    expect(cleanDetail({ worse: [], better: [] })).toBeUndefined();
+    expect(cleanDetail({ pattern: 'constant', episode: 'hours', daytime: [] })).toEqual({ pattern: 'constant' });
+  });
+  it('„wie zuletzt“: Beginn nur, solange die Beschwerde anhält', () => {
+    const e = (id: string, day: number, v: number | undefined, onset?: { date: string }): Entry => ({ id, trackerId: 't', timestamp: new Date(2026, 10, day, 12).toISOString(), values: v === undefined ? {} : { kopf: v }, ...(onset ? { symptomDetails: { kopf: { onset } } } : {}) });
+    const entries = [e('a', 20, 2, { date: '2026-11-19' }), e('b', 28, 2, { date: '2026-11-27' }), e('c', 30, 1)];
+    expect(lastSymptomOnset(entries, 'kopf', ref)).toEqual({ date: '2026-11-27' });
+    expect(lastSymptomOnset(entries, 'bauch', ref)).toBeUndefined();
+    // danach „keine“ eingetragen → vorbei
+    expect(lastSymptomOnset([...entries, e('d', 30, 0)], 'kopf', ref)).toBeUndefined();
+    // seit mehr als 3 Tagen nicht mehr eingetragen → neue Episode
+    expect(lastSymptomOnset([e('a', 20, 2, { date: '2026-11-19' })], 'kopf', ref)).toBeUndefined();
+    expect(lastSymptomOnset(entries, 'kopf', new Date(2027, 1, 15))).toBeUndefined();
+  });
+});
+
+describe('Tagebuch-Tag (bis 4 Uhr zählt der Vortag)', () => {
+  const night = new Date(2026, 11, 2, 1, 30); // 2.12. 01:30 → Tagebuch-Tag 1.12.
+  it('„heute“ und „gestern“ meinen den Tagebuch-Tag; „gerade eben“ das echte Datum', () => {
+    expect(onsetFrom('today', night)).toEqual({ date: '2026-12-01' });
+    expect(onsetFrom('yesterday', night)).toEqual({ date: '2026-11-30' });
+    expect(onsetFrom('now', night)).toEqual({ date: '2026-12-02', time: '01:30' });
+    expect(onsetText({ date: '2026-12-02', time: '01:30' }, night)).toBe('seit heute 01:30');
+    expect(onsetText({ date: '2026-11-30' }, night)).toBe('seit gestern');
+  });
+  it('Ende des Tagebuch-Tags: nächster Tag 03:59:59.999 – auch bei Zeitumstellung in Ortszeit', () => {
+    const end = diaryDayEnd('2026-03-28');
+    expect([end.getDate(), end.getHours(), end.getMinutes()]).toEqual([29, 3, 59]);
+    const end2 = diaryDayEnd('2026-12-31');
+    expect([end2.getFullYear(), end2.getMonth(), end2.getDate(), end2.getHours()]).toEqual([2027, 0, 1, 3]);
+  });
+  it('„wie zuletzt“ ignoriert Angaben, deren Eintrag später auf „keine“ geändert wurde', () => {
+    const changed: Entry = { id: 'x', trackerId: 't', timestamp: new Date(2026, 10, 30, 12).toISOString(), values: { kopf: 0 }, symptomDetails: { kopf: { onset: { date: '2026-11-29' } } } };
+    expect(lastSymptomOnset([changed], 'kopf', ref)).toBeUndefined();
   });
 });

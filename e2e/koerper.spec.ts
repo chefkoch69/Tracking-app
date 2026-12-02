@@ -35,6 +35,11 @@ test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen
   // Zeitraum „Heute“: nur der heutige Eintrag
   await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: 'Heute' }).click();
   await expect(top.getByRole('listitem')).toHaveCount(1);
+  // was leuchtet, steht unter der Figur – und passt zu den Einträgen des Zeitraums (Rückmeldung 02.12.)
+  await expect(page.locator('.body-lit')).toContainText('Leuchtet (Heute): Knie rechts');
+  await expect(page.locator('.body-lit')).not.toContainText('Nacken');
+  const b3d = page.locator('.body3d');
+  if (await b3d.count()) await expect(b3d).toHaveAttribute('data-marked', 'knie-r');
   await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '30 T' }).click();
   await shot(page, 'koerper-jetzt');
 
@@ -241,4 +246,135 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await page.reload();
   await expect(page.getByRole('region', { name: 'Termin' })).toContainText('in 10 Tagen');
   await expect(page.getByRole('region', { name: 'Termin' }).getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
+});
+
+test.describe('K1c: Dokumente an Ereignissen', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('PDF hochladen, Art vorgeschlagen, ansehen, entfernen – Abbrechen löscht neu Hochgeladenes', async ({ page }) => {
+    const stored = new Map<string, { type: string; name: string; body: Buffer }>();
+    const deleted: string[] = [];
+    let n = 0;
+    await page.route('**/api/file', async (route) => {
+      const id = String(++n).padStart(32, 'a');
+      const req = route.request();
+      const name = decodeURIComponent(req.headers()['x-file-name'] ?? 'x');
+      stored.set(id, { type: req.headers()['content-type'], name, body: req.postDataBuffer() ?? Buffer.from('') });
+      await route.fulfill({ json: { id, type: req.headers()['content-type'], name, size: req.postDataBuffer()?.length ?? 0, at: new Date().toISOString() } });
+    });
+    await page.route('**/api/file/*', async (route) => {
+      const id = route.request().url().split('/').pop()!;
+      if (route.request().method() === 'DELETE') {
+        deleted.push(id);
+        return route.fulfill({ json: { ok: true } });
+      }
+      const f = stored.get(id)!;
+      return route.fulfill({ body: f.body, contentType: f.type });
+    });
+    await startDiary(page);
+    await page.goto('/#/body?v=vorgeschichte');
+    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
+    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Schlüsselbein gebrochen');
+    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2018');
+    const pdf = Buffer.from('%PDF-1.4\n% synthetisch\n');
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Arztbrief Unfallchirurgie.pdf', mimeType: 'application/pdf', buffer: pdf });
+    const docs = sheet.getByRole('group', { name: 'Dokumente' });
+    await expect(docs.locator('.hist-doc-open').filter({ hasText: 'Arztbrief Unfallchirurgie.pdf' })).toContainText('Arztbrief');
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'MRT Schulter.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(docs.locator('.hist-doc')).toHaveCount(2);
+    await expect(docs.getByRole('combobox', { name: 'Art von MRT Schulter.pdf' })).toHaveValue('imaging');
+    if (process.env.SHOT_DIR) await docs.screenshot({ path: `${process.env.SHOT_DIR}/k1c-dokumente.png` });
+    await sheet.getByRole('button', { name: 'Speichern' }).click();
+
+    const tl = page.getByRole('region', { name: 'Zeitachse' });
+    await expect(tl.getByRole('button', { name: /Schlüsselbein/ })).toContainText('📎 2 Dokumente');
+
+    // ansehen: PDF wird erst jetzt geladen
+    await tl.getByRole('button', { name: /Schlüsselbein/ }).click();
+    const edit = page.getByRole('dialog', { name: 'Ereignis bearbeiten' });
+    await edit.locator('.hist-doc-open').filter({ hasText: 'MRT Schulter.pdf' }).click();
+    await expect(page.getByRole('dialog', { name: 'MRT Schulter.pdf' }).getByRole('link', { name: 'PDF öffnen' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'MRT Schulter.pdf' }).getByRole('button', { name: 'Fertig' }).click();
+
+    // eines entfernen → erst beim Speichern gelöscht
+    await edit.getByRole('button', { name: 'MRT Schulter.pdf entfernen' }).click();
+    expect(deleted).toEqual([]);
+    await edit.getByRole('button', { name: 'Speichern' }).click();
+    await expect(tl.getByRole('button', { name: /Schlüsselbein/ })).toContainText('📎 1 Dokument');
+    expect(deleted).toEqual(['2'.padStart(32, 'a')]);
+    // nach dem Ansehen eines Dokuments lässt sich die Seite wieder scrollen (Prüfung #64, Fund 1)
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
+
+    // frisch hochgeladen, mit ✕ entfernt, dann gespeichert → Datei wird gelöscht (keine Waisen)
+    await tl.getByRole('button', { name: /Schlüsselbein/ }).click();
+    await edit.getByLabel('Datei wählen').setInputFiles({ name: 'Versehen.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(edit.locator('.hist-doc')).toHaveCount(2);
+    await edit.getByRole('button', { name: 'Versehen.pdf entfernen' }).click();
+    await edit.getByRole('button', { name: 'Speichern' }).click();
+    await expect.poll(() => deleted.length).toBe(2);
+    const docs2 = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).docs.map((d: { name: string }) => d.name));
+    expect(docs2).toEqual(['Arztbrief Unfallchirurgie.pdf']);
+
+    // neues Ereignis mit Upload, dann abbrechen → Datei wird wieder gelöscht
+    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
+    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Foto.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await expect(sheet.locator('.hist-doc')).toHaveCount(1);
+    await sheet.getByRole('button', { name: 'Schließen' }).click();
+    await expect.poll(() => deleted.length).toBe(3);
+  });
+});
+
+test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreiben', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('button', { name: 'Beschwerde', exact: true }).click();
+  await log.getByRole('button', { name: /^Übelkeit/ }).click();
+  await log.getByRole('button', { name: /^Übelkeit/ }).click(); // leicht
+  const more = log.locator('.qc-details.open');
+  await expect(more).toContainText('Übel – genauer');
+  await more.getByRole('group', { name: 'Seit wann' }).getByRole('button', { name: 'gestern' }).click();
+  await more.getByRole('group', { name: 'Wie angefangen' }).getByRole('button', { name: 'allmählich' }).click();
+  await more.getByRole('group', { name: 'Verlauf' }).getByRole('button', { name: 'kommt und geht' }).click();
+  await more.getByRole('group', { name: 'Wie lange jeweils' }).getByRole('button', { name: 'Stunden' }).click();
+  await more.getByText('Schlimmer bei', { exact: true }).click();
+  await more.getByRole('group', { name: 'Schlimmer bei' }).getByRole('button', { name: 'Essen' }).click();
+  await more.getByText('Besser durch', { exact: true }).click();
+  await more.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Ruhe' }).click();
+  if (process.env.SHOT_DIR) await more.screenshot({ path: `${process.env.SHOT_DIR}/b3-uebel.png` });
+  await more.getByRole('button', { name: 'Fertig ✓' }).click();
+  await expect(log.locator('.qc-details-sum')).toContainText('seit gestern, allmählich');
+  await log.getByRole('button', { name: 'Speichern', exact: true }).click();
+
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!));
+  const e = stored.entries.at(-1);
+  const d = Object.values(e.symptomDetails)[0];
+  expect(d).toMatchObject({ onset: { mode: 'gradual' }, pattern: 'episodes', episode: 'hours', worse: ['Essen'], better: ['Ruhe'] });
+  // Beschwerdeliste zeigt den angegebenen Beginn statt der gezählten Tage
+  await expect(page.getByRole('region', { name: 'Beschwerden' })).toContainText('seit gestern, allmählich');
+  // nächster Eintrag bietet „wie zuletzt“ an
+  await log.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await log.getByRole('button', { name: 'Beschwerde', exact: true }).click();
+  await log.getByRole('button', { name: /^Übelkeit/ }).click();
+  await expect(log.locator('.qc-details.open').getByRole('button', { name: /wie zuletzt: seit gestern/ })).toBeVisible();
+});
+
+test('B3 auch bei Morgen/Abend: Beschwerde genauer, wird gespeichert', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  // die feste Speichern-Leiste unten kann Knöpfe verdecken – vor dem Tippen in die Mitte holen
+  const tap = async (l: ReturnType<typeof page.locator>) => {
+    await l.waitFor();
+    await l.dispatchEvent('click');
+  };
+  await log.getByRole('tab', { name: /Abend/ }).click();
+  await tap(log.getByRole('button', { name: /Wie geht’s dir gerade\?/ }));
+  await tap(log.getByRole('radio', { name: /^Kopfschmerz: mittel/ }).first());
+  await tap(log.getByRole('button', { name: /Kopfschmerz genauer/ }));
+  await tap(log.getByRole('group', { name: 'Seit wann' }).getByRole('button', { name: 'heute' }));
+  await tap(log.getByRole('group', { name: 'Verlauf' }).getByRole('button', { name: 'dauerhaft da' }));
+  await expect(log.getByRole('button', { name: /seit heute · dauerhaft da/ })).toBeVisible();
+  await tap(log.locator('.mc-save').getByRole('button', { name: /Speichern|Eintragen/ }).first());
+  await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.length))).toBeGreaterThan(0);
+  const e = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.at(-1));
+  expect(Object.values(e.symptomDetails)[0]).toMatchObject({ pattern: 'constant' });
 });

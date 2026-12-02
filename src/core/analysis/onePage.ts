@@ -1,6 +1,6 @@
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData, FieldValue, HistoryEvent, LabValue, Tracker } from '../model/types';
-import { observationDetails, onsetText } from '../body/anamnesis';
+import { diaryDayEnd, lastSymptomOnset, observationDetails, onsetText } from '../body/anamnesis';
 import { fuzzyKey } from '../body/history';
 import { itemName, listItems, polarityOf } from '../fields/fieldTypes';
 import { isMedField } from '../diary/favorites';
@@ -27,6 +27,8 @@ export interface OnePageComplaint {
   first?: string;
   /** letzter Tag mit dieser Beschwerde im Zeitraum */
   last?: string;
+  /** B3: angegebener Beginn, z. B. „seit 27.11. (4 Tage), plötzlich“ */
+  since?: string;
 }
 
 export interface OnePageSpot {
@@ -96,9 +98,12 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
         const d = entryDay(x.timestamp);
         if (typeof v === 'number' && v > base && d >= since && d <= to && (!first || d < first)) first = d;
       }
+      const endRef = diaryDayEnd(to);
+      const onset = lastSymptomOnset(data.entries, r.field.id, endRef);
       return {
         first,
         last: daysWith[daysWith.length - 1],
+        ...(onset ? { since: onsetText(onset, endRef) } : {}),
         label: r.label,
         daysWith: r.daysWith,
         daysTracked: r.daysTracked,
@@ -111,7 +116,7 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     .slice(0, 6);
 
   // Körperstellen: Tage je Stelle und Merkmal
-  const refEnd = new Date(parseDayKey(to).getTime() + 86400000 - 1);
+  const refEnd = diaryDayEnd(to);
   const spotMap = new Map<string, { region: string; feature: string; days: Set<string>; max?: number; derived: boolean; latest?: ReturnType<typeof observationsOf>[number]; onsetObs?: ReturnType<typeof observationsOf>[number] }>();
   // observationsOf liefert neueste zuerst
   for (const o of observationsOf(trackers, entries)) {

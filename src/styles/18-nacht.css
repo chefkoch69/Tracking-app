@@ -5,25 +5,26 @@
    Diese Datei kommt zuletzt und setzt nur Farben, Flächen und Schrift.
    ========================================================= */
 :root:not([data-theme="light"]) {
-  --n-bg: #061421;
-  --n-bg-2: #0a1d2e;
-  --n-card: #0d2234;
-  --n-card-2: #12293d;
+  /* eine Spur heller (Rückmeldung 01.12.: „eine Spur zu dunkel“) */
+  --n-bg: #0c2132;
+  --n-bg-2: #112a3e;
+  --n-card: #15314a;
+  --n-card-2: #1b3b57;
   --n-line: rgba(94, 234, 222, 0.16);
-  --n-line-soft: rgba(255, 255, 255, 0.07);
+  --n-line-soft: rgba(255, 255, 255, 0.1);
   --n-teal: #2ee6d6;
   --n-teal-deep: #14b8ab;
   --n-glow: 0 0 0 1px rgba(46, 230, 214, 0.18), 0 8px 28px rgba(0, 0, 0, 0.35);
   --n-text: #eaf6f9;
-  --n-muted: #8fa9ba;
+  --n-muted: #a6bfce;
 
   --bg: var(--n-bg);
   --paper: var(--n-bg);
   --surface: var(--n-card);
   --surface-2: var(--n-card-2);
-  --surface-3: #183349;
+  --surface-3: #22455f;
   --border: var(--n-line-soft);
-  --outline: #3b5a70;
+  --outline: #4c6f88;
   --text: var(--n-text);
   --muted: var(--n-muted);
   --primary: var(--n-teal);
@@ -45,7 +46,7 @@
   --calm-band: var(--n-card-2);
   --calm-band-text: var(--n-text);
   --calm-line: var(--n-line);
-  --cell-empty: #12293d;
+  --cell-empty: #1b3b57;
   --pop: var(--n-glow);
   --shadow: var(--n-glow);
   --display: var(--font);
@@ -341,14 +342,14 @@
 .body-figure { display: flex; justify-content: center; gap: 0.6rem; width: 100%; max-width: 420px !important; margin: 0 auto; touch-action: manipulation; }
 .body-figure .bf-side { flex: 1 1 0; min-width: 0; max-height: 62vh; overflow: visible; }
 .body-figure.small { max-width: 120px !important; gap: 0.2rem; }
-.body-figure .bf-region path, .body-figure .bf-region circle { fill: #1f4058; stroke: #061421; stroke-width: 0.28; stroke-linejoin: round; transition: fill 0.15s, opacity 0.15s; stroke-dasharray: none; }
+.body-figure .bf-region path, .body-figure .bf-region circle { fill: #2a5373; stroke: var(--n-bg); stroke-width: 0.28; stroke-linejoin: round; transition: fill 0.15s, opacity 0.15s; stroke-dasharray: none; }
 .body-figure .bf-region[data-spot] circle { fill: #2a5572; stroke: rgba(234, 246, 249, 0.55); stroke-width: 0.22; }
 .body-figure .bf-region.clickable { cursor: pointer; outline: none; }
 .body-figure .bf-region.clickable:hover path, .body-figure .bf-region.clickable:hover circle { fill: #2b5674; }
 .body-figure .bf-region.has path, .body-figure .bf-region.has circle { fill: var(--bf); fill-opacity: var(--bf-o); }
 .body-figure .bf-region.on path, .body-figure .bf-region.on circle { fill: var(--n-teal); fill-opacity: 0.9; stroke: #eaf6f9; stroke-width: 0.35; }
 .body-figure .bf-region:focus-visible path, .body-figure .bf-region:focus-visible circle { stroke: #eaf6f9; stroke-width: 0.5; }
-.body-figure .bf-decor { fill: #16324a; stroke: #061421; stroke-width: 0.28; pointer-events: none; }
+.body-figure .bf-decor { fill: #1f4560; stroke: var(--n-bg); stroke-width: 0.28; pointer-events: none; }
 .body-figure .bf-caption { font-size: 2.6px; font-weight: 800; fill: var(--muted); letter-spacing: 0.05em; }
 .body-figure .bf-lr { font-size: 2.4px; font-weight: 800; fill: var(--n-teal); opacity: 0.8; }
 .body-figure.small .bf-caption, .body-figure.small .bf-lr { display: none; }
@@ -391,7 +392,7 @@
 /* ---------- K3: 3D-Figur als „digitaler Zwilling“ ---------- */
 .body3d-stage { position: relative; }
 .body3d-stage .body3d {
-  background: radial-gradient(ellipse 60% 55% at 50% 42%, rgba(46, 230, 214, 0.14), transparent 70%), radial-gradient(ellipse at 50% 100%, #0b2233, #061421 75%);
+  background: radial-gradient(ellipse 60% 55% at 50% 42%, rgba(46, 230, 214, 0.14), transparent 70%), radial-gradient(ellipse at 50% 100%, #12304a, #0c2132 75%);
   border: 1px solid rgba(46, 230, 214, 0.22);
   box-shadow: inset 0 0 40px rgba(46, 230, 214, 0.06);
 }
@@ -416,3 +417,67 @@
 .body3d-license { position: static !important; display: block; text-align: right; margin-top: -0.3rem; }
 .body3d-label { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; white-space: nowrap; font-size: 0.82rem; font-weight: 800; color: #eaf6f9; background: rgba(6, 20, 33, 0.85); border: 1px solid var(--n-teal); border-radius: 999px; padding: 0.2rem 0.6rem; margin: -2.4rem 0 0 0; translate: -50% 0; box-shadow: 0 0 12px rgba(46, 230, 214, 0.35); }
 .body3d-label[hidden] { display: none; }
+
+/* ---------- K1c: Dokumente an Ereignissen ---------- */
+.hist-docs { display: grid; gap: 0.5rem; }
+.hist-doc { display: grid; grid-template-columns: 1fr auto auto; gap: 0.4rem; align-items: center; padding: 0.35rem 0.4rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--n-line-soft); }
+.hist-doc-open { display: flex; gap: 0.55rem; align-items: center; min-height: 44px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.hist-doc-open > span:last-child { display: grid; min-width: 0; }
+.hist-doc-open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hist-doc select { min-height: 40px; max-width: 8.5rem; font-size: 0.85rem; }
+.hist-doc-count { color: var(--n-teal); font-weight: 700; }
+.doc-viewer { display: grid; gap: 0.7rem; }
+.doc-img { width: 100%; border-radius: 12px; background: #000; }
+.doc-actions { display: grid; gap: 0.5rem; }
+/* ---------- Einklappen auf „Heute“ ---------- */
+.fold-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; margin-left: auto; border: 1px solid var(--n-line); border-radius: 50%; background: var(--surface-2); color: var(--muted); cursor: pointer; transition: transform 0.15s; }
+.fold-btn svg { transition: transform 0.2s; transform: rotate(-90deg); }
+.fold-btn.open svg { transform: rotate(0deg); }
+.fold-head { display: flex; align-items: center; gap: 0.5rem; }
+.fold-head > h2, .fold-head > h3 { margin: 0; }
+.composer .cp-titlebar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.composer .cp-titlebar .fold-btn { order: 3; }
+.composer.folded .cp-head { padding-bottom: 0.2rem; }
+.tw-symptoms header { display: flex; align-items: center; gap: 0.5rem; }
+.tw-symptoms header .fold-btn { margin-left: 0.3rem; }
+.tw-symptoms.folded header { margin-bottom: 0; }
+.my-day.folded { padding-bottom: 0.3rem; }
+
+/* ---------- B3: jede Beschwerde genau ---------- */
+.anam { display: grid; gap: 0.7rem; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px dashed var(--n-line); }
+.anam-row { display: grid; gap: 0.35rem; }
+.anam-q { font-weight: 800; font-size: 0.92rem; }
+.anam .chips .chip { min-height: 38px; }
+.anam input[type="date"], .anam input[type="time"] { min-height: 42px; border-radius: 10px; border: 1px solid var(--n-line); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 0.6rem; color-scheme: dark; max-width: 14rem; }
+.anam .check { display: flex; gap: 0.5rem; align-items: center; }
+.anam-hint { color: var(--n-teal); font-weight: 750; }
+.anam-sub { color: var(--muted); font-weight: 700; }
+.anam-more { border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--n-line-soft); padding: 0 0.6rem; }
+.anam-more summary { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; min-height: 44px; align-items: center; cursor: pointer; list-style: none; }
+.anam-more summary::-webkit-details-marker { display: none; }
+.anam-more summary small { color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.anam-more[open] { padding-bottom: 0.6rem; }
+.composer .cp-titlebar { position: relative; padding-right: 48px; }
+.composer .cp-titlebar .fold-btn { position: absolute; right: 0; top: 0; }
+
+/* ---------- Morgen/Abend: ruhigere Abschnitts-Überschriften, genaue Angaben je Beschwerde ---------- */
+.mc-body .mc-group { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0.8rem 0 0.1rem; padding-top: 0.6rem; border-top: 1px solid var(--n-line-soft); }
+.cs-more { margin: 0.2rem 0 0.4rem; }
+.cs-more .add-more { text-align: left; }
+
+/* ---------- Speichern-Leiste beim Eintragen (Rückmeldung 02.12.: „schneidet viel weg“) ---------- */
+/* Die Reiter-Leiste ist 69–70 px hoch; der Abstand war 62 px → die Speichern-Leiste lag teils darunter. */
+@media (max-width: 760px) {
+  :root { --nav-space: calc(70px + env(safe-area-inset-bottom, 0px)); }
+  body.typing { --nav-space: 0px; }
+}
+/* schmal und einzeilig, leicht durchscheinend, damit möglichst wenig verdeckt wird */
+.mc-save { flex-wrap: nowrap; gap: 0.4rem !important; padding: 0.4rem 0.9rem !important; background: color-mix(in srgb, var(--n-card) 92%, transparent) !important; backdrop-filter: blur(8px); border-top: 1px solid var(--n-line) !important; box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.18); }
+.mc-save .btn.primary { min-height: 44px; padding: 0 1.1rem; font-size: 1rem; flex-shrink: 0; }
+.mc-save .btn.ghost.small { min-height: 40px; padding: 0 0.6rem; }
+.mc-save .mc-when select { min-height: 40px; max-width: 9.5rem; }
+.mc-body { padding-bottom: 0.2rem; }
+/* „hidden“ machte die Karte zum Scroll-Behälter – die Leiste haftete dann nicht am Bildschirmrand. „clip“ schneidet nur die Ecken. */
+.composer, .page.today .composer { overflow: clip !important; }
+.body-lit { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.35; }
+.body-lit b { color: var(--text); }

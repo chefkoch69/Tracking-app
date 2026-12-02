@@ -46,6 +46,7 @@ e2e/            Playwright-Browsertests (mobile Ansicht)
 - **Ein Dokument `AppData`** (Version 1) mit Trackern, Einträgen, Tagesnotizen (`days`), Gesundheitswerten (`health`), Wetter, Laborwerten, Experimenten, Körper-Favoriten und der **Vorgeschichte** (`history`, K1b).
 - **Vorgeschichte:** `HistoryEvent { id, type, regions?, start: FuzzyDate, end?, status, source, verified, title, note?, docIds?, labIds?, createdAt, updatedAt }`. `FuzzyDate { date: 'YYYY' | 'YYYY-MM' | 'YYYY-MM-DD', precision, approx? }` – ungefähre Angaben bleiben ungefähr. Liegt im Meta-Dokument, Sync je ID wie `labs`; ungültige Einträge verwirft `cleanHistory()` beim Einlesen. Später Grundlage für `HealthEvent` (Masterplan 3a).
 - **Lokal:** localStorage, laden und reparieren über `normalize()`. Neue Felder sind immer optional. Alte Daten bleiben ohne Migration lesbar.
+- **Dokumente (K1c):** Dateien im KV unter `file:<32 hex>` mit Metadaten (Typ, Name, Größe), Abruf nur nach Anmeldung über `/api/file/<id>`; Angaben `docs[]` (`DocFile`) im Meta-Dokument, Verweise über `HistoryEvent.docIds`.
 - **Server:** D1-Tabellen `docs` (mit Revision, Löschmarke) und `doc_versions` (letzte Fassungen je Dokument). Dazu kommt die D1-Zeitreise (30 Tage). In KV liegen Anmeldung, Sitzungen, Health-Eingang und Push-Abos.
 - **Sync:** Bei Konflikten werden Einträge je ID und Tageswerte je Tag zusammengeführt (`syncMerge`). Nicht lösbare Konflikte landen in einer Sicherungsdatei.
 

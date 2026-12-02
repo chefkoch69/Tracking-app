@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
@@ -122,17 +122,29 @@ export function DayCard({
  * Fenster von unten (wie bei Mobil-Apps üblich): Titel, Inhalt, großer „Fertig“-Knopf.
  * Tippen auf den Hintergrund oder ✕ schließt; alles wird beim Antippen sofort gespeichert.
  */
+/** Offene Fenster (oberstes zuletzt): Scrollsperre zählt mit, Escape schließt nur das oberste. */
+const openSheets: { close: () => void }[] = [];
+
 export function Sheet({ title, icon, color, onClose, children, doneLabel = 'Fertig', hideFoot }: { title: string; icon?: string; color?: string; onClose: () => void; children: ReactNode; doneLabel?: string; hideFoot?: boolean }) {
+  // onClose kann sich bei jedem Rendern ändern – über eine Referenz, damit Sperre und Escape-Taste
+  // nicht bei jedem Rendern neu gesetzt werden (sonst blieb die Seite nach verschachtelten Fenstern gesperrt).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const prev = document.body.style.overflow;
+    const me = { close: () => closeRef.current() };
+    openSheets.push(me);
     document.body.style.overflow = 'hidden';
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const esc = (e: KeyboardEvent) => {
+      // eine offene Bestätigungsfrage fängt Escape selbst ab – das Fenster darunter bleibt offen
+      if (e.key === 'Escape' && openSheets[openSheets.length - 1] === me && !document.querySelector('.dialog-backdrop')) me.close();
+    };
     window.addEventListener('keydown', esc);
     return () => {
-      document.body.style.overflow = prev;
+      openSheets.splice(openSheets.indexOf(me), 1);
+      if (!openSheets.length) document.body.style.overflow = '';
       window.removeEventListener('keydown', esc);
     };
-  }, [onClose]);
+  }, []);
   return createPortal(
     <div className="sheet-layer">
       <div className="sheet-backdrop" onClick={onClose} aria-hidden />
@@ -235,7 +247,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   };
 
   // --- Schlaf
-  const sleepFields = fieldsOf(['Schlafqualität', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
+  const sleepFields = fieldsOf(['Schlafqualität', 'Befinden beim Aufstehen', 'Gefühle beim Aufstehen', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um']);
   const sleepQ = byLabel('Schlafqualität');
   const sleepFilled = health?.sleepHours !== undefined || note?.sleepHours !== undefined || (sleepQ ? d.value(sleepQ) !== undefined : false);
 

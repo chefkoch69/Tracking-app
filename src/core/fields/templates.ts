@@ -1,6 +1,7 @@
 import { FIELD_TYPES, withLevels } from './fieldTypes';
 import { uid } from '../model/id';
 import { defaultSchedule } from '../diary/schedule';
+import { FEELINGS } from '../diary/mood';
 import type { FieldConfig, FieldDef, FieldType, Schedule, Tracker, ViewType } from '../model/types';
 
 /**
@@ -98,6 +99,19 @@ export const TEMPLATES: TrackerTemplate[] = [
           ]),
           polarity: 'higher-better',
         })),
+        // Rückmeldung 02.12.: „wie man sich nach dem Aufstehen fühlt“
+        g(SL, makeField('scale', 'Befinden beim Aufstehen', {
+          ...withLevels([
+            { value: 1, label: 'sehr schlecht' },
+            { value: 2, label: 'schlecht' },
+            { value: 3, label: 'okay' },
+            { value: 4, label: 'gut' },
+            { value: 5, label: 'sehr gut' },
+          ]),
+          polarity: 'higher-better',
+        })),
+        // Rückmeldung 02.12.: „die Gefühle am Morgen sind auch nicht da“ – dieselben Gefühle wie mittags
+        g(SL, makeField('multiselect', 'Gefühle beim Aufstehen', { options: [...FEELINGS] })),
         g(SL, makeField('time', 'Handy weggelegt um', { overnight: true })),
         // Nacht & Nase: morgens beim Aufstehen – Nasenpflaster, Nase zu, trockener Mund, Blut im Rachen, Klo
         g(NA, makeField('select', 'Nasenpflaster', { options: ['ja, noch drauf', 'ja, aber abgefallen', 'nein'] })),
@@ -179,6 +193,8 @@ export const TEMPLATES: TrackerTemplate[] = [
         'Nasenbluten – was getan?': 'Nasenbluten',
         'Nasenbluten – Auslöser': 'Nasenbluten',
         Raumtemperatur: 'Kälteempfinden',
+        // Gefühle am Morgen erst nach „Wie fühlst du dich nach dem Aufstehen?“ (wie mittags)
+        'Gefühle beim Aufstehen': 'Befinden beim Aufstehen',
       };
       for (const f of fields) {
         const ref = when[f.label] && fields.find((x) => x.label === when[f.label]);

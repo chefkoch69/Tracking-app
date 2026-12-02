@@ -1,5 +1,5 @@
-import { addDays, dayKey, parseDayKey } from '../model/dates';
-import type { BodyObservation, Onset } from '../model/types';
+import { addDays, DAY_START_HOUR, dayKey, diaryDay, parseDayKey } from '../model/dates';
+import type { BodyObservation, Entry, Onset, SymptomDetail } from '../model/types';
 import { regionName } from './regions';
 
 /**
@@ -38,16 +38,17 @@ export function onsetFrom(choice: OnsetChoice, ref: Date, opts: { date?: string;
   if (choice === 'now') {
     date = dayKey(ref);
     time = hhmm(ref);
-  } else if (choice === 'today') date = dayKey(ref);
-  else if (choice === 'yesterday') date = dayKey(addDays(ref, -1));
+    // „heute“/„gestern“ meinen den Tagebuch-Tag (bis 4 Uhr zählt noch der Vortag)
+  } else if (choice === 'today') date = diaryDay(ref);
+  else if (choice === 'yesterday') date = dayKey(addDays(parseDayKey(diaryDay(ref)), -1));
   else date = opts.date && /^\d{4}-\d{2}-\d{2}$/.test(opts.date) ? opts.date : undefined;
   if (!date || date > dayKey(ref)) return undefined;
   return { date, ...(time ? { time } : {}), ...(opts.approx && choice === 'date' ? { approx: true } : {}), ...(opts.mode ? { mode: opts.mode } : {}) };
 }
 
-/** Ganze Tage zwischen Beginn und Bezugstag. */
+/** Ganze Tage zwischen Beginn und Bezugstag (Tagebuch-Tag: bis 4 Uhr zählt noch der Vortag). */
 export function onsetDays(o: Onset, ref: Date): number {
-  return Math.round((parseDayKey(dayKey(ref)).getTime() - parseDayKey(o.date).getTime()) / 86400000);
+  return Math.round((parseDayKey(diaryDay(ref)).getTime() - parseDayKey(o.date).getTime()) / 86400000);
 }
 
 /** „seit heute 14:20“ · „seit gestern“ · „seit 28.11. (4 Tage)“ · „seit ca. 3.10. (8 Wochen)“ */
@@ -99,4 +100,51 @@ export function observationDetails(o: BodyObservation, ref: Date): string[] {
   if (o.with?.length) out.push(`dazu: ${o.with.join(', ')}`);
   if (o.note) out.push(`„${o.note}“`);
   return out;
+}
+
+/** B3: Angaben zu einer Beschwerde ohne Körperstelle – gleiche Reihenfolge wie bei Körperstellen. */
+export function detailParts(d: SymptomDetail | undefined, ref: Date): string[] {
+  return d ? observationDetails({ region: '', feature: '', ...d }, ref) : [];
+}
+
+/** Ist mindestens eine Angabe gemacht? */
+export function hasDetail(d: SymptomDetail | undefined): boolean {
+  return !!d && (!!d.onset || !!d.pattern || !!d.daytime?.length || !!d.worse?.length || !!d.better?.length || !!d.with?.length || !!d.context?.length);
+}
+
+/**
+ * Beginn der letzten Angabe zu diesem Beschwerde-Feld – nur solange die Beschwerde anhält:
+ * nicht mehr, wenn danach „keine“ (0) eingetragen wurde oder sie seit mehr als 3 Tagen nicht mehr
+ * eingetragen ist (dann ist es vermutlich eine neue Episode). Höchstens 60 Tage alt.
+ */
+export function lastSymptomOnset(entries: Entry[], fieldId: string, ref: Date): Onset | undefined {
+  const iso = ref.toISOString();
+  const mine = entries.filter((e) => e.timestamp <= iso);
+  const positive = (e: Entry) => typeof e.values?.[fieldId] === 'number' && (e.values[fieldId] as number) > 0;
+  // nur Angaben, bei denen die Beschwerde in diesem Eintrag (noch) eingetragen ist – nach dem Bearbeiten auf „keine“ zählt sie nicht
+  const hit = mine.filter((e) => e.symptomDetails?.[fieldId]?.onset && positive(e)).sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+  if (!hit) return undefined;
+  if ((ref.getTime() - new Date(hit.timestamp).getTime()) / 86400000 > 60) return undefined;
+  const later = mine.filter((e) => e.timestamp > hit.timestamp);
+  if (later.some((e) => e.values?.[fieldId] === 0)) return undefined;
+  const lastSeen = [hit, ...later.filter(positive)].map((e) => e.timestamp).sort().pop()!;
+  if ((ref.getTime() - new Date(lastSeen).getTime()) / 86400000 > 3) return undefined;
+  return hit.symptomDetails![fieldId].onset;
+}
+
+/** Leere Angaben entfernen (nichts Leeres speichern). */
+export function cleanDetail(d: SymptomDetail): SymptomDetail | undefined {
+  const out: SymptomDetail = {};
+  if (d.onset) out.onset = d.onset;
+  if (d.pattern) out.pattern = d.pattern;
+  if (d.pattern === 'episodes' && d.episode) out.episode = d.episode;
+  for (const k of ['daytime', 'worse', 'better', 'with', 'context'] as const) if (d[k]?.length) out[k] = d[k];
+  return hasDetail(out) ? out : undefined;
+}
+
+/** Ende eines Tagebuch-Tags (nächster Kalendertag 4 Uhr, minus 1 ms) – in Ortszeit, auch bei Zeitumstellung richtig. */
+export function diaryDayEnd(day: string): Date {
+  const d = addDays(parseDayKey(day), 1);
+  d.setHours(DAY_START_HOUR, 0, 0, 0);
+  return new Date(d.getTime() - 1);
 }

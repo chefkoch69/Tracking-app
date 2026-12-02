@@ -245,6 +245,30 @@ test('Morgen ist kurz: Wichtiges oben, Rest unter „Mehr Angaben“ (Funktionsi
   await expect(log.locator('.mc-field-wrap', { hasText: 'Wecker' }).first()).toBeVisible();
 });
 
+test('Morgen: Befinden nach dem Aufstehen und Beschwerden direkt anwählbar (Rückmeldung 02.12.)', async ({ page }) => {
+  await startDiary(page);
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('tab', { name: /Morgen/ }).click();
+  await expect(log.getByText('Wie fühlst du dich nach dem Aufstehen?')).toBeVisible();
+  await expect(log.getByRole('heading', { name: 'Beschwerden nach dem Aufstehen' })).toBeVisible();
+  // ohne Umweg über „Wie geht’s dir gerade? (optional)“
+  await expect(log.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toHaveCount(0);
+  for (const name of ['Kopfschmerz', 'Bauchschmerz', 'Übelkeit', 'Müdigkeit']) await expect(log.getByRole('radiogroup', { name, exact: true })).toBeVisible();
+  await log.getByRole('radiogroup', { name: 'Befinden beim Aufstehen' }).getByRole('radio', { name: /gut$/ }).first().dispatchEvent('click');
+  await log.getByRole('radiogroup', { name: 'Kopfschmerz', exact: true }).getByRole('radio', { name: /leicht$/ }).first().dispatchEvent('click');
+  await log.locator('.mc-save').getByRole('button', { name: /Speichern|Eintragen/ }).first().dispatchEvent('click');
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.length)).toBeGreaterThan(0);
+  const saved = await page.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('byot:data')!);
+    const t = d.trackers[0];
+    const e = d.entries.at(-1);
+    const by = (l: string) => e.values[t.fields.find((f: { label: string }) => f.label === l).id];
+    return { mood: by('Befinden beim Aufstehen'), kopf: by('Kopfschmerz') };
+  });
+  expect(saved.mood).toBeGreaterThanOrEqual(4);
+  expect(saved.kopf).toBeGreaterThan(0);
+});
+
 test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Funktionsinventar A2)', async ({ page }) => {
   await startDiary(page);
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
@@ -358,7 +382,7 @@ test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste
   await page.reload();
   // Datum nur einmal: kein Wochenstreifen, keine „wach seit“-Zeile
   await expect(page.locator('.week-strip, .band-line')).toHaveCount(0);
-  const tiles = page.getByLabel('Tageswerte');
+  const tiles = page.getByLabel('Tageswerte', { exact: true });
   const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
   const tilesBox = (await tiles.boundingBox())!;
   const logBox = (await log.boundingBox())!;
@@ -372,6 +396,22 @@ test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await tiles.getByRole('button', { name: /Beschwerden/ }).click();
   await expect(page.getByRole('button', { name: /^Kopfschmerz/ }).first()).toBeVisible();
+
+  // Einklappen (Rückmeldung 01.12.): Beschwerden und Mein Tag zu, bleibt nach dem Neuladen zu
+  await page.getByRole('button', { name: 'Beschwerden einklappen' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mein Tag einklappen' }).click();
+  await expect(page.locator('section.my-day .day-cards')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Mein Tag ausklappen' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('region', { name: 'Beschwerden' }).getByRole('listitem')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mein Tag ausklappen' }).click();
+  await expect(page.locator('section.my-day .day-cards')).toHaveCount(1);
+  // Eintragen einklappen: ein Tipp auf eine Karte öffnet es wieder
+  await page.getByRole('button', { name: 'Eintragen einklappen' }).click();
+  await expect(page.locator('.composer .cp-main')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Eintragen ausklappen' }).click();
+  await expect(page.locator('.composer .cp-main')).toHaveCount(1);
 });
 
 test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ page }) => {

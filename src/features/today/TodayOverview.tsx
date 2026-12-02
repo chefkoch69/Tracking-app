@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties } from 'react';
+import { FoldToggle, useFold } from '../../components/Fold';
 import { Doodle } from '../../components/Doodle';
 import { severityColor } from '../../components/fieldInputs';
 import { navigate } from '../../app/router';
@@ -63,6 +64,7 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
   const { data } = useStore();
   const o = useMemo(() => dayOverview(data, tracker, day), [data, tracker, day]);
   const painColor = o.worst === undefined ? 'var(--muted)' : severityColor(o.worst / 3);
+  const [symOpen, toggleSym] = useFold('beschwerden-heute');
 
   if (part === 'tiles') return (
     <div className="tw tw-top" aria-label="Tageswerte">
@@ -102,14 +104,15 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
   );
   return (
     <div className="tw">
-      <section className="tw-symptoms" aria-labelledby="tw-sym-title">
+      <section className={`tw-symptoms ${symOpen ? '' : 'folded'}`} aria-labelledby="tw-sym-title">
         <header>
           <h2 id="tw-sym-title">Beschwerden</h2>
           <span className="tw-count">
             {isToday ? 'heute' : 'an diesem Tag'} <b>{o.complaints.length}</b>
           </span>
+          <FoldToggle open={symOpen} onToggle={toggleSym} label="Beschwerden" />
         </header>
-        {o.complaints.length ? (
+        {!symOpen ? null : o.complaints.length ? (
           <ul>
             {o.complaints.slice(0, 5).map((c) => (
               <li key={c.fieldId}>
@@ -117,7 +120,7 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
                 <span className="tw-name">{c.label}</span>
                 <span className="tw-meter">
                   <Segments value={c.level} max={3} n={6} color={severityColor(c.level / 3)} />
-                  <small>{streakText(c.streak)}</small>
+                  <small>{c.since ?? streakText(c.streak)}</small>
                 </span>
                 <b className="tw-lvl">{levelWord(c.level)}</b>
               </li>
@@ -126,9 +129,11 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
         ) : (
           <p className="tw-empty">{o.worst === 0 ? 'Keine Beschwerden eingetragen – gut so.' : 'Noch keine Beschwerden eingetragen.'}</p>
         )}
-        <button type="button" className="tw-link" onClick={() => navigate('/data')}>
-          Alle im Verlauf ansehen <span aria-hidden>›</span>
-        </button>
+        {symOpen && (
+          <button type="button" className="tw-link" onClick={() => navigate('/data')}>
+            Alle im Verlauf ansehen <span aria-hidden>›</span>
+          </button>
+        )}
       </section>
     </div>
   );

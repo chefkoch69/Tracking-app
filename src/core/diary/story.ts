@@ -1,4 +1,4 @@
-import { observationDetails } from '../body/anamnesis';
+import { detailParts, observationDetails } from '../body/anamnesis';
 import { formatValue, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText } from './feedback';
@@ -51,6 +51,8 @@ const EVENTS: [string, string, string, string?][] = [
 
 const SHORT: Record<string, string> = {
   Schlafqualität: 'Schlaf',
+  'Befinden beim Aufstehen': 'Morgens',
+  'Gefühle beim Aufstehen': 'Gefühle',
   'Wecker gestellt auf': 'Wecker',
   'Handy weggelegt um': 'Handy weg',
   'Gleich aufgestanden?': 'Aufgestanden',
@@ -113,6 +115,7 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
         used.add(d.id);
         return formatValue(d, v[d.id]);
       });
+    details.push(...detailParts(entry.symptomDetails?.[f.id], new Date(entry.timestamp)));
     symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), details });
   }
   symptoms.sort((a, b) => b.value - a.value);

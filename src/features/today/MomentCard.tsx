@@ -6,7 +6,9 @@ import { conditionMet, FIELD_TYPES, isEmptyValue, polarityOf, validateValues } f
 import { entryFeedback, type ValueChange } from '../../core/diary/feedback';
 import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
-import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
+import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
+import { AnamnesisEditor } from '../../components/AnamnesisEditor';
+import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { EntryDayContext } from '../../components/entryContext';
 import { CompactScale, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
@@ -35,6 +37,7 @@ export function MomentCard({
   done,
   bare = false,
   entry: editing,
+  onCancel,
 }: {
   tracker: Tracker;
   momentKey: MomentKey;
@@ -51,6 +54,8 @@ export function MomentCard({
   bare?: boolean;
   /** Bestehenden Eintrag bearbeiten (Formular vorausgefüllt, gleicher Zeitpunkt). */
   entry?: Entry;
+  /** Bearbeiten abbrechen – Knopf in der Speichern-Leiste */
+  onCancel?: () => void;
 }) {
   const { data, dispatch } = useStore();
   const m = momentByKey(momentKey)!;
@@ -62,6 +67,9 @@ export function MomentCard({
   const [showOptional, setShowOptional] = useState(false);
   const [showAllFields, setShowAllFields] = useState(false);
   const [showExtra, setShowExtra] = useState(false);
+  // B3: genaue Angaben je Beschwerde (seit wann, Verlauf, schlimmer/besser …)
+  const [sym, setSym] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
+  const [moreFor, setMoreFor] = useState<string | null>(null);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
   const today = useEntryDay();
   const entryAt = useEntryTime();
@@ -100,7 +108,15 @@ export function MomentCard({
     // Beim Bearbeiten: alle Angaben stehen im Formular-Zustand; ausgeblendete Felder bleiben unverändert.
     const kept = editing ? Object.fromEntries(Object.entries(editing.values).filter(([id]) => !shown.has(id))) : {};
     const vals = withEvent(tracker, m, { ...kept, ...Object.fromEntries(filled.map((f) => [f.id, values[f.id]])) });
-    const entry: Entry = editing ? { ...editing, values: vals } : { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values: vals };
+    // B3: Angaben nur für Beschwerden, die (noch) eingetragen sind
+    const sd: Record<string, SymptomDetail> = {};
+    for (const [id, d] of Object.entries(sym)) {
+      const c = typeof vals[id] === 'number' && (vals[id] as number) > 0 ? cleanDetail(d) : undefined;
+      if (c) sd[id] = c;
+    }
+    const base: Entry = editing ? { ...editing, values: vals } : { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values: vals };
+    const { symptomDetails: _old, ...rest } = base;
+    const entry: Entry = Object.keys(sd).length ? { ...rest, symptomDetails: sd } : rest;
     dispatch({ type: 'entry/save', entry });
     const key = dayKey(ts);
     if (m.wake && !editing && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
@@ -110,6 +126,8 @@ export function MomentCard({
     setShowMore(false);
     setShowOptional(false);
     setShowExtra(false);
+    setSym({});
+    setMoreFor(null);
     if (closeOnSave) onToggle?.(false);
   };
 
@@ -123,9 +141,22 @@ export function MomentCard({
         {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && detailsOf(tracker, f).length > 0 && (
           <div className="cs-details">{detailsOf(tracker, f).filter((d) => conditionMet(d, tracker.fields, values)).map((d) => field(d))}</div>
         )}
+        {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && (
+          <div className="cs-more">
+            <button type="button" className="linkish add-more" aria-expanded={moreFor === f.id} onClick={() => setMoreFor(moreFor === f.id ? null : f.id)}>
+              {moreFor === f.id ? '▾ ' : '＋ '}
+              {detailParts(sym[f.id], refDate).join(' · ') || `${f.label} genauer: seit wann, Verlauf, was hilft`}
+            </button>
+            {moreFor === f.id && (
+              <AnamnesisEditor idPrefix={`mc-${f.id}`} value={sym[f.id] ?? {}} refDate={refDate} prev={lastSymptomOnset(data.entries, f.id, refDate)} onChange={(v) => setSym((x) => ({ ...x, [f.id]: v }))} />
+            )}
+          </div>
+        )}
       </div>
     ));
-  const showSymptoms = m.symptoms === 'main' || m.symptoms === 'all' || showOptional;
+  const showSymptoms = m.symptoms === 'main' || m.symptoms === 'all' || showOptional || (!!editing && main.some((f) => typeof values[f.id] === 'number'));
+  // Bezug für „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“ usw.)
+  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
   const moreOpen = showMore || more.some((f) => filled.includes(f));
 
   const head = (
@@ -162,7 +193,12 @@ export function MomentCard({
                     {symptomRows([f])}
                   </div>
                 );
-              if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) return null;
+              if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) {
+                // Details einer Beschwerde stehen bei der Beschwerde; andere Folgefragen (z. B. Gefühle nach dem Befinden) erst, wenn die Bedingung erfüllt ist
+                const parent = tracker.fields.find((p) => p.id === f.showIf!.fieldId);
+                const parentIsSymptom = parent?.type === 'scale' && polarityOf(parent) === 'higher-worse';
+                if (parentIsSymptom || !conditionMet(f, visible, values)) return null;
+              }
               return (
                 <div key={f.id} className="mc-field-wrap">
                   {head}
@@ -185,7 +221,7 @@ export function MomentCard({
                   </button>
                 ) : (
                   <>
-                    {m.fields.length > 0 || m.wake ? <h3 className="mc-sub">Wie geht’s dir?</h3> : null}
+                    {m.fields.length > 0 || m.wake ? <h3 className="mc-sub">{m.wake ? 'Beschwerden nach dem Aufstehen' : 'Wie geht’s dir?'}</h3> : null}
                     {symptomRows(main)}
                     {more.length > 0 &&
                       (moreOpen ? (
@@ -230,12 +266,17 @@ export function MomentCard({
             </label>
             )}
             {filled.length > 0 && !editing && (
-              <button type="button" className="btn ghost small" onClick={() => setValues(empty())}>
+              <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); }}>
                 Leeren
               </button>
             )}
+            {editing && onCancel && (
+              <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>
+                Abbrechen
+              </button>
+            )}
             <button type="submit" className="btn primary" disabled={!filled.length}>
-              {editing ? 'Änderungen speichern' : filled.length ? `Speichern (${filled.length})` : 'Speichern'}
+              {editing ? 'Speichern' : filled.length ? `Speichern (${filled.length})` : 'Speichern'}
             </button>
           </div>
         </form>

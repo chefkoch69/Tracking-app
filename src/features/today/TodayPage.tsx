@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { onCompose } from './compose';
 import { Doodle } from '../../components/Doodle';
+import { FoldToggle, useFold } from '../../components/Fold';
 import { SetupCard } from './SetupCard';
 import { askConfirm } from '../../components/confirm';
 import { addDays, dayKey, formatClock, entryDay, diaryDay, parseDayKey } from '../../core/model/dates';
@@ -39,6 +40,8 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
+  const [dayOpen, toggleDay] = useFold('mein-tag');
+  const [valuesOpen, toggleValues] = useFold('tageswerte');
 
   if (!data.trackers.length) return <Onboarding />;
 
@@ -145,11 +148,21 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
       <TodayOverview part="symptoms" tracker={mainTracker} day={day} isToday={isToday} />
 
       {mainTracker?.quick ? (
-        <section className="my-day" aria-labelledby="my-day-title">
-          <h2 id="my-day-title" className="my-day-title">{isToday ? 'Mein Tag' : 'Dieser Tag'}</h2>
-          <DayStory trackers={active} main={mainTracker} day={day} isToday={isToday} />
-          <h3 className="my-day-sub">Tageswerte</h3>
-          <DayCards key={day} tracker={mainTracker} day={day} />
+        <section className={`my-day ${dayOpen ? '' : 'folded'}`} aria-labelledby="my-day-title">
+          <div className="fold-head">
+            <h2 id="my-day-title" className="my-day-title">{isToday ? 'Mein Tag' : 'Dieser Tag'}</h2>
+            <FoldToggle open={dayOpen} onToggle={toggleDay} label="Mein Tag" />
+          </div>
+          {dayOpen && (
+            <>
+              <DayStory trackers={active} main={mainTracker} day={day} isToday={isToday} />
+              <div className="fold-head">
+                <h3 className="my-day-sub">Tageswerte</h3>
+                <FoldToggle open={valuesOpen} onToggle={toggleValues} label="Tageswerte" />
+              </div>
+              {valuesOpen && <DayCards key={day} tracker={mainTracker} day={day} />}
+            </>
+          )}
         </section>
       ) : (
         <DashboardCards cards={[]} day={day} />
@@ -233,8 +246,10 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const [saved, setSaved] = useState<SavedNote | null>(null);
   const [undone, setUndone] = useState(false);
   const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
+  const [logOpen, toggleLog, setLogOpen] = useFold('eintragen');
 
   const pick = (t: Tab) => {
+    setLogOpen(true);
     setTab(t);
     setEditing(false);
     setSaved(null);
@@ -363,12 +378,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
           open
           closeOnSave={false}
           onSaved={onSaved}
+          onCancel={() => setEditing(false)}
         />
-        {editing && (
-          <button type="button" className="linkish cp-cancel" onClick={() => setEditing(false)}>
-            Abbrechen
-          </button>
-        )}
       </>
     );
   }
@@ -377,12 +388,15 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     <>
       <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />
 
-      <section className="card composer">
+      <section className={`card composer ${logOpen ? '' : 'folded'}`}>
         <div className="cp-head">
           <div className="cp-titlebar">
             <h2 className="cp-title">{heading}</h2>
             {status && <small className="cp-status">{status}</small>}
+            <FoldToggle open={logOpen} onToggle={toggleLog} label={heading} />
           </div>
+          {logOpen && (
+          <>
           <div className="cp-main" role="tablist" aria-label="Die drei Einträge des Tages">
             {MAIN.map((m) => {
               const d = checks[m.key];
@@ -420,11 +434,17 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
               <Doodle name="mic" size={18} /> Erzählen
             </button>
           </div>
+          </>
+          )}
         </div>
-        <div className="cp-body">{body}</div>
-        <div className="cp-foot">
-          <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit oder alle Felder ›</button>
-        </div>
+        {logOpen && (
+          <>
+            <div className="cp-body">{body}</div>
+            <div className="cp-foot">
+              <button className="linkish" onClick={() => navigate('/now?m=all')}>Andere Uhrzeit oder alle Felder ›</button>
+            </div>
+          </>
+        )}
       </section>
 
       {(data.bodyFavorites ?? []).length > 0 && (

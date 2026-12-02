@@ -239,14 +239,15 @@ export function BodyFlow({
             <span>{SCORE_WORD(score ?? 0)}</span>
             <b style={{ color: score ? severityColor(score / 10) : undefined }}>{score ?? '–'}/10</b>
           </div>
-          <input type="range" min={0} max={10} step={1} value={score ?? 0} aria-label="Stärke von 0 bis 10" onChange={(e) => setScore(Number(e.target.value))} className="bfl-range" />
+          {/* wie überall: schlecht (stark) links, gut (keine) rechts */}
+          <input type="range" dir="rtl" min={0} max={10} step={1} value={score ?? 0} aria-label="Stärke von 0 bis 10" onChange={(e) => setScore(Number(e.target.value))} className="bfl-range" />
           <div className="bfl-score-scale muted small">
-            <span>keine</span>
-            <span>mittel</span>
             <span>sehr stark</span>
+            <span>mittel</span>
+            <span>keine</span>
           </div>
           <div className="bfl-score-nums">
-            {Array.from({ length: 11 }, (_, n) => (
+            {Array.from({ length: 11 }, (_, i) => 10 - i).map((n) => (
               <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': n === 0 ? '#3bb5aa' : severityColor(n / 10) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
                 {n}
               </button>
