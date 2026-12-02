@@ -45,7 +45,8 @@ async function contrast(el: Locator, bgOf?: Locator): Promise<number> {
   return (a + 0.05) / (b + 0.05);
 }
 
-const fits = (el: Locator) => el.evaluate((n) => n.scrollWidth <= n.clientWidth);
+// 1 px Rundung (Bruchteil-Breiten) zählt nicht als Überlauf
+const fits = (el: Locator) => el.evaluate((n) => n.scrollWidth <= n.clientWidth + 1);
 
 test('Beschwerde-Ablauf: Ziffern lesbar, Knöpfe passen, Leiste sitzt auf der Reiter-Leiste', async ({ page }) => {
   await startDiary(page);

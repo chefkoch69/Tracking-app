@@ -31,7 +31,7 @@
 :root[data-theme="light"] .bfl-hint { color: #17635b; background: #e6f5f2; }
 
 /* Zurück · Speichern · Überspringen: alle drei Beschriftungen passen ab 375 px in ihre Form */
-:root[data-theme="light"] .bfl-actions .btn { padding-inline: 0.75rem; white-space: nowrap; }
+:root[data-theme="light"] .bfl-actions .btn { padding-inline: 0.75rem; white-space: nowrap; flex-shrink: 0; } /* nie enger als die Beschriftung (CI-Rechner messen Schrift anders) */
 :root[data-theme="light"] .bfl-actions .btn.ghost { padding-inline: 0.5rem; }
 :root[data-theme="light"] .bfl-actions > .inline { min-width: 0; gap: 0.3rem; }
 
