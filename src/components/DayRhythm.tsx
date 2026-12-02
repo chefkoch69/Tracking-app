@@ -1,8 +1,26 @@
-import type { DayRhythm, EventKind } from '../core/diary/feedback';
+import type { DayRhythm, EventKind, RhythmEvent } from '../core/diary/feedback';
 import { formatTime } from '../core/model/dates';
 import { severityColor } from './fieldInputs';
 
 const EVENT_ICON: Record<EventKind, string> = { meal: '🍽', drink: '☕', med: '💊', rest: '🛏', wake: '☀', move: '🚶', other: '•' };
+/** Breite eines Symbols und Abstand nebeneinander (px) */
+const ICON = 24;
+const STEP = 18;
+
+/** Ereignisse, die auf der Achse fast an derselben Stelle lägen, nebeneinander zeigen statt übereinander. */
+function clusters(events: RhythmEvent[], pos: (m: number) => number): { at: number; items: RhythmEvent[] }[] {
+  const out: { at: number; items: RhythmEvent[]; last: number }[] = [];
+  for (const e of [...events].sort((a, b) => a.minutes - b.minutes)) {
+    const p = pos(e.minutes);
+    const c = out[out.length - 1];
+    if (c && p - c.last < 8) {
+      c.items.push(e);
+      c.last = p;
+      c.at = (c.at * (c.items.length - 1) + p) / c.items.length;
+    } else out.push({ at: p, items: [e], last: p });
+  }
+  return out;
+}
 
 /**
  * Der Tag auf einen Blick: oben Ereignisse (Essen, Medikamente, Schlaf …),
@@ -20,19 +38,30 @@ export function DayRhythmChart({ rhythm, onPick }: { rhythm: DayRhythm; onPick?:
         <div className="rh-row">
           <span className="rh-label">Ereignisse</span>
           <div className="rh-track rh-events">
-            {events.map((e, i) => (
-              <button
-                key={`${e.entryId}-${i}`}
-                type="button"
-                className="rh-event"
-                style={{ left: `${pos(e.minutes)}%` }}
-                title={`${formatTime(e.minutes)} ${e.label}`}
-                aria-label={`${formatTime(e.minutes)} ${e.label}`}
-                onClick={() => onPick?.(e.entryId)}
-              >
-                {EVENT_ICON[e.kind]}
-              </button>
-            ))}
+            {clusters(events, pos).map((c, ci) => {
+              const w = ICON + (c.items.length - 1) * STEP;
+              return (
+                <span
+                  key={ci}
+                  className="rh-cluster"
+                  style={{ left: `clamp(0px, calc(${c.at}% - ${w / 2}px), calc(100% - ${w}px))`, width: `${w}px` }}
+                >
+                  {c.items.map((e, i) => (
+                    <button
+                      key={`${e.entryId}-${i}`}
+                      type="button"
+                      className="rh-event"
+                      style={{ left: `${i * STEP}px` }}
+                      title={`${formatTime(e.minutes)} ${e.label}`}
+                      aria-label={`${formatTime(e.minutes)} ${e.label}`}
+                      onClick={() => onPick?.(e.entryId)}
+                    >
+                      {EVENT_ICON[e.kind]}
+                    </button>
+                  ))}
+                </span>
+              );
+            })}
           </div>
         </div>
       )}
