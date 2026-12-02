@@ -32,7 +32,8 @@ function Ring({ part, color }: { part: number | undefined; color: string }) {
   return (
     <svg className="tw-ring" viewBox="0 0 36 36" aria-hidden>
       <circle cx="18" cy="18" r="15" className="tw-ring-bg" />
-      <circle cx="18" cy="18" r="15" className="tw-ring-fg" style={{ stroke: color, strokeDasharray: `${p * 94.25} 94.25` }} />
+      {/* ohne Wert kein Vordergrund-Kreis: mit runden Enden bliebe sonst ein einzelner Punkt stehen */}
+      {p > 0 && <circle cx="18" cy="18" r="15" className="tw-ring-fg" style={{ stroke: color, strokeDasharray: `${p * 94.25} 94.25` }} />}
     </svg>
   );
 }
@@ -45,7 +46,7 @@ function Delta({ v, unit = '', better }: { v: number | undefined; unit?: string;
     <small className={`tw-delta ${good ? 'good' : 'bad'}`}>
       {v > 0 ? '+' : '−'}
       {fmtLevel(Math.abs(v))}
-      {unit} zu gestern {v > 0 ? '↗' : '↘'}
+      {unit} zu gestern{'\u00a0'}{v > 0 ? '↗' : '↘'}
     </small>
   );
 }
@@ -62,6 +63,8 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
   const [symOpen, toggleSym] = useFold('beschwerden-heute');
   /** Kachel öffnet ihr eigenes Fenster – auch wenn „Mein Tag“ zugeklappt oder die Karte ausgeblendet ist */
   const [sheet, setSheet] = useState<'sleep' | 'energy' | null>(null);
+  /** Liste zeigt erst fünf Beschwerden; der Rest lässt sich aufklappen, damit Zahl und Liste zusammenpassen */
+  const [showAll, setShowAll] = useState(false);
 
   if (part === 'tiles') return (
     <div className="tw tw-top" aria-label="Tageswerte">
@@ -72,9 +75,9 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
           <span className="tw-val">
             <strong>{o.sleepHours !== undefined ? fmtLevel(o.sleepHours) : '–'}</strong>
             {o.sleepHours !== undefined && <small> h</small>}
-            <Ring part={o.sleepHours === undefined ? undefined : o.sleepHours / 9} color="#2ee6d6" />
+            <Ring part={o.sleepHours === undefined ? undefined : o.sleepHours / 9} color="var(--n-teal)" />
           </span>
-          <Delta v={o.sleepDelta} unit=" h" better="up" />
+          <Delta v={o.sleepDelta} unit={'\u00a0h'} better="up" />
         </button>
         <button type="button" className="tw-tile" onClick={() => setSheet('energy')}>
           <Doodle name="battery" size={22} />
@@ -82,7 +85,7 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
           <span className="tw-val">
             <strong>{o.energy ?? '–'}</strong>
             {o.energy !== undefined && <small>/5</small>}
-            <Ring part={o.energy === undefined ? undefined : o.energy / 5} color="#2ee6d6" />
+            <Ring part={o.energy === undefined ? undefined : o.energy / 5} color="var(--n-teal)" />
           </span>
           <Delta v={o.energyDelta} better="up" />
         </button>
@@ -121,7 +124,7 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
         </header>
         {!symOpen ? null : o.complaints.length ? (
           <ul>
-            {o.complaints.slice(0, 5).map((c) => {
+            {(showAll ? o.complaints : o.complaints.slice(0, 5)).map((c) => {
               const f = tracker?.fields.find((x) => x.id === c.fieldId);
               // Körper-Beschwerden (ohne Feld): Stufen 0 · ½ · 1 · 2 · 3 wie bei den Feldern → 4 Punkte
               const step = f ? symptomStep(f, c.level) : { step: c.noLevel ? 0 : [0.5, 1, 2, 3].filter((x) => x <= c.level).length, of: 4 };
@@ -137,6 +140,13 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
               </li>
               );
             })}
+            {o.complaints.length > 5 && (
+              <li className="tw-more">
+                <button type="button" onClick={() => setShowAll((x) => !x)} aria-expanded={showAll}>
+                  {showAll ? 'Weniger zeigen' : `+${o.complaints.length - 5} weitere zeigen`}
+                </button>
+              </li>
+            )}
           </ul>
         ) : (
           <p className="tw-empty">{o.worst === 0 ? 'Keine Beschwerden eingetragen – gut so.' : 'Noch keine Beschwerden eingetragen.'}</p>

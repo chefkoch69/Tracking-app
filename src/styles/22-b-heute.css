@@ -1,0 +1,32 @@
+/* =========================================================
+   Anzeige-Durchsicht „Heute“ im hellen Design (D-022):
+   Kacheln, Beschwerden-Karte, Eintragen-Formulare, Kopf-Karte, Kopfzeile.
+   Nur helle Regeln; das Nacht-Design (18-nacht.css) bleibt unverändert.
+   ========================================================= */
+
+/* Kacheln: Vergleich zum Vortag lesbar (≥ 4,5:1 auf der hellen Kachel), Pfeil bleibt beim Text */
+:root[data-theme="light"] .tw-delta.bad { color: #b45309; }
+:root[data-theme="light"] .tw-delta.good { color: #1f7a70; }
+:root[data-theme="light"] .tw-delta { text-wrap: balance; }
+
+/* Beschwerden-Karte: gleiche Fläche wie „Eintragen“ und „Mein Tag“ */
+:root[data-theme="light"] .tw-symptoms {
+  background: var(--soft-card);
+  border: 1px solid var(--soft-line, #e6e8f0);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(31, 43, 77, 0.05), 0 6px 18px rgba(31, 43, 77, 0.06);
+}
+:root[data-theme="light"] .tw-symptoms.folded header { border-bottom: 0; padding-bottom: 0; }
+
+/* Stärke-Balken: eingeschaltete Kästchen in der Stärke-Farbe, ohne Leuchtschein; Punkt ohne grauen Hof */
+:root[data-theme="light"] .tw-seg i.on { background: var(--c); box-shadow: none; }
+:root[data-theme="light"] .tw-dot { box-shadow: none; }
+/* Balken in einer Spalte, egal wie lang „seit … Tagen“ oder das Stärke-Wort ist */
+:root[data-theme="light"] .tw-symptoms li { grid-template-columns: 10px minmax(0, 1fr) 5.6rem 4.4rem; gap: 8px; }
+:root[data-theme="light"] .tw-name { overflow-wrap: break-word; hyphens: auto; }
+:root[data-theme="light"] .tw-lvl { min-width: 0; }
+:root[data-theme="light"] .tw-symptoms li.tw-more { display: block; padding: 4px 0; }
+:root[data-theme="light"] .tw-more button {
+  min-height: 44px; width: 100%; padding: 0; border: 0; background: none; text-align: left;
+  color: var(--soft-blue); font: inherit; font-weight: 700; cursor: pointer;
+}
