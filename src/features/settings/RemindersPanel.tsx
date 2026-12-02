@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { IS_WORKER } from '../../app/env';
 import { enablePush, loadPush, pushSupported, savePushSettings, testPush, type PushState } from '../../platform/pushReminders';
+import { reminderTimeLabel, setReminderTime } from '../../core/diary/reminderTimes';
 
 const isStandalone = () => window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
@@ -45,7 +46,7 @@ export function RemindersPanel() {
       });
   };
   const setTime = (i: number, v: string) => {
-    const next = times.map((t, j) => (j === i ? v : t)).filter(Boolean).sort();
+    const next = setReminderTime(times, i, v);
     setTimes(next);
     void savePushSettings({ times: next });
   };
@@ -60,7 +61,7 @@ export function RemindersPanel() {
       <div className="rm-times">
         {times.map((t, i) => (
           <label key={i} className="rm-time">
-            <span>{i === 0 ? 'Morgens' : i === times.length - 1 ? 'Abends' : 'Tagsüber'}</span>
+            <span>{reminderTimeLabel(t)}</span>
             <input type="time" value={t} onChange={(e) => setTime(i, e.target.value)} />
             {times.length > 1 && (
               <button type="button" className="btn ghost small icon-btn" aria-label="Zeit entfernen" onClick={() => setTime(i, '')}>
