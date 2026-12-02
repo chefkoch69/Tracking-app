@@ -445,6 +445,8 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
   await expect(glance.getByRole('row', { name: /Müdigkeit/ })).toContainText('14 von 14');
   await expect(glance).toContainText('Ibuprofen 400 mg · 4 Tage');
   await expect(glance).toContainText('Knie rechts');
+  // Kopfschmerz steht bei den Beschwerden, nicht noch einmal als Körperstelle „Kopf“
+  await expect(glance.locator('.op-list li').filter({ hasText: /^Kopf –/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Anhang' })).toHaveCount(0);
   // Druck: genau eine Seite
   const pdf = await page.pdf({ preferCSSPageSize: true });
@@ -453,6 +455,117 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
   await page.getByText('Inhalt anpassen').click();
   await page.getByRole('checkbox', { name: /Anhang mit allen Tabellen/ }).check();
   await expect(page.getByRole('heading', { name: 'Anhang' })).toBeVisible();
+});
+
+test.describe('Arzt bei 390 px (Durchsicht)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Bericht: Text wie Vorschau, Befunde wie im Bericht, Tabelle lesbar, eine Druckseite', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { (window as unknown as { __copied: string }).__copied = t; } } });
+    });
+    await startDiary(page);
+    // nur synthetische Daten: 3 Beschwerden, 4 Körperstellen, 2 Mittel, zwei Befunde, 2 Ereignisse, 3 Fragen (1 abgehakt)
+    await page.evaluate(() => {
+      const key = 'byot:data';
+      const d = JSON.parse(localStorage.getItem(key)!);
+      const t = d.trackers.find((x: { quick?: boolean }) => x.quick) ?? d.trackers[0];
+      const id = (l: string) => t.fields.find((f: { label: string }) => f.label === l).id;
+      const day = (o: number) => { const x = new Date(); x.setDate(x.getDate() - o); x.setHours(12, 0, 0, 0); return x; };
+      const k = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+      const spots = ['knie-r', 'nacken', 'schulter-l', 'hand-r'];
+      for (let o = 0; o < 20; o++) {
+        const values: Record<string, unknown> = { [id('Kopfschmerz')]: o % 3, [id('Müdigkeit')]: 1 };
+        if (o % 4 === 0) values[id('Bauchschmerz')] = 3;
+        if (o % 5 === 0) values[id('Medikamente')] = o % 10 === 0 ? 'Ibuprofen 400 mg' : 'Pfefferminztee';
+        d.entries.push({ id: `p6-${o}`, trackerId: t.id, timestamp: day(o).toISOString(), values, body: o < 8 ? [{ region: spots[o % 4], feature: 'schmerz', level: 2 }] : undefined });
+      }
+      d.labs = [
+        { id: 'a1', date: k(day(200)), name: 'CRP', value: 7.2, high: 5, unit: 'mg/l' },
+        { id: 'a3', date: k(day(200)), name: 'LDL-Cholesterin', value: 150, high: 116, unit: 'mg/dl' },
+        { id: 'b1', date: k(day(12)), name: 'CRP', value: 3.1, high: 5, unit: 'mg/l' },
+        { id: 'b2', date: k(day(12)), name: 'Ferritin', value: 24, low: 30, high: 400, unit: 'µg/l' },
+        { id: 'b4', date: k(day(12)), name: 'TSH', value: 4.6, low: 0.4, high: 4, unit: 'mU/l' },
+        { id: 'b5', date: k(day(12)), name: 'Vitamin D', value: 18, low: 30, high: 100, unit: 'ng/ml' },
+      ];
+      d.history = [
+        { id: 'h1', type: 'injury', title: 'Schlüsselbein gebrochen', regions: ['schulter-r'], start: { date: '2018', precision: 'year', approx: true }, status: 'healed', source: 'patient', verified: false, createdAt: '', updatedAt: '' },
+        { id: 'h2', type: 'surgery', title: 'Mandeln entfernt', start: { date: '2009-06', precision: 'month' }, status: 'healed', source: 'doctor', verified: true, createdAt: '', updatedAt: '' },
+      ];
+      d.profile = { ...(d.profile ?? {}), name: 'Test Person', questions: 'Frage A?\nFrage B?\nFrage C?', questionsDone: ['Frage B?'] };
+      localStorage.setItem(key, JSON.stringify(d));
+    });
+    await page.goto('/#/arzt');
+    await page.reload();
+
+    const talk = page.getByRole('region', { name: 'Was ich sagen will' });
+    await expect(talk.locator('.doc-talk-period')).toHaveText('letzte 30 Tage');
+    // kein „meist leicht, bis leicht“
+    await expect(talk.getByRole('listitem').filter({ hasText: 'Müdigkeit' })).toContainText('an 20 von 20 Tagen · meist leicht · zuerst');
+    await expect(talk.locator('.doc-points')).not.toContainText(/meist (\S+), bis \1/);
+    // Befunde: dieselben auffälligen Werte wie im Bericht – der alte LDL-Wert nicht als aktuell, Vitamin D nicht hinter „…“
+    await expect(talk.locator('.doc-labs')).toContainText('3 außerhalb der Norm (Ferritin, TSH, Vitamin D)');
+    await expect(talk.locator('.doc-labs')).not.toContainText('LDL');
+    const glance = page.getByLabel('Auf einen Blick');
+    await expect(glance.locator('.op-list li').filter({ hasText: 'Referenz des Labors' })).toHaveCount(3);
+
+    // Tabelle: kein Wort wird mitten im Wort getrennt, nichts ragt über den Rand
+    const label = glance.getByRole('rowheader', { name: 'Bauchschmerz' });
+    const lineHeight = await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 24);
+    expect((await label.boundingBox())!.height).toBeLessThan(lineHeight * 1.6);
+    const wrap = glance.locator('.op-table-wrap');
+    expect(await wrap.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(glance.getByRole('row', { name: /Bauchschmerz/ })).toContainText('5 von 20');
+
+    // Druck: eine Seite, „Meine Fragen“ mit Abstand zur ersten Zeile
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+    expect((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+    const gap = await page.evaluate(() => document.querySelector('.op-lead')!.getBoundingClientRect().top - document.querySelector('.report-questions')!.getBoundingClientRect().bottom);
+    expect(gap).toBeGreaterThan(8);
+
+    // Als Text kopieren: derselbe Inhalt wie die Vorschau, ohne Tagesliste
+    await page.getByRole('button', { name: 'Als Text kopieren' }).click();
+    const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied);
+    expect(copied).toContain('MEINE FRAGEN\n1. Frage A?\n2. Frage C?');
+    expect(copied).not.toContain('Frage B?');
+    for (const part of ['KÖRPERSTELLEN', 'MEDIKAMENTE', 'AUFFÄLLIGE LABORWERTE', 'VORGESCHICHTE', 'Bauchschmerz: an 5 von 20 Tagen']) expect(copied).toContain(part);
+    expect(copied).toContain('Ferritin 24 µg/l – niedrig');
+    expect(copied).not.toContain('LDL');
+    expect(copied).not.toMatch(/Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag/);
+  });
+
+  test('Zeitraum: „Von“ nach „Bis“ wird getauscht, die Karte nennt den Zeitraum; doppelte Frage bleibt stehen', async ({ page }) => {
+    await startDiary(page);
+    await page.goto('/#/arzt');
+    const glance = page.getByLabel('Auf einen Blick');
+    // ohne Einträge nur ein Hinweis
+    await expect(glance).toContainText('Keine Beschwerden eingetragen.');
+    await expect(page.getByText('Keine Einträge im gewählten Zeitraum.')).toHaveCount(0);
+
+    const ago = (n: number) => { const x = new Date(); x.setDate(x.getDate() - n); return x; };
+    const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    const short = (x: Date) => `${x.getDate()}.${x.getMonth() + 1}.${String(x.getFullYear()).slice(2)}`;
+    await page.getByText('Inhalt anpassen').click();
+    await expect(page.getByText('Geburtsdatum')).toBeVisible();
+    await page.getByLabel('Bis', { exact: true }).fill(iso(ago(5)));
+    await page.getByLabel('Von', { exact: true }).fill(iso(ago(2)));
+    await expect(page.getByLabel('Von', { exact: true })).toHaveValue(iso(ago(5)));
+    await expect(page.getByLabel('Bis', { exact: true })).toHaveValue(iso(ago(2)));
+    await expect(glance.locator('.op-lead')).toHaveText('4 Tage, davon an 0 etwas eingetragen.');
+    const talk = page.getByRole('region', { name: 'Was ich sagen will' });
+    await expect(talk.locator('.doc-talk-period')).toHaveText(`${short(ago(5))} – ${short(ago(2))}`);
+    await expect(talk).toContainText('Im gewählten Zeitraum ist keine Beschwerde eingetragen.');
+
+    // dieselbe Frage zweimal: Entwurf bleibt, kurzer Hinweis
+    const ask = talk.getByRole('textbox', { name: 'Neue Frage' });
+    await ask.fill('Brauche ich Physiotherapie?');
+    await ask.press('Enter');
+    await ask.fill('Brauche ich Physiotherapie?');
+    await ask.press('Enter');
+    await expect(ask).toHaveValue('Brauche ich Physiotherapie?');
+    await expect(talk.getByRole('status')).toHaveText('Steht schon auf der Liste.');
+    await expect(talk.locator('.doc-questions li')).toHaveCount(1);
+  });
 });
 
 test('Drucken: schwarze Schrift auf weißem Papier', async ({ page }) => {

@@ -1,0 +1,58 @@
+/* =========================================================
+   Durchsicht P6 (Arzt): Bericht-Tabelle, Druck auf einer Seite, kleine Hinweise.
+   Nur vorhandene Farben (--soft-*, --n-*); gilt im hellen Design (D-022).
+   ========================================================= */
+
+/* „Häufigste Beschwerden“: Wörter nicht mitten im Wort trennen (04 setzt overflow-wrap: anywhere) */
+.report-table.op-table th,
+.report-table.op-table td { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.report-table.op-table td { white-space: nowrap; }
+.op-table-wrap { overflow-x: auto; margin: 0; }
+.op-stack-only { display: none; }
+/* Handy (390 px): sechs Spalten passen nicht – jede Beschwerde wird eine kleine Karte, Druck bleibt Tabelle */
+@media screen and (max-width: 480px) {
+  .report-table.op-table, .op-table tbody { display: block; }
+  .op-table thead { display: none; }
+  .op-table tbody tr { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; padding: 0.5rem 0.65rem; margin-bottom: 0.45rem; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-card-2); }
+  .report-table.op-table tbody th { display: block; flex-basis: 100%; width: auto; padding: 0; border: 0; background: none; font-size: 0.98rem; }
+  .report-table.op-table td { display: block; padding: 0; border: 0; text-align: left; font-size: 0.88rem; }
+  .report-table.op-table tbody tr:nth-child(even) td { background: none; }
+  .op-table td::before { content: attr(data-label) " "; color: var(--soft-muted); }
+  .report-table.op-table td.op-none { display: none; }
+  .op-stack-only { display: inline; }
+}
+
+/* „Was ich sagen will“: Zeitraum neben der Überschrift */
+.doc-talk > .section-head { align-items: baseline; margin-bottom: 0.5rem; }
+.doc-talk > .section-head h2 { margin: 0; }
+.doc-talk-period { white-space: nowrap; }
+
+/* Frage steht schon auf der Liste */
+.doc-q-twice { font-weight: 700; color: var(--soft-ink); }
+
+/* Abstand zwischen „Meine Fragen“ und der ersten Zeile des Berichts */
+.report-questions + .one-page .op-lead { margin-top: 0.9rem; }
+
+@media print {
+  /* Bericht auf einer Seite (C1): etwas kleiner und dichter, drei Spalten unten */
+  .report { font-size: 9.5pt; line-height: 1.3; }
+  .report .report-head h2 { font-size: 14pt; margin: 0 0 0.2rem; }
+  .report .report-meta { gap: 0.2rem 1rem; }
+  .report-questions { margin-top: 0.5rem; }
+  .report-questions h3, .one-page h3 { font-size: 10.5pt; margin: 0 0 0.2rem; }
+  .report-questions ol { margin: 0; }
+  .report-questions + .one-page .op-lead { margin-top: 0.6rem; }
+  .one-page .report-section { margin-top: 0.5rem; }
+  /* Kurven: Name links, Kurve rechts in einer Zeile */
+  .one-page .op-curves { gap: 0.15rem; }
+  .one-page .op-curves .curve { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center; column-gap: 0.6rem; }
+  .one-page .op-curves .curve-head { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; }
+  .one-page .curve-svg { height: 24px; }
+  .one-page .op-curves .curve-axis { margin-left: 11.6rem; }
+  .one-page .op-table { font-size: 8.5pt; }
+  .one-page .op-table th, .one-page .op-table td { padding: 0.15rem 0.3rem; }
+  .one-page .op-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 1rem; }
+  .one-page .op-list { gap: 0.1rem; }
+  .one-page .op-note { margin-top: 0.5rem; }
+  .report .report-foot { margin-top: 0.3rem; }
+}

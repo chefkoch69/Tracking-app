@@ -246,6 +246,18 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await page.reload();
   await expect(page.getByRole('region', { name: 'Termin' })).toContainText('in 10 Tagen');
   await expect(page.getByRole('region', { name: 'Termin' }).getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
+
+  // Datum leeren (iOS „Löschen“) löscht den Termin nicht nebenbei
+  await appt.locator('input[type="date"]').fill('');
+  await expect(appt).toContainText('in 10 Tagen');
+
+  // „Termin war“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  await expect(appt).toContainText('Abgehakte Fragen fallen dabei weg');
+  await appt.getByRole('button', { name: 'Termin war / löschen' }).click();
+  await expect(talk.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
+  await expect(talk.getByRole('checkbox', { name: 'Brauche ich Physiotherapie?' })).not.toBeChecked();
+  await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
+  await expect(appt.getByLabel('Termin')).toHaveValue('');
 });
 
 test.describe('K1c: Dokumente an Ereignissen', () => {

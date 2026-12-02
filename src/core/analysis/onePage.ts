@@ -1,13 +1,16 @@
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
-import type { AppData, FieldValue, HistoryEvent, LabValue, Tracker } from '../model/types';
+import type { AppData, FieldValue, HealthDay, HistoryEvent, LabValue, Tracker } from '../model/types';
 import { diaryDayEnd, lastSymptomOnset, observationDetails, onsetText } from '../body/anamnesis';
-import { fuzzyKey } from '../body/history';
-import { itemName, listItems, polarityOf } from '../fields/fieldTypes';
+import { fuzzyKey, historyStatusLabel, historyTypeLabel, periodText, sourceText } from '../body/history';
+import { fmtLevel, itemName, listItems, polarityOf } from '../fields/fieldTypes';
 import { isMedField } from '../diary/favorites';
+import { MOODS } from '../diary/feedback';
 import { observationsOf } from '../body/observations';
-import { labStatus } from '../labs/labs';
+import { featureLabel } from '../body/features';
+import { regionName } from '../body/regions';
+import { labResultText, labStatus, rangeText } from '../labs/labs';
 import { curveAverage, dailyCurves, type Curves } from './curves';
-import { inRange, symptomSummary } from './report';
+import { checkInDays, inRange, reportDetailLines, reportHeadLines, symptomSummary } from './report';
 
 /**
  * C1 – Arztbericht auf einer Seite: was ein Arzt in 10 Minuten braucht.
@@ -75,11 +78,12 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
   const ids = new Set(trackers.map((t) => t.id));
   const entries = inRange(data.entries.filter((e) => ids.has(e.trackerId)), from, to);
 
+  const checkedDays = checkInDays(data.days);
   const trackedDays = new Set(entries.map((e) => entryDay(e.timestamp)));
-  for (const [k, d] of Object.entries(data.days ?? {})) if (k >= from && k <= to && (d.mood !== undefined || d.moodScore !== undefined || d.energy !== undefined)) trackedDays.add(k);
+  for (const k of checkedDays) if (k >= from && k <= to) trackedDays.add(k);
 
   // Häufigste Beschwerden: nur Skalen „höher = schlechter“, nach Tagen mit Beschwerde
-  const complaints = symptomSummary(trackers, data.entries, from, to)
+  const complaints = symptomSummary(trackers, data.entries, from, to, checkedDays)
     .filter((r) => r.field.type === 'scale' && polarityOf(r.field) === 'higher-worse' && r.daysWith > 0)
     .map((r) => {
       const base = r.field.config.min ?? 0;
@@ -135,7 +139,8 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
       const latest = s.latest ? { ...s.latest, onset: undefined, note: undefined } : undefined;
       return { region: s.region, feature: s.feature, days: s.days.size, max: s.max, since, details: latest ? observationDetails(latest, refEnd) : [], derived: s.derived };
     })
-    .sort((a, b) => b.days - a.days || (b.max ?? 0) - (a.max ?? 0))
+    // abgeleitete Stellen stehen schon bei den Beschwerden und werden nicht gezeigt – eigene Angaben zuerst
+    .sort((a, b) => Number(a.derived) - Number(b.derived) || b.days - a.days || (b.max ?? 0) - (a.max ?? 0))
     .slice(0, 5);
 
   // Medikamente: Freitext-Felder „Medikament …“, Tage je Mittel
@@ -183,4 +188,90 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     labs,
     history: [...(data.history ?? [])].sort((a, b) => fuzzyKey(b.start).localeCompare(fuzzyKey(a.start))).slice(0, 8),
   };
+}
+
+/** Stärke einer Beschwerde (0–3) in Worten. */
+export const levelWord = (v: number) => (v < 0.75 ? 'sehr leicht' : v < 1.5 ? 'leicht' : v < 2.5 ? 'mittel' : 'stark');
+
+/** „meist leicht, bis mittel“ – ohne „bis“, wenn die stärkste gleich der typischen ist. */
+export function strengthText(typical: number, max: number): string {
+  const a = levelWord(typical);
+  const b = levelWord(max);
+  return a === b ? `meist ${a}` : `meist ${a}, bis ${b}`;
+}
+
+/** Datum im Bericht: „3.11.26“ (überall gleich, ohne führende Nullen). */
+export const reportDate = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: '2-digit' });
+
+/** Kurzfassung der drei Kurven in Worten, wie über den Kurven im Bericht. */
+export function curveWords(p: Pick<OnePage, 'moodAvg' | 'symptomAvg' | 'sleepAvg'>): { mood: string; symptoms: string; sleep: string } {
+  return {
+    mood: p.moodAvg === null ? 'keine Angaben' : `meist ${MOODS[Math.max(0, Math.min(4, Math.round(p.moodAvg) - 1))].label}`,
+    symptoms: p.symptomAvg === null ? 'keine Angaben' : p.symptomAvg < 0.25 ? 'meist keine' : `meist ${levelWord(p.symptomAvg)}`,
+    sleep: p.sleepAvg === null ? 'keine Angaben' : `Ø ${fmtLevel(Math.round(p.sleepAvg * 10) / 10)} h`,
+  };
+}
+
+export interface OnePageTextOptions {
+  /** Vorgeschichte mitnehmen (wie „Inhalt anpassen › Vorgeschichte“) */
+  history?: boolean;
+  /** Anhang: Übersicht aller Messgrößen, alle Laborwerte, jeder Tag mit seinen Einträgen */
+  appendix?: boolean;
+  /** Gesundheitsdaten im Anhang */
+  health?: boolean;
+}
+
+/**
+ * Textfassung des Berichts auf einer Seite („Als Text kopieren“): derselbe Inhalt wie die Vorschau –
+ * offene Fragen, Verlauf, Beschwerden, Körperstellen, Medikamente, auffällige Laborwerte, Vorgeschichte.
+ * Die Tagesliste kommt nur mit dem Anhang dazu. Nur Zählungen, keine Deutung (D-009).
+ */
+export function onePageText(data: AppData, trackers: Tracker[], from: string, to: string, opts: OnePageTextOptions = {}): string {
+  const p = onePage(data, trackers, from, to);
+  const lines = reportHeadLines(from, to, data.profile);
+  const section = (title: string, rows: string[]) => {
+    if (!rows.length) return;
+    lines.push(title, ...rows.map((r) => `- ${r}`), '');
+  };
+  lines.push(`${p.days} Tage, davon an ${p.tracked} etwas eingetragen.`, '');
+  const w = curveWords(p);
+  section('VERLAUF', [`Befinden: ${w.mood}`, `Beschwerden (stärkste des Tages): ${w.symptoms}`, `Schlaf: ${w.sleep}`]);
+  section(
+    'HÄUFIGSTE BESCHWERDEN',
+    p.complaints.map((c) => {
+      const trend = c.trend === 'better' ? ', weniger als davor' : c.trend === 'worse' ? ', mehr als davor' : c.trend === 'same' ? ', gleich wie davor' : '';
+      return `${c.label}: an ${c.daysWith} von ${c.daysTracked} Tagen, ${strengthText(c.typical, c.max)}${c.first ? `, zuerst ${reportDate(c.first)}` : ''}${trend}`;
+    }),
+  );
+  section(
+    'KÖRPERSTELLEN',
+    p.spots
+      .filter((s) => !s.derived)
+      .map((s) =>
+        [`${regionName(s.region)} – ${featureLabel(s.feature, data.bodyFeatures)}: ${s.days} ${s.days === 1 ? 'Tag' : 'Tage'}${s.max !== undefined ? `, bis ${levelWord(s.max)}` : ''}`, s.since, ...s.details]
+          .filter(Boolean)
+          .join(' · '),
+      ),
+  );
+  section('MEDIKAMENTE', p.meds.map((m) => `${m.name}: ${m.days} ${m.days === 1 ? 'Tag' : 'Tage'}`));
+  section(
+    'AUFFÄLLIGE LABORWERTE',
+    p.labs.map((l) => `${reportDate(l.date)}: ${l.name} ${labResultText(l)} – ${labStatus(l)}${rangeText(l.low, l.high) ? ` (Referenz des Labors ${rangeText(l.low, l.high)})` : ''}`),
+  );
+  if (opts.history ?? true) {
+    section(
+      'VORGESCHICHTE',
+      p.history.map((h) => `${periodText(h)}: ${h.title}${h.regions?.length ? ` (${h.regions.map(regionName).join(', ')})` : ''} · ${historyTypeLabel(h.type)}, ${historyStatusLabel(h.status)} · ${sourceText(h)}`),
+    );
+  }
+  lines.push('Die App zählt nur – sie deutet nichts und stellt keine Diagnose.');
+  if (opts.appendix) {
+    // Beispiel-Gesundheitsdaten nur, wenn auch Beispiel-Tracker im Bericht sind (wie in der Vorschau)
+    const demoIncluded = trackers.some((t) => t.demo);
+    const health = opts.health
+      ? Object.fromEntries(Object.entries(data.health ?? {}).filter(([, h]) => demoIncluded || h.source !== 'demo'))
+      : undefined;
+    lines.push('', 'ANHANG', '', ...reportDetailLines(trackers, data.entries, health as Record<string, HealthDay> | undefined, from, to, data.labs ?? [], checkInDays(data.days)));
+  }
+  return lines.join('\n').trimEnd();
 }
