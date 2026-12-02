@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { addDays, dayKey, startOfDay, entryDay } from '../core/model/dates';
+import { dayKey, startOfDay, entryDay } from '../core/model/dates';
 import { daySlotStatus } from '../core/diary/schedule';
 import type { Entry, Tracker } from '../core/model/types';
 
@@ -19,38 +19,6 @@ export function trackerDayState(tracker: Tracker, entries: Entry[], day: Date, n
   if (done > 0) return 'partial';
   // Nichts erledigt: verpasst, sobald mindestens ein Erledigt-Fenster abgelaufen ist.
   return slots.some((s) => s.windowEnd <= now) ? 'missed' : 'pending';
-}
-
-const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-
-export function WeekStrip({ state, now, onPick }: { state: (d: Date) => DayState; now: Date; onPick?: (key: string) => void }) {
-  const today = startOfDay(now);
-  const monday = addDays(today, -((today.getDay() + 6) % 7));
-  return (
-    <div className="week-strip">
-      {Array.from({ length: 7 }, (_, i) => {
-        const d = addDays(monday, i);
-        const s = state(d);
-        const isToday = dayKey(d) === dayKey(today);
-        return (
-          <button
-            key={i}
-            type="button"
-            className={`ws-day ${isToday ? 'today' : ''}`}
-            disabled={!onPick || d > today}
-            onClick={() => onPick?.(dayKey(d))}
-            aria-label={d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}
-          >
-            <small>{WD[d.getDay()]}</small>
-            <span className="ws-num">
-              {d.getDate()}
-              {(s === 'done' || s === 'partial' || s === 'missed') && <i className={`ws-badge ${s}`}>{s === 'missed' ? '!' : '✓'}</i>}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 export function MonthRings({ state, now, title, selected, onSelect }: { state: (d: Date) => DayState; now: Date; title?: string; selected?: string; onSelect?: (key: string) => void }) {
