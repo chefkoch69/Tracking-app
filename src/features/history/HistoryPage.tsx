@@ -100,7 +100,7 @@ export function HistoryPage() {
     const y = saved?.scrollY;
     if (y === undefined) return;
     // nach dem Zeichnen der Kurven und Tage an dieselbe Stelle zurück: so lange versuchen, bis die Seite
-    // hoch genug ist (höchstens 2 s) – und sofort aufhören, wenn man selbst scrollt
+    // hoch genug ist (höchstens 3,5 s) – und sofort aufhören, wenn man selbst scrollt
     let stop = false;
     // angewendet oder aufgegeben: Position vergessen, damit sie nicht später noch einmal greift
     const done = () => {
@@ -108,7 +108,7 @@ export function HistoryPage() {
       if (cur && cur.scrollY !== undefined) writeState({ view: cur.view, range: cur.range, month: cur.month, days: cur.days });
     };
     const quit = () => { stop = true; done(); };
-    const until = Date.now() + 2000;
+    const until = Date.now() + 3500;
     const tick = () => {
       if (stop) return;
       window.scrollTo(0, y);

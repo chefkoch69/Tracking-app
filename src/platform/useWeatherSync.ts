@@ -37,13 +37,15 @@ export function useWeatherSync() {
   const ready = readyOnce.current;
   const weatherRef = useRef(data.weather);
   weatherRef.current = data.weather;
-  const loc = data.weatherLoc;
+  // nur die Koordinaten zählen – ein neues Objekt mit gleichem Ort löst keinen Abruf aus
+  const lat = data.weatherLoc?.lat;
+  const lon = data.weatherLoc?.lon;
   useEffect(() => {
-    if (!loc || !ready) return;
+    if (lat === undefined || lon === undefined || !ready) return;
     const have = Object.keys(weatherRef.current ?? {}).length;
     if (Date.now() - lastWeatherFetch() < EVERY_MS && have) return;
     let cancelled = false;
-    fetchWeather(loc.lat, loc.lon, weatherPastDays(weatherRef.current))
+    fetchWeather(lat, lon, weatherPastDays(weatherRef.current))
       .then((w) => {
         if (cancelled) return;
         dispatch({ type: 'meta/patch', patch: { weather: { ...(weatherRef.current ?? {}), ...w } } });
@@ -55,5 +57,5 @@ export function useWeatherSync() {
     return () => {
       cancelled = true;
     };
-  }, [loc?.lat, loc?.lon, ready, dispatch]);
+  }, [lat, lon, ready, dispatch]);
 }

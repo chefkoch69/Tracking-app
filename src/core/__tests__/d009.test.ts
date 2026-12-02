@@ -5,7 +5,7 @@ import { curveWords, onePageText, strengthText } from '../analysis/onePage';
 import { reportText } from '../analysis/report';
 import { healthAsTracker } from '../diary/health';
 import { addDays, dayKey } from '../model/dates';
-import { generateDemo } from '../model/demo';
+import { generateDemo } from './fixtures/demo';
 import type { AppData } from '../model/types';
 
 /**

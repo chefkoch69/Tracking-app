@@ -127,14 +127,13 @@ test('Sicherung: als Datei sichern, ändern, wieder einlesen – vorher wird der
   await (await choosing).setFiles(await file.path());
   const dialog = page.getByRole('alertdialog');
   await expect(dialog).toContainText(`${before.entries.length} Einträge aus der Datei übernehmen?`);
-  const keeping = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Sichern und übernehmen' }).click();
-  const previous = await keeping;
-  expect(previous.suggestedFilename()).toMatch(/^mein-befinden-vor-dem-einlesen-\d{4}-\d{2}-\d{2}\.json$/);
-  const prev = await downloadJson(previous);
+  // V-46: der jetzige Stand liegt vorher als Wiederherstellungspunkt auf dem Gerät (statt eines Downloads)
+  await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(backup.locator('.info')).toContainText('Sicherung übernommen');
+  const prev = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:restore-point')!).data);
   expect(prev.entries.map((e: { id: string }) => e.id)).not.toContain('b1');
   expect(prev.labs).toEqual([]);
-  await expect(backup.locator('.info')).toContainText('Sicherung übernommen');
+  await expect(page.getByRole('heading', { name: 'Stand vor dem Einlesen' })).toBeVisible();
 
   // 4. alles wieder da – auch nach dem Neuladen
   await expect.poll(async () => (await stored(page)).entries.length).toBe(before.entries.length);
