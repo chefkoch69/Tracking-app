@@ -299,10 +299,20 @@ export function consistencySeries(tracker: Tracker, entries: Entry[], now = new 
   if (!own.length) return [];
   const first = startOfDay(new Date(Math.min(...own.map((e) => new Date(e.timestamp).getTime()))));
   const alpha = 1 - 0.5 ** (1 / CONSISTENCY_HALF_LIFE);
+  // Einträge einmal nach Tag gruppieren, statt für jeden Tag alle zu durchsuchen: Erinnerungs-Fenster
+  // liegen innerhalb des Kalendertags, ohne Erinnerung zählt der Tagebuch-Tag.
+  const manual = tracker.schedule.mode === 'manual';
+  const byDay = new Map<string, Entry[]>();
+  for (const e of own) {
+    const k = manual ? entryDay(e.timestamp) : dayKey(new Date(e.timestamp));
+    const list = byDay.get(k);
+    if (list) list.push(e);
+    else byDay.set(k, [e]);
+  }
   let score = 0;
   const out: Bucket[] = [];
   for (let d = first; d <= now; d = addDays(d, 1)) {
-    const c = dayCompletion(tracker, own, d, now);
+    const c = dayCompletion(tracker, byDay.get(dayKey(d)) ?? [], d, now);
     if (c === null) continue;
     score += alpha * (c - score);
     out.push({ key: dayKey(d), v: score, n: 1 });
