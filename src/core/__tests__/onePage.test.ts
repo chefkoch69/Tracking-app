@@ -37,7 +37,30 @@ describe('C1: Arztbericht auf einer Seite', () => {
   it('häufigste Beschwerden zuerst, typische Stärke nur an Tagen mit Beschwerde', () => {
     expect(p.complaints.map((c) => [c.label, c.daysWith, c.daysTracked, c.typical, c.max])).toEqual([
       ['Kopfschmerz', 2, 3, 1.5, 2],
-      ['Bauchschmerz', 1, 1, 3, 3],
+      ['Bauchschmerz', 1, 3, 3, 3],
+    ]);
+  });
+
+  it('gleicher Nenner für jede Beschwerde: Tag mit Eintrag ohne Angabe = keine Beschwerde', () => {
+    // Quick-Check speichert nur angetippte Beschwerden: Bauchschmerz nur an 2 von 5 Tagen gespeichert
+    const quick = {
+      version: 1,
+      trackers: [t],
+      entries: [
+        e(10, { [id('Kopfschmerz')]: 1 }),
+        e(11, { [id('Kopfschmerz')]: 0, [id('Bauchschmerz')]: 3 }),
+        e(12, { [id('Kopfschmerz')]: 2 }),
+        e(13, { [id('Bauchschmerz')]: 2 }),
+        e(25, { [id('Bauchschmerz')]: 3 }),
+      ],
+      // nur Befinden eingetragen: zählt als Tag mit Eintrag
+      days: { '2026-11-14': { mood: 4 }, '2026-11-15': { note: 'nur Notiz' } },
+    } as unknown as AppData;
+    const q = onePage(quick, [t], '2026-11-10', '2026-11-16');
+    expect(q.tracked).toBe(5);
+    expect(q.complaints.map((c) => [c.label, c.daysWith, c.daysTracked, c.typical, c.max])).toEqual([
+      ['Bauchschmerz', 2, 5, 2.5, 3],
+      ['Kopfschmerz', 2, 5, 1.5, 2],
     ]);
   });
 

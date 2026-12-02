@@ -6,7 +6,7 @@ import { entriesOf } from '../../core/analysis/analytics';
 import { addDays, dayKey, parseDayKey, startOfDay } from '../../core/model/dates';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { factorInsights, trendInsights } from '../../core/analysis/insights';
-import { inRange, reportText, symptomSummary } from '../../core/analysis/report';
+import { checkInDays, inRange, reportText, symptomSummary } from '../../core/analysis/report';
 import { useStore } from '../../state/store';
 import { ReportActions } from './ReportActions';
 import { OnePageSummary } from './OnePageSummary';
@@ -44,7 +44,7 @@ export function DoctorReport() {
   const healthDays = Object.values(data.health ?? {})
     .filter((h) => h.date >= from && h.date <= to && (demoIncluded || h.source !== 'demo'))
     .sort((a, b) => a.date.localeCompare(b.date));
-  const summary = useMemo(() => symptomSummary(trackers, data.entries, from, to), [trackers, data.entries, from, to]);
+  const summary = useMemo(() => symptomSummary(trackers, data.entries, from, to, checkInDays(data.days)), [trackers, data.entries, data.days, from, to]);
   const labsInRange = (data.labs ?? []).filter((l) => l.date >= from && l.date <= to).sort((a, b) => a.date.localeCompare(b.date));
   const insights = useMemo(() => {
     if (!showInsights) return [];
@@ -208,7 +208,7 @@ export function DoctorReport() {
                 </tbody>
               </table>
             </div>
-            <p className="muted small">„Tage mit Beschwerden“: Tage mit einem Wert über dem Skalenminimum, bezogen auf die Tage, an denen der Wert erfasst wurde.</p>
+            <p className="muted small">„Tage mit Beschwerden“: Tage mit einem Wert über dem Skalenminimum, bezogen auf alle Tage mit einem Eintrag. Ein Tag ohne Angabe zählt als „keine Beschwerde“.</p>
           </section>
         )}
 

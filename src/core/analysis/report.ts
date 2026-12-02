@@ -1,13 +1,13 @@
 import { detailParts, observationDetails } from '../body/anamnesis';
 import { labResultText, labStatus, rangeText } from '../labs/labs';
-import { aggregate, entriesOf } from './analytics';
+import { aggregate, entriesOf, trackedDays, withQuietDays } from './analytics';
 import { regionLabel } from '../fields/bodyMaps';
 import { regionName } from '../body/regions';
 import { featureLabel } from '../body/features';
 import { addDays, dayKey, formatClock, parseDayKey, entryDay } from '../model/dates';
 import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isEmptyValue, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { questionList } from '../diary/feedback';
-import type { Entry, FieldDef, HealthDay, LabValue, Profile, Tracker } from '../model/types';
+import type { DayNote, Entry, FieldDef, HealthDay, LabValue, Profile, Tracker } from '../model/types';
 
 /**
  * Berichtslogik (ohne UI): Spalten für die Tabellen im Papier-Stil,
@@ -131,7 +131,10 @@ export interface SymptomRow {
   label: string;
   /** Tage mit Wert > Minimum (bei Beschwerden: Tage mit Beschwerden). */
   daysWith: number;
-  /** Tage, an denen das Feld erfasst wurde. */
+  /**
+   * Tage, an denen das Feld erfasst wurde. Bei Beschwerden (Skala, höher = schlechter): alle Tage mit
+   * einem Eintrag – ein Tag ohne Angabe zählt als „keine Beschwerde“ (wie in Verlauf und Wirkungen).
+   */
   daysTracked: number;
   avg: number | null;
   max: number | null;
@@ -154,20 +157,37 @@ function dailyNumbers(f: FieldDef, entries: Entry[]): Map<string, number> {
   return new Map([...by].map(([k, vs]) => [k, aggregate(vs, agg === 'count' ? 'sum' : agg)]));
 }
 
-/** Übersicht je bewerteter Messgröße im Zeitraum, mit Vergleich zum gleich langen Zeitraum davor. */
-export function symptomSummary(trackers: Tracker[], allEntries: Entry[], from: string, to: string): SymptomRow[] {
+/** Tage mit Befinden oder Energie (Tagesnotiz) – zählen als Tag mit Eintrag. */
+export function checkInDays(days: Record<string, DayNote> | undefined): string[] {
+  return Object.entries(days ?? {})
+    .filter(([, d]) => d.mood !== undefined || d.moodScore !== undefined || d.energy !== undefined)
+    .map(([k]) => k);
+}
+
+/**
+ * Übersicht je bewerteter Messgröße im Zeitraum, mit Vergleich zum gleich langen Zeitraum davor.
+ * `checkedDays`: weitere Tage mit Eintrag (z. B. nur Befinden, siehe checkInDays).
+ */
+export function symptomSummary(trackers: Tracker[], allEntries: Entry[], from: string, to: string, checkedDays: string[] = []): SymptomRow[] {
   const days = Math.round((parseDayKey(to).getTime() - parseDayKey(from).getTime()) / 86400000) + 1;
   const prevFrom = dayKey(addDays(parseDayKey(from), -days));
   const prevTo = dayKey(addDays(parseDayKey(from), -1));
   const rows: SymptomRow[] = [];
   for (const t of trackers) {
     const es = entriesOf(t, allEntries);
+    const curEs = inRange(es, from, to);
+    const prevEs = inRange(es, prevFrom, prevTo);
+    const tracked = (list: Entry[], a: string, b: string) => [...trackedDays(list), ...checkedDays.filter((k) => k >= a && k <= b)];
     for (const f of t.fields) {
       const pol = polarityOf(f);
       if (!fieldSpec(f).numeric || f.type === 'checkbox' || pol === 'neutral') continue;
-      const cur = dailyNumbers(f, inRange(es, from, to));
+      // Beschwerden: an Tagen mit Eintrag, aber ohne Wert = keine Beschwerde (Quick-Check speichert nur Angetipptes).
+      // Nur wenn die Beschwerde im Zeitraum überhaupt vorkommt.
+      const quiet = (byDay: Map<string, number>, list: Entry[], a: string, b: string) =>
+        f.type === 'scale' && pol === 'higher-worse' && byDay.size ? withQuietDays(byDay, tracked(list, a, b), f.config.min ?? 0) : byDay;
+      const cur = quiet(dailyNumbers(f, curEs), curEs, from, to);
       if (!cur.size) continue;
-      const prev = dailyNumbers(f, inRange(es, prevFrom, prevTo));
+      const prev = quiet(dailyNumbers(f, prevEs), prevEs, prevFrom, prevTo);
       const vals = [...cur.values()];
       const base = f.config.min ?? 0;
       const avg = aggregate(vals, 'avg');

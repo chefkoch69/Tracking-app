@@ -7,7 +7,7 @@ import { isMedField } from '../diary/favorites';
 import { observationsOf } from '../body/observations';
 import { labStatus } from '../labs/labs';
 import { curveAverage, dailyCurves, type Curves } from './curves';
-import { inRange, symptomSummary } from './report';
+import { checkInDays, inRange, symptomSummary } from './report';
 
 /**
  * C1 – Arztbericht auf einer Seite: was ein Arzt in 10 Minuten braucht.
@@ -75,11 +75,12 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
   const ids = new Set(trackers.map((t) => t.id));
   const entries = inRange(data.entries.filter((e) => ids.has(e.trackerId)), from, to);
 
+  const checkedDays = checkInDays(data.days);
   const trackedDays = new Set(entries.map((e) => entryDay(e.timestamp)));
-  for (const [k, d] of Object.entries(data.days ?? {})) if (k >= from && k <= to && (d.mood !== undefined || d.moodScore !== undefined || d.energy !== undefined)) trackedDays.add(k);
+  for (const k of checkedDays) if (k >= from && k <= to) trackedDays.add(k);
 
   // Häufigste Beschwerden: nur Skalen „höher = schlechter“, nach Tagen mit Beschwerde
-  const complaints = symptomSummary(trackers, data.entries, from, to)
+  const complaints = symptomSummary(trackers, data.entries, from, to, checkedDays)
     .filter((r) => r.field.type === 'scale' && polarityOf(r.field) === 'higher-worse' && r.daysWith > 0)
     .map((r) => {
       const base = r.field.config.min ?? 0;
