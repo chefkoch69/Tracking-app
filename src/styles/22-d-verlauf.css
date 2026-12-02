@@ -16,3 +16,15 @@
   /* deckt den Innenabstand links und den Zellabstand rechts ab, damit keine Wertekanten durchscheinen */
   box-shadow: -0.5rem 0 0 var(--soft-card), 4px 0 0 var(--soft-card);
 }
+
+/* Reste des alten Grün-Beige: heutiger Tag im Monat, Fortschritt „Was auffällt“, laufender Versuch */
+:root[data-theme="light"] .mg-day.today { outline-color: var(--soft-blue); }
+:root[data-theme="light"] .readiness-bar { background: #e3e6f0; }
+:root[data-theme="light"] .readiness-bar span { background: linear-gradient(90deg, var(--band-1), var(--soft-blue)); }
+:root[data-theme="light"] .exp-card.running { border-color: color-mix(in srgb, var(--soft-blue) 35%, var(--border)); }
+
+/* Ausprobieren: dasselbe Kopfband wie auf Verlauf und Wirkungen */
+:root[data-theme="light"] .page > .hero-band {
+  background: linear-gradient(180deg, var(--band-1), var(--band-2)) !important;
+  box-shadow: 0 6px 20px rgba(85, 89, 198, 0.16);
+}
