@@ -1,4 +1,14 @@
-import { download } from '../core/model/storage';
+
+/** Text als Datei über einen normalen Browser-Download speichern. */
+export function download(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export type SaveOutcome = 'saved' | 'declined' | 'unavailable';
 

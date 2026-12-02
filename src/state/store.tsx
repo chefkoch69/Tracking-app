@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
-import { emptyData, localStorageAdapter, type StorageAdapter } from '../core/model/storage';
+import { emptyData } from '../core/model/storage';
+import { localStorageAdapter, type StorageAdapter } from '../platform/localStore';
 import { correctEntry } from '../core/diary/autocorrect';
 import { mergeHealth } from '../core/diary/health';
 import { mergeTrackers } from '../core/fields/trackerEdit';

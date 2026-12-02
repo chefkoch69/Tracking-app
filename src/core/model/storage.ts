@@ -4,35 +4,6 @@ import { formatValue } from '../fields/fieldTypes';
 import { defaultSchedule } from '../diary/schedule';
 import type { AppData, Entry, FieldDef, Tracker } from './types';
 
-/**
- * Persistenz hinter einer schmalen Schnittstelle, damit sie später gegen
- * IndexedDB oder eine Sync-Lösung ausgetauscht werden kann.
- */
-export interface StorageAdapter {
-  load(): AppData | null;
-  save(data: AppData): void;
-}
-
-const KEY = 'byot:data';
-
-export const localStorageAdapter: StorageAdapter = {
-  load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      return raw ? normalize(JSON.parse(raw)) : null;
-    } catch {
-      return null;
-    }
-  },
-  save(data) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data));
-    } catch (e) {
-      console.error('Speichern fehlgeschlagen', e);
-    }
-  },
-};
-
 export function emptyData(): AppData {
   return { version: 1, trackers: [], entries: [], reminders: {} };
 }
@@ -98,14 +69,4 @@ export function exportCsv(tracker: Tracker, entries: Entry[]): string {
       }),
     ]);
   return '﻿' + [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
-}
-
-export function download(filename: string, content: string, mime: string) {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
