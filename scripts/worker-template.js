@@ -303,7 +303,11 @@ const json = (obj, status = 200) =>
 // Datenbank (Cloudflare D1, SQLite): eine Tabelle mit den Tagebuch-Dokumenten und eine mit
 // früheren Fassungen. Cloudflare sichert D1 zusätzlich automatisch (Wiederherstellung bis 30 Tage).
 // Ohne D1-Bindung (lokaler Test) dient der KV-Speicher als Ablage.
+// Verlauf je Dokument: die letzten KEEP_VERSIONS Fassungen UND zusätzlich die letzte Fassung jedes
+// Kalendertags (UTC) der letzten KEEP_DAYS Tage. diary/meta ändert sich bei jeder Stimmungs-Eingabe –
+// 30 Fassungen reichen dort oft nur Stunden zurück, die Tagesfassungen einen Monat.
 const KEEP_VERSIONS = 30;
+const KEEP_DAYS = 30;
 let dbReady = null;
 function ensureDb(env) {
   if (!env.DB) return Promise.resolve(false);
@@ -396,7 +400,14 @@ async function putDoc(env, path, text, rev) {
     env.DB.prepare('UPDATE docs SET body = ?, updated_at = ?, rev = rev + 1, deleted = 0 WHERE path = ? AND rev = ?').bind(text, now, path, rev),
   ];
   if (rev === 0) steps.push(env.DB.prepare('INSERT OR IGNORE INTO docs (path, body, updated_at, rev, deleted) VALUES (?, ?, ?, 1, 0)').bind(path, text, now));
-  steps.push(env.DB.prepare('DELETE FROM doc_versions WHERE path = ? AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?)').bind(path, path, KEEP_VERSIONS));
+  const since = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString();
+  steps.push(
+    env.DB.prepare(
+      'DELETE FROM doc_versions WHERE path = ? ' +
+        'AND id NOT IN (SELECT id FROM doc_versions WHERE path = ? ORDER BY id DESC LIMIT ?) ' +
+        'AND id NOT IN (SELECT MAX(id) FROM doc_versions WHERE path = ? AND saved_at >= ? GROUP BY substr(saved_at, 1, 10))',
+    ).bind(path, path, KEEP_VERSIONS, path, since),
+  );
   const res = await env.DB.batch(steps);
   const changed = (res[1].meta?.changes ?? 0) + (rev === 0 ? res[2].meta?.changes ?? 0 : 0);
   if (!changed) return { conflict: true, ...(await currentDoc(env, path)) };

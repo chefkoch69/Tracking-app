@@ -176,3 +176,39 @@ describe('Worker: frühere Fassung wiederherstellen (R2-06, #20)', () => {
     expect((await call(e, 'GET', '/api/docs')).body.docs['diary/meta']).toEqual({ v: 1, n: 2 });
   });
 });
+
+describe('Worker: Verlauf behält zusätzlich die letzte Fassung je Tag (V-16)', () => {
+  it('40 Fassungen an mehreren Tagen: letzte 30 plus die Tagesletzte jedes Tags der letzten 30 Tage', async () => {
+    const e = await env();
+    const path = 'diary/meta';
+    await call(e, 'PUT', `/api/doc?path=${path}&rev=0`, { v: 1, n: 0 }); // legt Tabellen an
+    const day = (daysAgo, i) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10) + `T08:${String(i).padStart(2, '0')}:00.000Z`;
+    const ins = e.DB.raw.prepare('INSERT INTO doc_versions (path, body, saved_at) VALUES (?, ?, ?)');
+    // anderes Dokument bleibt unberührt
+    ins.run('entries/2026-W01', '{}', day(40, 0));
+    const groups = [
+      [40, 5], // zu alt: nur, wenn unter den letzten 30
+      [10, 10],
+      [5, 20],
+      [2, 10],
+    ];
+    const lastOfDay = [];
+    for (const [ago, count] of groups) {
+      let id;
+      for (let i = 0; i < count; i++) id = Number(ins.run(path, JSON.stringify({ v: 1, ago, i }), day(ago, i)).lastInsertRowid);
+      lastOfDay.push(id);
+    }
+    // nächstes Speichern: aktuelle Fassung wandert in den Verlauf, dann wird gekürzt
+    expect((await call(e, 'PUT', `/api/doc?path=${path}&rev=1`, { v: 1, n: 1 })).status).toBe(200);
+    const ids = e.DB.raw.prepare('SELECT id FROM doc_versions WHERE path = ? ORDER BY id').all(path).map((r) => r.id);
+    const newest = ids[ids.length - 1];
+    const top30 = Array.from({ length: 30 }, (_, i) => newest - 29 + i);
+    // Tag vor 10 Tagen liegt außerhalb der letzten 30 → seine Tagesletzte bleibt zusätzlich
+    expect(ids).toEqual([lastOfDay[1], ...top30]);
+    // die Tagesletzte von vor 40 Tagen ist weg (älter als 30 Tage)
+    expect(ids).not.toContain(lastOfDay[0]);
+    expect(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM doc_versions WHERE path = 'entries/2026-W01'").get().n).toBe(1);
+    // Wiederherstellen-Liste zeigt die behaltenen Fassungen
+    expect((await call(e, 'GET', `/api/doc/versions?path=${path}`)).body.versions).toHaveLength(31);
+  });
+});
