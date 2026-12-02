@@ -541,6 +541,7 @@ test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurü
   const ids = await page.evaluate(() => JSON.parse(localStorage.getItem('byot:data')!).entries.map((e: { id: string }) => e.id));
   expect(ids).not.toContain('knie');
   expect(ids).toContain('wade');
+});
 
 test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
   await startDiary(page);
