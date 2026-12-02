@@ -1,6 +1,6 @@
-import { useContext, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
-import { EntryDayContext } from './entryContext';
+import { useEntryDay } from './entryContext';
 import { BODY_MAPS } from '../core/fields/bodyMaps';
 import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, withLevels, polarityOf } from '../core/fields/fieldTypes';
 import { useDragReorder } from '../features/builder/useDragReorder';
@@ -90,7 +90,7 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
   const now = () => new Date().toTimeString().slice(0, 5);
   const d = rangeMinutes(v);
   const { data, dispatch } = useStore();
-  const day = useContext(EntryDayContext);
+  const day = useEntryDay();
   const wake = data.health?.[day]?.wake;
   const [askWake, setAskWake] = useState(false);
   const [wakeDraft, setWakeDraft] = useState('07:00');

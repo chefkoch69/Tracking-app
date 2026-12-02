@@ -17,7 +17,7 @@ import type { SavedNote } from './MomentCard';
 import { SearchOrCreate } from '../../components/SearchOrCreate';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
 import { symptomField } from '../../core/fields/templates';
-import { useEntryDay, useEntryTime } from './entryDay';
+import { useEntryDay, useEntryTime } from '../../components/entryContext';
 
 /** Kurze Namen und feste Farben für die Kacheln. */
 const TILE: Record<string, { icon: string; name: string; color: string }> = {

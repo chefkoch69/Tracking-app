@@ -29,7 +29,7 @@ import { useDueTrackers, useNow } from '../../platform/reminders';
 import { navigate } from '../../app/router';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
-import { EntryDayProvider, useEntryTime } from './entryDay';
+import { EntryDayProvider, useEntryTime } from '../../components/entryContext';
 
 
 export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
@@ -62,125 +62,127 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
   const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
 
   return (
-    <div className="page today">
-      <header
-        className="page-head today-head"
-        onTouchStart={(e) => {
-          const touch = e.touches[0];
-          swipeStart.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
-        }}
-        onTouchCancel={() => { swipeStart.current = null; }}
-        onTouchEnd={(e) => {
-          const start = swipeStart.current;
-          swipeStart.current = null;
-          if (!start) return;
-          const touch = e.changedTouches[0];
-          const dx = touch.clientX - start.x;
-          const dy = touch.clientY - start.y;
-          if (Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) shift(dx > 0 ? -1 : 1);
-        }}
-      >
-        <div className="day-nav">
-          <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
-          <h1>
-            {isToday ? 'Heute' : parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long' })}
-            <small>{parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</small>
-          </h1>
-          <button type="button" className="dn-btn" aria-label="Tag danach" disabled={isToday} onClick={() => shift(1)}>›</button>
-        </div>
-        {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
-        {!isToday && (
-          <button type="button" className="btn small dn-today" onClick={() => goDay(today)}>Zurück zu heute</button>
-        )}
-      </header>
-
-      <SetupCard />
-
-      {data.trackers.some((t) => t.demo) && !data.entries.some((e) => data.trackers.find((t) => t.id === e.trackerId && !t.demo)) && (
-        <div className="demo-banner">
-          <span>
-            <b>Beispieldaten</b> · Die mit „(Demo)“ markierten Tracker sind erfundene Beispiele.
-          </span>
-          <button className="btn small" onClick={async () => (await askConfirm('Alle Beispiel-Tracker und ihre Einträge entfernen? Deine eigenen Tracker bleiben erhalten.', { okLabel: 'Beispiele entfernen' })) && dispatch({ type: 'demo/remove' })}>
-            Beispiele entfernen
-          </button>
-        </div>
-      )}
-
-      {due.length > 0 && (
-        <section className="reminders">
-          {due.map(({ tracker, slot, snoozedUntil }) => (
-            <div key={tracker.id} className="reminder-card" style={{ '--accent': tracker.color } as React.CSSProperties}>
-              <div className="rc-top">
-                <span className="rc-icon">{tracker.icon}</span>
-                <span>
-                  <small className="muted">Erinnerung · {formatClock(slot)}{snoozedUntil && ` · geschlummert bis ${formatClock(snoozedUntil)}`}</small>
-                  <strong>{tracker.name}</strong>
-                </span>
-              </div>
-              <div className="rc-actions">
-                <button className="btn ghost small" onClick={() => dispatch({ type: 'reminder/update', trackerId: tracker.id, patch: { skippedSlot: slotKey(slot) } })}>
-                  Überspringen
-                </button>
-                <button
-                  className="btn ghost small"
-                  onClick={() =>
-                    dispatch({
-                      type: 'reminder/update',
-                      trackerId: tracker.id,
-                      patch: { snooze: { slot: slotKey(slot), until: new Date(now.getTime() + 15 * 60000).toISOString() } },
-                    })
-                  }
-                >
-                  Später (15 Min)
-                </button>
-                <button className="btn primary small" onClick={() => navigate(tracker.quick ? '/now' : `/t/${tracker.id}/entry`)}>Jetzt eintragen</button>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <TodayOverview part="tiles" tracker={mainTracker} day={day} isToday={isToday} />
-
-      {mainTracker?.quick && <LogCard key={`log-${day}`} tracker={mainTracker} now={now} day={day} isToday={isToday} checks={dayCheckins(mainTracker, data.entries, day)} />}
-      {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
-
-      <TodayOverview part="symptoms" tracker={mainTracker} day={day} isToday={isToday} />
-
-      {mainTracker?.quick ? (
-        <section className={`my-day ${dayOpen ? '' : 'folded'}`} aria-labelledby="my-day-title">
-          <div className="fold-head">
-            <h2 id="my-day-title" className="my-day-title">{isToday ? 'Mein Tag' : 'Dieser Tag'}</h2>
-            <FoldToggle open={dayOpen} onToggle={toggleDay} label="Mein Tag" />
+    <EntryDayProvider day={isToday ? null : day}>
+      <div className="page today">
+        <header
+          className="page-head today-head"
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            swipeStart.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+          }}
+          onTouchCancel={() => { swipeStart.current = null; }}
+          onTouchEnd={(e) => {
+            const start = swipeStart.current;
+            swipeStart.current = null;
+            if (!start) return;
+            const touch = e.changedTouches[0];
+            const dx = touch.clientX - start.x;
+            const dy = touch.clientY - start.y;
+            if (Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) shift(dx > 0 ? -1 : 1);
+          }}
+        >
+          <div className="day-nav">
+            <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
+            <h1>
+              {isToday ? 'Heute' : parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long' })}
+              <small>{parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</small>
+            </h1>
+            <button type="button" className="dn-btn" aria-label="Tag danach" disabled={isToday} onClick={() => shift(1)}>›</button>
           </div>
-          {dayOpen && (
-            <>
-              <DayStory trackers={active} main={mainTracker} day={day} isToday={isToday} />
-              <div className="fold-head">
-                <h3 className="my-day-sub">Tageswerte</h3>
-                <FoldToggle open={valuesOpen} onToggle={toggleValues} label="Tageswerte" />
-              </div>
-              {valuesOpen && <DayCards key={day} tracker={mainTracker} day={day} />}
-            </>
+          {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
+          {!isToday && (
+            <button type="button" className="btn small dn-today" onClick={() => goDay(today)}>Zurück zu heute</button>
           )}
-        </section>
-      ) : (
-        <DashboardCards cards={[]} day={day} />
-      )}
+        </header>
 
-      <DayClose day={day} />
+        <SetupCard />
 
-      {isToday && [0, 1].includes(now.getDay()) && <WeekReviewCard />}
+        {data.trackers.some((t) => t.demo) && !data.entries.some((e) => data.trackers.find((t) => t.id === e.trackerId && !t.demo)) && (
+          <div className="demo-banner">
+            <span>
+              <b>Beispieldaten</b> · Die mit „(Demo)“ markierten Tracker sind erfundene Beispiele.
+            </span>
+            <button className="btn small" onClick={async () => (await askConfirm('Alle Beispiel-Tracker und ihre Einträge entfernen? Deine eigenen Tracker bleiben erhalten.', { okLabel: 'Beispiele entfernen' })) && dispatch({ type: 'demo/remove' })}>
+              Beispiele entfernen
+            </button>
+          </div>
+        )}
+
+        {due.length > 0 && (
+          <section className="reminders">
+            {due.map(({ tracker, slot, snoozedUntil }) => (
+              <div key={tracker.id} className="reminder-card" style={{ '--accent': tracker.color } as React.CSSProperties}>
+                <div className="rc-top">
+                  <span className="rc-icon">{tracker.icon}</span>
+                  <span>
+                    <small className="muted">Erinnerung · {formatClock(slot)}{snoozedUntil && ` · geschlummert bis ${formatClock(snoozedUntil)}`}</small>
+                    <strong>{tracker.name}</strong>
+                  </span>
+                </div>
+                <div className="rc-actions">
+                  <button className="btn ghost small" onClick={() => dispatch({ type: 'reminder/update', trackerId: tracker.id, patch: { skippedSlot: slotKey(slot) } })}>
+                    Überspringen
+                  </button>
+                  <button
+                    className="btn ghost small"
+                    onClick={() =>
+                      dispatch({
+                        type: 'reminder/update',
+                        trackerId: tracker.id,
+                        patch: { snooze: { slot: slotKey(slot), until: new Date(now.getTime() + 15 * 60000).toISOString() } },
+                      })
+                    }
+                  >
+                    Später (15 Min)
+                  </button>
+                  <button className="btn primary small" onClick={() => navigate(tracker.quick ? '/now' : `/t/${tracker.id}/entry`)}>Jetzt eintragen</button>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        <TodayOverview part="tiles" tracker={mainTracker} day={day} isToday={isToday} />
+
+        {mainTracker?.quick && <LogCard key={`log-${day}`} tracker={mainTracker} now={now} day={day} isToday={isToday} checks={dayCheckins(mainTracker, data.entries, day)} />}
+        {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
+
+        <TodayOverview part="symptoms" tracker={mainTracker} day={day} isToday={isToday} />
+
+        {mainTracker?.quick ? (
+          <section className={`my-day ${dayOpen ? '' : 'folded'}`} aria-labelledby="my-day-title">
+            <div className="fold-head">
+              <h2 id="my-day-title" className="my-day-title">{isToday ? 'Mein Tag' : 'Dieser Tag'}</h2>
+              <FoldToggle open={dayOpen} onToggle={toggleDay} label="Mein Tag" />
+            </div>
+            {dayOpen && (
+              <>
+                <DayStory trackers={active} main={mainTracker} day={day} isToday={isToday} />
+                <div className="fold-head">
+                  <h3 className="my-day-sub">Tageswerte</h3>
+                  <FoldToggle open={valuesOpen} onToggle={toggleValues} label="Tageswerte" />
+                </div>
+                {valuesOpen && <DayCards key={day} tracker={mainTracker} day={day} />}
+              </>
+            )}
+          </section>
+        ) : (
+          <DashboardCards cards={[]} day={day} />
+        )}
+
+        <DayClose day={day} />
+
+        {isToday && [0, 1].includes(now.getDay()) && <WeekReviewCard />}
 
 
-      {!mainTracker?.quick && <TodayTimeline trackers={active} now={now} main={mainTracker} day={day} />}
+        {!mainTracker?.quick && <TodayTimeline trackers={active} now={now} main={mainTracker} day={day} />}
 
-      <RunningExperiments />
+        <RunningExperiments />
 
-      <AppointmentHint now={now} />
+        <AppointmentHint now={now} />
 
-    </div>
+      </div>
+    </EntryDayProvider>
   );
 }
 
@@ -212,17 +214,15 @@ function LogCard({ tracker, now, day, isToday, checks }: { tracker: Tracker; now
   const dayName = parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <section className="log-card" aria-label="Eintragen mit Uhrzeit">
-      <EntryDayProvider day={isToday ? null : day}>
-        <TodayLog
-          key={tracker.id}
-          tracker={tracker}
-          now={now}
-          day={day}
-          isToday={isToday}
-          heading={isToday ? 'Eintragen' : `Nachtragen · ${dayName}`}
-          status={`Morgen ${at(checks.morning)} · Mittag ${at(checks.midday)} · Abend ${at(checks.evening)}`}
-        />
-      </EntryDayProvider>
+      <TodayLog
+        key={tracker.id}
+        tracker={tracker}
+        now={now}
+        day={day}
+        isToday={isToday}
+        heading={isToday ? 'Eintragen' : `Nachtragen · ${dayName}`}
+        status={`Morgen ${at(checks.morning)} · Mittag ${at(checks.midday)} · Abend ${at(checks.evening)}`}
+      />
     </section>
   );
 }

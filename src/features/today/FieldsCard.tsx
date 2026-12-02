@@ -7,7 +7,7 @@ import type { Entry, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
 import { TIME_CHOICES } from '../entry/EntryPage';
-import { useEntryTime } from './entryDay';
+import { useEntryTime } from '../../components/entryContext';
 
 /**
  * Kleines Formular für ein paar Felder (z. B. Toilette, Messwerte) – optional mit Ereignis.

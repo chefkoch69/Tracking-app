@@ -5,7 +5,7 @@ import { uid } from '../../core/model/id';
 import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
-import { useEntryTime } from './entryDay';
+import { useEntryTime } from '../../components/entryContext';
 
 const HELPED = ['ja, deutlich', 'etwas', 'nein', 'eher schlechter'];
 const norm = (s: string) => s.trim().toLocaleLowerCase('de-DE');
