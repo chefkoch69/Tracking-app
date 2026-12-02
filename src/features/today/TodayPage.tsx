@@ -23,7 +23,7 @@ import { DashboardCards } from './DashboardCards';
 import { TodayOverview } from './TodayOverview';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
-import { checkinForHour, dayCheckins, type CheckinKey, type MomentKey } from '../../core/diary/moments';
+import { dayCheckins, defaultCheckin, type CheckinKey, type MomentKey } from '../../core/diary/moments';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
 import { navigate } from '../../app/router';
@@ -242,7 +242,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const today = day;
   const entryAt = useEntryTime();
   const checks = dayCheckins(tracker, data.entries, today);
-  const [tab, setTab] = useState<Tab>(() => (isToday ? checkinForHour(h) : 'morning'));
+  const [tab, setTab] = useState<Tab>(() => (isToday ? defaultCheckin(h, checks) : 'morning'));
   /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
   const [editing, setEditing] = useState<Entry | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);

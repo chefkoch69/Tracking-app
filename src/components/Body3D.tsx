@@ -55,14 +55,14 @@ function markersOnMesh(model: THREE.Object3D): Record<string, V3> {
 }
 
 /**
- * K3 – „digitaler Zwilling“: dunkles Türkis mit leuchtendem Rand (Fresnel), passend zum Nacht-Design.
+ * K3 – „digitaler Zwilling“: dunkles Indigo mit hellem Lavendel-Rand (Fresnel); Farbe passend zum hellen Design (Wunsch 02.12.: nicht Türkis).
  * Beleuchtung im Blickraum, damit die Figur beim Drehen gleichmäßig plastisch bleibt.
  */
 function twinMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uBase: { value: new THREE.Color('#174a5e') },
-      uRim: { value: new THREE.Color('#5ff3e6') },
+      uBase: { value: new THREE.Color('#2b2e72') },
+      uRim: { value: new THREE.Color('#b6baff') },
       uLight: { value: new THREE.Vector3(0.35, 0.75, 0.55).normalize() },
     },
     vertexShader: `
@@ -248,7 +248,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     /** angetippter Knochen/Muskel (türkis) und die Stelle, für die er gewählt wurde */
     let highlighted: THREE.Mesh | undefined;
     let highlightedRegion: string | undefined;
-    const highlight = new THREE.MeshStandardMaterial({ color: 0x2ee6d6, emissive: 0x0b5f58, roughness: 0.5 });
+    const highlight = new THREE.MeshStandardMaterial({ color: 0x9aa0ff, emissive: 0x2b2e72, roughness: 0.5 });
     const clearHighlight = () => {
       if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
       highlighted = undefined;
@@ -263,7 +263,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = -0.005;
     scene.add(shadow);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.292, 0.3, 64), new THREE.MeshBasicMaterial({ color: 0x5a8aa3, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.292, 0.3, 64), new THREE.MeshBasicMaterial({ color: 0x8a8fd6, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = -0.004;
     scene.add(ring);
@@ -334,9 +334,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
         dot(id, v.color, 0.016, 0.95);
       }
       for (const id of sel) {
-        glow(id, '#2ee6d6', 0.9, true);
+        glow(id, '#ffffff', 0.9, true);
         dot(id, '#eaf6f9', 0.03, 0.95);
-        dot(id, '#2ee6d6', 0.02, 1);
+        dot(id, '#8f95ff', 0.02, 1);
       }
       invalidate();
     };

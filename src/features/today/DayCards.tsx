@@ -4,7 +4,7 @@ import { Doodle } from '../../components/Doodle';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
 
-const ENERGY_LEVELS = [
+export const ENERGY_LEVELS = [
   { value: 1, label: 'leer' },
   { value: 2, label: 'wenig' },
   { value: 3, label: 'mittel' },

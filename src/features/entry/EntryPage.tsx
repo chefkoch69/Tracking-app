@@ -18,6 +18,7 @@ import {
 } from '../../core/fields/fieldTypes';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { MoodFeelings } from '../today/MoodFeelings';
+import { ENERGY_LEVELS } from '../today/DayCards';
 import { momentMood, momentMoodPatch } from '../../core/diary/mood';
 
 import { MOODS, dayRhythm, entryFeedback, levelText, type ValueChange } from '../../core/diary/feedback';
@@ -631,6 +632,19 @@ export function CompactScale({ field, value, prev, onChange }: { field: FieldDef
       <div className="cs-steps">
         <LevelButtons size="compact" label={field.label} levels={levels} polarity={polarityOf(field)} value={cur ?? undefined} onChange={(v) => onChange(v ?? null)} />
       </div>
+    </div>
+  );
+}
+
+/** Morgens: „Wie viel Energie hast du heute?“ – derselbe Tageswert wie die Karte „Energie“ (Rückmeldung 02.12.). */
+export function DayEnergyControl({ day }: { day: string }) {
+  const { data, dispatch } = useStore();
+  return (
+    <div className="field quick-field">
+      <div className="quick-label">
+        <label>Wie viel Energie hast du heute?</label>
+      </div>
+      <LevelButtons label="Energie" size="big" levels={ENERGY_LEVELS} polarity="higher-better" value={data.days?.[day]?.energy} onChange={(n) => dispatch({ type: 'day/update', date: day, patch: { energy: n } })} />
     </div>
   );
 }
