@@ -32,3 +32,7 @@
 /* Gewählter Chip (Zeitraum, Beginn, Stand heute …): klar gefüllt wie die anderen gewählten Knöpfe.
    Weiß auf #4a68b5 hat 5,3:1, die Fläche hebt sich mit 4,7:1 vom grauen Chip ab. */
 :root[data-theme="light"] .chip.active { background: var(--soft-blue); border-color: var(--soft-blue); color: #fff; }
+
+/* Hinweis-Zeichen auf den Tageskarten („•••“, „+“): #b5bacb/#9aa1b8 hatten nur 1,9–2,6:1.
+   Mit dem Nebentext-Ton haben sie über 5:1 (mindestens 3:1 für Bedien-Symbole). */
+:root[data-theme="light"] .today :is(.dc-more, .dc-plus) { color: var(--soft-muted); }
