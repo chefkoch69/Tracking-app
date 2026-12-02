@@ -189,6 +189,8 @@ test('Zurück vom Tag: Zeitraum, ältere Tage, Scrollposition und Monat bleiben'
   const y = await page.evaluate(() => window.scrollY);
   await target.click();
   await expect(page).toHaveURL(/\?d=/);
+  // erst zurück, wenn der Tag wirklich angezeigt wird (sonst sieht React den Wechsel gar nicht)
+  await expect(page.locator('.page.today')).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('tab', { name: '7 T' })).toHaveAttribute('aria-selected', 'true');
   await expect(rows).toHaveCount(28);
