@@ -104,9 +104,10 @@ test('Verlauf: Kalender, Tag antippen, Streifen, Einzelheiten, „Heute wieder�
   expect(await noSideScroll(page)).toBe(true);
   await shot(page, 'verlauf-neu-3-monate');
 
-  // Letzte Tage (3), „Alle Tage“ und Wirkungen
+  // Letzte Tage (7, je mit Satz – D-037), „Alle Tage“ und Wirkungen
   const recent = page.getByRole('region', { name: 'Letzte Tage' });
-  await expect(recent.locator('.vl-day')).toHaveCount(3);
+  await expect(recent.locator('.vl-day')).toHaveCount(7);
+  await expect(recent.locator('.vl-sentence')).toHaveCount(7);
   await expect(recent.locator('.vl-top b').first()).toHaveText('Heute');
   await recent.getByRole('button', { name: 'Alle Tage ›' }).click();
   await expect(page).toHaveURL(/#\/data\/tage$/);
@@ -198,11 +199,12 @@ test.describe('Durchsicht P5: Verlauf und Tabelle vollständig', () => {
 
     // Letzte Tage: Körperkarte zählt (Knie stark), ½ zählt auch – kein „ohne Beschwerden“
     const days = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-day');
-    await expect(days).toHaveCount(3);
+    // D-037: 7 Kalendertage, neuester oben, je mit Tagessatz (auch „Keine Einträge.“)
+    await expect(days).toHaveCount(7);
     await expect(days.nth(0)).toContainText('Nacken · Verspannt / steif');
-    await expect(days.nth(1)).toContainText('Knie links · Schmerz');
-    await expect(days.nth(1).locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(4);
-    await expect(days.nth(2)).toContainText('Kopfschmerz');
+    await expect(days.nth(1).locator('.vl-sentence')).toContainText('Knie links · Schmerz nachmittags stark');
+    await expect(days.nth(2).locator('.vl-sentence')).toHaveText('Keine Einträge.');
+    await expect(days.nth(3)).toContainText('Kopfschmerz');
     await expect(page.getByRole('region', { name: 'Letzte Tage' })).not.toContainText('ohne Beschwerden');
     // Streifen kennen die Beschwerden von der Körperkarte und den ½-Wert
     const strips = page.getByRole('region', { name: 'Beschwerden' });

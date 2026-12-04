@@ -192,10 +192,11 @@ for (const width of [390, 375]) {
       expect(e.activity).toEqual({ name: 'Skifahren', minutes: 120, effort: 'hard', place: 'outdoor' });
       expect(new Date(e.timestamp).toISOString()).toBe(new Date('2026-12-02T10:00:00+01:00').toISOString());
 
-      // Verlauf: Tageszeile mit Aktivität, nicht „ohne Beschwerden“
+      // Verlauf: Tagessatz mit Aktivität (D-037), nicht „ohne Beschwerden“
       await page.getByRole('link', { name: 'Verlauf' }).click();
-      const act = page.locator('.vl-act').first();
-      await expect(act).toContainText('Skifahren 2 Std');
+      const act = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-sentence').first();
+      await expect(act).toContainText('2 Std Skifahren');
+      await expect(act).not.toContainText('ohne Beschwerden');
       await page.getByRole('link', { name: 'Heute' }).click();
 
       // Löschen mit Rückfrage

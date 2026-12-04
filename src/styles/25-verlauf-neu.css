@@ -1,6 +1,6 @@
 /* =========================================================
    D-028 Schritt 3: neuer Verlauf – Kalender nach Befinden, Beschwerden als Streifen,
-   Einzelheiten, letzte Tage. Farben wie die Tasten (D-021: rot schlecht → grün gut).
+   Einzelheiten, letzte Tage. Farben wie die Tasten (D-035: grün gut links → rot schlecht rechts).
    Hell (D-022) und Nacht über die --soft-* / --n-* Farben.
    ========================================================= */
 
@@ -148,3 +148,9 @@
 :root:not([data-theme="light"]) .vl-pill.less { background: #23382f; color: #9fd6b6; }
 :root:not([data-theme="light"]) .vl-pill.same { background: rgba(255, 255, 255, 0.1); color: #d5dae8; }
 :root:not([data-theme="light"]) .vl-added { background: #23382f; color: #9fd6b6; }
+
+/* D-037: „Letzte Tage“ mit einem Satz je Tag – Farbbalken links = Befinden, Satz ungekürzt umbrochen (auch bei 375 px). */
+.vl-day.vl-day-sentence { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.vl-day-sentence .vl-sentence { font-size: 0.95rem; line-height: 1.35; overflow-wrap: anywhere; }
+.vl-day-sentence .vl-note-full { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.vl-day-sentence .vl-chev { align-self: center; }

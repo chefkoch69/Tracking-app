@@ -61,9 +61,26 @@ export function SymptomChips({ symptoms, max = 3, stacked = false }: { symptoms:
   );
 }
 
-/** Ein Tag als Zeile: Farbe und Gesicht = Befinden, Punkte = Beschwerden (wie auf den Tasten). */
-export const DayRow = memo(function DayRow({ s, onOpen }: { s: DaySummary; onOpen: (day: string) => void }) {
+/**
+ * Ein Tag als Zeile: Farbe und Gesicht = Befinden, Punkte = Beschwerden (wie auf den Tasten).
+ * Mit `sentence` (D-037, „Letzte Tage“): Farbbalken links = Befinden, Datum fett, darunter der Tagessatz ungekürzt.
+ */
+export const DayRow = memo(function DayRow({ s, onOpen, sentence }: { s: DaySummary; onOpen: (day: string) => void; sentence?: { text: string; empty: boolean } }) {
   const style = (s.mood ? { '--mood': moodColor(s.mood) } : {}) as CSSProperties;
+  if (sentence)
+    return (
+      <button type="button" className={`vl-day vl-day-sentence ${s.mood ? 'has-mood' : ''}`} style={style} onClick={() => onOpen(s.date)}>
+        <span className="vl-main">
+          <span className="vl-top">
+            <b>{dayTitle(s.date)}</b>
+            {s.mood ? <small className="muted">{MOODS[s.mood - 1]?.label}</small> : null}
+          </span>
+          <span className={`vl-sentence ${sentence.empty ? 'muted' : ''}`}>{sentence.text}</span>
+          {s.note && <small className="vl-note vl-note-full">„{s.note}“</small>}
+        </span>
+        <span className="vl-chev" aria-hidden>›</span>
+      </button>
+    );
   return (
     <button className={`vl-day ${s.mood ? 'has-mood' : ''}`} style={style} onClick={() => onOpen(s.date)}>
       <span className="vl-face" aria-hidden>
