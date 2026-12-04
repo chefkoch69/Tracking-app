@@ -35,7 +35,8 @@ export interface DaySentence {
 }
 
 export const NO_ENTRIES = 'Keine Einträge';
-export const ONLY_MORNING = 'Nur Morgen eingetragen';
+/** Klein, weil es nie am Satzanfang steht – groß wird nur der erste Buchstabe des ganzen Satzes. */
+export const ONLY_MORNING = 'nur Morgen eingetragen';
 
 /** Tageszeiten nach Uhrzeit (Stunde 0–23). Der Tagebuch-Tag beginnt um 4 Uhr (DAY_START_HOUR). */
 type Part = 'morgens' | 'mittags' | 'nachmittags' | 'abends' | 'nachts';
@@ -168,8 +169,9 @@ export function daySentence(input: DaySentenceInput, date: string, today?: strin
     note?.moodEvening === undefined &&
     note?.moodMidday === undefined;
 
-  if (onlyMorning) parts.push(ONLY_MORNING);
-  else if (special) parts.push(special);
+  // Das Besondere bleibt; der Lücken-Hinweis kommt dazu, solange höchstens 3 Teilsätze entstehen
+  if (special) parts.push(special);
+  if (onlyMorning && parts.length < 3) parts.push(ONLY_MORNING);
   if (!parts.length) parts.push(!es.length ? 'Nur Tageswerte eingetragen' : es.length === 1 ? '1 Eintrag' : `${es.length} Einträge`);
 
   const shown = parts.slice(0, 3);

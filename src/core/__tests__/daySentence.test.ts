@@ -54,10 +54,19 @@ describe('D-037: ein Satz je Tag', () => {
     expect(sentence(es).text).toBe('Bauchschmerz abends stark.');
   });
 
-  it('nur Morgen eingetragen (vergangener Tag): Hinweis auf die Lücke, heute nicht', () => {
+  it('nur Morgen eingetragen (vergangener Tag): Hinweis auf die Lücke klein im Satz, heute nicht (L4)', () => {
     const es = [entry(at(3, 7, 30), { Kopfschmerz: 1 })];
     expect(sentence(es).parts).toEqual(['Kopfschmerz morgens leicht', ONLY_MORNING]);
+    expect(sentence(es).text).toBe('Kopfschmerz morgens leicht, nur Morgen eingetragen.');
+    expect(sentence([entry(at(3, 7), { Kopfschmerz: 0 })]).text).toBe('Ohne Beschwerden, nur Morgen eingetragen.');
     expect(sentence(es, '2026-12-03', {}, '2026-12-03').parts).toEqual(['Kopfschmerz morgens leicht']);
+  });
+
+  it('nur Morgen eingetragen: eine Aktivität am Morgen bleibt im Satz (L4)', () => {
+    const es = [entry(at(3, 7, 30), { Kopfschmerz: 1 }), entry(at(3, 9), {}, { activity: { name: 'Skifahren', minutes: 120 } })];
+    expect(sentence(es).text).toBe('Kopfschmerz morgens leicht, 2 Std Skifahren, nur Morgen eingetragen.');
+    const only = [entry(at(3, 9), {}, { activity: { name: 'Skifahren', minutes: 120 } })];
+    expect(sentence(only).text).toBe('2 Std Skifahren, nur Morgen eingetragen.');
   });
 
   it('Aktivität mit Dauer als Besonderes', () => {
