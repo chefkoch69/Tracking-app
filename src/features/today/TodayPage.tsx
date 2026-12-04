@@ -356,14 +356,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
       {/* Die Nachfrage gilt dem Essen von heute (jetzt) – beim Nachtragen eines anderen Tages nicht zeigen */}
       {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom', 'top')} />}
       {isToday && (
-        <RunningActivityBar
-          tracker={tracker}
-          now={now}
-          onOpen={(id) => {
-            pick('activity', 'top');
-            setEditing(data.entries.find((e) => e.id === id) ?? null);
-          }}
-        />
+        // EINTRAG-3: Antippen öffnet die Aktivität im Fenster (wie in „Mein Tag“), nicht unsichtbar weiter unten
+        <RunningActivityBar tracker={tracker} now={now} />
       )}
 
       <section className={`card composer ${logOpen ? '' : 'folded'}`}>

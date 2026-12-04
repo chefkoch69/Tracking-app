@@ -58,7 +58,7 @@
 
 /* Fenster und Seite */
 .act-sheet .act-form { padding-bottom: 0.2rem; }
-.act-sheet .mc-save { margin: 0 -1rem -0.6rem; padding: 0.6rem 1rem; }
+/* Rand und Polster: siehe 34-ausklappen.css (.sheet .mc-save) */
 .act-page { padding-bottom: 0; }
 
 /* Heute: was gerade läuft */
@@ -97,3 +97,12 @@
 /* T6: „von 12:00 bis 15:00“ unter der Dauer, Hinweis bei einem Ende in der Zukunft */
 .act-span { display: block; margin-top: 0.4rem; font-size: 0.9rem; font-weight: 650; }
 .act-span.warn { color: var(--text); background: var(--warn-bg); border-left: 4px solid var(--warn); padding: 0.4rem 0.6rem; border-radius: 10px; }
+/* HEUTE-7: Löschen am Formular-Ende; EINTRAG-9: läuft schon */
+.act-delete { justify-self: start; min-height: 44px; }
+.act-dup { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; padding: 0.45rem 0.6rem; border-radius: 10px; background: var(--warn-bg); border-left: 4px solid var(--warn); font-weight: 650; font-size: 0.9rem; }
+.act-dup .btn { min-height: 44px; }
+.act-save { flex-wrap: nowrap; }
+.act-run-text .act-run-dur { white-space: nowrap; }
+.act-run.done { min-height: 60px; padding-left: 0.6rem; }
+.act-run.done .act-run-text { flex: 1; font-weight: 700; }
+.act-run.done .act-run-icon { color: var(--good, var(--cat)); }

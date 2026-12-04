@@ -16,6 +16,7 @@ import {
   endedNowStart,
   finishActivity,
   minutesBetween,
+  runningActivities,
   withActivity,
 } from '../../core/diary/activities';
 import { clockOnDiaryDay } from '../../core/diary/entryTime';
@@ -78,6 +79,15 @@ export function ActivityForm({
     return name && !list.some((n) => normLabel(n) === normLabel(name)) ? [name, ...list] : list;
   }, [data.entries, name]);
   const allNames = useMemo(() => allActivityNames(data.entries, new Date()), [data.entries]);
+  /** Eingetippter eigener Name – bekannter Name bevorzugt, erster Buchstabe groß */
+  const ownName = (v: string | null): string | null => {
+    const t = (v ?? '').trim().replace(/\s+/g, ' ');
+    if (!t) return null;
+    return allNames.find((n) => normLabel(n) === normLabel(t)) ?? t.replace(/^./, (c) => c.toLocaleUpperCase('de-DE'));
+  };
+  // EINTRAG-5: ein eingetippter, aber nicht „übernommener“ Name zählt trotzdem
+  const typed = ownName(own);
+  const effName = typed ?? name;
 
   const startAt = /^\d{2}:\d{2}$/.test(start) ? clockOnDiaryDay(day, start) : null;
   const isToday = day === diaryDay(now);
@@ -98,13 +108,13 @@ export function ActivityForm({
   const inFuture = !!chipEnd && chipEnd.getTime() > now.getTime() + 5 * 60000;
 
   let error: string | null = null;
-  if (!name.trim()) error = 'Bitte wähle, was du gemacht hast';
+  if (!effName.trim()) error = 'Bitte wähle, was du gemacht hast';
   else if (!startAt) error = 'Bitte gib an, wann es losging';
   else if (mode === 'until' && until && untilMinutes === null) error = until < start ? 'Ende liegt vor dem Beginn' : 'Länger als 16 Std? Bitte prüfen';
   else if (mode === 'ongoing' && !canOngoing) error = 'Beginn liegt noch in der Zukunft';
 
   const activity = (): Partial<Activity> => ({
-    name,
+    name: effName,
     ...(mode === 'chip' && minutes ? { minutes } : {}),
     ...(mode === 'until' && untilMinutes ? { minutes: untilMinutes } : {}),
     ...(mode === 'ongoing' ? { ongoing: true } : {}),
@@ -113,9 +123,34 @@ export function ActivityForm({
     note,
   });
 
+  // EINTRAG-9: dieselbe Aktivität läuft schon (meist vergessen) – Hinweis statt einer zweiten Leiste
+  const alreadyRunning =
+    !entry && mode === 'ongoing' && effName.trim()
+      ? runningActivities(data.entries.filter((e) => e.trackerId === tracker.id), now).find((e) => normLabel(e.activity?.name ?? '') === normLabel(effName))
+      : undefined;
+  const endRunning = () => {
+    if (!alreadyRunning) return;
+    const next = finishActivity(alreadyRunning, new Date());
+    dispatch({ type: 'entry/save', entry: next });
+    onSaved(next);
+  };
+
   const save = () => {
     setTried(true);
     if (error || !startAt) return;
+    // EINTRAG-1: inzwischen über die Leiste beendet, das Formular steht aber noch auf „läuft noch“ –
+    // die gesetzte Dauer behalten, statt die Aktivität still wieder laufen zu lassen
+    const stored = entry ? data.entries.find((e) => e.id === entry.id) : undefined;
+    const endedMeanwhile = !!entry?.activity?.ongoing && mode === 'ongoing' && !!stored?.activity && !stored.activity.ongoing && !!stored.activity.minutes;
+    if (endedMeanwhile && stored) {
+      const { ongoing: _o, ...rest } = activity();
+      const ts = start === startDefault ? stored.timestamp : startAt.toISOString();
+      const next = withActivity(tracker, stored, { ...rest, minutes: stored.activity!.minutes }, ts);
+      if (!next) return;
+      dispatch({ type: 'entry/save', entry: next });
+      onSaved(next);
+      return;
+    }
     // unveränderte Uhrzeit: Zeitpunkt genau behalten (Sekunden)
     const ts = entry && start === startDefault ? entry.timestamp : startAt.toISOString();
     const next = entry ? withActivity(tracker, entry, activity(), ts) : activityEntry(tracker, { timestamp: ts, activity: activity() });
@@ -130,7 +165,7 @@ export function ActivityForm({
   const finish = () => {
     if (!entry) return;
     setTried(true);
-    if (!name.trim() || !startAt) return;
+    if (!effName.trim() || !startAt) return;
     const ts = start === startDefault ? entry.timestamp : startAt.toISOString();
     const { minutes: _m, ...rest } = activity();
     const edited = withActivity(tracker, entry, { ...rest, ongoing: true }, ts);
@@ -144,10 +179,9 @@ export function ActivityForm({
     onDeleted?.();
   };
   const pickOwn = () => {
-    const v = (own ?? '').trim().replace(/\s+/g, ' ');
+    const v = ownName(own);
     if (!v) return;
-    const known = allNames.find((n) => normLabel(n) === normLabel(v));
-    setName(known ?? v.replace(/^./, (c) => c.toLocaleUpperCase('de-DE')));
+    setName(v);
     setOwn(null);
   };
 
@@ -207,7 +241,7 @@ export function ActivityForm({
             </button>
           </div>
         )}
-        {tried && !name.trim() && <small className="error act-err">Bitte wähle, was du gemacht hast</small>}
+        {tried && !effName.trim() && <small className="error act-err">Bitte wähle, was du gemacht hast</small>}
       </fieldset>
 
       <div className="act-sec act-when">
@@ -282,7 +316,17 @@ export function ActivityForm({
             {inFuture ? ' – das liegt noch in der Zukunft. Stimmt der Beginn?' : ''}
           </small>
         )}
-        {mode === 'ongoing' && <small className="muted">Du kannst sie später mit „Beenden“ abschließen.</small>}
+        {mode === 'ongoing' && !alreadyRunning && <small className="muted">Du kannst sie später mit „Beenden“ abschließen.</small>}
+        {alreadyRunning && (
+          <div className="act-dup" role="status">
+            <span>
+              {alreadyRunning.activity?.name} läuft schon seit {formatClock(new Date(alreadyRunning.timestamp))}.
+            </span>
+            <button type="button" className="btn small" onClick={endRunning}>
+              Die beenden
+            </button>
+          </div>
+        )}
         {error && error !== 'Bitte wähle, was du gemacht hast' && (tried || mode === 'until') && <small className="error act-err">{error}</small>}
       </fieldset>
 
@@ -317,15 +361,17 @@ export function ActivityForm({
 
       <NoteLine id="act-note" label="Notiz zur Aktivität" value={note} onChange={setNote} placeholder="z. B. „Neuschnee, viel Sonne“" />
 
+      {/* HEUTE-7: Löschen am Ende des Formulars, nicht in der klebenden Leiste – die bleibt einzeilig */}
+      {entry && (
+        <button type="button" className="btn ghost small danger act-delete" onClick={remove}>
+          Diese Aktivität löschen
+        </button>
+      )}
+
       <div className="mc-save act-save">
         {entry && a?.ongoing && (
           <button type="button" className="btn small act-finish" onClick={finish}>
             Beenden
-          </button>
-        )}
-        {entry && (
-          <button type="button" className="btn ghost small danger" onClick={remove}>
-            Löschen
           </button>
         )}
         {entry && onCancel && (

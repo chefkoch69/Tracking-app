@@ -36,3 +36,12 @@
   box-shadow: 0 4px 12px rgba(31, 43, 77, 0.14); white-space: nowrap; cursor: pointer;
 }
 :root .page.today > .today-head .dn-back::after { content: ''; position: absolute; inset: -8px -4px; }
+
+/* HEUTE-9/EINTRAG-2: Speichern-Leiste in Blättern liegt unten am Blattrand an (kein Abstand der Tab-Leiste,
+   nichts scheint darunter durch); das Sicherheitspolster steckt in der Leiste. Undurchsichtig (HEUTE-7). */
+.sheet .mc-save {
+  bottom: -1rem;
+  margin: 0 -1.1rem -1rem;
+  padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+.sheet .mc-save, .mc-save.act-save { background: var(--n-card, var(--surface)) !important; backdrop-filter: none; }

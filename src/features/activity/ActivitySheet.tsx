@@ -10,7 +10,8 @@ export function ActivitySheet({ tracker, entry, onClose }: { tracker: Tracker; e
   return (
     <Sheet title={entry.activity?.name ?? 'Aktivität'} icon={activityIcon(entry.activity?.name)} color={ACTIVITY_COLOR} onClose={onClose} hideFoot className="act-sheet">
       <EntryDayProvider day={entryDay(entry.timestamp)}>
-        <ActivityForm tracker={tracker} entry={entry} onSaved={onClose} onCancel={onClose} onDeleted={onClose} />
+        {/* EINTRAG-2: kein „Abbrechen“ – das ✕ im Kopf reicht, die Leiste bleibt einzeilig */}
+        <ActivityForm tracker={tracker} entry={entry} onSaved={onClose} onDeleted={onClose} />
       </EntryDayProvider>
     </Sheet>
   );
