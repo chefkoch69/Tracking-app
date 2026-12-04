@@ -19,7 +19,7 @@
 :where(button, a[href], [role="button"], [role="tab"], summary):active:not(:disabled):not([aria-disabled="true"]) { filter: var(--press-filter); }
 
 :is(.vl-cal-cell, .cp-mode, .cp-chip, .chip, .tw-tile, .seg button) {
-  transition: transform var(--press-dur) ease-out, filter var(--press-dur) ease-out, background-color 0.15s, color 0.15s, border-color 0.15s;
+  transition: transform var(--press-dur) ease-out, filter var(--press-dur) ease-out;
 }
 :is(.vl-cal-cell, .cp-mode, .cp-chip, .chip, .tw-tile, .seg button):active:not(:disabled) { transform: scale(var(--press-scale)); }
 
