@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { complaintWord } from '../../core/analysis/curveSummary';
+import { firstDayText } from '../../core/analysis/onePage';
 import { againEntry, complaintDetail, hasToday, type Change, type VerlaufIndex } from '../../core/analysis/verlauf';
 import { diaryDay, parseDayKey } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
@@ -37,7 +38,7 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
   const facts = [
     `an ${d.days} von ${d.tracked} ${d.tracked === 1 ? 'eingetragenen Tag' : 'eingetragenen Tagen'}`,
     d.typical !== undefined && `meist ${complaintWord(d.typical)}`,
-    d.firstDay && `zuerst am ${short(d.firstDay)}${d.firstDay.slice(0, 4) !== end.slice(0, 4) ? d.firstDay.slice(0, 4) : ''}`,
+    d.firstDay && `zuerst am ${firstDayText(d.firstDay, end)}`,
     d.lastDay && `zuletzt ${dayTitle(d.lastDay) === 'Heute' || dayTitle(d.lastDay) === 'Gestern' ? dayTitle(d.lastDay).toLowerCase() : short(d.lastDay)}`,
   ].filter(Boolean);
   const moments = all ? d.moments : d.moments.slice(0, 3);

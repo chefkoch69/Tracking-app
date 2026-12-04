@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { onePage, onePageText, reportDate, strengthText, talkPoints } from '../analysis/onePage';
 import { reportText } from '../analysis/report';
+import { complaintDetail } from '../analysis/verlauf';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
 import type { AppData, Entry } from '../model/types';
 
@@ -220,5 +221,41 @@ describe('D-028: „Das sage ich“ auf der Seite Arzttermin', () => {
       .map((l) => `${l.label} ${l.text}`)
       .join(' ');
     expect(txt).not.toMatch(/wegen|weil|verursach|durch|liegt an|Diagnose/i);
+  });
+});
+
+describe('Durchsicht D-028: „zuerst am“ in „Das sage ich“ wie im Verlauf', () => {
+  // Knie-Schmerz jeden zweiten Tag seit 14.10., heute 02.12. – nur synthetische Daten
+  const day = (m: number, d: number) => new Date(2026, m, d, 12).toISOString();
+  const entries: Entry[] = [];
+  for (let x = new Date(2026, 9, 14, 12); x <= new Date(2026, 11, 2, 12); x.setDate(x.getDate() + 2)) {
+    entries.push({ id: `kn${entries.length}`, trackerId: t.id, timestamp: x.toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }] });
+  }
+  const data = { version: 1, trackers: [t], entries } as unknown as AppData;
+
+  it('erster Tag überhaupt, nicht der erste Tag im 30-Tage-Zeitraum', () => {
+    const p = onePage(data, [t], '2026-11-03', '2026-12-02');
+    const knee = p.spots.find((s) => s.region === 'knie-r')!;
+    expect(knee.since).toBe('zuerst am 14.10.');
+    expect(talkPoints(p)[0].text).toContain('zuerst am 14.10.');
+    // derselbe Tag wie in den Einzelheiten im Verlauf
+    expect(complaintDetail(data, 'b:knie-r|schmerz', '2026-12-02', 28)?.firstDay).toBe('2026-10-14');
+    // und wie im 90-Tage-Blatt
+    expect(onePage(data, [t], '2026-09-04', '2026-12-02').spots.find((s) => s.region === 'knie-r')!.since).toBe('zuerst am 14.10.');
+  });
+
+  it('nichts nach dem Ende des Zeitraums; anderes Jahr mit Jahreszahl; ohne Stärke zählt nicht', () => {
+    const more = {
+      ...data,
+      entries: [
+        ...entries,
+        { id: 'alt', trackerId: t.id, timestamp: day(11, 20 - 365), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', level: 1 }] },
+        { id: 'null', trackerId: t.id, timestamp: day(11, 10 - 365), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', score: 0 }] },
+      ],
+    } as unknown as AppData;
+    // „alt“ ist der 20.12.2025 – anderes Jahr als das Zeitraum-Ende; „null“ (10.12.2025, Stärke 0) zählt nicht
+    expect(onePage(more, [t], '2026-11-03', '2026-12-02').spots.find((s) => s.region === 'knie-r')!.since).toBe('zuerst am 20.12.2025');
+    // Zeitraum endet am 10.11.: spätere Tage zählen nicht, frühere schon
+    expect(onePage(data, [t], '2026-10-20', '2026-11-10').spots.find((s) => s.region === 'knie-r')!.since).toBe('zuerst am 14.10.');
   });
 });

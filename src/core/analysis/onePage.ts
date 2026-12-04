@@ -6,6 +6,7 @@ import { fmtLevel, itemName, listItems, polarityOf } from '../fields/fieldTypes'
 import { isMedField } from '../diary/favorites';
 import { MOODS } from '../diary/feedback';
 import { observationsOf } from '../body/observations';
+import { complaintLevel } from '../body/complaints';
 import { featureLabel } from '../body/features';
 import { regionName } from '../body/regions';
 import { labResultText, labStatus, rangeText } from '../labs/labs';
@@ -39,7 +40,7 @@ export interface OnePageSpot {
   feature: string;
   days: number;
   max?: number;
-  /** „seit …“ aus der letzten Angabe mit Beginn (B2), sonst erster Tag im Zeitraum */
+  /** „seit …“ aus der letzten Angabe mit Beginn (B2), sonst „zuerst am …“: erster Tag überhaupt (bis zum Ende des Zeitraums), wie im Verlauf */
   since?: string;
   /** Angaben der letzten Beobachtung (Charakter, Verlauf, schlimmer/besser, Ausstrahlung …) */
   details: string[];
@@ -66,6 +67,12 @@ export interface OnePage {
   labs: LabValue[];
   /** Vorgeschichte (K1b), neueste zuerst */
   history: HistoryEvent[];
+}
+
+/** „14.10.“ – mit Jahr („14.10.2025“), wenn es nicht das Jahr des Zeitraum-Endes ist (wie im Verlauf). */
+export function firstDayText(day: string, end: string): string {
+  const short = parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+  return day.slice(0, 4) !== end.slice(0, 4) ? `${short}${day.slice(0, 4)}` : short;
 }
 
 /** Kurven höchstens über 90 Tage, damit sie auf eine Seite passen. */
@@ -132,10 +139,21 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     if (o.level !== undefined) s.max = Math.max(s.max ?? 0, o.level);
     spotMap.set(k, s);
   }
+  // Erster Tag je Stelle über alle Einträge bis zum Ende des Zeitraums – wie „zuerst am“ im Verlauf
+  // (complaintDetail): nur eigene Angaben mit Beschwerde, nicht nur der erste Tag im Zeitraum.
+  const firstEver = new Map<string, string>();
+  for (const o of observationsOf(trackers, data.entries.filter((e) => ids.has(e.trackerId) && e.body?.length))) {
+    if (o.derived || complaintLevel(o) === undefined) continue;
+    const d = entryDay(o.timestamp);
+    const k = `${o.region}|${o.feature}`;
+    if (d <= to && d < (firstEver.get(k) ?? '9999')) firstEver.set(k, d);
+  }
   const spots = [...spotMap.values()]
     .map((s) => {
-      const firstDay = [...s.days].sort()[0];
-      const since = s.onsetObs?.onset ? onsetText(s.onsetObs.onset, refEnd) : firstDay ? `zuerst am ${parseDayKey(firstDay).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}` : undefined;
+      const inRangeFirst = [...s.days].sort()[0];
+      const ever = firstEver.get(`${s.region}|${s.feature}`);
+      const firstDay = ever && (!inRangeFirst || ever < inRangeFirst) ? ever : inRangeFirst;
+      const since = s.onsetObs?.onset ? onsetText(s.onsetObs.onset, refEnd) : firstDay ? `zuerst am ${firstDayText(firstDay, to)}` : undefined;
       const latest = s.latest ? { ...s.latest, onset: undefined, note: undefined } : undefined;
       return { region: s.region, feature: s.feature, days: s.days.size, max: s.max, since, details: latest ? observationDetails(latest, refEnd) : [], derived: s.derived };
     })
