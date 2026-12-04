@@ -92,6 +92,39 @@ describe('Wirkungen', () => {
     expect(impacts(factors, headO, 0).some((i) => i.factor.bowel)).toBe(true);
   });
 
+  it('D-036: „Blut im Rachen / Nasenbluten“ beschreibt die Beschwerde selbst – kein Einfluss (L2)', () => {
+    const nose = t.fields.find((f) => f.label === 'Nasenbluten')!;
+    const blood = t.fields.find((f) => f.label === 'Blut im Rachen / Nasenbluten')!;
+    const plaster = t.fields.find((f) => f.label === 'Nasenpflaster')!;
+    const woke = t.fields.find((f) => f.label === 'Nachts aufgewacht')!;
+    const loo = t.fields.find((f) => f.label === 'Nachts aufs Klo')!;
+    const es: Entry[] = [];
+    for (let d = 1; d <= 14; d++) {
+      const bad = d % 2 === 0;
+      es.push({
+        id: `n${d}`,
+        trackerId: t.id,
+        timestamp: new Date(2026, 10, d, 8).toISOString(),
+        values: {
+          [nose.id]: bad ? 2 : 0,
+          [blood.id]: bad ? 'Nasenbluten' : 'nein',
+          [plaster.id]: bad ? 'nein' : 'ja, noch drauf',
+          [woke.id]: bad ? '2×' : 'durchgeschlafen',
+          [loo.id]: bad ? '1×' : 'nein',
+        },
+      });
+    }
+    const factors = factorsOf([t], es);
+    const labels = factors.map((f) => f.label);
+    expect(labels.some((l) => l.startsWith('Blut im Rachen / Nasenbluten'))).toBe(false);
+    // die übrigen Auswahlfelder der Gruppe bleiben Faktoren
+    expect(labels).toContain('Nasenpflaster: nein');
+    expect(labels).toContain('Nachts aufgewacht: 2×');
+    expect(labels).toContain('Nachts aufs Klo: 1×');
+    const outcome = outcomesOf([t], es).find((o) => o.label === 'Nasenbluten')!;
+    expect(impacts(factors, outcome, 0)[0].factor.label).not.toMatch(/Blut im Rachen/);
+  });
+
   it('Wetter- und Schlaf-Faktoren werden erkannt', () => {
     const f = factorsOf([t], [], { '2026-11-02': { date: '2026-11-02', sleepHours: 5, source: 'health' } }, { '2026-11-02': { pressureDelta: -6 } });
     expect(f.map((x) => x.id).sort()).toEqual(['h:sleep<6', 'w:pdrop']);

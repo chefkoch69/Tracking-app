@@ -14,7 +14,8 @@ import { HELP_LABEL, HELPED_LABEL, TOILET_EVENT, TOILET_LABELS } from '../diary/
  *
  * D-036: Behandlungen sind kein Einfluss. Medikamente und Maßnahmen („Was hilft“) nimmt man wegen einer
  * Beschwerde – sie stünden sonst als „geht mit mehr Bauchweh einher“ oben. Toilette und Stuhl gehören bei
- * Bauch-Zielen zur Beschwerde selbst. Beschwerden desselben Tages (Skalen) sind schon kein Faktor.
+ * Bauch-Zielen zur Beschwerde selbst. Beschwerden desselben Tages (Skalen und Begleitsymptome wie „Blut im Rachen /
+ * Nasenbluten“) sind kein Faktor.
  */
 
 /** Stempel auf jeder Karte (D-036). */
@@ -73,6 +74,13 @@ const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen
 const BELLY = /bauch|verdau|darm|durchfall|verstopf|bläh|stuhl/i;
 /** Medikamente (Feldname oder Ereignis „Medikament genommen“) – nie ein Einfluss (D-036). */
 const MEDICATION = /medik/i;
+/**
+ * Auswahlfelder, die selbst eine Beschwerde beschreiben (Begleitsymptom, D-036): „Blut im Rachen / Nasenbluten“
+ * ist dieselbe Beschwerde wie die Skala „Nasenbluten“ – als Einfluss stünde sie tautologisch auf Platz 1.
+ * Die übrigen Auswahlfelder in Beschwerde-Gruppen (Nasenpflaster, Nachts aufgewacht, Nachts aufs Klo) bleiben Faktoren.
+ */
+export const SYMPTOM_SELECT_LABELS = ['Blut im Rachen / Nasenbluten'];
+const isSymptomSelect = (f: FieldDef) => SYMPTOM_SELECT_LABELS.some((l) => normLabel(l) === normLabel(f.label));
 /** Toilette und Stuhl: Feldnamen (Bristol, Auffälligkeiten) und das Ereignis „Toilette“. */
 const isBowelField = (f: FieldDef) => TOILET_LABELS.some((l) => normLabel(l) === normLabel(f.label)) || /stuhl|bristol/i.test(f.label);
 
@@ -109,7 +117,7 @@ export function outcomesOf(trackers: Tracker[], entries: Entry[], days: Record<s
 
 /**
  * Tagesweise Faktoren: Ereignisse, Essen (+ Gruppen), Auswahlfelder, Gesundheit, Wetter.
- * Ohne Medikamente und Maßnahmen (D-036); Toilette/Stuhl tragen `bowel` und fallen bei Bauch-Zielen weg.
+ * Ohne Medikamente und Maßnahmen und ohne Begleitsymptome („Blut im Rachen / Nasenbluten“) (D-036); Toilette/Stuhl tragen `bowel` und fallen bei Bauch-Zielen weg.
  */
 export function factorsOf(
   trackers: Tracker[],
@@ -133,6 +141,7 @@ export function factorsOf(
       f.type !== 'scale' &&
       f.type !== 'bodymap' &&
       !(f.type === 'text' && !f.config.splitList) &&
+      !isSymptomSelect(f) &&
       !((f.type === 'multiselect' || f.type === 'checkbox') && f.group && symptomGroups.has(f.group));
     const treatment = (f: FieldDef) => MEDICATION.test(f.label) || [HELP_LABEL, HELPED_LABEL].some((l) => normLabel(l) === normLabel(f.label));
     const fields = t.fields.filter((f) => usable(f) && !treatment(f));
