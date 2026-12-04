@@ -251,6 +251,9 @@ export function withActivity(tracker: Tracker, entry: Entry, a: Partial<Activity
   return { ...entry, ...(timestamp ? { timestamp } : {}), values, activity };
 }
 
+/** HEUTE-5/6, R2-3: Dauer in einem Text ohne Umbruch („30 Min“, „1 Std 30 Min“, „2½ Std“ mit festen Leerzeichen). */
+export const noBreakDuration = (text: string) => text.replace(/\d+½? Std(?: \d+ Min)?|\d+ Min/g, (d) => d.replace(/ /g, '\u00a0'));
+
 /** „Skifahren · 3 Std · anstrengend · draußen“ – läuft sie noch: „Skifahren · läuft seit 10:15“. */
 export function activityText(a: Activity, opts: { withNote?: boolean; start?: Date } = {}): string {
   const parts = [a.name];

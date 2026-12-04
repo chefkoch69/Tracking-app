@@ -220,9 +220,10 @@ body.typing .dv-fab { display: none; }
 .dv-item.narrow .dv-card-top .doodle { margin-top: 1px; }
 /* TAG-9/R-3: schmale Karte – Name (ohne „Gegessen:“ und Stärke-Wort) höchstens zwei Zeilen, richtig getrennt
    („Bauch-schmerz“) statt „Müdigkei…“; darunter die erste Notiz in einer Zeile, nur wenn der Name in eine Zeile
-   passt (der Kasten ist genau zwei Zeilen hoch). Punkt und „+N“ stehen rechts untereinander. */
+   passt (der Kasten ist genau zwei Zeilen hoch). Punkt und „+N“ stehen rechts untereinander.
+   R2-3: Ist der Name länger als zwei Zeilen, kürzt der Titel selbst mit „…“ – nie still an der Zeilenkante. */
 .dv-item.narrow .dv-ntext { flex: 1; min-width: 0; display: block; line-height: 1.2; max-height: 2.4em; overflow: hidden; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
-.dv-item.narrow .dv-card .dv-ntext .dv-title { display: inline; white-space: normal; overflow: visible; text-overflow: clip; }
+.dv-item.narrow .dv-card .dv-ntext .dv-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; text-overflow: clip; }
 .dv-nnote { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; font-weight: 500; color: var(--text); hyphens: manual; -webkit-hyphens: manual; }
 .dv-side { flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 2px; }
 .dv-plus { font-size: 0.7rem; font-weight: 800; line-height: 1; color: var(--text); }

@@ -14,6 +14,7 @@ import {
   type DayTimelineInput,
 } from '../diary/dayTimeline';
 import { entriesByDay } from '../analysis/verlauf';
+import { noBreakDuration } from '../diary/activities';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
 import { fieldByLabel } from '../fields/labels';
 import { addDays, dayKey } from '../model/dates';
@@ -358,6 +359,16 @@ describe('VERBESSERN: erster Blick, Streifen, Reihenfolge, Beschriftungen', () =
     expect(it.short).toBe('Kopfschmerz +1');
     expect(it.aria).toContain('Notiz: Kopfschmerz: „stechend“; Halskratzen: „kalte Luft“');
     expect(tl.items.find((x) => x.id === 'es')!.short).toBe('Kaiserschmarrn');
+  });
+  it('R2-3: schmale Aktivität – die Dauer bricht nicht um (feste Leerzeichen nur im kurzen Titel)', () => {
+    const walk = entry('sp', ts(1, 15), { 'Was ist passiert?': ['Bewegung'] }, { activity: { name: 'Spazieren', minutes: 30 } });
+    const ski = entry('sk', ts(1, 9), { 'Was ist passiert?': ['Bewegung'] }, { activity: { name: 'Skifahren', minutes: 90 } });
+    const tl = buildDayTimeline(input([walk, ski]), DAY, NOW);
+    const w = tl.items.find((x) => x.id === 'sp')!;
+    expect(w.headline).toBe('Spazieren · 30 Min');
+    expect(w.short).toBe('Spazieren · 30\u00a0Min');
+    expect(tl.items.find((x) => x.id === 'sk')!.short).toBe('Skifahren · 1½\u00a0Std');
+    expect(noBreakDuration('Arbeit · 1 Std 20 Min · anstrengend')).toBe('Arbeit · 1\u00a0Std\u00a020\u00a0Min · anstrengend');
   });
   it('TAG-7: Schlaf-Schildchen rutscht nach unten, wenn nachts eine Karte oben liegt; Marke unter einer Karte ohne Text', () => {
     const es = [

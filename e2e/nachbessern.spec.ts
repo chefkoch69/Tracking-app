@@ -214,6 +214,49 @@ for (const width of [390, 375]) {
   });
 }
 
+/**
+ * Wird ein Titel gekürzt, dann ehrlich: die Karte selbst kappt ihn mit „…“ (Zeilen-Grenze am Titel), nicht ein
+ * Kasten darüber, der Zeilen ohne Zeichen abschneidet („Kaiser-schmarrn mit“ ohne „Apfelmus“).
+ */
+const honestTitle = (page: Page, cardText: string) =>
+  page.evaluate((cardText) => {
+    const card = [...document.querySelectorAll<HTMLElement>('.dv-item')].find((c) => c.textContent!.includes(cardText));
+    const title = card?.querySelector<HTMLElement>('.dv-title');
+    if (!card || !title) return `keine Karte mit ${cardText}`;
+    const tr = title.getBoundingClientRect();
+    for (let a = title.parentElement; a && a !== card.parentElement; a = a.parentElement) {
+      const st = getComputedStyle(a);
+      if (st.overflowX === 'visible' && st.overflowY === 'visible') continue;
+      const r = a.getBoundingClientRect();
+      if (tr.bottom > r.bottom + 1 || tr.right > r.right + 1) return `ohne Zeichen abgeschnitten: ${title.textContent}`;
+    }
+    const cut = title.scrollHeight > title.clientHeight + 1;
+    const st = getComputedStyle(title) as CSSStyleDeclaration & { webkitLineClamp: string };
+    return !cut || (st.webkitLineClamp !== 'none' && st.webkitLineClamp !== '') ? true : `ohne „…“ gekürzt: ${title.textContent}`;
+  }, cardText);
+
+/** Steht `text` in der Karte auf einer einzigen Zeile? */
+const oneLine = (page: Page, cardText: string, text: string) =>
+  page.evaluate(
+    ([cardText, text]) => {
+      const card = [...document.querySelectorAll<HTMLElement>('.dv-item')].find((c) => c.textContent!.includes(cardText));
+      if (!card) return `keine Karte mit ${cardText}`;
+      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const s = n.textContent!.replace(/ /g, ' ');
+        const i = s.indexOf(text);
+        if (i < 0) continue;
+        const range = document.createRange();
+        range.setStart(n, i);
+        range.setEnd(n, i + text.length);
+        const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+        return tops.size === 1 ? true : `umbrochen: ${text}`;
+      }
+      return `nicht gefunden: ${text}`;
+    },
+    [cardText, text],
+  );
+
 for (const width of [390, 375]) {
   test.describe(`NACHBESSERN Runde 2 (${width} px)`, () => {
     test.use({ viewport: { width, height: 844 } });
@@ -277,6 +320,31 @@ for (const width of [390, 375]) {
       // von Hand Mittag gewählt: das Angefangene ist noch da
       await tab(page, /Mittag/).click();
       await expect(l.getByRole('button', { name: 'Speichern (1)' })).toBeVisible();
+    });
+
+    test('R2-3: schmale Titel kürzen mit „…“, Dauer bricht nicht um', async ({ page }) => {
+      await startDiary(page);
+      await editData(page, (data, { tracker, fieldId }) => {
+        const at = (h: number, m = 0) => new Date(2026, 11, 1, h, m).toISOString();
+        const ev = fieldId('Was ist passiert?');
+        const meal = fieldId('Was gegessen?');
+        data.entries.push(
+          { id: 'r2-fit', trackerId: tracker.id, timestamp: at(18), values: { [ev]: ['Bewegung'] }, activity: { name: 'Fitness', minutes: 20 } },
+          { id: 'r2-kaiser', trackerId: tracker.id, timestamp: at(18, 5), values: { [ev]: ['gegessen'], [meal]: 'Kaiserschmarrn mit Apfelmus' } },
+          { id: 'r2-walk', trackerId: tracker.id, timestamp: at(15), values: { [ev]: ['Bewegung'] }, activity: { name: 'Spazieren', minutes: 30 } },
+          { id: 'r2-tee', trackerId: tracker.id, timestamp: at(15, 5), values: { [ev]: ['gegessen'], [meal]: 'Tee' } },
+          { id: 'r2-kopf', trackerId: tracker.id, timestamp: at(15, 10), values: { [fieldId('Kopfschmerz')]: 1 } },
+        );
+      });
+      await page.reload();
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await expect(page.locator('.dv-lanes')).toBeVisible();
+      await expect(page.locator('[data-entry="r2-kaiser"]')).toHaveClass(/narrow/);
+      expect(await honestTitle(page, 'Kaiserschmarrn')).toBe(true);
+      // drei nebeneinander (Spazieren 30 Min, Tee, Kopfschmerz): früher „Spazieren · 30“ / „Min“
+      await expect(page.locator('[data-entry="r2-walk"]')).toHaveClass(/narrow/);
+      expect(await oneLine(page, 'Spazieren', '30 Min')).toBe(true);
+      expect(await honestTitle(page, 'Spazieren')).toBe(true);
     });
   });
 }

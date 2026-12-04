@@ -3,7 +3,7 @@ import { fmtLevel } from '../fields/fieldTypes';
 import { fieldByLabel, normLabel } from '../fields/labels';
 import { addDays, dayKey, diaryDay, entryDay, parseDayKey, DAY_START_HOUR } from '../model/dates';
 import type { DayNote, Entry, HealthDay, Profile, Tracker, WeatherDay } from '../model/types';
-import { activityEnd, activityIcon, activityText, ACTIVITY_COLOR } from './activities';
+import { activityEnd, activityIcon, activityText, ACTIVITY_COLOR, noBreakDuration } from './activities';
 import { complaintsInEntry } from './complaintNotes';
 import { MOODS } from './feedback';
 import { UP_LABEL, lieMinutes, minutesText } from './getUp';
@@ -375,6 +375,8 @@ export function itemOfEntry(
   let short: string | undefined;
   if ((kind === 'complaint' || kind === 'body') && complaints.length) short = `${complaints[0].label}${complaints.length > 1 ? ` +${complaints.length - 1}` : ''}`;
   else if ((kind === 'meal' || kind === 'med') && /^[^:·]+: /.test(headline)) short = headline.replace(/^[^:·]+: /, '');
+  // R2-3: schmale Aktivität – die Dauer bricht nicht um („Spazieren · 30“ / „Min“)
+  else if (kind === 'activity') short = noBreakDuration(headline);
   const aria = [
     `${clockText(t)} ${kind === 'complaint' || kind === 'body' ? headline : `${headline}${complaints.length ? ` · ${complaints.map((c) => `${c.label} ${c.word}`).join(', ')}` : ''}`}`,
     mood ? `Befinden ${MOODS[mood - 1]?.label}` : '',
