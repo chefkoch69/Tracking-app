@@ -322,6 +322,64 @@ for (const width of [390, 375]) {
       await expect(l.getByRole('button', { name: 'Speichern (1)' })).toBeVisible();
     });
 
+    test('R3-1: bloßes Öffnen von „Heute“ hält einen alten Entwurf nicht am Leben', async ({ page }) => {
+      await startDiary(page, '2026-12-02T07:30:00+01:00');
+      const l = log(page);
+      await l.getByRole('radiogroup', { name: 'Befinden beim Aufstehen' }).getByRole('radio', { name: /gut$/ }).first().dispatchEvent('click');
+      await l.locator('.mc-save').getByRole('button', { name: /Speichern|Eintragen/ }).first().dispatchEvent('click');
+      await expect(tab(page, /Morgen/)).toContainText('✓ 07:30');
+
+      // 17:20 öffnet „Heute“ von selbst Mittag; Kopf zweimal angetippt, nicht gespeichert
+      await page.clock.setFixedTime(new Date('2026-12-02T17:20:00+01:00'));
+      await toHistoryAndBack(page);
+      await expect(tab(page, /Mittag/)).toHaveAttribute('aria-selected', 'true');
+      const kopf = l.getByRole('button', { name: /^Kopfschmerz/ });
+      await kopf.click();
+      await kopf.click();
+      await expect(l.getByRole('button', { name: 'Speichern (1)' })).toBeVisible();
+
+      // 17:45 nur nachgesehen (Mittag ist noch dran), nichts angetippt
+      await page.clock.setFixedTime(new Date('2026-12-02T17:45:00+01:00'));
+      await toHistoryAndBack(page);
+      await expect(tab(page, /Mittag/)).toHaveAttribute('aria-selected', 'true');
+      // 18:10: die Benutzung war um 17:20 – Abend ist dran, nicht der alte Mittag
+      await page.clock.setFixedTime(new Date('2026-12-02T18:10:00+01:00'));
+      await toHistoryAndBack(page);
+      await expect(tab(page, /Abend/)).toHaveAttribute('aria-selected', 'true');
+      // weitere Besuche ohne Antippen ändern daran nichts
+      for (const hm of ['18:15', '18:40', '19:05']) {
+        await page.clock.setFixedTime(new Date(`2026-12-02T${hm}:00+01:00`));
+        await toHistoryAndBack(page);
+        await expect(tab(page, /Abend/)).toHaveAttribute('aria-selected', 'true');
+      }
+      // der Entwurf ist nicht verloren: Mittag angetippt, er ist wieder da
+      await tab(page, /Mittag/).click();
+      await expect(l.getByRole('button', { name: 'Speichern (1)' })).toBeVisible();
+    });
+
+    test('R3-1: ein von selbst geöffneter Reiter mit frischem Entwurf kommt kurz danach wieder', async ({ page }) => {
+      await startDiary(page, '2026-12-02T07:30:00+01:00');
+      const l = log(page);
+      await l.getByRole('radiogroup', { name: 'Befinden beim Aufstehen' }).getByRole('radio', { name: /gut$/ }).first().dispatchEvent('click');
+      await l.locator('.mc-save').getByRole('button', { name: /Speichern|Eintragen/ }).first().dispatchEvent('click');
+      await expect(tab(page, /Morgen/)).toContainText('✓ 07:30');
+      // 17:50 Mittag von selbst, Kopf angetippt; 18:05 kurz weg und zurück → Mittag mit dem Entwurf
+      await page.clock.setFixedTime(new Date('2026-12-02T17:50:00+01:00'));
+      await toHistoryAndBack(page);
+      await expect(tab(page, /Mittag/)).toHaveAttribute('aria-selected', 'true');
+      const kopf = l.getByRole('button', { name: /^Kopfschmerz/ });
+      await kopf.click();
+      await kopf.click();
+      await page.clock.setFixedTime(new Date('2026-12-02T18:05:00+01:00'));
+      await toHistoryAndBack(page);
+      await expect(tab(page, /Mittag/)).toHaveAttribute('aria-selected', 'true');
+      await expect(l.getByRole('button', { name: 'Speichern (1)' })).toBeVisible();
+      // 18:25: dieser Besuch eben zählt nicht als Benutzung → Abend
+      await page.clock.setFixedTime(new Date('2026-12-02T18:25:00+01:00'));
+      await toHistoryAndBack(page);
+      await expect(tab(page, /Abend/)).toHaveAttribute('aria-selected', 'true');
+    });
+
     test('R2-3: schmale Titel kürzen mit „…“, Dauer bricht nicht um', async ({ page }) => {
       await startDiary(page);
       await editData(page, (data, { tracker, fieldId }) => {

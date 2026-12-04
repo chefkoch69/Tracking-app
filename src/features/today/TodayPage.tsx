@@ -249,8 +249,13 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     const due: Tab = isToday ? defaultCheckin(h, checks) : 'morning';
     return resumeTab(readDraft<RememberedTab<Tab>>(tabKey), day, tracker.id, checks, Date.now(), due) ?? due;
   });
-  // gemerkt mit der Zeit der Wahl – nicht beim Verlassen: eine Stunden offene App zählt nicht als Benutzung
-  useEffect(() => writeDraft(tabKey, { tab, at: Date.now() } satisfies RememberedTab<Tab>), [tabKey, tab]);
+  // gemerkt mit der Zeit der Wahl (in `pick`) – nicht beim Verlassen: eine Stunden offene App zählt nicht als
+  // Benutzung. R3-1: auch nicht das bloße Öffnen. Ein von selbst gewählter oder wieder geöffneter Reiter wird
+  // nur gemerkt (damit ein frischer Entwurf darin kurz danach wiederkommt), ohne die Zeit zu erneuern.
+  useEffect(() => {
+    const prev = readDraft<RememberedTab<Tab>>(tabKey);
+    if (prev?.tab !== tab) writeDraft(tabKey, { tab, at: 0 } satisfies RememberedTab<Tab>);
+  }, [tabKey, tab]);
   /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
   const [editing, setEditing] = useState<Entry | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);
@@ -269,6 +274,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     scrollTo.current = scroll;
     if (from && !scroll) keep(from, { reveal: () => document.querySelector('.composer .cp-body') });
     setLogOpen(true);
+    writeDraft(tabKey, { tab: t, at: Date.now() } satisfies RememberedTab<Tab>);
     setTab(t);
     setEditing(null);
     setSaved(null);
@@ -289,7 +295,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   useEffect(
     () => onCompose((want) => pick(want === 'mood' && !checks.midday ? 'midday' : 'symptom', 'top')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [checks.midday],
+    [checks.midday, tabKey],
   );
   const onSaved = (s: SavedNote) => {
     // Das lange Formular wird gleich durch die kurze Bestätigung ersetzt: im selben Bild nach oben

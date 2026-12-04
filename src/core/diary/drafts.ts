@@ -18,11 +18,30 @@ export function draftTime(key: string | null): number | undefined {
   return key ? drafts.get(key)?.at : undefined;
 }
 
-/** Entwurf merken – oder vergessen, wenn nichts mehr darin steht (`undefined`). `at`: Zeitpunkt (Standard: jetzt). */
-export function writeDraft(key: string | null, value: unknown, at = Date.now()) {
+/**
+ * Entwurf merken – oder vergessen, wenn nichts mehr darin steht (`undefined`). `at`: Zeitpunkt (Standard: jetzt).
+ * R3-1: Ohne `at` bleibt der alte Zeitpunkt, solange sich am Inhalt nichts ändert – ein Formular, das beim
+ * bloßen Öffnen von „Heute“ seinen Stand noch einmal schreibt, zählt nicht als Benutzung.
+ */
+export function writeDraft(key: string | null, value: unknown, at?: number) {
   if (!key) return;
-  if (value === undefined) drafts.delete(key);
-  else drafts.set(key, { value, at });
+  if (value === undefined) {
+    drafts.delete(key);
+    return;
+  }
+  const prev = drafts.get(key);
+  const same = at === undefined && prev !== undefined && sameValue(prev.value, value);
+  drafts.set(key, { value, at: same ? prev.at : (at ?? Date.now()) });
+}
+
+/** Gleicher Inhalt? Entwürfe sind schlichte Daten (Zahlen, Texte, Listen, Objekte). */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
 }
 
 /** Steht in einem Formular-Zustand etwas, das sich zu merken lohnt? (leere Texte, null, false, [] und {} nicht) */
@@ -42,7 +61,7 @@ export function tabDraftKey(tab: string, day: string, trackerId: string): string
   return null;
 }
 
-/** Der zuletzt gewählte Reiter von „Eintragen“ und wann er gewählt wurde (ms seit 1970). */
+/** Der zuletzt gewählte Reiter von „Eintragen“ und wann er gewählt wurde (ms seit 1970; 0 = nur von selbst geöffnet). */
 export interface RememberedTab<T extends string = string> {
   tab: T;
   at: number;

@@ -15,6 +15,22 @@ describe('Entwürfe beim Eintragen', () => {
     writeDraft(null, { x: 1 });
     expect(readDraft(null)).toBeUndefined();
   });
+  it('R3-1: gleicher Inhalt noch einmal geschrieben erneuert den Zeitpunkt nicht', () => {
+    const key = draftKey('qc', '2026-12-02', 'midday', 't1');
+    const t0 = new Date(2026, 11, 2, 17, 50).getTime();
+    writeDraft(key, { levels: { kopf: 1 }, more: {} }, t0);
+    // „Heute“ nur geöffnet: das Formular schreibt denselben Stand (neues Objekt) noch einmal
+    writeDraft(key, { levels: { kopf: 1 }, more: {} });
+    expect(draftTime(key)).toBe(t0);
+    // etwas geändert: das zählt als Benutzung
+    writeDraft(key, { levels: { kopf: 2 }, more: {} });
+    expect(draftTime(key)).toBeGreaterThan(t0);
+    // ein ausdrücklicher Zeitpunkt gilt immer
+    writeDraft(key, { levels: { kopf: 2 }, more: {} }, t0 + 1);
+    expect(draftTime(key)).toBe(t0 + 1);
+    writeDraft(key, undefined);
+    expect(draftTime(key)).toBeUndefined();
+  });
   it('hasContent: leere Felder zählen nicht, eine Stufe oder ein Wort schon', () => {
     expect(hasContent({ levels: {}, more: { kopf: { note: '  ' } }, extra: { a: null, b: false, c: [] } })).toBe(false);
     expect(hasContent({ levels: { kopf: 0.5 } })).toBe(true);
