@@ -4,6 +4,7 @@ import { healthWithManual } from '../../core/analysis/manualHealth';
 import { complaintSummary, complaintWord, moodSummary, moodWord } from '../../core/analysis/curveSummary';
 import { computeInsights } from '../../core/analysis/insights';
 import { CURVE_MIN_DAYS, curveAverage, dailyCurves } from '../../core/analysis/curves';
+import { minutesText } from '../../core/diary/getUp';
 import { daySummary, insightReadiness, MOODS, type DaySummary } from '../../core/diary/feedback';
 import { moodColor, symptomColor } from '../../components/Curve';
 import { addDays, dayKey, formatDay, parseDayKey, entryDay, diaryDay } from '../../core/model/dates';
@@ -224,6 +225,11 @@ function CurvesCard({ range, allTracked }: { range: number; allTracked: number }
   if (c.steps.some((v) => v !== null)) {
     const top = Math.max(10000, ...c.steps.filter((v): v is number => v !== null));
     rows.push({ key: 'steps', label: 'Schritte', values: c.steps, min: 0, max: top, tone: 'neutral', summary: `Ø ${Math.round(avg(c.steps) ?? 0).toLocaleString('de-DE')}`, at: (v) => Math.round(v).toLocaleString('de-DE') });
+  }
+  // D-026: wie lange nach dem Aufwachen liegen geblieben (nur, wenn es Werte gibt)
+  if (c.lie.some((v) => v !== null)) {
+    const top = Math.max(60, ...c.lie.filter((v): v is number => v !== null));
+    rows.push({ key: 'lie', label: 'Liegen geblieben', values: c.lie, min: 0, max: top, tone: 'neutral', summary: `Ø ${minutesText(Math.round(avg(c.lie) ?? 0))}`, at: (v) => minutesText(Math.round(v)) });
   }
   const day = idx !== null ? c.days[idx] : null;
   return (

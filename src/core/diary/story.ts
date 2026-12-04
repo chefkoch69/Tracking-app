@@ -5,6 +5,7 @@ import { levelText, symptomWord } from './feedback';
 import { FEATURES, levelName } from '../body/features';
 import { regionName } from '../body/regions';
 import { fieldByLabel, normLabel } from '../fields/labels';
+import { UP_LABEL, lieMinutes, lieText } from './getUp';
 
 /** Erzählung liest auch ausgeblendete Felder – alte Einträge können dort Werte haben. */
 const byLabel = (t: Tracker, l: string) => fieldByLabel(t, l, { includeHidden: true });
@@ -62,6 +63,12 @@ const SHORT: Record<string, string> = {
   'Wecker gestellt auf': 'Wecker',
   'Handy weggelegt um': 'Handy weg',
   'Gleich aufgestanden?': 'Aufgestanden',
+  'Aufgestanden um': 'Aufgestanden um',
+  'Als Erstes gemacht': 'Als Erstes',
+  'Art des Tages': 'Tag',
+  'Draußen / Tageslicht': 'Draußen',
+  'Bewegung heute': 'Bewegung',
+  'Wasser (Gläser)': 'Wasser',
   'Bezug zu Mahlzeiten': 'Bezug',
   'Was getrunken?': 'Getrunken',
   'Was gegessen?': 'Gegessen',
@@ -71,7 +78,11 @@ const SHORT: Record<string, string> = {
   'Nase – welche Seite?': 'Nase',
 };
 
-export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
+/**
+ * `wake`: Aufwachzeit des Tages (Health oder selbst) – mit „Aufgestanden um“ steht dann auch die
+ * Liegedauer da („30 Min liegen geblieben“, D-026). Sie wird berechnet, nicht gespeichert.
+ */
+export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string } = {}): EntryStory {
   const v = entry.values;
   const used = new Set<string>();
   const evField = byLabel(tracker, 'Was ist passiert?');
@@ -159,9 +170,14 @@ export function entryStory(tracker: Tracker, entry: Entry): EntryStory {
     used.add(note.id);
   }
 
+  const up = byLabel(tracker, UP_LABEL);
+  const lie = up && typeof v[up.id] === 'string' ? lieMinutes(ctx.wake, v[up.id] as string) : null;
   const facts = tracker.fields
     .filter((f: FieldDef) => !used.has(f.id) && !isEmptyValue(v[f.id]) && v[f.id] !== false)
-    .map((f) => `${SHORT[f.label] ?? f.label.replace(/\?$/, '')}: ${formatValue(f, v[f.id])}`);
+    .flatMap((f) => {
+      const fact = `${SHORT[f.label] ?? f.label.replace(/\?$/, '')}: ${formatValue(f, v[f.id])}`;
+      return f === up && lie !== null ? [fact, lieText(lie)] : [fact];
+    });
 
   return { icon, title: titles.join(' · '), symptoms, none, facts, note: noteText, body };
 }

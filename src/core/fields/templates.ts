@@ -2,6 +2,7 @@ import { FIELD_TYPES, withLevels } from './fieldTypes';
 import { uid } from '../model/id';
 import { defaultSchedule } from '../diary/schedule';
 import { FEELINGS } from '../diary/mood';
+import { DAY_GROUP, FIRST_LABEL, FIRST_OPTIONS, UP_LABEL } from '../diary/getUp';
 import type { FieldConfig, FieldDef, FieldType, Schedule, Tracker, ViewType } from '../model/types';
 
 /**
@@ -89,6 +90,10 @@ export const TEMPLATES: TrackerTemplate[] = [
         g(EV, { ...makeField('select', 'Hat es geholfen?', { options: ['ja, deutlich', 'etwas', 'nein', 'eher schlechter'] }), description: 'nach einer Maßnahme: hat sie geholfen?' }),
         g(SL, makeField('time', 'Wecker gestellt auf')),
         g(SL, makeField('select', 'Gleich aufgestanden?', { options: ['ja, sofort', 'nach Schlummern', 'blieb länger liegen'] })),
+        // D-026 (Rückmeldung 04.12.): wann aufgestanden – die Liegedauer rechnet die App aus der Aufwachzeit
+        g(SL, makeField('time', UP_LABEL)),
+        // eigener Abschnitt ohne Beschwerden: so zählt jede Angabe in „Wirkungen“ als Faktor
+        g(DAY_GROUP, makeField('multiselect', FIRST_LABEL, { options: [...FIRST_OPTIONS] })),
         g(SL, makeField('scale', 'Schlafqualität', {
           ...withLevels([
             { value: 1, label: 'sehr schlecht' },
@@ -113,6 +118,11 @@ export const TEMPLATES: TrackerTemplate[] = [
         // Rückmeldung 02.12.: „die Gefühle am Morgen sind auch nicht da“ – dieselben Gefühle wie mittags
         g(SL, makeField('multiselect', 'Gefühle beim Aufstehen', { options: [...FEELINGS] })),
         g(SL, makeField('time', 'Handy weggelegt um', { overnight: true })),
+        // D-026: „Dein Tag“ im Abend – was es sonst nirgends gibt (Einflüsse, Essen, Wetter, Health stehen schon woanders)
+        g(DAY_GROUP, makeField('select', 'Art des Tages', { options: ['Arbeit / Büro', 'Homeoffice', 'frei', 'unterwegs / Reise', 'krank zu Hause'] })),
+        g(DAY_GROUP, makeField('select', 'Draußen / Tageslicht', { options: ['kaum', 'unter 30 Min', '30–60 Min', 'über 1 Std'] })),
+        g(DAY_GROUP, makeField('select', 'Bewegung heute', { options: ['keine', 'wenig / Alltag', 'Spaziergang', 'Sport'] })),
+        g(DAY_GROUP, makeField('number', 'Wasser (Gläser)', { min: 0, max: 12, step: 1, unit: 'Gläser', aggregation: 'max' })),
         // Nacht & Nase: morgens beim Aufstehen – Nasenpflaster, Nase zu, trockener Mund, Blut im Rachen, Klo
         g(NA, makeField('select', 'Nasenpflaster', { options: ['ja, noch drauf', 'ja, aber abgefallen', 'nein'] })),
         g(NA, symptom('Nase zu')),

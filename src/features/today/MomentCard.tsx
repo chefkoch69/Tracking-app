@@ -13,7 +13,9 @@ import { useStore } from '../../state/store';
 import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
 import { EntryDayProvider, useEntryDay, useEntryTime } from '../../components/entryContext';
 import { lastValueBefore } from '../../core/diary/quickEntry';
-import { CHECKIN_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
+import { CHECKIN_EXTRAS, EVENING_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
+import { UP_LABEL } from '../../core/diary/getUp';
+import { GetUpControl } from './GetUpControl';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
@@ -98,8 +100,10 @@ export function MomentCard({
   const set = (f: FieldDef, v: FieldValue) => setValues((s) => ({ ...s, [f.id]: v }));
   const momentFields = m.fields.flatMap((mf) => {
     const f = fieldByLabel(tracker, mf.label);
-    return f ? [{ f, ask: mf.ask, extra: !!mf.extra }] : [];
+    return f ? [{ f, ask: mf.ask, extra: !!mf.extra, getUp: !!mf.getUp }] : [];
   });
+  // D-026: die Aufsteh-Fragen stehen gebündelt unter der Aufwachzeit (GetUpControl), nicht in der Liste
+  const listFields = momentFields.filter((x) => !x.getUp);
   const inMoment = new Set(momentFields.map((x) => x.f.id));
   const sf = symptomFields(tracker);
   const main = sf.main.filter((f) => !inMoment.has(f.id));
@@ -132,7 +136,10 @@ export function MomentCard({
     const entry: Entry = Object.keys(sd).length ? { ...rest, symptomDetails: sd } : rest;
     dispatch({ type: 'entry/save', entry });
     const key = dayKey(ts);
-    if (m.wake && !editing && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
+    // Aufwachzeit nur aus der Speicherzeit schätzen, wenn auch keine Aufstehzeit angegeben ist (sonst stimmte die Liegedauer nicht)
+    const upField = fieldByLabel(tracker, UP_LABEL);
+    const hasUp = !!upField && typeof vals[upField.id] === 'string' && !!vals[upField.id];
+    if (m.wake && !editing && !hasUp && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, vals) : null });
     setValues(empty());
     setTimeKey('now');
@@ -197,10 +204,11 @@ export function MomentCard({
         >
           <EntryDayProvider day={today}>
             {m.wake && <WakeControl day={today} />}
+            {m.key === 'morning' && momentFields.some((x) => x.getUp) && <GetUpControl tracker={tracker} day={today} values={values} onChange={set} errors={errors} />}
             {m.key === 'evening' && <DayMoodControl day={today} />}
             {m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={new Date()} />}
             {/* Ohne Gruppen-Überschriften: die Gruppen der Vorlage passen nicht zu den kurzen Moment-Formularen */}
-            {momentFields.filter(({ f, extra }) => !extra || showAllFields || !isEmptyValue(values[f.id])).map(({ f, ask }, _i, shown) => {
+            {listFields.filter(({ f, extra }) => !extra || showAllFields || !isEmptyValue(values[f.id])).map(({ f, ask }, _i, shown) => {
               // Beschwerden als Stärke-Zeile (mit ihren Details), Details selbst nicht doppelt
               if (f.type === 'scale' && polarityOf(f) === 'higher-worse')
                 return (
@@ -226,9 +234,9 @@ export function MomentCard({
               );
             })}
 
-            {!showAllFields && momentFields.some(({ f, extra }) => extra && isEmptyValue(values[f.id])) && (
+            {!showAllFields && listFields.some(({ f, extra }) => extra && isEmptyValue(values[f.id])) && (
               <button type="button" className="linkish add-more" onClick={() => setShowAllFields(true)}>
-                ＋ Mehr Angaben ({momentFields.filter(({ f, extra }) => extra && isEmptyValue(values[f.id])).map(({ f }) => f.label.replace(/\?$/, '')).join(', ')})
+                ＋ Mehr Angaben ({listFields.filter(({ f, extra }) => extra && isEmptyValue(values[f.id])).map(({ f }) => f.label.replace(/\?$/, '')).join(', ')})
               </button>
             )}
 
@@ -261,7 +269,7 @@ export function MomentCard({
                 key={blocksKey}
                 tracker={tracker}
                 moment={m}
-                keys={CHECKIN_EXTRAS}
+                keys={m.key === 'evening' ? EVENING_EXTRAS : CHECKIN_EXTRAS}
                 values={values}
                 onChange={set}
                 toilet={toilet}

@@ -4,6 +4,7 @@ import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData } from '../model/types';
 import { polarityOf } from '../fields/fieldTypes';
 import { healthWithManual } from './manualHealth';
+import { lieByDay } from '../diary/getUp';
 
 /**
  * E2/V2: die festen Kurven im Verlauf – Befinden, Beschwerden (stärkste oder einzeln), Schlaf, Energie, Schritte.
@@ -20,6 +21,8 @@ export interface Curves {
   energy: (number | null)[];
   /** V2: Schritte (Armband/Health) */
   steps: (number | null)[];
+  /** D-026: Minuten zwischen Aufwachen und Aufstehen (berechnet aus Aufwachzeit und „Aufgestanden um“) */
+  lie: (number | null)[];
   /** V2: einzelne Beschwerden (Tageshöchstwert, 0 an eingetragenen Tagen), häufigste zuerst */
   complaints: { label: string; values: (number | null)[]; daysWith: number }[];
   /** Tage mit irgendeinem Eintrag im Zeitraum */
@@ -61,6 +64,7 @@ export function dailyCurves(data: AppData, end: string, length = 30): Curves {
   }
   for (const [k, d] of Object.entries(data.days ?? {})) if (inRange.has(k) && (d.mood !== undefined || d.moodScore !== undefined || d.energy !== undefined || d.note)) tracked.add(k);
   const health = healthWithManual(data.health, data.days);
+  const lie = lieByDay(trackers, data.entries, data.health ?? {});
   return {
     days,
     mood: days.map((k) => { const d = data.days?.[k]; return d?.mood ?? (typeof d?.moodScore === 'number' ? moodFromScore(d.moodScore) : null); }),
@@ -68,6 +72,7 @@ export function dailyCurves(data: AppData, end: string, length = 30): Curves {
     sleep: days.map((k) => health[k]?.sleepHours ?? null),
     energy: days.map((k) => data.days?.[k]?.energy ?? null),
     steps: days.map((k) => data.health?.[k]?.steps ?? null),
+    lie: days.map((k) => lie.get(k) ?? null),
     complaints: [...byLabel.entries()]
       .map(([label, m]) => ({ label, values: days.map((k) => (m.has(k) ? m.get(k)! : tracked.has(k) ? 0 : null)), daysWith: [...m.values()].filter((v) => v > 0).length }))
       .filter((c) => c.daysWith > 0)

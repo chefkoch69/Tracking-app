@@ -4,6 +4,7 @@ import type { DayNote, Entry, FieldDef, HealthDay, Tracker } from '../model/type
 import { entriesOf, trackedDays, withQuietDays } from './analytics';
 import { foodGroupsOfList, isFoodField } from './foodGroups';
 import { normLabel } from '../fields/labels';
+import { lieByDay } from '../diary/getUp';
 
 /**
  * „Wirkungen“: Wie geht es dir an Tagen MIT einem Faktor im Vergleich zu Tagen OHNE ihn –
@@ -123,6 +124,8 @@ export function factorsOf(
       // Beobachtungen an Körperstellen zählen nicht als Faktor (sie sind Ergebnis).
     }
   }
+  // D-026: Liegedauer aus Aufwachzeit und „Aufgestanden um“ (berechnet, nicht gespeichert)
+  for (const [k, min] of lieByDay(trackers, entries, health)) if (min >= 30) add('h:lie>=30', '30+ Min liegen geblieben', 'Schlaf & Bewegung', k);
   for (const [k, h] of Object.entries(health)) {
     if (h.sleepHours !== undefined) {
       if (h.sleepHours < 6) add('h:sleep<6', 'Weniger als 6 h Schlaf', 'Schlaf & Bewegung', k);

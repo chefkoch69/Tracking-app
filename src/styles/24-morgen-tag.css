@@ -1,0 +1,16 @@
+/* =========================================================
+   D-026 – Aufstehen im Morgen (gleich aufgestanden? wann? was als Erstes?)
+   und „Dein Tag“ im Abend (nutzt die Blöcke aus 23-dazu.css).
+   Farben über die --n-*-Werte: hell (20-hell.css) und Nacht (18-nacht.css).
+   ========================================================= */
+.getup { display: flex; flex-direction: column; gap: 0.7rem; }
+.getup .field.quick-field { margin: 0; }
+.getup-time { padding: 0.6rem 0.75rem 0.7rem; border-radius: 14px; border-left: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); background: color-mix(in srgb, var(--primary) 5%, var(--n-card, var(--surface))); }
+.getup-time .time-input input { min-height: 44px; }
+.getup-steps .chip, .getup-first .chip, .getup-time .time-input .chip { min-height: 44px; }
+.getup-lie { margin: 0; font-size: 1rem; color: var(--n-text, var(--text)); }
+.getup-lie b { color: var(--n-teal-deep, var(--primary)); }
+.getup-first > .chip { align-self: flex-start; }
+.getup-first .add-more { align-self: flex-start; min-height: 44px; }
+.getup-own { display: flex; gap: 0.4rem; align-items: center; }
+.getup-own input { flex: 1; min-width: 0; min-height: 44px; }
