@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from '../state/store';
 import { SyncBadge } from '../platform/cloudSync';
 import { EntryPage } from '../features/entry/EntryPage';
@@ -63,11 +63,7 @@ export function App() {
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
 
-  // Vorgeschichte aus „Mehr“ geöffnet (#/body?v=vorgeschichte&from=mehr): Zurück-Leiste und „Mehr“ bleibt markiert.
-  // Je Seitenaufruf gemerkt – die Körper-Seite ersetzt die Adresse beim Umschalten ohne Seitenwechsel.
-  const fromMore = useMemo(() => route.name === 'body' && !!route.past && new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('from') === 'mehr', [route]);
-  const navRoute: Route = fromMore ? { name: 'settings' } : route;
-  const sub = fromMore ? { title: 'Vorgeschichte', backLabel: 'Zurück', fallback: '/mehr' } : subPage(route, tracker?.name);
+  const sub = subPage(route, tracker?.name);
   let page: React.ReactNode;
   if ('id' in route && !tracker) {
     page = (
@@ -102,7 +98,7 @@ export function App() {
         page = <ExperimentsPage />;
         break;
       case 'body':
-        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}|${route.past ? 'v' : ''}`} region={route.region} feature={route.feature} past={route.past} />;
+        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}`} region={route.region} feature={route.feature} />;
         break;
       case 'doctor':
         page = <DoctorReport />;
@@ -134,7 +130,7 @@ export function App() {
           </span>
           <span className="brand-text">Mein Befinden</span>
         </a>
-        <TopNav route={navRoute} />
+        <TopNav route={route} />
         <SyncBadge />
       </header>
       {sub && (
@@ -152,7 +148,7 @@ export function App() {
           <Suspense fallback={<div className="page page-loading" aria-busy="true" aria-label="Lädt …" />}>{page}</Suspense>
         </ErrorBoundary>
       </main>
-      <TabBar route={navRoute} />
+      <TabBar route={route} />
       <ConfirmHost />
       <DoodleDefs />
     </>

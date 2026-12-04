@@ -7,7 +7,6 @@ import { observationsOf, ownTrackers, periodFrom, regionStats, topRegions, weekW
 import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyFlow } from './BodyFlow';
 import { observationDetails } from '../../core/body/anamnesis';
-import { HistoryTab } from './HistoryTab';
 import { diaryDay, formatClock, parseDayKey } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -28,18 +27,13 @@ const hashParam = (k: string) => new URLSearchParams(window.location.hash.split(
 const shortDate = (day: string) => parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
 
 /**
- * K1a – Körper › Jetzt | Vorgeschichte.
- * Jetzt: Figur von vorne/hinten. Farbige Stellen = dort wurde im gewählten Zeitraum etwas
+ * K1a – Körper. Die Vorgeschichte ist ausgeblendet (D-028, Daten bleiben gespeichert).
+ * Figur von vorne/hinten. Farbige Stellen = dort wurde im gewählten Zeitraum etwas
  * dokumentiert (Farbe = stärkste Stufe). Antippen öffnet die Stelle: neu eintragen, Favoriten,
  * Verlauf. Enthält auch, was im Tagebuch steht (kalte Zehen, Kopf, Bauch).
  */
-export function BodyPage({ region: initialRegion, feature: initialFeature, past }: { region?: string; feature?: string; past?: boolean }) {
+export function BodyPage({ region: initialRegion, feature: initialFeature }: { region?: string; feature?: string }) {
   const { data } = useStore();
-  const [mode, setMode] = useState<'now' | 'past'>(past ? 'past' : 'now');
-  const switchMode = (m: 'now' | 'past') => {
-    setMode(m);
-    window.history.replaceState(null, '', m === 'past' ? '#/body?v=vorgeschichte' : '#/body');
-  };
   const [view, setView] = useState<BodyView>(() => (initialRegion ? viewsOf(initialRegion)[0] : 'front'));
   const [filter, setFilter] = useState<string | undefined>();
   const [range, setRange] = useState(() => RANGES.find((x) => x.key === hashParam('z'))?.key ?? '30');
@@ -74,13 +68,13 @@ export function BodyPage({ region: initialRegion, feature: initialFeature, past 
   const top = ranked.slice(0, 5);
   const favs = data.bodyFavorites ?? [];
   useEffect(() => {
-    if (mode !== 'now' || flow) return;
+    if (flow) return;
     const q = new URLSearchParams();
     if (region) q.set('r', region);
     if (range !== '30') q.set('z', range);
     const next = `#/body${q.toString() ? `?${q}` : ''}`;
     if (window.location.hash !== next) window.history.replaceState(null, '', next);
-  }, [mode, flow, region, range]);
+  }, [flow, region, range]);
 
   const total = Object.values(stats).reduce((n, s) => n + s.count, 0);
 
@@ -88,15 +82,9 @@ export function BodyPage({ region: initialRegion, feature: initialFeature, past 
     <div className="page body-page">
       <header className="page-head body-head">
         <h1>Körper</h1>
-        <div className="seg small" role="tablist" aria-label="Körper-Ansicht">
-          <button role="tab" aria-selected={mode === 'now'} className={mode === 'now' ? 'active' : ''} onClick={() => switchMode('now')}>Jetzt</button>
-          <button role="tab" aria-selected={mode === 'past'} className={mode === 'past' ? 'active' : ''} onClick={() => switchMode('past')}>Vorgeschichte</button>
-        </div>
       </header>
 
-      {mode === 'past' ? (
-        <HistoryTab />
-      ) : flow ? (
+      {flow ? (
         <BodyFlow
           regions={flow.regions}
           feature={flow.feature}

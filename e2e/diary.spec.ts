@@ -501,7 +501,9 @@ test.describe('Arzt bei 390 px (Durchsicht)', () => {
     const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied);
     expect(copied).toContain('MEINE FRAGEN\n1. Frage A?\n2. Frage C?');
     expect(copied).not.toContain('Frage B?');
-    for (const part of ['KÖRPERSTELLEN', 'MEDIKAMENTE', 'AUFFÄLLIGE LABORWERTE', 'VORGESCHICHTE', 'Bauchschmerz: an 5 von 20 Tagen']) expect(copied).toContain(part);
+    for (const part of ['KÖRPERSTELLEN', 'MEDIKAMENTE', 'AUFFÄLLIGE LABORWERTE', 'Bauchschmerz: an 5 von 20 Tagen']) expect(copied).toContain(part);
+    // D-028: Vorgeschichte ausgeblendet – auch nicht im kopierten Text
+    expect(copied).not.toContain('VORGESCHICHTE');
     expect(copied).toContain('Ferritin 24 µg/l – niedrig');
     expect(copied).not.toContain('LDL');
     expect(copied).not.toMatch(/Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag/);

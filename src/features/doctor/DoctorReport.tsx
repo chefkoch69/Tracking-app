@@ -35,7 +35,6 @@ export function DoctorReport() {
   const [showInsights, setShowInsights] = useState(true);
   // C1: Standard ist eine Seite; die ausführlichen Tabellen nur auf Wunsch
   const [showAppendix, setShowAppendix] = useState(false);
-  const [showHistory, setShowHistory] = useState(true);
   const sheet = useRef<HTMLElement>(null);
 
   const trackers = withData.filter((t) => !excluded.has(t.id));
@@ -109,7 +108,7 @@ export function DoctorReport() {
           filename={`Arztbericht-${from}-bis-${to}`}
           sheet={sheet}
           // derselbe Inhalt wie die Vorschau: Tagesliste und Gesundheitsdaten nur mit dem Anhang
-          text={() => onePageText(data, trackers, from, to, { history: showHistory, appendix: showAppendix, health: showHealth })}
+          text={() => onePageText(data, trackers, from, to, { appendix: showAppendix, health: showHealth })}
         />
         <details className="doc-options">
           <summary>Inhalt anpassen</summary>
@@ -139,10 +138,6 @@ export function DoctorReport() {
                   <span>{t.name}</span>
                 </label>
               ))}
-            <label className="switch small">
-              <input type="checkbox" checked={showHistory} onChange={(e) => setShowHistory(e.target.checked)} />
-              <span>Vorgeschichte</span>
-            </label>
             <label className="switch small">
               <input type="checkbox" checked={showAppendix} onChange={(e) => setShowAppendix(e.target.checked)} />
               <span>Anhang mit allen Tabellen</span>
@@ -188,7 +183,7 @@ export function DoctorReport() {
           </section>
         )}
 
-        <OnePageSummary trackers={trackers} from={from} to={to} showHistory={showHistory} />
+        <OnePageSummary trackers={trackers} from={from} to={to} />
 
         {showAppendix && (
         <div className="report-appendix">

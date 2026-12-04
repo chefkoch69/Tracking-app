@@ -80,44 +80,6 @@ test('Beschwerde-Ablauf: Ziffern lesbar, Knöpfe passen, Leiste sitzt auf der Re
   expect(Math.abs(bar!.y + bar!.height - tabs!.y)).toBeLessThanOrEqual(1);
 });
 
-test('Vorgeschichte: Herkunft lesbar, Abstände, Fehlertext, Dokument-Ansicht', async ({ page }) => {
-  await page.route('**/api/file/*', (route) => route.fulfill({ body: '%PDF-1.4\n% synthetisch\n', contentType: 'application/pdf' }));
-  await startDiary(page);
-  await seed(page);
-  await page.goto('/#/body?v=vorgeschichte');
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-  for (const badge of await tl.locator('.hist-source').all()) expect(await contrast(badge), await badge.innerText()).toBeGreaterThanOrEqual(4.5);
-  // „＋ Ereignis hinzufügen“ klebt nicht an den Karten darüber und darunter
-  const card = await page.locator('.hist-tab > .body-card').boundingBox();
-  const add = await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).boundingBox();
-  const tlBox = await tl.boundingBox();
-  expect(add!.y - (card!.y + card!.height)).toBeGreaterThanOrEqual(12);
-  expect(tlBox!.y - (add!.y + add!.height)).toBeGreaterThanOrEqual(12);
-
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2015');
-  await sheet.getByRole('group', { name: /^Bis wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2014');
-  const warn = sheet.getByText('Das Ende liegt vor dem Beginn.');
-  await expect(warn).toBeVisible();
-  expect(await contrast(warn, sheet)).toBeGreaterThanOrEqual(4.5);
-  await sheet.getByRole('button', { name: 'Schließen' }).click();
-
-  // Dokument mit langem Namen: ✕ bleibt rechts im Bild, Link-Knöpfe ohne Unterstrich
-  await tl.getByRole('button', { name: /Knie-Arthroskopie/ }).click();
-  await page.getByRole('dialog', { name: 'Ereignis bearbeiten' }).locator('.hist-doc-open').click();
-  const viewer = page.getByRole('dialog', { name: /^Testdokument-mit-sehr-langem/ });
-  const open = viewer.getByRole('link', { name: 'PDF öffnen' });
-  await expect(open).toBeVisible();
-  const x = await viewer.getByRole('button', { name: 'Schließen' }).boundingBox();
-  const title = await viewer.locator('.sheet-head h2').boundingBox();
-  expect(x!.x + x!.width).toBeLessThanOrEqual(375);
-  expect(x!.x).toBeGreaterThan(title!.x + title!.width);
-  for (const link of [open, viewer.getByRole('link', { name: 'Speichern' })]) {
-    expect(await link.evaluate((n) => [getComputedStyle(n).textDecorationLine, getComputedStyle(n).justifyContent])).toEqual(['none', 'center']);
-  }
-});
-
 test('Jetzt: Zeitraum in einer Reihe, Stern deutlich, Gesten-Hinweis nur beim ersten Mal', async ({ page }) => {
   await startDiary(page);
   await seed(page);

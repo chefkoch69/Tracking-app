@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { editData, shot, startDiary, stored } from './helpers';
 
-/** K1a/K1b: Körper › Jetzt | Vorgeschichte – nur synthetische Daten. */
+/** K1a: Körper (Vorgeschichte seit D-028 ausgeblendet) – nur synthetische Daten. */
 
 test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen', async ({ page }) => {
   await startDiary(page);
@@ -13,7 +13,9 @@ test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen
   });
   await page.reload();
   await page.getByRole('link', { name: 'Körper', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Jetzt' })).toHaveAttribute('aria-selected', 'true');
+  // D-028: kein Umschalter Jetzt | Vorgeschichte mehr
+  await expect(page.getByRole('heading', { name: 'Körper', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Körper-Ansicht' })).toHaveCount(0);
 
   const top = page.getByRole('region', { name: 'Häufigste Stellen' });
   await expect(top.getByRole('listitem')).toHaveCount(2);
@@ -34,61 +36,6 @@ test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen
   await expect(page.getByRole('heading', { name: 'Knie rechts' })).toBeVisible();
   await page.getByRole('button', { name: 'Schmerz', exact: true }).click();
   await expect(page.getByRole('button', { name: /Weiter|Überspringen/ }).first()).toBeVisible();
-});
-
-test('Vorgeschichte: ungefähres Ereignis mit Stelle und eins ohne Stelle (Tor G1)', async ({ page }) => {
-  await startDiary(page);
-  await page.goto('/#/body');
-  await page.getByRole('tab', { name: 'Vorgeschichte' }).click();
-  await expect(page).toHaveURL(/v=vorgeschichte/);
-  await expect(page.getByRole('region', { name: 'Zeitachse' })).toContainText('ein ungefähres Jahr reicht', { ignoreCase: true });
-
-  // 1) Verletzung ca. 2018 an der rechten Schulter, eigene Angabe
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  await expect(sheet.getByRole('button', { name: 'Kurz beschreiben' })).toBeDisabled();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Testverletzung');
-  await sheet.getByRole('combobox', { name: 'Körperstelle hinzufügen' }).selectOption('schulter-r');
-  const when = sheet.getByRole('group', { name: /^Wann\?/ });
-  await when.getByRole('textbox', { name: 'Jahr' }).fill('2018');
-  await when.getByRole('checkbox', { name: /ungefähr/ }).check();
-  await shot(page, 'vorgeschichte-formular');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-
-  // 2) Erkrankung 2009 ohne Körperstelle, ärztlich bestätigt
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await sheet.getByRole('button', { name: /Erkrankung/ }).click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Mandelentzündung');
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2009');
-  await sheet.getByRole('button', { name: 'Ärztin/Arzt' }).click();
-  await sheet.getByRole('checkbox', { name: /ärztlich bestätigt/ }).check();
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-  await expect(tl.getByRole('heading', { level: 3 })).toHaveText(['2018', '2009']);
-  const first = tl.getByRole('button', { name: /Testverletzung/ });
-  await expect(first).toContainText('ca. 2018');
-  await expect(first).toContainText('Schulter rechts');
-  await expect(first).toContainText('eigene Angabe · nicht bestätigt');
-  const second = tl.getByRole('button', { name: /Mandelentzündung/ });
-  await expect(second).toContainText('ohne Körperstelle');
-  await expect(second).toContainText('Ärztin/Arzt · ärztlich bestätigt');
-  await shot(page, 'vorgeschichte');
-
-  // bleibt nach dem Neuladen, Adresse öffnet direkt die Vorgeschichte
-  await page.reload();
-  await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveAttribute('aria-selected', 'true');
-  await expect(tl.getByRole('button')).toHaveCount(2);
-
-  // bearbeiten: Ende vor Beginn wird abgefangen, dann löschen
-  await tl.getByRole('button', { name: /Mandelentzündung/ }).click();
-  const edit = page.getByRole('dialog', { name: 'Ereignis bearbeiten' });
-  await edit.getByRole('group', { name: /Bis wann/ }).getByRole('textbox', { name: 'Jahr' }).fill('2001');
-  await expect(edit.getByText('Das Ende liegt vor dem Beginn.')).toBeVisible();
-  await expect(edit.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
-  await edit.getByRole('button', { name: 'Ereignis löschen' }).click();
-  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
-  await expect(tl.getByRole('button')).toHaveCount(1);
 });
 
 test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page }) => {
@@ -126,9 +73,13 @@ test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page
     // Unterseite gehört zum Reiter „Mehr“
     await expect(bar.getByRole('link', { name: 'Mehr' })).toHaveAttribute('aria-current', 'page');
   }
+  // D-028: die Vorgeschichte ist ausgeblendet – kein Eintrag unter „Mehr“, alte Adresse öffnet „Körper“ ohne sie
   await page.goto('/#/mehr');
-  await page.getByRole('link', { name: /^Vorgeschichte/ }).click();
-  await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('link', { name: /Vorgeschichte/ })).toHaveCount(0);
+  await page.goto('/#/body?v=vorgeschichte&from=mehr');
+  await expect(page.getByRole('heading', { name: 'Körper', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveCount(0);
+  await expect(page.locator('.backbar')).toHaveCount(0);
   // alte Adressen funktionieren weiter
   await page.goto('/#/settings');
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
@@ -184,7 +135,7 @@ test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Au
   await expect(page.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: /wie zuletzt: seit gestern/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhaken, Vorgeschichte im Bericht', async ({ page }) => {
+test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhaken, Vorgeschichte nicht im Bericht', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     const t = data.trackers[0];
@@ -219,13 +170,13 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await talk.getByRole('checkbox', { name: 'Kann das vom Nacken kommen?' }).check();
   await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
 
-  // Vorgeschichte im Bericht, abschaltbar
-  await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toBeVisible();
-  await expect(report).toContainText('eigene Angabe · nicht bestätigt');
+  // D-028: Vorgeschichte ausgeblendet – nicht im Bericht, kein Schalter; gespeichert bleibt sie
+  await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toHaveCount(0);
+  await expect(report).not.toContainText('Testverletzung');
   await shot(page, 'arzt');
   await page.getByText('Inhalt anpassen').click();
-  await page.getByRole('checkbox', { name: 'Vorgeschichte' }).uncheck();
-  await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Vorgeschichte' })).toHaveCount(0);
+  expect((await stored(page)).history.map((h: { id: string }) => h.id)).toEqual(['h1']);
 
   // bleibt nach Neuladen
   await page.reload();
@@ -243,143 +194,6 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await expect(talk.getByRole('checkbox', { name: 'Brauche ich Physiotherapie?' })).not.toBeChecked();
   await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
   await expect(appt.getByLabel('Termin')).toHaveValue('');
-});
-
-test.describe('K1c: Dokumente an Ereignissen', () => {
-  test.use({ serviceWorkers: 'block' });
-  test('PDF hochladen, Art vorgeschlagen, ansehen, entfernen – Abbrechen löscht neu Hochgeladenes', async ({ page }) => {
-    const uploads = new Map<string, { type: string; name: string; body: Buffer }>();
-    const deleted: string[] = [];
-    let n = 0;
-    await page.route('**/api/file', async (route) => {
-      const id = String(++n).padStart(32, 'a');
-      const req = route.request();
-      const name = decodeURIComponent(req.headers()['x-file-name'] ?? 'x');
-      uploads.set(id, { type: req.headers()['content-type'], name, body: req.postDataBuffer() ?? Buffer.from('') });
-      await route.fulfill({ json: { id, type: req.headers()['content-type'], name, size: req.postDataBuffer()?.length ?? 0, at: new Date().toISOString() } });
-    });
-    await page.route('**/api/file/*', async (route) => {
-      const id = route.request().url().split('/').pop()!;
-      if (route.request().method() === 'DELETE') {
-        deleted.push(id);
-        return route.fulfill({ json: { ok: true } });
-      }
-      const f = uploads.get(id)!;
-      return route.fulfill({ body: f.body, contentType: f.type });
-    });
-    await startDiary(page);
-    await page.goto('/#/body?v=vorgeschichte');
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Testverletzung');
-    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2018');
-    const pdf = Buffer.from('%PDF-1.4\n% synthetisch\n');
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Testbrief.pdf', mimeType: 'application/pdf', buffer: pdf });
-    const docs = sheet.getByRole('group', { name: 'Dokumente' });
-    await expect(docs.locator('.hist-doc-open').filter({ hasText: 'Testbrief.pdf' })).toBeVisible();
-    await expect(docs.getByRole('combobox', { name: 'Art von Testbrief.pdf' })).toHaveValue('letter');
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'MRT Testbild.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await expect(docs.locator('.hist-doc')).toHaveCount(2);
-    await expect(docs.getByRole('combobox', { name: 'Art von MRT Testbild.pdf' })).toHaveValue('imaging');
-    await shot(docs, 'k1c-dokumente');
-    await sheet.getByRole('button', { name: 'Speichern' }).click();
-
-    const tl = page.getByRole('region', { name: 'Zeitachse' });
-    await expect(tl.getByRole('button', { name: /Testverletzung/ })).toContainText('📎 2 Dokumente');
-
-    // ansehen: PDF wird erst jetzt geladen
-    await tl.getByRole('button', { name: /Testverletzung/ }).click();
-    const edit = page.getByRole('dialog', { name: 'Ereignis bearbeiten' });
-    await edit.locator('.hist-doc-open').filter({ hasText: 'MRT Testbild.pdf' }).click();
-    await expect(page.getByRole('dialog', { name: 'MRT Testbild.pdf' }).getByRole('link', { name: 'PDF öffnen' })).toBeVisible();
-    await page.getByRole('dialog', { name: 'MRT Testbild.pdf' }).getByRole('button', { name: 'Fertig' }).click();
-
-    // eines entfernen → erst beim Speichern gelöscht
-    await edit.getByRole('button', { name: 'MRT Testbild.pdf entfernen' }).click();
-    expect(deleted).toEqual([]);
-    await edit.getByRole('button', { name: 'Speichern' }).click();
-    await expect(tl.getByRole('button', { name: /Testverletzung/ })).toContainText('📎 1 Dokument');
-    expect(deleted).toEqual(['2'.padStart(32, 'a')]);
-    // nach dem Ansehen eines Dokuments lässt sich die Seite wieder scrollen (Prüfung #64, Fund 1)
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
-
-    // frisch hochgeladen, mit ✕ entfernt, dann gespeichert → Datei wird gelöscht (keine Waisen)
-    await tl.getByRole('button', { name: /Testverletzung/ }).click();
-    await edit.getByLabel('Datei wählen').setInputFiles({ name: 'Versehen.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await expect(edit.locator('.hist-doc')).toHaveCount(2);
-    await edit.getByRole('button', { name: 'Versehen.pdf entfernen' }).click();
-    await edit.getByRole('button', { name: 'Speichern' }).click();
-    await expect.poll(() => deleted.length).toBe(2);
-    const docs2 = (await stored(page)).docs.map((d: { name: string }) => d.name);
-    expect(docs2).toEqual(['Testbrief.pdf']);
-
-    // neues Ereignis mit Upload, dann abbrechen → Datei wird wieder gelöscht
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Foto.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await expect(sheet.locator('.hist-doc')).toHaveCount(1);
-    await sheet.getByRole('button', { name: 'Schließen' }).click();
-    await expect.poll(() => deleted.length).toBe(3);
-  });
-
-  test('V-15: Papierkorb – gelöschte Datei an ein Ereignis zurückholen; Abbrechen legt sie wieder hinein', async ({ page }) => {
-    const id = 'b'.repeat(32);
-    const trash = [{ id, name: 'MRT Knie.pdf', type: 'application/pdf', size: 250000, at: '2026-11-01T08:00:00.000Z', deletedAt: '2026-11-20T08:00:00.000Z', expiresAt: '2026-12-20T08:00:00.000Z' }];
-    const restored: string[] = [];
-    const deleted: string[] = [];
-    let listed = 0;
-    await page.route('**/api/trash', (route) => {
-      listed++;
-      return route.fulfill({ json: { files: trash } });
-    });
-    await page.route('**/api/file/*/restore', (route) => {
-      const rid = route.request().url().split('/').slice(-2)[0];
-      restored.push(rid);
-      return route.fulfill({ json: { id: rid, type: 'application/pdf', name: 'MRT Knie.pdf', size: 250000, at: '2026-11-01T08:00:00.000Z' } });
-    });
-    await page.route('**/api/file/*', (route) => {
-      if (route.request().method() === 'DELETE') deleted.push(route.request().url().split('/').pop()!);
-      return route.fulfill({ json: { ok: true } });
-    });
-    await startDiary(page);
-    await page.goto('/#/body?v=vorgeschichte');
-
-    // erst beim Aufklappen geladen
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Knie verdreht');
-    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-    const bin = sheet.locator('.hist-trash');
-    expect(listed).toBe(0);
-    await bin.getByText('Papierkorb (30 Tage)').click();
-    await expect(bin).toContainText('MRT Knie.pdf');
-    await expect(bin).toContainText('gelöscht am 20.11.2026');
-    expect(listed).toBe(1);
-    await shot(bin, 'v15-papierkorb');
-
-    // Abbrechen nach dem Wiederherstellen: Datei geht zurück in den Papierkorb (DELETE), nichts bleibt verknüpft
-    await bin.getByRole('button', { name: 'MRT Knie.pdf wiederherstellen' }).click();
-    await expect(sheet.locator('.hist-doc')).toHaveCount(1);
-    await expect(bin).not.toContainText('MRT Knie.pdf');
-    await sheet.getByRole('button', { name: 'Schließen' }).click();
-    await expect.poll(() => deleted).toEqual([id]);
-    expect((await stored(page)).docs ?? []).toEqual([]);
-
-    // wiederherstellen und speichern: Datei hängt am Ereignis, Art neu vorgeschlagen
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Knie verdreht');
-    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-    await bin.getByText('Papierkorb (30 Tage)').click();
-    await bin.getByRole('button', { name: 'MRT Knie.pdf wiederherstellen' }).click();
-    await expect(sheet.getByRole('combobox', { name: 'Art von MRT Knie.pdf' })).toHaveValue('imaging');
-    await sheet.getByRole('button', { name: 'Speichern' }).click();
-    const tl = page.getByRole('region', { name: 'Zeitachse' });
-    await expect(tl.getByRole('button', { name: /Knie verdreht/ })).toContainText('📎 1 Dokument');
-    expect(restored).toEqual([id, id]);
-    expect(deleted).toEqual([id]);
-    const data = await stored(page);
-    expect(data.docs).toEqual([expect.objectContaining({ id, name: 'MRT Knie.pdf', kind: 'imaging' })]);
-    expect(data.history[0].docIds).toEqual([id]);
-  });
 });
 
 test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreiben', async ({ page }) => {
@@ -636,77 +450,3 @@ test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gl
   expect(saved.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
 });
 
-test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht still verwerfen', async ({ page }) => {
-  await startDiary(page);
-  await page.goto('/#/body?v=vorgeschichte');
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Fuß umgeknickt');
-  const when = sheet.getByRole('group', { name: /^Wann\?/ });
-  await when.getByRole('textbox', { name: 'Jahr' }).fill('2019');
-  await when.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Feb' });
-  await when.getByRole('textbox', { name: 'Tag' }).fill('31');
-  // 31. Februar: Hinweis statt still „Februar 2019“, Speichern gesperrt
-  await expect(when).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
-  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
-  await shot(page, 'vorgeschichte-tag-pruefen');
-  // auch im Ende
-  const until = sheet.getByRole('group', { name: /^Bis wann\?/ });
-  await until.getByRole('textbox', { name: 'Jahr' }).fill('2019');
-  await until.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Apr' });
-  await until.getByRole('textbox', { name: 'Tag' }).fill('31');
-  await when.getByRole('textbox', { name: 'Tag' }).fill('28');
-  await expect(when).not.toContainText('Diesen Tag gibt es');
-  await expect(until).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
-  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
-  await until.getByRole('textbox', { name: 'Tag' }).fill('30');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-  await expect(tl.getByRole('button', { name: /Fuß umgeknickt/ })).toContainText('28.02.2019 – 30.04.2019');
-  const saved = (await stored(page)).history[0];
-  expect(saved.start).toEqual({ date: '2019-02-28', precision: 'day' });
-});
-
-test('Durchsicht: Vorgeschichte – Stand je Art, gleiches Jahr einmal, „aktiv“ mit vergangenem Ende', async ({ page }) => {
-  await startDiary(page);
-  await page.goto('/#/body?v=vorgeschichte');
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-  const status = (name: string) => sheet.getByRole('button', { name, exact: true });
-
-  // Untersuchung startet nicht als „abgeheilt“; zurück zu Verletzung → wieder „abgeheilt“
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
-  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
-  await expect(status('unbekannt')).toHaveAttribute('aria-pressed', 'true');
-  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'false');
-  await sheet.getByRole('button', { name: /Verletzung/ }).click();
-  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
-  // selbst gewählter Stand bleibt beim Wechsel der Art
-  await status('chronisch').click();
-  await sheet.getByRole('button', { name: /Behandlung/ }).click();
-  await expect(status('chronisch')).toHaveAttribute('aria-pressed', 'true');
-  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
-  await status('unbekannt').click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('MRT Knie');
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2023');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-  await expect(tl.getByRole('button', { name: /MRT Knie/ })).toContainText('2023 · Untersuchung · ohne Körperstelle · unbekannt');
-
-  // gleiches Jahr am Anfang und Ende: einmal; „aktiv“ mit vergangenem Ende bekommt einen Hinweis
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await sheet.getByRole('button', { name: /Erkrankung/ }).click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Gürtelrose');
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-  await sheet.getByRole('group', { name: /^Bis wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-  await status('aktiv').click();
-  await expect(sheet).toContainText('„aktiv“, aber schon vorbei? Bitte Stand oder „Bis wann?“ prüfen.');
-  await shot(page, 'vorgeschichte-aktiv-mit-ende');
-  await status('abgeheilt').click();
-  await expect(sheet).not.toContainText('schon vorbei');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-  const item = tl.getByRole('button', { name: /Gürtelrose/ });
-  await expect(item).toContainText('2021 · Erkrankung');
-  await expect(item).not.toContainText('2021 – 2021');
-});

@@ -162,8 +162,10 @@ describe('Arzt: Textfassung wie die Vorschau', () => {
     expect(txt).not.toMatch(/Dienstag|Mittwoch|Gesundheit:|ANHANG/);
   });
 
-  it('Vorgeschichte abschaltbar, Anhang mit Tagesliste und Gesundheitsdaten nur auf Wunsch', () => {
+  it('Vorgeschichte nur auf ausdrücklichen Wunsch (D-028: in der App ausgeblendet), Anhang mit Tagesliste und Gesundheitsdaten nur auf Wunsch', () => {
     expect(onePageText(data, [t], '2026-11-10', '2026-11-16', { history: false })).not.toContain('VORGESCHICHTE');
+    expect(onePageText(data, [t], '2026-11-10', '2026-11-16')).not.toContain('VORGESCHICHTE');
+    expect(onePageText(data, [t], '2026-11-10', '2026-11-16', { appendix: true, health: true })).not.toContain('Mandeln');
     const full = onePageText(data, [t], '2026-11-10', '2026-11-16', { appendix: true, health: true });
     expect(full).toContain('ANHANG');
     expect(full).toContain('Mittwoch, 11.11.2026\n  Gesundheit: 4321 Schritte');

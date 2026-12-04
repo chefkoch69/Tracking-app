@@ -3,7 +3,6 @@ import { Curve, moodColor, symptomColor } from '../../components/Curve';
 import { curveWords, levelWord, onePage, reportDate } from '../../core/analysis/onePage';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
-import { historyStatusLabel, historyTypeLabel, periodText, sourceText } from '../../core/body/history';
 import { labResultText, rangeText, labStatus } from '../../core/labs/labs';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -12,7 +11,7 @@ import { useStore } from '../../state/store';
  * C1 – „Auf einen Blick“: der Arztbericht auf einer Seite.
  * Verlauf, häufigste Beschwerden, Körperstellen, Medikamente, auffällige Laborwerte.
  */
-export function OnePageSummary({ trackers, from, to, showHistory = true }: { trackers: Tracker[]; from: string; to: string; showHistory?: boolean }) {
+export function OnePageSummary({ trackers, from, to }: { trackers: Tracker[]; from: string; to: string }) {
   const { data } = useStore();
   const p = useMemo(() => onePage(data, trackers, from, to), [data, trackers, from, to]);
   const n = p.curves.days.length;
@@ -119,21 +118,6 @@ export function OnePageSummary({ trackers, from, to, showHistory = true }: { tra
               <li key={l.id}>
                 {reportDate(l.date)}: <b>{l.name}</b> {labResultText(l)} – {labStatus(l)}
                 {rangeText(l.low, l.high) ? ` (Referenz des Labors ${rangeText(l.low, l.high)})` : ''}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {showHistory && p.history.length > 0 && (
-        <section className="report-section">
-          <h3>Vorgeschichte</h3>
-          <ul className="op-list">
-            {p.history.map((h) => (
-              <li key={h.id}>
-                {periodText(h)}: <b>{h.title}</b>
-                {h.regions?.length ? ` (${h.regions.map(regionName).join(', ')})` : ''} · {historyTypeLabel(h.type)}, {historyStatusLabel(h.status)} · <i>{sourceText(h)}</i>
-                {h.docIds?.length ? ` · ${h.docIds.length} ${h.docIds.length === 1 ? 'Dokument' : 'Dokumente'} in der App` : ''}
               </li>
             ))}
           </ul>

@@ -23,7 +23,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const ERASE_TEXT = 'Löscht alles: Einträge, Befunde, Vorgeschichte und Dokumente, Name und Geburtsdatum, Termin und Fragen, Armband-Daten und Ausprobieren.';
 
 /**
- * N1 – „Mehr“: Gesundheitsdaten (Befunde, Vorgeschichte, Armband, Wirkungen, Ausprobieren) und
+ * N1 – „Mehr“: Gesundheitsdaten (Befunde, Armband, Wirkungen, Ausprobieren) und
  * Einstellungen. Alles mit Erklärungen liegt eine Ebene tiefer, damit die Seite übersichtlich bleibt.
  */
 export function SettingsPage({ sub }: { sub?: string }) {
@@ -181,7 +181,6 @@ export function SettingsPage({ sub }: { sub?: string }) {
     ? `Verbunden · zuletzt ${lastHealth.date === dayKey(new Date()) ? 'heute' : parseDayKey(lastHealth.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}`
     : 'Noch nicht verbunden';
 
-  const history = data.history ?? [];
   const labs = data.labs ?? [];
   // dieselben Zahlen wie oben auf der Seite „Befunde“: Befunde (Datum + Labor) und verschiedene Werte
   const labCount = labs.length ? `${plural(labReports(labs).length, 'Befund', 'Befunde')} · ${plural(labSeries(labs).length, 'Wert', 'Werte')}` : '';
@@ -195,7 +194,6 @@ export function SettingsPage({ sub }: { sub?: string }) {
 
       <SettingsGroup title="Gesundheitsdaten">
         <Row icon="flask" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
-        <Row icon="body" title="Vorgeschichte" text={history.length ? `${history.length} ${history.length === 1 ? 'Ereignis' : 'Ereignisse'} · frühere Verletzungen, Operationen` : 'Frühere Verletzungen, Operationen, Erkrankungen'} href="/body?v=vorgeschichte&from=mehr" />
         <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
         <Row icon="sprout" title="Ausprobieren" text={tries ? `${tries} laufend` : 'Etwas gezielt testen, z. B. weniger Kaffee'} href="/try" />

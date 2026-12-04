@@ -39,10 +39,11 @@ describe('parseRoute', () => {
   });
 
   it('Körper mit Stelle, Merkmal und Vorgeschichte', () => {
-    expect(parseRoute('#/body')).toEqual({ name: 'body', region: undefined, feature: undefined, past: undefined });
-    expect(parseRoute('#/body?r=knie-l&f=schmerz')).toEqual({ name: 'body', region: 'knie-l', feature: 'schmerz', past: undefined });
-    expect(parseRoute('#/body?v=vorgeschichte')).toEqual({ name: 'body', region: undefined, feature: undefined, past: true });
-    expect(parseRoute('#/body?v=anders')).toMatchObject({ past: undefined });
+    expect(parseRoute('#/body')).toEqual({ name: 'body', region: undefined, feature: undefined });
+    expect(parseRoute('#/body?r=knie-l&f=schmerz')).toEqual({ name: 'body', region: 'knie-l', feature: 'schmerz' });
+    // D-028: Vorgeschichte ausgeblendet – alte Links öffnen einfach „Körper“
+    expect(parseRoute('#/body?v=vorgeschichte')).toEqual({ name: 'body', region: undefined, feature: undefined });
+    expect(parseRoute('#/body?v=vorgeschichte&from=mehr')).toEqual({ name: 'body', region: undefined, feature: undefined });
   });
 
   it('einfache Seiten', () => {

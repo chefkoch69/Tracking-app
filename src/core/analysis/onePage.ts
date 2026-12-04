@@ -213,7 +213,7 @@ export function curveWords(p: Pick<OnePage, 'moodAvg' | 'symptomAvg' | 'sleepAvg
 }
 
 export interface OnePageTextOptions {
-  /** Vorgeschichte mitnehmen (wie „Inhalt anpassen › Vorgeschichte“) */
+  /** Vorgeschichte mitnehmen. Standard aus: die Vorgeschichte ist in der App ausgeblendet (D-028), die Daten bleiben gespeichert. */
   history?: boolean;
   /** Anhang: Übersicht aller Messgrößen, alle Laborwerte, jeder Tag mit seinen Einträgen */
   appendix?: boolean;
@@ -223,7 +223,7 @@ export interface OnePageTextOptions {
 
 /**
  * Textfassung des Berichts auf einer Seite („Als Text kopieren“): derselbe Inhalt wie die Vorschau –
- * offene Fragen, Verlauf, Beschwerden, Körperstellen, Medikamente, auffällige Laborwerte, Vorgeschichte.
+ * offene Fragen, Verlauf, Beschwerden, Körperstellen, Medikamente, auffällige Laborwerte (Vorgeschichte nur auf ausdrücklichen Wunsch).
  * Die Tagesliste kommt nur mit dem Anhang dazu. Nur Zählungen, keine Deutung (D-009).
  */
 export function onePageText(data: AppData, trackers: Tracker[], from: string, to: string, opts: OnePageTextOptions = {}): string {
@@ -258,7 +258,7 @@ export function onePageText(data: AppData, trackers: Tracker[], from: string, to
     'AUFFÄLLIGE LABORWERTE',
     p.labs.map((l) => `${reportDate(l.date)}: ${l.name} ${labResultText(l)} – ${labStatus(l)}${rangeText(l.low, l.high) ? ` (Referenz des Labors ${rangeText(l.low, l.high)})` : ''}`),
   );
-  if (opts.history ?? true) {
+  if (opts.history) {
     section(
       'VORGESCHICHTE',
       p.history.map((h) => `${periodText(h)}: ${h.title}${h.regions?.length ? ` (${h.regions.map(regionName).join(', ')})` : ''} · ${historyTypeLabel(h.type)}, ${historyStatusLabel(h.status)} · ${sourceText(h)}`),

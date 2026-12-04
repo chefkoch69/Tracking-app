@@ -72,7 +72,7 @@
 :root[data-theme="light"] .tw-act.primary { background: var(--soft-blue); color: #fff; box-shadow: 0 6px 18px rgba(74, 104, 181, 0.25); }
 
 /* Gewählte Knöpfe auf Blau/Türkis: weiße Schrift */
-:root[data-theme="light"] :is(.body-page > .page-head.body-head .seg button.active, .history > .page-head.vl-head .seg button.active) { background: #fff; color: var(--band-1); }
+:root[data-theme="light"] .history > .page-head.vl-head .seg button.active { background: #fff; color: var(--band-1); }
 :root[data-theme="light"] .doc-appt-count { color: #fff; }
 :root[data-theme="light"] .body3d-layers .body3d-control[aria-pressed="true"] { background: var(--soft-blue); color: #fff; }
 :root[data-theme="light"] .body3d-layers .body3d-control { color: var(--soft-muted); }

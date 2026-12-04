@@ -23,7 +23,7 @@ test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück z
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
 });
 
-test('Unterseiten: überall „Zurück“, Vorgeschichte aus „Mehr“ mit Zurück-Leiste, Befunde aus „Arzt“ zurück zu „Arzt“', async ({ page }) => {
+test('Unterseiten: überall „Zurück“, keine Vorgeschichte unter „Mehr“, Befunde aus „Arzt“ zurück zu „Arzt“', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
@@ -31,12 +31,9 @@ test('Unterseiten: überall „Zurück“, Vorgeschichte aus „Mehr“ mit Zur�
   await page.goto('/#/mehr');
   await page.reload();
 
-  // a) Vorgeschichte aus „Mehr“: Zurück-Leiste, „Mehr“ bleibt markiert, Zurück führt zu „Mehr“
-  await page.getByRole('link', { name: /Vorgeschichte/ }).click();
-  await expect(page.locator('.backbar-title')).toHaveText('Vorgeschichte');
-  await expect(page.locator('.tabbar a.active')).toHaveText('Mehr');
-  await page.locator('.backbar .back-btn').click();
-  await expect(page).toHaveURL(/#\/mehr$/);
+  // a) D-028: die Vorgeschichte ist ausgeblendet – kein Eintrag unter „Mehr“ (die Daten bleiben gespeichert)
+  await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Vorgeschichte/ })).toHaveCount(0);
 
   // „Körper“ direkt bleibt eine Hauptseite ohne Zurück-Leiste
   await page.locator('.tabbar').getByRole('link', { name: 'Körper' }).click();

@@ -221,12 +221,9 @@
 .tabbar { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .body3d-error { margin: 0.5rem 0; padding: 0.6rem 0.8rem; border-radius: 12px; background: color-mix(in srgb, #E06A78 18%, var(--surface)); font-size: 0.9rem; }
 
-/* ---------- K1a/K1b: Körper › Jetzt | Vorgeschichte ---------- */
+/* ---------- K1a: Körper ---------- */
 .body-page > .page-head.body-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-direction: row; flex-wrap: wrap; padding-bottom: 0.9rem; text-align: left; }
 .body-page > .page-head.body-head h1 { margin: 0; text-align: left; }
-.body-page > .page-head.body-head .seg { background: var(--surface-2); }
-.body-page > .page-head.body-head .seg button { color: var(--muted); min-height: 38px; padding-inline: 0.9rem; }
-.body-page > .page-head.body-head .seg button.active { background: var(--n-teal); color: #04212a; }
 .body-range { justify-content: center; margin-top: 0.5rem; }
 .body-range .chip { min-height: 38px; }
 .body-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.6rem; }
@@ -241,26 +238,6 @@
 .body-top-row .bar { grid-column: 2 / 4; grid-row: 2; height: 4px; border-radius: 2px; background: var(--n-line-soft); overflow: hidden; }
 .body-top-row .bar > span { display: block; height: 100%; background: var(--n-teal); border-radius: 2px; }
 
-.hist-timeline h2 { font-size: 1.05rem; margin: 0 0 0.5rem; }
-.hist-year h3 { font-size: 0.85rem; letter-spacing: 0.06em; color: var(--muted); margin: 0.8rem 0 0.3rem; border-bottom: 1px solid var(--n-line-soft); padding-bottom: 0.2rem; }
-.hist-year ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-.hist-item { width: 100%; display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.6rem; border: 1px solid var(--n-line-soft); border-left: 3px solid #a78bfa; border-radius: 12px; background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 56px; }
-.hist-icon { font-size: 1.3rem; line-height: 1; }
-.hist-main { display: grid; gap: 0.15rem; }
-.hist-main small { color: var(--muted); }
-.hist-source { justify-self: start; font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(167, 139, 250, 0.16); color: #cdbdff; }
-.hist-source.ok { background: rgba(46, 230, 214, 0.14); color: var(--n-teal); }
-.hist-form { display: grid; gap: 0.9rem; }
-.hist-form fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
-.hist-form legend { font-weight: 750; margin-bottom: 0.35rem; padding: 0; }
-.hist-form select, .hist-form input:not([type="checkbox"]), .hist-form textarea { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--n-line); background: var(--surface-2); color: var(--text); font: inherit; padding: 0.45rem 0.6rem; box-sizing: border-box; }
-.hist-field { display: grid; gap: 0.3rem; font-weight: 700; }
-.hist-date-row { display: grid; grid-template-columns: 1.2fr 1fr 0.8fr; gap: 0.5rem; }
-.hist-date-row label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
-.hist-form .check { display: flex; gap: 0.5rem; align-items: center; min-height: 40px; }
-.hist-form .check input { width: 22px; height: 22px; accent-color: var(--n-teal); }
-.hist-form .warn { color: #ff9b8a; margin: 0; }
-@media print { .hist-item { border-color: #999; background: #fff; color: #000; } }
 
 /* Bestätigungen erscheinen auch über einem offenen Fenster von unten (z. B. „Ereignis löschen“). */
 .dialog-backdrop { z-index: 300; }
@@ -354,7 +331,7 @@
 .body-figure .bf-lr { font-size: 2.4px; font-weight: 800; fill: var(--n-teal); opacity: 0.8; }
 .body-figure.small .bf-caption, .body-figure.small .bf-lr { display: none; }
 /* In der flachen Karte sind vorne und hinten zugleich zu sehen – der Umschalter Vorne/Hinten/Rechts/Links gilt nur für 3D. */
-:is(.body-card, .body-flow, .hist-tab):has(.body-viewer[data-mode="flat"]) :is(.body-controls .seg, .bfl-views) { display: none; }
+:is(.body-card, .body-flow):has(.body-viewer[data-mode="flat"]) :is(.body-controls .seg, .bfl-views) { display: none; }
 @media print { .body-figure .bf-region path { fill: #ddd; stroke: #fff; } .body-figure .bf-region.has path { fill: var(--bf); } }
 .body-figure .bf-region circle.bf-hit { fill: transparent !important; stroke: none !important; }
 .body-figure .bf-region.on[data-spot] circle:not(.bf-hit) { fill: var(--n-teal); fill-opacity: 1; stroke: #eaf6f9; }
@@ -418,17 +395,6 @@
 .body3d-label { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; white-space: nowrap; font-size: 0.82rem; font-weight: 800; color: #eaf6f9; background: rgba(6, 20, 33, 0.85); border: 1px solid var(--n-teal); border-radius: 999px; padding: 0.2rem 0.6rem; margin: -2.4rem 0 0 0; translate: -50% 0; box-shadow: 0 0 12px rgba(46, 230, 214, 0.35); }
 .body3d-label[hidden] { display: none; }
 
-/* ---------- K1c: Dokumente an Ereignissen ---------- */
-.hist-docs { display: grid; gap: 0.5rem; }
-.hist-doc { display: grid; grid-template-columns: 1fr auto auto; gap: 0.4rem; align-items: center; padding: 0.35rem 0.4rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--n-line-soft); }
-.hist-doc-open { display: flex; gap: 0.55rem; align-items: center; min-height: 44px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-.hist-doc-open > span:last-child { display: grid; min-width: 0; }
-.hist-doc-open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hist-doc select { min-height: 40px; max-width: 8.5rem; font-size: 0.85rem; }
-.hist-doc-count { color: var(--n-teal); font-weight: 700; }
-.doc-viewer { display: grid; gap: 0.7rem; }
-.doc-img { width: 100%; border-radius: 12px; background: #000; }
-.doc-actions { display: grid; gap: 0.5rem; }
 /* ---------- Einklappen auf „Heute“ ---------- */
 .fold-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; margin-left: auto; border: 1px solid var(--n-line); border-radius: 50%; background: var(--surface-2); color: var(--muted); cursor: pointer; transition: transform 0.15s; }
 .fold-btn svg { transition: transform 0.2s; transform: rotate(-90deg); }
@@ -481,11 +447,3 @@
 .composer, .page.today .composer { overflow: clip !important; }
 .body-lit { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.35; }
 .body-lit b { color: var(--text); }
-/* V-15: Papierkorb für Dokumente (im Ereignis-Formular, aufklappbar) */
-.hist-trash { border-radius: 12px; border: 1px dashed var(--n-line-soft); padding: 0.2rem 0.6rem; }
-.hist-trash > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-weight: 600; }
-.hist-trash[open] { display: grid; gap: 0.45rem; padding-bottom: 0.6rem; }
-.hist-trash-item { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; }
-.hist-trash-item > span:nth-child(2) { display: grid; min-width: 0; }
-.hist-trash-item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hist-trash-item .btn { min-height: 44px; }
