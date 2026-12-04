@@ -24,11 +24,11 @@ export function RunningActivityBar({ tracker, now }: { tracker: Tracker; now: Da
 
   useEffect(() => {
     if (!ended.length) return;
-    const wait = Math.max(0, Math.min(...ended.map((x) => x.until)) - Date.now());
+    const wait = Math.max(0, Math.min(...ended.map((x) => x.until)) - performance.now());
     const t = window.setTimeout(() => {
       // was darunter steht, rückt nicht unter dem Blick weg (D-033): das nächste Element bleibt, wo es ist
       keepOnNextFrame(rootRef.current?.nextElementSibling);
-      setEnded((xs) => xs.filter((x) => x.until > Date.now() + 50));
+      setEnded((xs) => xs.filter((x) => x.until > performance.now() + 50));
     }, wait);
     return () => window.clearTimeout(t);
   }, [ended]);
@@ -37,7 +37,7 @@ export function RunningActivityBar({ tracker, now }: { tracker: Tracker; now: Da
     const next = finishActivity(e, new Date());
     dispatch({ type: 'entry/save', entry: next });
     const text = `${e.activity?.name ?? 'Aktivität'} beendet · ${durationText(next.activity?.minutes ?? 0)}`;
-    setEnded((xs) => [...xs.filter((x) => x.before.id !== e.id), { before: e, text, until: Date.now() + ENDED_MS }]);
+    setEnded((xs) => [...xs.filter((x) => x.before.id !== e.id), { before: e, text, until: performance.now() + ENDED_MS }]);
   };
   const undo = (before: Entry) => {
     dispatch({ type: 'entry/save', entry: before });

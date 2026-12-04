@@ -131,7 +131,8 @@ export function QuickCheck({
       return r.bottom > zone.top && r.top < zone.bottom && r.right > zone.left && r.left < zone.right;
     });
   };
-  /** Zeit des letzten Kachel-Tipps: ein Tipp auf den Hinweis kurz danach zählt nicht (war für die Kachel gemeint) */
+  /** Zeit des letzten Kachel-Tipps (Monotonuhr, unabhängig von der Uhrzeit des Tagebuchs): ein Tipp auf den
+   *  Hinweis kurz danach zählt nicht (war für die Kachel gemeint) */
   const lastTap = useRef(0);
   useEffect(() => {
     if (!peek) return;
@@ -227,7 +228,7 @@ export function QuickCheck({
       const id = revealFor.current;
       setPeek(rowHidden(id) && !peekOverTile() ? id : null);
     }, 900);
-    lastTap.current = Date.now();
+    lastTap.current = performance.now();
     setPeek(null);
     setLevels((s) => {
       const n = next(s[f.id]);
@@ -387,7 +388,7 @@ export function QuickCheck({
               type="button"
               className="qc-peek"
               onClick={() => {
-                if (Date.now() - lastTap.current < 600) return;
+                if (performance.now() - lastTap.current < 600) return;
                 const row = document.getElementById(`qc-det-${peekField.id}`);
                 setPeek(null);
                 revealBelow(null, row, { show: 120 });
