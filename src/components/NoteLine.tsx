@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAnchoredToggle } from '../app/motion';
+import { useKeepInView } from '../app/keepInView';
 import { NOTE_MAX } from '../core/body/anamnesis';
 
 /**
@@ -30,7 +30,7 @@ export function NoteLine({
   autoFocus?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const anchor = useAnchoredToggle();
+  const anchor = useKeepInView();
   const rootRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const text = value ?? '';
