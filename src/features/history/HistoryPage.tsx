@@ -10,7 +10,6 @@ import { addDays, dayKey, formatDay, parseDayKey, entryDay, diaryDay } from '../
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
-import { DataTable } from './DataTable';
 import { InsightList, InsightReadiness } from './Insights';
 import { navigate } from '../../app/router';
 import { Doodle } from '../../components/Doodle';
@@ -72,7 +71,7 @@ const openDay = (k: string) => {
 
 /**
  * Verlauf (V2, Bauplan 2.2): Kopf mit Zeitraum 7/30/90 Tage, Kurven (uPlot), „Was auffällt“ (höchstens 3),
- * montags der Wochenrückblick, darunter Tage oder Monat; ganz unten Tabelle & Export.
+ * montags der Wochenrückblick, darunter Tage oder Monat. Tabelle & Export liegen unter Mehr › Daten & Sicherung (D-028).
  */
 export function HistoryPage() {
   const { data } = useStore();
@@ -81,7 +80,6 @@ export function HistoryPage() {
   // ältere Tage und Scrollposition nur bei der Rückkehr von einem Tag (dann ist scrollY gesetzt)
   const [days, setDays] = useState(saved?.scrollY !== undefined ? Math.max(DAYS, saved.days) : DAYS);
   const [month, setMonth] = useState(saved?.month ?? 0);
-  const [table, setTable] = useState(false);
   const trackers = data.trackers.filter((t) => !t.archived);
   // Schlaf von Hand zählt wie in den Kurven (FB-06)
   const health = useMemo(() => healthWithManual(data.health, data.days), [data.health, data.days]);
@@ -169,8 +167,6 @@ export function HistoryPage() {
             {keys.length > summaries.length && (
               <button className="btn ghost show-more" onClick={() => setDays((d) => d + DAYS)}>Ältere Tage anzeigen</button>
             )}
-            <button className="btn ghost show-more" onClick={() => setTable((v) => !v)}>{table ? 'Tabelle ausblenden' : 'Alle Einträge als Tabelle & Export'}</button>
-            {table && <DataTable />}
           </section>
         ))}
     </div>

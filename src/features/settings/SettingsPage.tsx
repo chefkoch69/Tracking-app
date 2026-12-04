@@ -17,6 +17,7 @@ import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
 import { labReports, labSeries } from '../../core/labs/labs';
 import { mainTracker } from '../../core/diary/mainTracker';
+import { DataTable } from '../history/DataTable';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** Was „Alle Daten löschen“ wirklich löscht – alles, nicht nur Tracker und Einträge. */
@@ -34,6 +35,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const online = sync.status !== 'local';
 
   const [restore, setRestore] = useState<RestorePoint | null>(null);
+  const [table, setTable] = useState(false);
   useEffect(() => {
     if (sub === 'data') setRestore(loadRestorePoint());
   }, [sub]);
@@ -149,6 +151,15 @@ export function SettingsPage({ sub }: { sub?: string }) {
         {msg && <p className="info">{msg}</p>}
       </section>
       {restore && <RestorePointCard point={restore} />}
+      {/* D-028: Tabelle & Export gehören zu „Daten & Sicherung“, nicht in den Verlauf */}
+      <section className="card all-entries">
+        <h2>Alle Einträge</h2>
+        <p className="muted">Als Tabelle ansehen, durchsuchen und als Tabelle (CSV) exportieren – auch Körperkarte und Tageswerte.</p>
+        <div className="actions start">
+          <button className="btn" aria-expanded={table} onClick={() => setTable((v) => !v)}>{table ? 'Tabelle ausblenden' : 'Alle Einträge als Tabelle & Export'}</button>
+        </div>
+      </section>
+      {table && <DataTable />}
       <section className="card">
         <h2>Für den Arztbericht</h2>
         <p className="muted">Steht oben im Bericht. Wird mit deinen Einträgen gespeichert.</p>

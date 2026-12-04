@@ -34,9 +34,9 @@ Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](.
 |---|---|
 | **Heute** | Kopfband mit Datum und runden Pfeilen · Kacheln Schlaf · Energie · Beschwerden · „Eintragen“ (Morgen · Mittag · Abend · Zwischendurch, Nachtragen für frühere Tage) · Beschwerden des Tages · „Mein Tag“ |
 | **Verlauf** | Zeitraum 7/30/90 Tage · Kurven (uPlot) · Tage als Zeilen · Monat · „Was auffällt“ · Wirkungen · Wochenrückblick montags |
-| **Körper** | **Jetzt:** 3D-Figur und flache Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde-Ablauf · **Vorgeschichte:** Ereignisse mit ungefährem Datum, Quelle und Dokumenten |
+| **Körper** | 3D-Figur und flache Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde-Ablauf (Vorgeschichte seit D-028 ausgeblendet, Daten bleiben gespeichert) |
 | **Arzt** | Termin mit „bei wem“, „Was ich sagen will“, Fragen zum Abhaken, Bericht auf einer Seite (Drucken/PDF) |
-| **Mehr** | Befunde (mit Vergleich), Vorgeschichte, Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung |
+| **Mehr** | Befunde (mit Vergleich), Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung (mit „Alle Einträge als Tabelle & Export“) |
 
 **Zweite Eingabewege** (Stand 30.11.; die Spalte „Zukunft“ ist seit E1/E1b weitgehend umgesetzt):
 

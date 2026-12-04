@@ -57,7 +57,7 @@ test('V2: Zeitraum, fünf Kurven, Beschwerde einzeln, Tag antippen und öffnen',
 });
 
 /**
- * Durchsicht P5 (02.12.): Verlauf und „Tabelle & Export“ zeigen alles, was auf „Heute“ steht –
+ * Durchsicht P5 (02.12.): Verlauf und „Tabelle & Export“ (seit D-028 unter Mehr › Daten & Sicherung) zeigen alles, was auf „Heute“ steht –
  * Körperkarte, ½-Werte, Tageswerte; CSV in Ortszeit; Tabelle ohne Querscrollen bei 390 px.
  * Nur synthetische Daten, Zeiten relativ zum Tagebuch-Tag (beginnt um 4 Uhr).
  */
@@ -94,6 +94,12 @@ test.describe('Durchsicht P5: Verlauf und Tabelle vollständig', () => {
     await expect(page.getByRole('region', { name: 'Tage', exact: true })).not.toContainText('ohne Beschwerden');
     // Kurve kennt die Beschwerde von der Körperkarte
     await expect(page.getByRole('group', { name: 'Beschwerde wählen' }).getByRole('button', { name: 'Knie links · Schmerz' })).toBeVisible();
+
+    // D-028: Tabelle & Export nicht mehr im Verlauf, sondern unter Mehr › Daten & Sicherung
+    await expect(page.getByRole('button', { name: 'Alle Einträge als Tabelle & Export' })).toHaveCount(0);
+    await page.goto('/#/mehr');
+    await page.getByRole('link', { name: /^Daten & Sicherung/ }).click();
+    await expect(page).toHaveURL(/#\/settings\/data$/);
 
     // Tabelle: nur ein Tracker → keine Tracker-Spalte, kein Querscrollen
     await page.getByRole('button', { name: 'Alle Einträge als Tabelle & Export' }).click();

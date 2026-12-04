@@ -1,5 +1,5 @@
 /* =========================================================
-   Verlauf › „Alle Einträge als Tabelle & Export“ (Durchsicht P5):
+   Mehr › Daten & Sicherung › „Alle Einträge als Tabelle & Export“ (Durchsicht P5, seit D-028 nicht mehr im Verlauf):
    gemischte Tabelle auch bei 390 px ohne Querscrollen lesbar –
    feste Spalten für Zeitpunkt und Löschen, die Werte bekommen den Rest
    und brechen um; Datum über der Uhrzeit; Tageswerte als eigene Zeile.
@@ -8,6 +8,8 @@
 .data-table.dt-mixed th, .data-table.dt-mixed td { padding-left: 0.5rem; padding-right: 0.5rem; }
 .data-table.dt-mixed th:first-child { width: 5.4rem; }
 .data-table.dt-mixed th:last-child { width: 2.9rem; }
+/* Löschen-Knopf passt in die schmale Spalte (sonst 1 px Querscrollen) */
+.data-table.dt-mixed td.row-actions .btn { padding-inline: 0.5rem; }
 .data-table.dt-mixed th.dt-col-tracker { width: 6.5rem; }
 .data-table.dt-mixed td.dt-tracker { white-space: normal; overflow-wrap: anywhere; }
 .data-table.dt-mixed .dt-when > b,
