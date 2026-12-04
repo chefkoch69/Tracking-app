@@ -1,0 +1,72 @@
+/* ---------- Smooth: Bereich „Mehr“ (Arzttermin, Befunde, Wirkungen, Ausprobieren, Daten, Armband) ---------- */
+
+/* MEHR-4: Unterseiten haben den Titel in der Leiste oben – kein zweites Kopfband, der Inhalt beginnt gleich */
+.page > .sub-intro { margin: 0; padding: 0 0.15rem; }
+.page > .sub-intro p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.4; }
+
+/* Wirkungen: Umschalter „Liste/Raster“ als schlichte Zeile statt Band (Spezifität über dem Band aus 10-soft/20-hell) */
+:root:root .page.impacts-page > .page-head.imp-head {
+  background: none !important;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text);
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+}
+:root:root .page.impacts-page > .page-head.imp-head .seg { background: var(--surface-2); }
+:root:root .page.impacts-page > .page-head.imp-head .seg button { color: var(--muted); }
+:root:root .page.impacts-page > .page-head.imp-head .seg button.active { background: var(--surface); color: var(--text); }
+
+/* MEHR-3: „Absagen“ leise und mit Abstand zum Datumsfeld; „Rückgängig“ als ruhige Zeile */
+.appt-page .doc-appt-edit .doc-appt-cancel { min-height: 44px; padding: 0 0.4rem; margin-left: auto; font-size: 0.9rem; color: var(--muted); }
+.appt-page .doc-appt-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.4rem 0.35rem 0.8rem;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 0.92rem;
+}
+.appt-page .doc-appt-undo .btn { min-height: 40px; }
+
+/* MEHR-7: Untertitel der Zeilen auf „Mehr“ dürfen zwei Zeilen haben statt abgeschnitten zu werden */
+.more-page .set-text small {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* MEHR-5: „Alle Einträge“ ohne eigenen senkrechten Scrollbereich – die Seite scrollt, die Tabelle nur quer */
+.data-view .table-scroll { max-height: none; overflow-x: auto; overflow-y: hidden; }
+.data-view .table-card > .btn { align-self: center; margin-top: 0.6rem; }
+
+/* MEHR-6: Armband & Schlaf › Letzte Tage – eine Zeile je Tag */
+.health-days-wrap { margin-top: 1.1rem; }
+.health-days-wrap > h3 { margin: 0 0 0.4rem; }
+.health-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.health-days li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+}
+.health-days li:first-child { border-top: 0; }
+.health-days .hd-main { min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.health-days .hd-day { white-space: nowrap; }
+.health-days .hd-facts { display: flex; flex-wrap: wrap; gap: 0.1rem 0.75rem; font-variant-numeric: tabular-nums; }
+.health-days .hd-fact { white-space: nowrap; }
+.health-days .hd-fact small { color: var(--muted); font-size: 0.78rem; }
+.health-days .hd-source { font-size: 0.78rem; white-space: nowrap; }
+.health-days .btn { min-width: 44px; min-height: 44px; }
