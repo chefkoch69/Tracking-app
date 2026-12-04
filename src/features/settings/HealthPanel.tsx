@@ -217,7 +217,7 @@ export function HealthSettings() {
               <thead>
                 <tr>
                   <th>Tag</th>
-                  <th className="num">Aufgestanden</th>
+                  <th className="num">Aufgewacht</th>
                   <th className="num">Schlaf</th>
                   <th className="num">Schritte</th>
                   <th className="num">Ruhepuls</th>
@@ -264,7 +264,7 @@ export function HealthSettings() {
 
 function describe(d: HealthDay): string {
   const parts = [formatDay(parseDayKey(d.date))];
-  if (d.wake) parts.push(`aufgestanden ${d.wake}`);
+  if (d.wake) parts.push(`aufgewacht ${d.wake}`);
   if (d.sleepHours !== undefined) parts.push(`${d.sleepHours.toLocaleString('de-DE')} h Schlaf`);
   if (d.steps !== undefined) parts.push(`${d.steps.toLocaleString('de-DE')} Schritte`);
   if (d.restingHr !== undefined) parts.push(`Ruhepuls ${d.restingHr}`);

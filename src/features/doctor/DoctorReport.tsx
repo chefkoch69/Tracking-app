@@ -282,7 +282,7 @@ export function DoctorReport() {
               <table className="report-table">
                 <thead>
                   <tr>
-                    <th>Tag</th><th>Aufgestanden</th><th>Schlaf</th><th>Schritte</th>
+                    <th>Tag</th><th>Aufgewacht</th><th>Schlaf</th><th>Schritte</th>
                     {healthDays.some((h) => h.exerciseMin !== undefined || h.activeKcal !== undefined) && <th>Bewegung</th>}
                     {healthDays.some((h) => h.weight !== undefined) && <th>Gewicht</th>}
                     {healthDays.some((h) => h.bodyFat !== undefined) && <th>Körperfett</th>}

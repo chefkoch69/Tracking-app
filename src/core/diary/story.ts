@@ -67,7 +67,6 @@ const SHORT: Record<string, string> = {
   'Als Erstes gemacht': 'Als Erstes',
   'Art des Tages': 'Tag',
   'Draußen / Tageslicht': 'Draußen',
-  'Bewegung heute': 'Bewegung',
   'Wasser (Gläser)': 'Wasser',
   'Bezug zu Mahlzeiten': 'Bezug',
   'Was getrunken?': 'Getrunken',

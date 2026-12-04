@@ -30,9 +30,17 @@ export const FIRST_OPTIONS = [
   'Medikament genommen',
 ];
 
-/** „Dein Tag“ im Abend: höchstens vier kurze Fragen, die es sonst nirgends gibt. */
+/** In „Wirkungen“ steht vor jeder Auswahl „Als Erstes: …“ – „Toilette“ allein hieße dort „Toilette“ aus „Was ist passiert?“. */
+export const FIRST_FACTOR_PREFIX = 'Als Erstes: ';
+
+/**
+ * „Dein Tag“ im Abend: nur kurze Fragen, die es sonst nirgends gibt.
+ * Bewegung fragt die App schon über „Was ist passiert?“ (Bewegung) und die Einflüsse (Sport, Spaziergang),
+ * Reise und Arbeit als Einflüsse – „Art des Tages“ fragt deshalb nur, wo und wie der Tag verbracht wurde.
+ */
 export const DAY_GROUP = 'Tagesablauf';
-export const DAY_LABELS = ['Art des Tages', 'Draußen / Tageslicht', 'Bewegung heute', 'Wasser (Gläser)'];
+export const DAY_LABELS = ['Art des Tages', 'Draußen / Tageslicht', 'Wasser (Gläser)'];
+export const DAY_KIND_OPTIONS = ['außer Haus gearbeitet', 'Homeoffice', 'frei', 'krank zu Hause'];
 export const DAY_HINT = 'Alles freiwillig – hilft später zu sehen, was an guten und schlechten Tagen anders war.';
 
 /** Schnellwahl für „Aufgestanden um“ – relativ zur Aufwachzeit. */
@@ -88,24 +96,43 @@ export const lieText = (min: number): string => (min <= 0 ? 'gleich aufgestanden
 /** „Aufgestanden um“ nur fragen, wenn nicht „ja, sofort“ gewählt ist (und überhaupt etwas). */
 export const asksUpTime = (getUp: FieldValue | undefined): boolean => typeof getUp === 'string' && getUp !== '' && getUp !== GETUP_SOON;
 
+/** Die angegebene Aufstehzeit eines Eintrags („HH:MM“) – oder `null`. */
+export function upTimeOf(t: Tracker, values: Record<string, FieldValue>): string | null {
+  const up = fieldByLabel(t, UP_LABEL, { includeHidden: true });
+  const v = up ? values[up.id] : undefined;
+  return typeof v === 'string' && v ? v : null;
+}
+
+/**
+ * Darf beim Speichern die Aufwachzeit aus der Speicherzeit geschätzt werden? Nur ohne Aufstehzeit –
+ * sonst läge die geschätzte Aufwachzeit nach dem Aufstehen und die Liegedauer wäre ungültig (D-026).
+ */
+export const mayEstimateWake = (t: Tracker, values: Record<string, FieldValue>): boolean => upTimeOf(t, values) === null;
+
 /**
  * Liegedauer je Tagebuch-Tag (Minuten) – aus „Aufgestanden um“ der Einträge und der Aufwachzeit des Tages.
+ * „ja, sofort“ (ohne Aufstehzeit) zählt als 0 Minuten, wenn der Tag eine Aufwachzeit hat – sonst fehlten
+ * genau die guten Tage und der Durchschnitt wäre zu hoch. Eine angegebene Aufstehzeit geht vor.
  * Für Verlauf (Kurve) und Wirkungen (Faktor „30+ Min liegen geblieben“). Liest auch ausgeblendete Felder.
  */
 export function lieByDay(trackers: Tracker[], entries: Entry[], health: Record<string, HealthDay | undefined> = {}): Map<string, number> {
   const out = new Map<string, number>();
+  const soonDays = new Set<string>();
   for (const t of trackers) {
     if (t.archived || t.demo) continue;
     const up = fieldByLabel(t, UP_LABEL, { includeHidden: true });
-    if (!up) continue;
+    const soon = fieldByLabel(t, GETUP_LABEL, { includeHidden: true });
+    if (!up && !soon) continue;
     for (const e of entries) {
       if (e.trackerId !== t.id) continue;
-      const v = e.values[up.id];
-      if (typeof v !== 'string' || !v) continue;
       const k = entryDay(e.timestamp);
-      const m = lieMinutes(health[k]?.wake, v);
-      if (m !== null) out.set(k, m);
+      const v = up ? e.values[up.id] : undefined;
+      if (typeof v === 'string' && v) {
+        const m = lieMinutes(health[k]?.wake, v);
+        if (m !== null) out.set(k, m);
+      } else if (soon && e.values[soon.id] === GETUP_SOON) soonDays.add(k);
     }
   }
+  for (const k of soonDays) if (!out.has(k) && toMin(health[k]?.wake) !== null) out.set(k, 0);
   return out;
 }

@@ -4,7 +4,7 @@ import type { DayNote, Entry, FieldDef, HealthDay, Tracker } from '../model/type
 import { entriesOf, trackedDays, withQuietDays } from './analytics';
 import { foodGroupsOfList, isFoodField } from './foodGroups';
 import { normLabel } from '../fields/labels';
-import { lieByDay } from '../diary/getUp';
+import { FIRST_FACTOR_PREFIX, FIRST_LABEL, lieByDay } from '../diary/getUp';
 
 /**
  * „Wirkungen“: Wie geht es dir an Tagen MIT einem Faktor im Vergleich zu Tagen OHNE ihn –
@@ -114,9 +114,12 @@ export function factorsOf(
         if (!cats.length) continue;
         const food = isFoodField(f);
         const groupName = food ? 'Essen & Trinken' : /medik/i.test(f.label) ? 'Medikamente' : f.label.replace(/\?$/, '');
+        // D-026: „Als Erstes gemacht“ teilt Auswahlen mit „Was ist passiert?“ (Toilette, Medikament genommen) –
+        // ohne Vorsilbe stünden zwei gleichnamige Faktoren in der Liste
+        const first = normLabel(f.label) === normLabel(FIRST_LABEL);
         for (const c of cats) {
           if (META_EVENTS.has(normLabel(c))) continue;
-          const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : c;
+          const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : first ? `${FIRST_FACTOR_PREFIX}${c}` : c;
           add(`${f.id}=${normLabel(c)}`, label, groupName, k);
         }
         if (food) for (const g of foodGroupsOfList(cats)) add(`food:${g.key}`, g.label, 'Essen & Trinken', k);

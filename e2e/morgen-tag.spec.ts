@@ -92,7 +92,7 @@ test('Morgen ohne Aufwachzeit: Uhrzeit geht, Hinweis statt Schnellwahl', async (
   expect((await storedData(page)).health?.['2026-12-02']?.wake).toBeUndefined();
 });
 
-test('Abend: „Dein Tag“ ist zu, öffnet sich, speichert Art des Tages, draußen, Bewegung und Wasser', async ({ page }) => {
+test('Abend: „Dein Tag“ ist zu, öffnet sich, speichert Art des Tages, draußen und Wasser', async ({ page }) => {
   await startDiary(page, '2026-12-02T21:30:00+01:00');
   const l = log(page);
   await l.getByRole('tab', { name: /Abend/ }).click();
@@ -105,14 +105,15 @@ test('Abend: „Dein Tag“ ist zu, öffnet sich, speichert Art des Tages, drau�
   await expect(b.getByText('Was für ein Tag war heute?')).toBeVisible();
   await b.getByRole('radio', { name: 'Homeoffice' }).click();
   await b.getByRole('radio', { name: 'unter 30 Min' }).click();
-  await b.getByRole('radio', { name: 'Spaziergang' }).click();
+  // Bewegung fragt „Was ist passiert?“ und die Einflüsse schon – hier nicht noch einmal
+  await expect(b.getByText(/bewegt/)).toHaveCount(0);
   for (let i = 0; i < 6; i++) await b.getByRole('button', { name: 'mehr' }).click();
   await expect(b.getByLabel('Wie viele Gläser Wasser hast du getrunken?')).toHaveValue('6');
   await expect(chip).toContainText('✓');
   await shot(page, 'abend-dein-tag');
 
   const save = l.locator('.mc-save button[type=submit]');
-  await expect(save).toHaveText('Speichern (4)');
+  await expect(save).toHaveText('Speichern (3)');
   await save.click();
   await expect(l.getByRole('status')).toContainText('Gespeichert · 21:30');
   const [e] = await stored(page);
@@ -120,7 +121,6 @@ test('Abend: „Dein Tag“ ist zu, öffnet sich, speichert Art des Tages, drau�
     'Was ist passiert?': ['schlafen gegangen'],
     'Art des Tages': 'Homeoffice',
     'Draußen / Tageslicht': 'unter 30 Min',
-    'Bewegung heute': 'Spaziergang',
     'Wasser (Gläser)': 6,
   });
 
@@ -129,4 +129,36 @@ test('Abend: „Dein Tag“ ist zu, öffnet sich, speichert Art des Tages, drau�
   await expect(page.locator('section.my-day')).toContainText('Tag: Homeoffice');
   await l.getByRole('button', { name: 'Ändern' }).click();
   await expect(block(page, 'Dein Tag').getByRole('radio', { name: 'Homeoffice' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('Eintragen-Seite (alle Felder): mit Aufstehzeit keine Aufwachzeit aus der Speicherzeit', async ({ page }) => {
+  await startDiary(page, '2026-12-02T08:30:00+01:00');
+  await page.goto('/#/now?m=morning');
+  await page.getByRole('radio', { name: 'blieb länger liegen' }).click();
+  await page.getByLabel('Wann bist du aufgestanden?').fill('07:40');
+  await page.getByRole('button', { name: /^Speichern · 08:30/ }).click();
+  const d = await storedData(page);
+  const t = d.trackers.find((x: { quick?: boolean }) => x.quick);
+  const up = t.fields.find((f: { label: string }) => f.label === 'Aufgestanden um').id;
+  expect(d.entries.some((e: { values: Record<string, unknown> }) => e.values[up] === '07:40')).toBe(true);
+  // 08:30 läge nach dem Aufstehen – die Liegedauer wäre ungültig
+  expect(d.health?.['2026-12-02']?.wake).toBeUndefined();
+});
+
+test('Schnellwahl +10 … +1 Std steht bei 390 px in einer Reihe', async ({ page }) => {
+  await startDiary(page, '2026-12-02T08:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Morgen/ }).click();
+  await l.getByLabel('Wann bist du aufgewacht?').fill('05:50');
+  await l.getByRole('radio', { name: 'nach Schlummern' }).click();
+  const group = l.getByRole('group', { name: 'Nach dem Aufwachen' });
+  const steps = group.getByRole('button');
+  await expect(steps).toHaveCount(4);
+  // feste vier Spalten – auch mit größerer Schrift oder breiterem Zeitfeld bricht „+1 Std“ nicht allein um
+  expect(await group.evaluate((g) => getComputedStyle(g).gridTemplateColumns.split(' ').length)).toBe(4);
+  const tops = await steps.evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await steps.last().click();
+  await expect(l.locator('.getup-lie')).toContainText('1 Std liegen geblieben');
+  await shot(page, 'morgen-schnellwahl');
 });

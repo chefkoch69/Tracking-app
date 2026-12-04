@@ -55,7 +55,6 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   'Als Erstes gemacht': { ask: 'Was hast du als Erstes gemacht?', hint: 'mehrere möglich' },
   'Art des Tages': { ask: 'Was für ein Tag war heute?' },
   'Draußen / Tageslicht': { ask: 'Wie lange warst du draußen, bei Tageslicht?' },
-  'Bewegung heute': { ask: 'Wie viel hast du dich heute bewegt?' },
   'Wasser (Gläser)': { ask: 'Wie viele Gläser Wasser hast du getrunken?' },
   'Wecker gestellt auf': { ask: 'Worauf war der Wecker gestellt?' },
   Schlafqualität: { ask: 'Wie hast du geschlafen?' },

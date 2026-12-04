@@ -2,7 +2,7 @@ import { FIELD_TYPES, withLevels } from './fieldTypes';
 import { uid } from '../model/id';
 import { defaultSchedule } from '../diary/schedule';
 import { FEELINGS } from '../diary/mood';
-import { DAY_GROUP, FIRST_LABEL, FIRST_OPTIONS, UP_LABEL } from '../diary/getUp';
+import { DAY_GROUP, DAY_KIND_OPTIONS, FIRST_LABEL, FIRST_OPTIONS, UP_LABEL } from '../diary/getUp';
 import type { FieldConfig, FieldDef, FieldType, Schedule, Tracker, ViewType } from '../model/types';
 
 /**
@@ -118,10 +118,9 @@ export const TEMPLATES: TrackerTemplate[] = [
         // Rückmeldung 02.12.: „die Gefühle am Morgen sind auch nicht da“ – dieselben Gefühle wie mittags
         g(SL, makeField('multiselect', 'Gefühle beim Aufstehen', { options: [...FEELINGS] })),
         g(SL, makeField('time', 'Handy weggelegt um', { overnight: true })),
-        // D-026: „Dein Tag“ im Abend – was es sonst nirgends gibt (Einflüsse, Essen, Wetter, Health stehen schon woanders)
-        g(DAY_GROUP, makeField('select', 'Art des Tages', { options: ['Arbeit / Büro', 'Homeoffice', 'frei', 'unterwegs / Reise', 'krank zu Hause'] })),
+        // D-026: „Dein Tag“ im Abend – was es sonst nirgends gibt (Bewegung, Sport, Arbeit, Reise, Essen, Wetter, Health stehen schon woanders)
+        g(DAY_GROUP, makeField('select', 'Art des Tages', { options: [...DAY_KIND_OPTIONS] })),
         g(DAY_GROUP, makeField('select', 'Draußen / Tageslicht', { options: ['kaum', 'unter 30 Min', '30–60 Min', 'über 1 Std'] })),
-        g(DAY_GROUP, makeField('select', 'Bewegung heute', { options: ['keine', 'wenig / Alltag', 'Spaziergang', 'Sport'] })),
         g(DAY_GROUP, makeField('number', 'Wasser (Gläser)', { min: 0, max: 12, step: 1, unit: 'Gläser', aggregation: 'max' })),
         // Nacht & Nase: morgens beim Aufstehen – Nasenpflaster, Nase zu, trockener Mund, Blut im Rachen, Klo
         g(NA, makeField('select', 'Nasenpflaster', { options: ['ja, noch drauf', 'ja, aber abgefallen', 'nein'] })),

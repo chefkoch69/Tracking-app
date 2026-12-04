@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
 import { applyUpgrades, hasUpgrades, templateUpgrades } from '../fields/trackerEdit';
 import { conditionMet } from '../fields/fieldTypes';
-import { DAY_LABELS, FIRST_LABEL, FIRST_OPTIONS, UP_LABEL, addMinutes, asksUpTime, lieByDay, lieMinutes, lieText, minutesText } from '../diary/getUp';
+import { DAY_KIND_OPTIONS, DAY_LABELS, FIRST_LABEL, FIRST_OPTIONS, GETUP_SOON, UP_LABEL, addMinutes, asksUpTime, lieByDay, lieMinutes, lieText, mayEstimateWake, minutesText } from '../diary/getUp';
+import { INFLUENCE_LIBRARY } from '../diary/library';
+import { normLabel } from '../fields/labels';
+import { parseSpeech } from '../diary/speech';
 import { momentByKey } from '../diary/moments';
 import { EVENING_EXTRAS, CHECKIN_EXTRAS, extraFields, extraFilled, mergeExtras, openExtras } from '../diary/extras';
 import { entryStory } from '../diary/story';
@@ -145,7 +148,7 @@ describe('Verlauf und Wirkungen', () => {
     entry('2026-12-03T07:00', { 'Aufgestanden um': '07:00', 'Als Erstes gemacht': ['aufs Handy geschaut'] }),
     // Abend nach Mitternacht gehört noch zum 03.12.
     entry('2026-12-04T00:30', { 'Art des Tages': 'Homeoffice', 'Draußen / Tageslicht': 'kaum', 'Wasser (Gläser)': 4 }),
-    entry('2026-12-04T22:00', { 'Art des Tages': 'Homeoffice', 'Bewegung heute': 'Spaziergang' }),
+    entry('2026-12-04T22:00', { 'Art des Tages': 'Homeoffice', 'Draußen / Tageslicht': 'über 1 Std' }),
   ];
   it('Liegedauer je Tag – nur mit Aufwachzeit', () => {
     const m = lieByDay([t], es, health);
@@ -157,14 +160,79 @@ describe('Verlauf und Wirkungen', () => {
     const data = { trackers: [t], entries: es, health, days: {} } as unknown as AppData;
     expect(dailyCurves(data, '2026-12-04', 4).lie).toEqual([45, 10, 60, null]);
   });
-  it('Faktoren: 30+ Min liegen geblieben, was als Erstes, Art des Tages, draußen, Bewegung', () => {
+  it('Faktoren: 30+ Min liegen geblieben, was als Erstes, Art des Tages, draußen', () => {
     const fs = factorsOf([t], es, health);
     const days = (label: string) => [...(fs.find((x) => x.label === label)?.days ?? [])].sort();
     expect(days('30+ Min liegen geblieben')).toEqual(['2026-12-01', '2026-12-03']);
-    expect(days('aufs Handy geschaut')).toEqual(['2026-12-01', '2026-12-03']);
+    expect(days('Als Erstes: aufs Handy geschaut')).toEqual(['2026-12-01', '2026-12-03']);
     expect(days('Art des Tages: Homeoffice')).toEqual(['2026-12-03', '2026-12-04']);
     expect(days('Draußen / Tageslicht: kaum')).toEqual(['2026-12-03']);
-    expect(days('Bewegung heute: Spaziergang')).toEqual(['2026-12-04']);
+    expect(days('Draußen / Tageslicht: über 1 Std')).toEqual(['2026-12-04']);
+  });
+  it('„ja, sofort“ zählt mit Aufwachzeit als 0 Minuten – sonst fehlen die guten Tage und der Schnitt ist zu hoch', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => `2026-11-${String(10 + i).padStart(2, '0')}`);
+    const h: Record<string, HealthDay> = Object.fromEntries(nine.map((d) => [d, wake(d, '06:00')]));
+    const ups = [null, null, null, '06:45', '06:45', '06:45', '06:10', '06:10', '06:10'];
+    const xs = nine.map((d, i) => entry(`${d}T08:00`, ups[i] ? { 'Gleich aufgestanden?': 'blieb länger liegen', 'Aufgestanden um': ups[i]! } : { 'Gleich aufgestanden?': GETUP_SOON }));
+    const m = lieByDay([t], xs, h);
+    expect(nine.map((d) => m.get(d))).toEqual([0, 0, 0, 45, 45, 45, 10, 10, 10]);
+    const avg = [...m.values()].reduce((a, b) => a + b, 0) / m.size;
+    expect(Math.round(avg)).toBe(18);
+    const curve = dailyCurves({ trackers: [t], entries: xs, health: h, days: {} } as unknown as AppData, '2026-11-18', 9).lie;
+    expect(curve).toEqual([0, 0, 0, 45, 45, 45, 10, 10, 10]);
+    // ohne Aufwachzeit bleibt der Tag leer; eine angegebene Aufstehzeit am selben Tag geht vor
+    expect(lieByDay([t], [entry('2026-11-20T08:00', { 'Gleich aufgestanden?': GETUP_SOON })], {}).size).toBe(0);
+    const both = [entry('2026-11-20T07:00', { 'Aufgestanden um': '06:40' }), entry('2026-11-20T09:00', { 'Gleich aufgestanden?': GETUP_SOON })];
+    expect(lieByDay([t], both, { '2026-11-20': wake('2026-11-20', '06:00') }).get('2026-11-20')).toBe(40);
+  });
+  it('„Als Erstes“ und „Was ist passiert?“ ergeben keine gleichnamigen Faktoren', () => {
+    const ev = f('Was ist passiert?');
+    const xs = ['2026-11-10', '2026-11-11', '2026-11-12'].flatMap((d) => [
+      entry(`${d}T07:00`, { 'Als Erstes gemacht': ['Toilette', 'Medikament genommen'] }),
+      { ...entry(`${d}T21:00`, {}), values: { [ev.id]: ['Toilette', 'Medikament genommen'] } },
+    ]);
+    const labels = factorsOf([t], xs, {}).map((x) => x.label);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels).toEqual(expect.arrayContaining(['Toilette', 'Medikament genommen', 'Als Erstes: Toilette', 'Als Erstes: Medikament genommen']));
+  });
+});
+
+describe('Aufwachzeit nicht aus der Speicherzeit schätzen, wenn eine Aufstehzeit angegeben ist', () => {
+  it('beide Formulare (Morgen-Karte und Eintragen-Seite) fragen dieselbe Regel', () => {
+    expect(mayEstimateWake(t, {})).toBe(true);
+    expect(mayEstimateWake(t, { [f('Gleich aufgestanden?').id]: GETUP_SOON })).toBe(true);
+    expect(mayEstimateWake(t, { [f(UP_LABEL).id]: '' })).toBe(true);
+    expect(mayEstimateWake(t, { [f(UP_LABEL).id]: '07:40' })).toBe(false);
+  });
+});
+
+describe('Erzählen: Aufwachen und Aufstehen getrennt', () => {
+  it('„um 6 aufgewacht, um halb 7 aufgestanden“ → Aufwachzeit 06:00, Aufgestanden um 06:30', () => {
+    const r = parseSpeech('Ich bin um 6 aufgewacht, um halb 7 aufgestanden.');
+    expect(r.wake).toBe('06:00');
+    expect(r.values[UP_LABEL]).toBe('06:30');
+    expect(r.events).toContain('aufgestanden');
+  });
+  it('„um 7 gleich aufgestanden“ ist die Aufwachzeit, ohne eigene Aufstehzeit', () => {
+    const r = parseSpeech('Um 7 gleich aufgestanden.');
+    expect(r.wake).toBe('07:00');
+    expect(r.values['Gleich aufgestanden?']).toBe('ja, sofort');
+    expect(r.values[UP_LABEL]).toBeUndefined();
+  });
+  it('nur „um 7 aufgestanden“: Aufstehzeit, keine erfundene Aufwachzeit', () => {
+    const r = parseSpeech('Um 7 aufgestanden.');
+    expect(r.wake).toBeUndefined();
+    expect(r.values[UP_LABEL]).toBe('07:00');
+    expect(r.events).toContain('aufgestanden');
+  });
+});
+
+describe('„Dein Tag“ fragt nichts doppelt', () => {
+  it('keine eigene Bewegungsfrage; „Art des Tages“ ohne Auswahlen, die es als Einfluss oder Ereignis schon gibt', () => {
+    expect(t.fields.some((x) => /bewegung/i.test(x.label) && x.group === f('Art des Tages').group)).toBe(false);
+    expect(f('Art des Tages').config.options).toEqual(DAY_KIND_OPTIONS);
+    const elsewhere = [...INFLUENCE_LIBRARY.map((x) => x.label), ...(f('Was ist passiert?').config.options ?? [])].map(normLabel);
+    for (const l of DAY_LABELS) for (const o of f(l).config.options ?? []) for (const w of normLabel(o).split(/[\s/]+/).filter((x) => x.length > 3)) expect(elsewhere).not.toContain(w);
   });
 });
 
@@ -174,7 +242,7 @@ describe('„Dein Tag“ im Abend', () => {
     expect(EVENING_EXTRAS[0]).toBe('day');
     expect(CHECKIN_EXTRAS).not.toContain('day');
     expect(extraFields(t, 'day', evening).map((x) => x.label)).toEqual(DAY_LABELS);
-    const vals = { [f('Bewegung heute').id]: 'Sport' } as Record<string, FieldValue>;
+    const vals = { [f('Draußen / Tageslicht').id]: 'kaum' } as Record<string, FieldValue>;
     expect(openExtras(t, {}, EVENING_EXTRAS, evening)).toEqual([]);
     expect(openExtras(t, vals, EVENING_EXTRAS, evening)).toEqual(['day']);
     expect(extraFilled(t, 'day', { [f('Wasser (Gläser)').id]: 0 }, evening)).toBe(true);

@@ -14,7 +14,7 @@ import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickFiel
 import { EntryDayProvider, useEntryDay, useEntryTime } from '../../components/entryContext';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 import { CHECKIN_EXTRAS, EVENING_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
-import { UP_LABEL } from '../../core/diary/getUp';
+import { mayEstimateWake } from '../../core/diary/getUp';
 import { GetUpControl } from './GetUpControl';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
@@ -137,9 +137,7 @@ export function MomentCard({
     dispatch({ type: 'entry/save', entry });
     const key = dayKey(ts);
     // Aufwachzeit nur aus der Speicherzeit schätzen, wenn auch keine Aufstehzeit angegeben ist (sonst stimmte die Liegedauer nicht)
-    const upField = fieldByLabel(tracker, UP_LABEL);
-    const hasUp = !!upField && typeof vals[upField.id] === 'string' && !!vals[upField.id];
-    if (m.wake && !editing && !hasUp && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
+    if (m.wake && !editing && mayEstimateWake(tracker, vals) && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, vals) : null });
     setValues(empty());
     setTimeKey('now');
