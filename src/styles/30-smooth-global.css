@@ -1,0 +1,56 @@
+/* =========================================================
+   Smooth · global (GLOBAL-1 … GLOBAL-12): Antippen, Tastatur, Knopfreihen.
+   Spätere Datei – überschreibt frühere Schichten gezielt, ohne !important.
+   ========================================================= */
+
+:root {
+  /* Rückmeldung beim Antippen – ein Maß für alle */
+  --press-filter: brightness(0.94);
+  --press-scale: 0.97;
+  --press-tint: rgba(31, 43, 77, 0.07);
+  --press-dur: 80ms;
+}
+
+/* ---------- GLOBAL-10: einheitliche Rückmeldung beim Antippen ----------
+   Kein graues System-Rechteck mehr; stattdessen leicht abdunkeln (alle Bedienelemente),
+   kleine Flächen (Kacheln, Chips, Kalendertage) geben zusätzlich ein wenig nach, Zeilen werden getönt. */
+:where(button, a[href], [role="button"], [role="tab"], summary, label) { -webkit-tap-highlight-color: transparent; }
+:where(button, a[href], [role="button"], [role="tab"], summary) { touch-action: manipulation; }
+:where(button, a[href], [role="button"], [role="tab"], summary):active:not(:disabled):not([aria-disabled="true"]) { filter: var(--press-filter); }
+
+:is(.vl-cal-cell, .cp-mode, .cp-chip, .chip, .tw-tile, .seg button) {
+  transition: transform var(--press-dur) ease-out, filter var(--press-dur) ease-out, background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+:is(.vl-cal-cell, .cp-mode, .cp-chip, .chip, .tw-tile, .seg button):active:not(:disabled) { transform: scale(var(--press-scale)); }
+
+/* Zeilen (volle Breite): getönt statt verkleinert – die Tönung liegt über jedem Hintergrund */
+:is(.vl-strip, .vl-day, .dc-head, .doc-labs, .vl-moments button, .set-row, .er-btn):active:not(:disabled) {
+  box-shadow: inset 0 0 0 100vmax var(--press-tint);
+  filter: none;
+}
+
+/* Schieber, 3D-Figur und Zeichenflächen: keine Abdunklung beim Ziehen */
+:is(canvas, input[type="range"], .body3d canvas):active { filter: none; transform: none; }
+
+/* ---------- GLOBAL-6: Knopfreihe im Beschwerde-Blatt läuft bei 375 px nicht mehr über ---------- */
+.vl-detail-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vl-detail-foot .btn { min-width: 0; white-space: normal; line-height: 1.15; padding-inline: 0.7rem; text-wrap: balance; }
+/* allgemein: Knopfreihen in Fenstern teilen den Platz, statt überzulaufen */
+.sheet :is(.actions, .vl-detail-foot) .btn { min-width: 0; }
+
+/* ---------- GLOBAL-7: „Speichern“ bleibt über der Tastatur ----------
+   --kb-inset setzt app/viewport.ts aus visualViewport (0px ohne Tastatur). Während getippt wird,
+   ist die Tab-Leiste ausgeblendet; feste Leisten (bottom: var(--nav-space)) rücken über die Tastatur. */
+body.typing,
+:root[data-theme="light"] body.typing { --nav-space: var(--kb-inset, 0px); }
+:root[data-theme="light"] body.typing .body-page .body-flow { --nav-space: var(--kb-inset, 0px); }
+/* Fenster von unten: über der Tastatur, nie höher als der sichtbare Bereich */
+.sheet-layer { padding-bottom: var(--kb-inset, 0px); }
+.sheet { max-height: calc(var(--vvh, 100dvh) * 0.92); }
+@supports not (height: 100dvh) {
+  .sheet { max-height: calc(var(--vvh, 100vh) * 0.92); }
+}
+
+/* ---------- GLOBAL-4: „App neu laden“ mit Hinweis ohne Verbindung ---------- */
+.version-card .version-actions { display: grid; justify-items: end; gap: 0.25rem; text-align: right; max-width: 12rem; }
+.version-card .version-actions small { line-height: 1.25; }
