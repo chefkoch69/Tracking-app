@@ -18,7 +18,6 @@
 }
 
 /* Reste des alten Grün-Beige: heutiger Tag im Monat, Fortschritt „Was auffällt“, laufender Versuch */
-:root[data-theme="light"] .mg-day.today { outline-color: var(--soft-blue); }
 :root[data-theme="light"] .readiness-bar { background: #e3e6f0; }
 :root[data-theme="light"] .readiness-bar span { background: linear-gradient(90deg, var(--band-1), var(--soft-blue)); }
 :root[data-theme="light"] .exp-card.running { border-color: color-mix(in srgb, var(--soft-blue) 35%, var(--border)); }
@@ -34,7 +33,3 @@
 .vl-sym-tail > .vl-sym { min-width: 0; }
 .vl-sym-tail > .vl-sym.more { flex-shrink: 0; }
 
-/* Monat: auf dem Handy bleibt nach dem Tippen kein grauer Hover-Kreis an den Pfeilen */
-@media (hover: none) {
-  .month-head .btn.ghost:hover:not(:disabled) { background: transparent; filter: none; }
-}

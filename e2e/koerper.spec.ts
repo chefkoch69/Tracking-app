@@ -1,108 +1,93 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { editData, shot, startDiary, stored } from './helpers';
 
-/** K1a/K1b: Körper › Jetzt | Vorgeschichte – nur synthetische Daten. */
+/** K1a: Körper (Vorgeschichte seit D-028 ausgeblendet) – nur synthetische Daten. */
 
-test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen', async ({ page }) => {
+test('D-028: Verlauf › Am Körper (Tage je Stelle, 3D-Vorschau) → Stelle in 3D → Wo · Was · Wie stark → Speichern', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     const t = data.trackers[0].id;
     const now = Date.now();
+    // zwei Einträge am selben Tag zählen als ein Tag
     for (let i = 0; i < 4; i++) data.entries.push({ id: `k${i}`, trackerId: t, timestamp: new Date(now - i * 86400000).toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }] });
+    data.entries.push({ id: 'k9', trackerId: t, timestamp: new Date(now - 3600000).toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', level: 1 }] });
     data.entries.push({ id: 'n1', trackerId: t, timestamp: new Date(now - 86400000).toISOString(), values: {}, body: [{ region: 'nacken', feature: 'verspannung', level: 1 }] });
+    // außerhalb von 4 Wochen
+    data.entries.push({ id: 'alt', trackerId: t, timestamp: new Date(now - 40 * 86400000).toISOString(), values: {}, body: [{ region: 'huefte-l', feature: 'schmerz', level: 2 }] });
+    data.bodyFavorites = [{ region: 'knie-r', feature: 'schmerz' }];
   });
   await page.reload();
-  await page.getByRole('link', { name: 'Körper', exact: true }).click();
-  await expect(page.getByRole('tab', { name: 'Jetzt' })).toHaveAttribute('aria-selected', 'true');
+  // Körper-Favoriten bleiben auf „Heute“
+  await expect(page.getByRole('region', { name: 'Körper-Favoriten' })).toContainText('Knie rechts · Schmerz');
+  await page.locator('.tabbar').getByRole('link', { name: 'Verlauf' }).click();
+  const card = page.getByRole('region', { name: 'Am Körper' });
+  const rows = card.getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Knie rechts');
+  await expect(rows.first()).toContainText('4 Tage');
+  await expect(rows.nth(1)).toContainText('Nacken');
+  await expect(rows.nth(1)).toContainText('1 Tag');
+  // kleine 3D-Vorschau ohne Bedienung, mit den Stellen des Zeitraums
+  const b3d = card.locator('.body3d');
+  if (await b3d.count()) {
+    await expect(b3d).toHaveAttribute('data-marked', 'knie-r,nacken');
+    await expect(card.getByRole('group', { name: 'Anatomie-Ebene' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Vergrößern' })).toHaveCount(0);
+  }
+  // Nacken ist hinten → Vorschau zeigt zuerst die Seite der häufigsten Stelle (Knie: vorne)
+  await expect(card.getByRole('tab', { name: 'Vorne' })).toHaveAttribute('aria-selected', 'true');
+  // 3 Monate: die Hüfte von vor 40 Tagen kommt dazu
+  await page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '3 Monate' }).click();
+  await expect(rows).toHaveCount(3);
+  await page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '4 Wochen' }).click();
+  await shot(page, 'verlauf-am-koerper');
 
-  const top = page.getByRole('region', { name: 'Häufigste Stellen' });
-  await expect(top.getByRole('listitem')).toHaveCount(2);
-  await expect(top.getByRole('listitem').first()).toContainText('Knie rechts');
-  await expect(top.getByRole('listitem').first()).toContainText('4×');
-  // Zeitraum „Heute“: nur der heutige Eintrag
-  await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: 'Heute' }).click();
-  await expect(top.getByRole('listitem')).toHaveCount(1);
-  // was leuchtet, steht unter der Figur – und passt zu den Einträgen des Zeitraums (Rückmeldung 02.12.)
-  await expect(page.locator('.body-lit')).toContainText('Leuchtet (Heute): Knie rechts');
-  await expect(page.locator('.body-lit')).not.toContainText('Nacken');
-  const b3d = page.locator('.body3d');
-  if (await b3d.count()) await expect(b3d).toHaveAttribute('data-marked', 'knie-r');
-  await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '30 T' }).click();
-  await shot(page, 'koerper-jetzt');
-
-  await top.getByRole('button', { name: /Knie rechts/ }).click();
+  await rows.first().getByRole('button').click();
+  await expect(page).toHaveURL(/#\/body\?r=knie-r$/);
+  await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
   await expect(page.getByRole('heading', { name: 'Knie rechts' })).toBeVisible();
-  await page.getByRole('button', { name: 'Schmerz', exact: true }).click();
-  await expect(page.getByRole('button', { name: /Weiter|Überspringen/ }).first()).toBeVisible();
+  // Ebenen bleiben in der 3D-Ansicht
+  if (await page.locator('.body3d').count()) await expect(page.getByRole('group', { name: 'Anatomie-Ebene' }).getByRole('button')).toHaveText(['Körper', 'Muskeln', 'Knochen', 'Beides']);
+  // weg: Zeitraffer, „Leuchtet“-Liste, Favoriten-Kopie, „Häufigste Stellen“
+  await expect(page.getByRole('button', { name: /Zeitraffer/ })).toHaveCount(0);
+  await expect(page.locator('.body-lit')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Häufigste Stellen' })).toHaveCount(0);
+  await expect(page.locator('.body-page .body-favs')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '3D-Modelle · Lizenzen' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
+  // Wo ist schon gewählt → Schritt 2 von 3
+  await expect(flow.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
+  await expect(flow).toContainText('Schritt 2 von 3');
+  await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
+  await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
+  await expect(flow).toContainText('Schritt 3 von 3');
+  // 10 … 0: stark links, keine rechts (D-021)
+  await expect(flow.getByRole('group', { name: 'Stärke von 10 bis 0' }).getByRole('button')).toHaveText(['10', '9', '8', '7', '6', '5', '4', '3', '2', '1', '0']);
+  await flow.getByRole('button', { name: '6', exact: true }).click();
+  await expect(flow.getByRole('button', { name: /Mehr Angaben/ })).toHaveAttribute('aria-expanded', 'false');
+  await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Gespeichert');
+  const data = await stored(page);
+  const saved = data.entries.find((e: any) => e.body?.[0]?.score === 6);
+  expect(saved.body).toEqual([{ region: 'knie-r', feature: 'schmerz', score: 6, level: 2 }]);
 });
 
-test('Vorgeschichte: ungefähres Ereignis mit Stelle und eins ohne Stelle (Tor G1)', async ({ page }) => {
-  await startDiary(page);
-  await page.goto('/#/body');
-  await page.getByRole('tab', { name: 'Vorgeschichte' }).click();
-  await expect(page).toHaveURL(/v=vorgeschichte/);
-  await expect(page.getByRole('region', { name: 'Zeitachse' })).toContainText('ein ungefähres Jahr reicht', { ignoreCase: true });
-
-  // 1) Verletzung ca. 2018 an der rechten Schulter, eigene Angabe
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  await expect(sheet.getByRole('button', { name: 'Kurz beschreiben' })).toBeDisabled();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Testverletzung');
-  await sheet.getByRole('combobox', { name: 'Körperstelle hinzufügen' }).selectOption('schulter-r');
-  const when = sheet.getByRole('group', { name: /^Wann\?/ });
-  await when.getByRole('textbox', { name: 'Jahr' }).fill('2018');
-  await when.getByRole('checkbox', { name: /ungefähr/ }).check();
-  await shot(page, 'vorgeschichte-formular');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-
-  // 2) Erkrankung 2009 ohne Körperstelle, ärztlich bestätigt
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await sheet.getByRole('button', { name: /Erkrankung/ }).click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Mandelentzündung');
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2009');
-  await sheet.getByRole('button', { name: 'Ärztin/Arzt' }).click();
-  await sheet.getByRole('checkbox', { name: /ärztlich bestätigt/ }).check();
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-  await expect(tl.getByRole('heading', { level: 3 })).toHaveText(['2018', '2009']);
-  const first = tl.getByRole('button', { name: /Testverletzung/ });
-  await expect(first).toContainText('ca. 2018');
-  await expect(first).toContainText('Schulter rechts');
-  await expect(first).toContainText('eigene Angabe · nicht bestätigt');
-  const second = tl.getByRole('button', { name: /Mandelentzündung/ });
-  await expect(second).toContainText('ohne Körperstelle');
-  await expect(second).toContainText('Ärztin/Arzt · ärztlich bestätigt');
-  await shot(page, 'vorgeschichte');
-
-  // bleibt nach dem Neuladen, Adresse öffnet direkt die Vorgeschichte
-  await page.reload();
-  await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveAttribute('aria-selected', 'true');
-  await expect(tl.getByRole('button')).toHaveCount(2);
-
-  // bearbeiten: Ende vor Beginn wird abgefangen, dann löschen
-  await tl.getByRole('button', { name: /Mandelentzündung/ }).click();
-  const edit = page.getByRole('dialog', { name: 'Ereignis bearbeiten' });
-  await edit.getByRole('group', { name: /Bis wann/ }).getByRole('textbox', { name: 'Jahr' }).fill('2001');
-  await expect(edit.getByText('Das Ende liegt vor dem Beginn.')).toBeVisible();
-  await expect(edit.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
-  await edit.getByRole('button', { name: 'Ereignis löschen' }).click();
-  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
-  await expect(tl.getByRole('button')).toHaveCount(1);
-});
-
-test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page }) => {
+test('N1: drei Reiter (D-028: Arzttermin unter Mehr, Körper im Verlauf), jede Hauptseite in höchstens zwei Tipps', async ({ page }) => {
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
-  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Arzt', 'Mehr']);
-  // alle fünf gleich breit und über die ganze Breite (390 px)
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Mehr']);
+  // alle gleich breit und über die ganze Breite (390 px)
   const widths = await bar.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   expect(await bar.getByRole('link').last().evaluate((e) => e.getBoundingClientRect().right)).toBeGreaterThan(390 - 20);
 
-  await bar.getByRole('link', { name: 'Arzt' }).click();
-  await expect(page.getByRole('heading', { name: 'Arzt', level: 1 })).toBeVisible();
-  await expect(bar.getByRole('link', { name: 'Arzt' })).toHaveAttribute('aria-current', 'page');
+  // D-028: Arzttermin ist die erste Zeile unter „Mehr“ (zwei Tipps)
+  await bar.getByRole('link', { name: 'Mehr' }).click();
+  await page.locator('.set-row').filter({ hasText: 'Arzttermin' }).click();
+  await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Mehr' })).toHaveAttribute('aria-current', 'page');
 
   await bar.getByRole('link', { name: 'Mehr' }).click();
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
@@ -112,11 +97,15 @@ test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page
   await expect(version).toContainText('✓ neueste Fassung');
   await expect(version.getByRole('button', { name: 'App neu laden' })).toBeVisible();
   await shot(page, 'mehr');
+  // D-028 Schritt 5: Reihenfolge – Gesundheitsdaten, dann Einstellungen (Lizenzen dabei, keine eigene Gruppe)
+  await expect(page.locator('.set-group-title')).toHaveText(['Gesundheitsdaten', 'Einstellungen']);
+  await expect(page.locator('.set-group').first().locator('.set-row strong')).toHaveText(['Arzttermin', 'Befunde', 'Wirkungen', 'Ausprobieren', 'Armband & Schlaf']);
+  await expect(page.locator('.set-group').nth(1).locator('.set-row strong')).toHaveText(['Felder anpassen', 'Erinnerungen', 'Daten & Sicherung', 'Lizenzen']);
   for (const [row, heading] of [
     ['Befunde', 'Befunde'],
-    ['Armband & Schlaf', null],
     ['Wirkungen', 'Wirkungen'],
     ['Ausprobieren', 'Ausprobieren'],
+    ['Armband & Schlaf', null],
     ['Erinnerungen', null],
     ['Daten & Sicherung', 'Wo deine Daten liegen'],
   ] as const) {
@@ -126,65 +115,90 @@ test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page
     // Unterseite gehört zum Reiter „Mehr“
     await expect(bar.getByRole('link', { name: 'Mehr' })).toHaveAttribute('aria-current', 'page');
   }
+  // D-028: die Vorgeschichte ist ausgeblendet – kein Eintrag unter „Mehr“, alte Adresse öffnet die 3D-Ansicht ohne sie
   await page.goto('/#/mehr');
-  await page.getByRole('link', { name: /^Vorgeschichte/ }).click();
-  await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('link', { name: /Vorgeschichte/ })).toHaveCount(0);
+  await page.goto('/#/body?v=vorgeschichte&from=mehr');
+  await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+  await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveCount(0);
+  // die 3D-Ansicht gehört zum Verlauf
+  await expect(bar.getByRole('link', { name: 'Verlauf' })).toHaveAttribute('aria-current', 'page');
+  // D-028: Lizenzen der 3D-Modelle stehen unter Mehr › Lizenzen
+  await page.goto('/#/mehr');
+  await page.getByRole('link', { name: /^Lizenzen/ }).click();
+  await expect(page.locator('.backbar-title')).toHaveText('Lizenzen');
+  await expect(page.getByRole('link', { name: '3D-Modelle · Lizenzen' })).toHaveAttribute('href', './muscles-attribution.html');
+  await expect(page.locator('.licenses-card')).toContainText('CC BY-SA 4.0');
   // alte Adressen funktionieren weiter
   await page.goto('/#/settings');
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
 });
 
-test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Ausstrahlung', async ({ page }) => {
+/** „＋ Mehr Angaben“ öffnen (falls zu) und einen Abschnitt aufklappen. */
+async function moreSection(flow: Locator, title: string) {
+  const toggle = flow.locator('.bfl-more-toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  const sec = flow.locator('.bfl-sec', { has: flow.page().locator('summary', { hasText: title }) });
+  if (!(await sec.evaluate((d) => (d as HTMLDetailsElement).open))) await sec.locator('summary').click();
+  return sec;
+}
+
+test('B2/D-028: Beschwerde genau beschreiben – alles unter „＋ Mehr Angaben“ auf demselben Blatt', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/body?r=nacken&f=schmerz');
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   await expect(flow).toContainText('Nacken · Schmerz');
+  await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
   await flow.getByRole('button', { name: '6', exact: true }).click();
   await expect(flow).toContainText('6/10');
-  await flow.getByRole('button', { name: 'Weiter' }).click();
-  await flow.getByRole('button', { name: 'ziehend' }).click();
-  await flow.getByRole('button', { name: 'Weiter' }).click();
+  // keine weiteren Schritte – „Speichern“ steht gleich da, der Rest unter „Mehr Angaben“
+  await expect(flow.getByRole('button', { name: 'Weiter' })).toHaveCount(0);
+  await expect(flow.locator('.bfl-sec')).toHaveCount(0);
 
-  await expect(flow.getByRole('heading', { name: 'Seit wann?' })).toBeVisible();
-  await flow.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: 'gestern' }).click();
-  await flow.getByLabel(/Uhrzeit/).fill('07:30');
-  await expect(flow.locator('.bfl-hint')).toHaveText('seit gestern 07:30');
-  await flow.getByRole('button', { name: 'plötzlich' }).click();
-  await flow.getByRole('button', { name: 'nach dem Aufwachen' }).click();
+  const feel = await moreSection(flow, 'Wie fühlt es sich an?');
+  await feel.getByRole('button', { name: 'ziehend' }).click();
+  await expect(feel.locator('summary')).toContainText('ziehend');
+
+  const since = await moreSection(flow, 'Seit wann?');
+  await since.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: 'gestern' }).click();
+  await since.getByLabel(/Uhrzeit/).fill('07:30');
+  await expect(since.locator('.bfl-hint')).toHaveText('seit gestern 07:30');
+  await since.getByRole('button', { name: 'plötzlich' }).click();
+  await since.getByRole('button', { name: 'nach dem Aufwachen' }).click();
   await shot(page, 'b2-seit-wann');
-  await flow.getByRole('button', { name: 'Weiter' }).click();
 
-  await expect(flow.getByRole('heading', { name: 'Wie verläuft es?' })).toBeVisible();
-  await flow.getByRole('button', { name: 'kommt und geht' }).click();
-  await flow.getByRole('group', { name: 'Dauer je Episode' }).getByRole('button', { name: 'Minuten' }).click();
-  await flow.getByRole('group', { name: 'Tageszeit' }).getByRole('button', { name: 'morgens' }).click();
-  await flow.getByRole('button', { name: 'Weiter' }).click();
+  const course = await moreSection(flow, 'Wie verläuft es?');
+  await course.getByRole('button', { name: 'kommt und geht' }).click();
+  await course.getByRole('group', { name: 'Dauer je Episode' }).getByRole('button', { name: 'Minuten' }).click();
+  await course.getByRole('group', { name: 'Tageszeit' }).getByRole('button', { name: 'morgens' }).click();
 
-  await flow.getByRole('group', { name: 'Schlimmer bei' }).getByRole('button', { name: 'Bewegung', exact: true }).click();
-  await flow.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Wärme', exact: true }).click();
-  await flow.getByRole('button', { name: 'Weiter' }).click();
+  const factors = await moreSection(flow, 'Schlimmer oder besser?');
+  await factors.getByRole('group', { name: 'Schlimmer bei' }).getByRole('button', { name: 'Bewegung', exact: true }).click();
+  await factors.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Wärme', exact: true }).click();
 
-  await flow.getByRole('combobox', { name: 'Ausstrahlung hinzufügen' }).selectOption('schulter-r');
-  await flow.getByRole('button', { name: 'Weiter' }).click();
+  const rad = await moreSection(flow, 'Strahlt es aus?');
+  await rad.getByRole('combobox', { name: 'Ausstrahlung hinzufügen' }).selectOption('schulter-r');
+  // Zahl am Knopf: so viele Angaben sind gemacht
+  await flow.locator('.bfl-more-toggle').click();
+  await expect(flow.locator('.bfl-more-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(flow.locator('.bfl-more-count')).toHaveText('8');
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
 
   const saved = await stored(page);
   const o = saved.entries.at(-1).body[0];
   expect(o).toMatchObject({ region: 'nacken', feature: 'schmerz', score: 6, quality: ['ziehend'], context: ['nach dem Aufwachen'], onset: { time: '07:30', mode: 'sudden' }, pattern: 'episodes', episode: 'minutes', daytime: ['morgens'], worse: ['Bewegung'], better: ['Wärme'], radiates: ['schulter-r'] });
 
-  // Stellen-Fenster zeigt alles in einer Zeile; nächster Eintrag bietet „wie zuletzt“ an
+  // Stellen-Fenster zeigt alles in einer Zeile; nächster Eintrag übernimmt „wie zuletzt“
   await expect(page.locator('.rp-history')).toContainText('seit gestern 07:30, plötzlich');
   await expect(page.locator('.rp-history')).toContainText('schlimmer bei Bewegung');
   await expect(page.locator('.rp-history')).toContainText('strahlt aus in Schulter rechts');
   await page.getByRole('button', { name: 'Schmerz', exact: true }).first().click();
   await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
-  await flow.getByRole('button', { name: 'Überspringen' }).click();
-  await expect(flow.getByRole('heading', { name: 'Wie fühlt es sich an?' })).toBeVisible();
-  await flow.getByRole('button', { name: 'Überspringen' }).click();
-  await expect(page.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: /wie zuletzt: seit gestern/ })).toHaveAttribute('aria-pressed', 'true');
+  const since2 = await moreSection(flow, 'Seit wann?');
+  await expect(since2.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: /wie zuletzt: seit gestern/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhaken, Vorgeschichte im Bericht', async ({ page }) => {
+test('A2: Arzttermin – Termin, „Das sage ich“ mit seit wann, Fragen abhaken, Vorgeschichte nicht im Blatt', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     const t = data.trackers[0];
@@ -197,7 +211,8 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
     data.profile = { ...(data.profile ?? {}), questions: 'Kann das vom Nacken kommen?' };
   });
   await page.reload();
-  await page.locator('nav.tabbar').getByRole('link', { name: 'Arzt' }).click();
+  await page.locator('nav.tabbar').getByRole('link', { name: 'Mehr' }).click();
+  await page.locator('.set-row').filter({ hasText: 'Arzttermin' }).click();
 
   // Termin eintragen → Countdown
   const appt = page.getByRole('region', { name: 'Termin' });
@@ -206,28 +221,29 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await expect(appt).toContainText('in 10 Tagen');
   await appt.getByRole('textbox', { name: 'Bei wem' }).fill('Hausarzt');
 
-  const talk = page.getByRole('region', { name: 'Was ich sagen will' });
-  await expect(talk.getByRole('listitem').filter({ hasText: 'Kopfschmerz' })).toContainText('an 6 von 6 Tagen');
-  await expect(talk.locator('.doc-points li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('plötzlich');
-  await expect(talk.locator('.doc-points li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('schlimmer bei Bewegung');
+  const say = page.getByRole('region', { name: 'Das sage ich' });
+  await expect(say.getByRole('listitem').filter({ hasText: 'Kopfschmerz' })).toContainText('an 6 von 6 Tagen');
+  await expect(say.locator('.doc-say li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('plötzlich');
+  await expect(say.locator('.doc-say li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('schlimmer bei Bewegung');
 
-  // Frage hinzufügen und abhaken → abgehakte Fragen stehen nicht im Bericht
-  await talk.getByRole('textbox', { name: 'Neue Frage' }).fill('Brauche ich Physiotherapie?');
-  await talk.getByRole('textbox', { name: 'Neue Frage' }).press('Enter');
+  // Frage hinzufügen und abhaken → abgehakte Fragen stehen nicht im Blatt
+  const questions = page.getByRole('region', { name: 'Meine Fragen' });
+  await questions.getByRole('textbox', { name: 'Neue Frage' }).fill('Brauche ich Physiotherapie?');
+  await questions.getByRole('textbox', { name: 'Neue Frage' }).press('Enter');
+  await questions.getByRole('checkbox', { name: 'Kann das vom Nacken kommen?' }).check();
+  await shot(page, 'arzt');
+  await page.getByRole('button', { name: 'Blatt für den Arzt' }).click();
   const report = page.locator('article.report');
-  await expect(report.locator('.report-questions li')).toHaveCount(2);
-  await talk.getByRole('checkbox', { name: 'Kann das vom Nacken kommen?' }).check();
   await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
 
-  // Vorgeschichte im Bericht, abschaltbar
-  await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toBeVisible();
-  await expect(report).toContainText('eigene Angabe · nicht bestätigt');
-  await shot(page, 'arzt');
-  await page.getByText('Inhalt anpassen').click();
-  await page.getByRole('checkbox', { name: 'Vorgeschichte' }).uncheck();
+  // D-028: Vorgeschichte ausgeblendet – nicht im Blatt, kein Schalter; gespeichert bleibt sie
   await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toHaveCount(0);
+  await expect(report).not.toContainText('Testverletzung');
+  await expect(page.getByRole('checkbox', { name: 'Vorgeschichte' })).toHaveCount(0);
+  expect((await stored(page)).history.map((h: { id: string }) => h.id)).toEqual(['h1']);
 
   // bleibt nach Neuladen
+  await page.goto('/#/mehr/arzt');
   await page.reload();
   await expect(page.getByRole('region', { name: 'Termin' })).toContainText('in 10 Tagen');
   await expect(page.getByRole('region', { name: 'Termin' }).getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
@@ -236,150 +252,14 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await appt.locator('input[type="date"]').fill('');
   await expect(appt).toContainText('in 10 Tagen');
 
-  // „Termin war“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
-  await expect(appt).toContainText('Abgehakte Fragen fallen dabei weg');
-  await appt.getByRole('button', { name: 'Termin war / löschen' }).click();
-  await expect(talk.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
-  await expect(talk.getByRole('checkbox', { name: 'Brauche ich Physiotherapie?' })).not.toBeChecked();
-  await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
+  // „Termin war ✓“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  await expect(appt).toContainText('abgehakte Fragen weg');
+  await appt.getByRole('button', { name: 'Termin war ✓' }).click();
+  await expect(questions.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
+  await expect(questions.getByRole('checkbox', { name: 'Brauche ich Physiotherapie?' })).not.toBeChecked();
   await expect(appt.getByLabel('Termin')).toHaveValue('');
-});
-
-test.describe('K1c: Dokumente an Ereignissen', () => {
-  test.use({ serviceWorkers: 'block' });
-  test('PDF hochladen, Art vorgeschlagen, ansehen, entfernen – Abbrechen löscht neu Hochgeladenes', async ({ page }) => {
-    const uploads = new Map<string, { type: string; name: string; body: Buffer }>();
-    const deleted: string[] = [];
-    let n = 0;
-    await page.route('**/api/file', async (route) => {
-      const id = String(++n).padStart(32, 'a');
-      const req = route.request();
-      const name = decodeURIComponent(req.headers()['x-file-name'] ?? 'x');
-      uploads.set(id, { type: req.headers()['content-type'], name, body: req.postDataBuffer() ?? Buffer.from('') });
-      await route.fulfill({ json: { id, type: req.headers()['content-type'], name, size: req.postDataBuffer()?.length ?? 0, at: new Date().toISOString() } });
-    });
-    await page.route('**/api/file/*', async (route) => {
-      const id = route.request().url().split('/').pop()!;
-      if (route.request().method() === 'DELETE') {
-        deleted.push(id);
-        return route.fulfill({ json: { ok: true } });
-      }
-      const f = uploads.get(id)!;
-      return route.fulfill({ body: f.body, contentType: f.type });
-    });
-    await startDiary(page);
-    await page.goto('/#/body?v=vorgeschichte');
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Testverletzung');
-    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2018');
-    const pdf = Buffer.from('%PDF-1.4\n% synthetisch\n');
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Testbrief.pdf', mimeType: 'application/pdf', buffer: pdf });
-    const docs = sheet.getByRole('group', { name: 'Dokumente' });
-    await expect(docs.locator('.hist-doc-open').filter({ hasText: 'Testbrief.pdf' })).toBeVisible();
-    await expect(docs.getByRole('combobox', { name: 'Art von Testbrief.pdf' })).toHaveValue('letter');
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'MRT Testbild.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await expect(docs.locator('.hist-doc')).toHaveCount(2);
-    await expect(docs.getByRole('combobox', { name: 'Art von MRT Testbild.pdf' })).toHaveValue('imaging');
-    await shot(docs, 'k1c-dokumente');
-    await sheet.getByRole('button', { name: 'Speichern' }).click();
-
-    const tl = page.getByRole('region', { name: 'Zeitachse' });
-    await expect(tl.getByRole('button', { name: /Testverletzung/ })).toContainText('📎 2 Dokumente');
-
-    // ansehen: PDF wird erst jetzt geladen
-    await tl.getByRole('button', { name: /Testverletzung/ }).click();
-    const edit = page.getByRole('dialog', { name: 'Ereignis bearbeiten' });
-    await edit.locator('.hist-doc-open').filter({ hasText: 'MRT Testbild.pdf' }).click();
-    await expect(page.getByRole('dialog', { name: 'MRT Testbild.pdf' }).getByRole('link', { name: 'PDF öffnen' })).toBeVisible();
-    await page.getByRole('dialog', { name: 'MRT Testbild.pdf' }).getByRole('button', { name: 'Fertig' }).click();
-
-    // eines entfernen → erst beim Speichern gelöscht
-    await edit.getByRole('button', { name: 'MRT Testbild.pdf entfernen' }).click();
-    expect(deleted).toEqual([]);
-    await edit.getByRole('button', { name: 'Speichern' }).click();
-    await expect(tl.getByRole('button', { name: /Testverletzung/ })).toContainText('📎 1 Dokument');
-    expect(deleted).toEqual(['2'.padStart(32, 'a')]);
-    // nach dem Ansehen eines Dokuments lässt sich die Seite wieder scrollen (Prüfung #64, Fund 1)
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
-
-    // frisch hochgeladen, mit ✕ entfernt, dann gespeichert → Datei wird gelöscht (keine Waisen)
-    await tl.getByRole('button', { name: /Testverletzung/ }).click();
-    await edit.getByLabel('Datei wählen').setInputFiles({ name: 'Versehen.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await expect(edit.locator('.hist-doc')).toHaveCount(2);
-    await edit.getByRole('button', { name: 'Versehen.pdf entfernen' }).click();
-    await edit.getByRole('button', { name: 'Speichern' }).click();
-    await expect.poll(() => deleted.length).toBe(2);
-    const docs2 = (await stored(page)).docs.map((d: { name: string }) => d.name);
-    expect(docs2).toEqual(['Testbrief.pdf']);
-
-    // neues Ereignis mit Upload, dann abbrechen → Datei wird wieder gelöscht
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    await sheet.getByLabel('Datei wählen').setInputFiles({ name: 'Foto.pdf', mimeType: 'application/pdf', buffer: pdf });
-    await expect(sheet.locator('.hist-doc')).toHaveCount(1);
-    await sheet.getByRole('button', { name: 'Schließen' }).click();
-    await expect.poll(() => deleted.length).toBe(3);
-  });
-
-  test('V-15: Papierkorb – gelöschte Datei an ein Ereignis zurückholen; Abbrechen legt sie wieder hinein', async ({ page }) => {
-    const id = 'b'.repeat(32);
-    const trash = [{ id, name: 'MRT Knie.pdf', type: 'application/pdf', size: 250000, at: '2026-11-01T08:00:00.000Z', deletedAt: '2026-11-20T08:00:00.000Z', expiresAt: '2026-12-20T08:00:00.000Z' }];
-    const restored: string[] = [];
-    const deleted: string[] = [];
-    let listed = 0;
-    await page.route('**/api/trash', (route) => {
-      listed++;
-      return route.fulfill({ json: { files: trash } });
-    });
-    await page.route('**/api/file/*/restore', (route) => {
-      const rid = route.request().url().split('/').slice(-2)[0];
-      restored.push(rid);
-      return route.fulfill({ json: { id: rid, type: 'application/pdf', name: 'MRT Knie.pdf', size: 250000, at: '2026-11-01T08:00:00.000Z' } });
-    });
-    await page.route('**/api/file/*', (route) => {
-      if (route.request().method() === 'DELETE') deleted.push(route.request().url().split('/').pop()!);
-      return route.fulfill({ json: { ok: true } });
-    });
-    await startDiary(page);
-    await page.goto('/#/body?v=vorgeschichte');
-
-    // erst beim Aufklappen geladen
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Knie verdreht');
-    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-    const bin = sheet.locator('.hist-trash');
-    expect(listed).toBe(0);
-    await bin.getByText('Papierkorb (30 Tage)').click();
-    await expect(bin).toContainText('MRT Knie.pdf');
-    await expect(bin).toContainText('gelöscht am 20.11.2026');
-    expect(listed).toBe(1);
-    await shot(bin, 'v15-papierkorb');
-
-    // Abbrechen nach dem Wiederherstellen: Datei geht zurück in den Papierkorb (DELETE), nichts bleibt verknüpft
-    await bin.getByRole('button', { name: 'MRT Knie.pdf wiederherstellen' }).click();
-    await expect(sheet.locator('.hist-doc')).toHaveCount(1);
-    await expect(bin).not.toContainText('MRT Knie.pdf');
-    await sheet.getByRole('button', { name: 'Schließen' }).click();
-    await expect.poll(() => deleted).toEqual([id]);
-    expect((await stored(page)).docs ?? []).toEqual([]);
-
-    // wiederherstellen und speichern: Datei hängt am Ereignis, Art neu vorgeschlagen
-    await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-    await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Knie verdreht');
-    await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-    await bin.getByText('Papierkorb (30 Tage)').click();
-    await bin.getByRole('button', { name: 'MRT Knie.pdf wiederherstellen' }).click();
-    await expect(sheet.getByRole('combobox', { name: 'Art von MRT Knie.pdf' })).toHaveValue('imaging');
-    await sheet.getByRole('button', { name: 'Speichern' }).click();
-    const tl = page.getByRole('region', { name: 'Zeitachse' });
-    await expect(tl.getByRole('button', { name: /Knie verdreht/ })).toContainText('📎 1 Dokument');
-    expect(restored).toEqual([id, id]);
-    expect(deleted).toEqual([id]);
-    const data = await stored(page);
-    expect(data.docs).toEqual([expect.objectContaining({ id, name: 'MRT Knie.pdf', kind: 'imaging' })]);
-    expect(data.history[0].docIds).toEqual([id]);
-  });
+  await page.getByRole('button', { name: 'Blatt für den Arzt' }).click();
+  await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
 });
 
 test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreiben', async ({ page }) => {
@@ -483,97 +363,72 @@ test('Durchsicht: Heute zeigt Beschwerden am Körper wie die Figur', async ({ pa
   await expect(list).not.toContainText('Hand');
 });
 
-test('Durchsicht: Körper – Zeitraum nach Tagebuch-Tag, Stärke 0, Reihenfolge, Farbe, ein Knopf', async ({ page }) => {
+test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Farbe wie in 3D, ein Knopf', async ({ page }) => {
   await startDiary(page);
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
   await seedBody(page);
-  await page.getByRole('link', { name: 'Körper', exact: true }).click();
-  const range = page.getByRole('group', { name: 'Zeitraum' });
-  const lit = page.locator('.body-lit');
-  const top = page.getByRole('region', { name: 'Häufigste Stellen' });
+  await page.locator('.tabbar').getByRole('link', { name: 'Verlauf' }).click();
+  const card = page.getByRole('region', { name: 'Am Körper' });
+  const rows = card.getByRole('listitem');
 
-  // Heute = Tagebuch-Tag: die Füße von kurz vor 4 Uhr gehören zu gestern, die Wade (0/10) und der Beispiel-Tracker leuchten nicht
-  await range.getByRole('button', { name: 'Heute' }).click();
-  await expect(lit).toHaveText('Leuchtet (Heute): Knie rechts');
-  await expect(top.getByRole('listitem')).toHaveCount(1);
-  await expect(page.locator('.body-cold-all')).toHaveCount(0);
+  // 4 Wochen: sechs Stellen an je einem Tag – die stärkste (Schulter 8/10) oben, der Rest „und 1 weitere“.
+  // Die Wade (0/10) und der Beispiel-Tracker (Hände) zählen nicht; die Füße kommen aus dem Tagebuch (kurz vor 4 Uhr = gestern).
+  await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toContainText('Schulter rechts');
+  // gleich viele Tage und gleich stark (mittel): nach Name – Fuß rechts vor Knie rechts
+  await expect(rows.nth(1)).toContainText('Fuß rechts');
+  await expect(rows.nth(2)).toContainText('Knie rechts');
+  await expect(card).toContainText('und 1 weitere in der 3D-Ansicht');
+  await expect(card.locator('.vl-body-list')).not.toContainText('Wade');
+  await expect(card.locator('.vl-body-list')).not.toContainText('Hand');
+  await expect(rows.filter({ hasText: 'Fuß rechts' })).toContainText('aus „Heute“');
+  // flache Figur zeigt vorne und hinten zugleich: kein Umschalter
+  await expect(card.getByRole('tablist', { name: 'Seite' })).toBeHidden();
+  const dot = await rows.filter({ hasText: 'Fuß rechts' }).locator('i').evaluate((el) => (el as HTMLElement).style.background);
 
-  // 7 T = heute und 6 Tage davor: der 7 Kalendertage alte Nacken fehlt; „rechts kälter“ zeigt beide Füße
-  await range.getByRole('button', { name: '7 T' }).click();
-  await expect(lit).toContainText('Fuß rechts');
-  await expect(lit).toContainText('Fuß links');
-  await expect(lit).not.toContainText('Nacken');
-  // „ganzer Körper“ kalt hat keine Stelle – steht als Hinweis unter „Leuchtet“
+  await card.getByRole('button', { name: '3D-Ansicht öffnen', exact: true }).click();
+  await expect(page).toHaveURL(/#\/body$/);
+  // „ganzer Körper“ kalt hat keine Stelle – steht als Hinweis unter der Figur
   await expect(page.locator('.body-cold-all')).toHaveText('Dazu: ganzer Körper kalt (1×, aus dem Tagebuch)');
 
-  // 30 T: sechs Stellen, alle einmal – die stärkste (Schulter 8/10) steht oben, der Rest „und 1 weitere“
-  await range.getByRole('button', { name: '30 T' }).click();
-  await expect(top.getByRole('listitem')).toHaveCount(5);
-  await expect(top.getByRole('listitem').first()).toContainText('Schulter rechts');
-  await expect(top.getByRole('listitem').nth(1)).toContainText('Knie rechts');
-  await expect(top).toContainText('und 1 weitere');
-
-  // Filter „Art“: Farbe bleibt die Stärke-Farbe (wie Legende und Listenpunkte), nicht die Merkmalsfarbe
-  await page.getByRole('combobox').filter({ hasText: 'Alle Beschwerden' }).selectOption('kaelte');
+  // Filter „Art“: Farbe bleibt die Stärke-Farbe (wie der Punkt im Verlauf), nicht die Merkmalsfarbe
+  await page.getByRole('combobox', { name: 'Art' }).selectOption('kaelte');
   const foot = page.locator('.bf-region.has[aria-label="Fuß rechts"]');
   await expect(foot).toBeVisible();
   const footColor = await foot.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--bf'));
   expect(footColor.toLowerCase()).not.toBe('#4fb3c4');
-  const dot = await top.getByRole('button', { name: /Fuß rechts/ }).locator('i').evaluate((el) => (el as HTMLElement).style.background);
   expect(await foot.evaluate((el, c) => { const s = document.createElement('i'); s.style.background = c; return s.style.background; }, footColor)).toBe(dot);
-  await page.getByRole('combobox').filter({ hasText: 'Kälte' }).selectOption('');
+  await page.getByRole('combobox', { name: 'Art' }).selectOption('');
 
-  // ohne gewählte Stelle: großer Knopf; mit gewählter Stelle nur „Beschwerde hier eintragen“ und das Stellen-Fenster
-  await expect(page.getByRole('button', { name: '＋ Beschwerde eintragen' })).toBeVisible();
-  await top.getByRole('button', { name: /Knie rechts/ }).click();
+  // ohne gewählte Stelle kein Eintragen-Knopf; mit Stelle „Beschwerde hier eintragen“ und das Stellen-Fenster
+  await expect(page.getByRole('button', { name: 'Beschwerde hier eintragen' })).toHaveCount(0);
+  await page.locator('.body-figure').getByRole('button', { name: 'Knie rechts', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Knie rechts' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '＋ Beschwerde eintragen' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Beschwerde hier eintragen' })).toBeVisible();
 
   // nach dem Speichern: Bestätigung sichtbar oben bei der Figur
   await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
-  for (let i = 0; i < 12 && !(await flow.getByRole('button', { name: 'Speichern', exact: true }).isVisible()); i++) await flow.getByRole('button', { name: /Weiter|Überspringen/ }).first().click();
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Gespeichert um' })).toBeInViewport();
-});
-
-test('Durchsicht: Zeitraffer nennt die Woche, letzte Woche endet heute', async ({ page }) => {
-  await startDiary(page);
-  await seedBody(page);
-  await page.getByRole('link', { name: 'Körper', exact: true }).click();
-  const range = page.getByRole('group', { name: 'Zeitraum' });
-  const lastWeek = await page.evaluate(() => {
-    const d = new Date();
-    if (d.getHours() < 4) d.setDate(d.getDate() - 1);
-    d.setDate(d.getDate() - 6);
-    return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-  });
-  await page.getByRole('button', { name: /Zeitraffer/ }).click();
-  await expect(range.getByRole('button', { name: '30 T' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByRole('region', { name: 'Häufigste Stellen' }).getByRole('heading')).toContainText('Woche ab');
-  await expect(page.locator('.body-lit')).toContainText(`Leuchtet (Woche ab ${lastWeek}): `, { timeout: 20000 });
-  await expect(page.locator('.body-lit')).toContainText('Knie rechts');
-  await expect(range.getByRole('button', { name: '30 T' })).toHaveAttribute('aria-pressed', 'true', { timeout: 5000 });
 });
 
 test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurück behält Stelle und Zeitraum', async ({ page }) => {
   await startDiary(page);
   await seedBody(page);
-  await page.getByRole('link', { name: 'Körper', exact: true }).click();
-  await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '7 T' }).click();
+  await page.goto('/#/body?r=fuss-r&z=3m');
+  await expect(page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '3 Monate' })).toHaveAttribute('aria-selected', 'true');
 
   // Tagebuch-Angabe (kalte Füße) öffnet den Tagebuch-Eintrag; Zurück → gleiche Stelle, gleicher Zeitraum
-  await page.getByRole('region', { name: 'Häufigste Stellen' }).getByRole('button', { name: /Fuß rechts/ }).click();
   await page.locator('.rp-history').getByRole('button', { name: /aus dem Tagebuch/ }).click();
   await expect(page).toHaveURL(/#\/t\/.+\/entry\/kalt/);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Fuß rechts' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '7 T' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '3 Monate' })).toHaveAttribute('aria-selected', 'true');
 
   // Körper-Angabe: bleibt auf der Seite, zeigt „Angabe löschen“; löschen entfernt nur diese
-  await page.getByRole('region', { name: 'Häufigste Stellen' }).getByRole('button', { name: /Knie rechts/ }).click();
+  await page.goto('/#/body?r=knie-r');
   const row = page.locator('.rp-history li').filter({ hasText: '5/10' });
   await row.getByRole('button').first().click();
   await expect(page).toHaveURL(/#\/body/);
@@ -586,7 +441,7 @@ test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurü
   expect(ids).toContain('wade');
 });
 
-test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
+test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
   await startDiary(page);
   // flache Figur: dort lässt sich die Farbe der Stelle direkt ablesen
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
@@ -596,11 +451,11 @@ test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gl
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   const count = flow.locator('.bfl-head .muted');
   await expect(flow.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
-  await expect(count).toHaveText('2/9');
+  await expect(count).toHaveText('Schritt 2 von 3');
   await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
   await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
-  // Gesamtzahl springt nicht, und solange nichts gewählt ist, steht dort nicht „keine“
-  await expect(count).toHaveText('3/9');
+  // solange nichts gewählt ist, steht dort nicht „keine“
+  await expect(count).toHaveText('Schritt 3 von 3');
   await expect(flow.locator('.bfl-score-head span')).toHaveText('bitte wählen');
   await flow.getByRole('button', { name: '5', exact: true }).click();
   await expect(flow.locator('.bfl-score-head span')).toHaveText('mittel');
@@ -636,77 +491,3 @@ test('Durchsicht: Beschwerde-Ablauf – stabile Schrittzahl, Stärke neutral, gl
   expect(saved.entries.filter((e: { body?: unknown[] }) => e.body?.length)).toHaveLength(1);
 });
 
-test('Durchsicht: Vorgeschichte – einen Tag, den es im Monat nicht gibt, nicht still verwerfen', async ({ page }) => {
-  await startDiary(page);
-  await page.goto('/#/body?v=vorgeschichte');
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Fuß umgeknickt');
-  const when = sheet.getByRole('group', { name: /^Wann\?/ });
-  await when.getByRole('textbox', { name: 'Jahr' }).fill('2019');
-  await when.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Feb' });
-  await when.getByRole('textbox', { name: 'Tag' }).fill('31');
-  // 31. Februar: Hinweis statt still „Februar 2019“, Speichern gesperrt
-  await expect(when).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
-  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
-  await shot(page, 'vorgeschichte-tag-pruefen');
-  // auch im Ende
-  const until = sheet.getByRole('group', { name: /^Bis wann\?/ });
-  await until.getByRole('textbox', { name: 'Jahr' }).fill('2019');
-  await until.getByRole('combobox', { name: 'Monat' }).selectOption({ label: 'Apr' });
-  await until.getByRole('textbox', { name: 'Tag' }).fill('31');
-  await when.getByRole('textbox', { name: 'Tag' }).fill('28');
-  await expect(when).not.toContainText('Diesen Tag gibt es');
-  await expect(until).toContainText('Diesen Tag gibt es in diesem Monat nicht.');
-  await expect(sheet.getByRole('button', { name: 'Datum prüfen' })).toBeDisabled();
-  await until.getByRole('textbox', { name: 'Tag' }).fill('30');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-  await expect(tl.getByRole('button', { name: /Fuß umgeknickt/ })).toContainText('28.02.2019 – 30.04.2019');
-  const saved = (await stored(page)).history[0];
-  expect(saved.start).toEqual({ date: '2019-02-28', precision: 'day' });
-});
-
-test('Durchsicht: Vorgeschichte – Stand je Art, gleiches Jahr einmal, „aktiv“ mit vergangenem Ende', async ({ page }) => {
-  await startDiary(page);
-  await page.goto('/#/body?v=vorgeschichte');
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-  const status = (name: string) => sheet.getByRole('button', { name, exact: true });
-
-  // Untersuchung startet nicht als „abgeheilt“; zurück zu Verletzung → wieder „abgeheilt“
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
-  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
-  await expect(status('unbekannt')).toHaveAttribute('aria-pressed', 'true');
-  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'false');
-  await sheet.getByRole('button', { name: /Verletzung/ }).click();
-  await expect(status('abgeheilt')).toHaveAttribute('aria-pressed', 'true');
-  // selbst gewählter Stand bleibt beim Wechsel der Art
-  await status('chronisch').click();
-  await sheet.getByRole('button', { name: /Behandlung/ }).click();
-  await expect(status('chronisch')).toHaveAttribute('aria-pressed', 'true');
-  await sheet.getByRole('button', { name: /Untersuchung/ }).click();
-  await status('unbekannt').click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('MRT Knie');
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2023');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-  await expect(tl.getByRole('button', { name: /MRT Knie/ })).toContainText('2023 · Untersuchung · ohne Körperstelle · unbekannt');
-
-  // gleiches Jahr am Anfang und Ende: einmal; „aktiv“ mit vergangenem Ende bekommt einen Hinweis
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  await sheet.getByRole('button', { name: /Erkrankung/ }).click();
-  await sheet.getByRole('textbox', { name: 'Kurz beschrieben' }).fill('Gürtelrose');
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-  await sheet.getByRole('group', { name: /^Bis wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2021');
-  await status('aktiv').click();
-  await expect(sheet).toContainText('„aktiv“, aber schon vorbei? Bitte Stand oder „Bis wann?“ prüfen.');
-  await shot(page, 'vorgeschichte-aktiv-mit-ende');
-  await status('abgeheilt').click();
-  await expect(sheet).not.toContainText('schon vorbei');
-  await sheet.getByRole('button', { name: 'Speichern' }).click();
-  const item = tl.getByRole('button', { name: /Gürtelrose/ });
-  await expect(item).toContainText('2021 · Erkrankung');
-  await expect(item).not.toContainText('2021 – 2021');
-});

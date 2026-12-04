@@ -3,7 +3,8 @@ import type { Route } from './router';
 
 /**
  * Hauptnavigation: oben als Leiste (breite Bildschirme), unten als Tab-Leiste (Handy).
- * N1 – fünf feste Ziele: Heute · Verlauf · Körper · Arzt · Mehr (Bauplan 1.1).
+ * D-028: drei feste Ziele – Heute · Verlauf · Mehr. Der Arzttermin liegt unter „Mehr“, der Körper
+ * (3D-Ansicht) im Verlauf.
  * Eingetragen wird direkt auf „Heute“; Unterseiten haben oben einen Zurück-Knopf.
  */
 
@@ -28,7 +29,8 @@ const TABS: Tab[] = [
     key: 'data',
     href: '#/data',
     label: 'Verlauf',
-    match: ['data'],
+    // die 3D-Ansicht (#/body) gehört zum Verlauf
+    match: ['data', 'body'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <path d="M4 19.5h16" />
@@ -37,35 +39,10 @@ const TABS: Tab[] = [
     ),
   },
   {
-    key: 'body',
-    href: '#/body',
-    label: 'Körper',
-    match: ['body'],
-    icon: (
-      <svg viewBox="0 0 24 24" {...stroke}>
-        <circle cx="12" cy="4.6" r="2.3" />
-        <path d="M7 8.6h10M12 8.6v6.2M12 14.8l-3 6.4M12 14.8l3 6.4M7 8.6l-1.6 5.6M17 8.6l1.6 5.6" />
-      </svg>
-    ),
-  },
-  {
-    key: 'doctor',
-    href: '#/arzt',
-    label: 'Arzt',
-    match: ['doctor'],
-    icon: (
-      <svg viewBox="0 0 24 24" {...stroke}>
-        <path d="M6 3.5H5a1.5 1.5 0 0 0-1.5 1.5v4a5 5 0 0 0 10 0V5A1.5 1.5 0 0 0 12 3.5h-1" />
-        <path d="M8.5 14v1.5a5 5 0 0 0 10 0v-2" />
-        <circle cx="18.5" cy="11.5" r="2" />
-      </svg>
-    ),
-  },
-  {
     key: 'more',
     href: '#/mehr',
     label: 'Mehr',
-    match: ['settings', 'health', 'labs', 'tracker', 'edit', 'new', 'impacts', 'try'],
+    match: ['settings', 'health', 'labs', 'tracker', 'edit', 'new', 'impacts', 'try', 'doctor'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <circle cx="5.5" cy="12" r="1.6" />

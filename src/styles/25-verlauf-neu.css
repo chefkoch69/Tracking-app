@@ -1,0 +1,150 @@
+/* =========================================================
+   D-028 Schritt 3: neuer Verlauf – Kalender nach Befinden, Beschwerden als Streifen,
+   Einzelheiten, letzte Tage. Farben wie die Tasten (D-021: rot schlecht → grün gut).
+   Hell (D-022) und Nacht über die --soft-* / --n-* Farben.
+   ========================================================= */
+
+.vl2 { gap: 0.9rem; }
+.vl2 > .card { margin: 0; }
+.vl2 .section-head { align-items: baseline; margin-bottom: 0.6rem; }
+.vl2 .section-head small { font-size: 0.85rem; }
+.history > .page-head.vl-head .seg button { white-space: nowrap; }
+
+/* ---- Kalender ---- */
+.vl-cal { display: flex; flex-direction: column; gap: 6px; }
+.vl-cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.vl-cal-wd b { text-align: center; font-size: 0.78rem; font-weight: 800; color: var(--n-muted, var(--muted)); }
+.vl-cal-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0;
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1;
+  color: #1f2b4d;
+  background: var(--n-card-2, var(--surface-2));
+  cursor: pointer;
+}
+.vl-cal-cell small { font-size: 0.62rem; font-weight: 700; margin-bottom: 1px; text-transform: none; }
+.vl-cal-cell.mood { background: var(--mood); }
+.vl-cal-cell.none {
+  color: var(--n-muted, var(--muted));
+  background: repeating-linear-gradient(135deg, var(--n-card-2, var(--surface-2)) 0 5px, var(--n-line-soft, var(--border)) 5px 7px);
+}
+.vl-cal-cell.future { background: transparent; border: 1.5px dashed var(--n-line, var(--border)); color: var(--n-muted, var(--muted)); cursor: default; font-weight: 600; }
+.vl-cal-cell.out { visibility: hidden; }
+.vl-cal-cell.today { box-shadow: inset 0 0 0 2px rgba(31, 43, 77, 0.35); }
+.vl-cal-cell.sel { box-shadow: inset 0 0 0 3px var(--soft-ink, var(--text)); }
+.vl-cal.long { gap: 4px; }
+.vl-cal.long .vl-cal-row { gap: 4px; }
+.vl-cal.long .vl-cal-cell { min-height: 34px; border-radius: 9px; font-size: 0.82rem; }
+
+.vl-cal-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.7rem 0 0; font-size: 0.85rem; color: var(--n-muted, var(--muted)); }
+.vl-cal-legend span { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.vl-cal-legend i { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.vl-cal-legend i.good { background: #6cc07e; }
+.vl-cal-legend i.okay { background: #e9c35a; }
+.vl-cal-legend i.bad { background: #e5534b; }
+.vl-cal-legend i.none { background: repeating-linear-gradient(135deg, var(--n-card-2, var(--surface-2)) 0 3px, var(--n-line, var(--border)) 3px 5px); }
+
+.vl-dayline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 16px;
+  background: var(--n-card-2, var(--surface-2));
+}
+.vl-dayline > span { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.vl-dayline small { font-size: 0.88rem; overflow-wrap: anywhere; }
+.vl-dayline .btn { flex-shrink: 0; min-height: 44px; }
+
+/* ---- Beschwerden als Streifen ---- */
+.vl-strips { display: flex; flex-direction: column; }
+.vl-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.6rem 0;
+  border: 0;
+  border-top: 1px solid var(--n-line-soft, var(--border));
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vl-strips .section-head + .vl-strip { border-top: 0; padding-top: 0.2rem; }
+.vl-strip-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 24px; }
+.vl-strip-name { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+.vl-tag { font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: 999px; background: #e6ebfa; color: #3d4f8f; white-space: nowrap; }
+.vl-strip-count { display: inline-flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
+.vl-strip-count em { font-style: normal; font-size: 0.88rem; color: var(--n-muted, var(--muted)); white-space: nowrap; }
+.vl-pill { font-size: 0.78rem; font-weight: 800; padding: 0.12rem 0.5rem; border-radius: 999px; white-space: nowrap; }
+.vl-pill.more { background: #fbe3df; color: #a3412d; }
+.vl-pill.less { background: #def0e3; color: #2f6b4f; }
+.vl-pill.same { background: #eceef5; color: #4b5470; }
+
+.vl-cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+.vl-cells i { display: block; height: 14px; border-radius: 3px; }
+.vl-cells i.on { background: var(--lv); }
+.vl-cells i.zero { background: #e8eaf2; }
+.vl-cells i.gap { background: repeating-linear-gradient(135deg, transparent 0 2px, var(--n-line, #d7dbea) 2px 3.5px); }
+.vl-cells.dense { gap: 1px; }
+.vl-cells.dense i { border-radius: 1px; }
+.vl-strips-more { align-self: center; margin-top: 0.3rem; }
+.vl-note-small { margin: 0.6rem 0 0; font-size: 0.8rem; color: var(--n-muted, var(--muted)); }
+
+/* ---- Letzte Tage, Link zu Wirkungen ---- */
+.vl-recent .vl-list { padding: 0; }
+.vl-all-link { display: block; width: 100%; margin-top: 0.3rem; font-weight: 800; min-height: 44px; }
+.vl-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  color: var(--n-teal-deep, var(--primary));
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---- Einzelheiten ---- */
+.vl-detail { display: flex; flex-direction: column; gap: 0.7rem; }
+.vl-detail-facts { margin: 0; color: var(--n-muted, var(--muted)); }
+.vl-detail-change { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
+.vl-detail-more { margin: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.vl-detail-more dt { display: inline; font-weight: 800; }
+.vl-detail-more dd { display: inline; margin: 0; }
+.vl-detail-h { margin: 0.3rem 0 0; font-size: 1rem; }
+.vl-moments { list-style: none; margin: 0; padding: 0; }
+.vl-moments li + li { border-top: 1px solid var(--n-line-soft, var(--border)); }
+.vl-moments button { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: 100%; min-height: 48px; padding: 0.4rem 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.vl-added { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0; padding: 0.55rem 0.8rem; border-radius: 14px; background: #def0e3; color: #2f6b4f; font-weight: 700; }
+.vl-detail-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.3rem; }
+.vl-detail-foot .btn { min-height: 52px; }
+.vl-detail-foot .btn:only-child { grid-column: 1 / -1; }
+
+/* Nacht-Design: dunkle Flächen, helle Schrift auf den nicht gefärbten Tagen */
+:root:not([data-theme="light"]) .vl-cells i.zero { background: rgba(255, 255, 255, 0.12); }
+:root:not([data-theme="light"]) .vl-cal-cell.today { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.5); }
+:root:not([data-theme="light"]) .vl-cal-cell.sel { box-shadow: inset 0 0 0 3px #fff; }
+:root:not([data-theme="light"]) .vl-tag { background: rgba(143, 176, 239, 0.2); color: #cfdcf8; }
+:root:not([data-theme="light"]) .vl-pill.more { background: #4a2a2a; color: #f6b3a5; }
+:root:not([data-theme="light"]) .vl-pill.less { background: #23382f; color: #9fd6b6; }
+:root:not([data-theme="light"]) .vl-pill.same { background: rgba(255, 255, 255, 0.1); color: #d5dae8; }
+:root:not([data-theme="light"]) .vl-added { background: #23382f; color: #9fd6b6; }

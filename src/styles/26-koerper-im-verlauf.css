@@ -1,0 +1,113 @@
+/* =========================================================
+   D-028 Schritt 4: Körper im Verlauf – Karte „Am Körper“ mit 3D-Vorschau, 3D-Ansicht ohne
+   eigenen Reiter, Eintragen in 3 Schritten mit „＋ Mehr Angaben“, Lizenzen unter Mehr.
+   Hell (D-022) und Nacht über die --soft-* / --n-* Farben. Stärke-Farben: rot schlecht → grün gut (D-021).
+   ========================================================= */
+
+/* ---- Eintragen: Schritt-Leiste (3 Teile) ---- */
+.bfl-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.bfl-steps i { display: block; height: 6px; border-radius: 999px; background: var(--n-card-2, var(--surface-2)); }
+.bfl-steps i.on { background: var(--n-teal-deep, var(--soft-blue, var(--accent))); }
+.bfl-score-scale { margin-top: -0.1rem; }
+
+/* ---- „＋ Mehr Angaben“ auf demselben Blatt ---- */
+.bfl-more-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.6rem 0.9rem;
+  border: 1.5px dashed var(--n-line, var(--border));
+  border-radius: 14px;
+  background: transparent;
+  font: inherit;
+  font-weight: 800;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.bfl-more-toggle small { font-weight: 600; }
+.bfl-more-toggle[aria-expanded="true"] { border-style: solid; }
+.bfl-more-count {
+  flex-shrink: 0;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  background: var(--n-teal-deep, var(--accent));
+  color: #fff;
+}
+.bfl-more { display: flex; flex-direction: column; gap: 0.55rem; }
+.bfl-more .bfl-sub { margin: 0.5rem 0 0; font-size: 1rem; }
+.bfl-more .chips .chip { min-height: 44px; }
+.bfl-more select { min-height: 44px; }
+
+/* ---- Verlauf › Am Körper ---- */
+.vl-body-fig { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+.vl-body-fig .body-viewer { width: 100%; }
+.vl-body-fig .body3d-panel.is-preview .body3d { height: 280px; pointer-events: none; }
+.vl-body-fig .body3d-panel.is-preview .body3d canvas { cursor: default; }
+.vl-body-fig .body-figure { max-height: 300px; }
+.vl-body-side button { min-height: 40px; min-width: 5.5rem; }
+.vl-body-list { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.vl-body-list li + li { border-top: 1px solid var(--n-line-soft, var(--border)); }
+.vl-body-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vl-body-list i { width: 14px; height: 14px; border-radius: 50%; }
+.vl-body-name { display: flex; flex-direction: column; font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+.vl-body-name small { font-weight: 600; font-size: 0.84rem; }
+.vl-body-list b { font-size: 0.9rem; white-space: nowrap; }
+.vl-body-chev { color: var(--n-muted, var(--muted)); }
+.vl-body-open { display: block; width: 100%; min-height: 52px; margin-top: 0.8rem; }
+
+/* ---- 3D-Ansicht: Zeitraum und Art in einer Zeile über der Figur ---- */
+.body-page .body-tools { margin: 0 0 0.6rem; flex-wrap: nowrap; gap: 0.4rem; }
+.body-page .body-tools .seg { flex: 0 0 auto; }
+.body-page .body-tools .seg button { white-space: nowrap; padding-inline: 0.6rem; }
+.body-page .body-tools .body-filter { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+.body-page .body-tools .body-filter select { width: 100%; max-width: 10rem; min-width: 0; }
+.body-page .body-note { margin: 0.5rem 0 0; }
+
+/* ---- Mehr › Lizenzen ---- */
+.licenses-card p { line-height: 1.5; }
+.licenses-card .btn { display: inline-flex; min-height: 48px; text-decoration: none; }
+
+/* Abschnitte unter „Mehr Angaben“: zu = eine Zeile mit dem, was gewählt ist */
+.bfl-sec { border: 1px solid var(--n-line-soft, var(--border)); border-radius: 14px; background: var(--n-card-2, var(--surface-2)); }
+.bfl-sec > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-height: 52px;
+  justify-content: center;
+  padding: 0.5rem 2.2rem 0.5rem 0.9rem;
+  position: relative;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+.bfl-sec > summary::-webkit-details-marker { display: none; }
+.bfl-sec > summary::after { content: '›'; position: absolute; right: 0.9rem; top: 50%; translate: 0 -50%; color: var(--n-muted, var(--muted)); transition: rotate 0.15s; }
+.bfl-sec[open] > summary::after { rotate: 90deg; }
+.bfl-sec > summary small { font-weight: 600; font-size: 0.84rem; overflow-wrap: anywhere; }
+.bfl-sec-body { display: flex; flex-direction: column; gap: 0.55rem; padding: 0 0.9rem 0.9rem; }
+.bfl-sec-body .bfl-sub { margin: 0.3rem 0 0; font-size: 0.95rem; }
+/* flache Figur zeigt vorne und hinten zugleich – dann kein Umschalter */
+.vl-body-fig:has(.body-viewer[data-mode="flat"]) .vl-body-side { display: none; }

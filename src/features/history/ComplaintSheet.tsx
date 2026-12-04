@@ -1,0 +1,130 @@
+import { useMemo, useState } from 'react';
+import { Sheet } from '../../components/Sheet';
+import { complaintWord } from '../../core/analysis/curveSummary';
+import { firstDayText } from '../../core/analysis/onePage';
+import { againEntry, complaintDetail, hasToday, type Change, type VerlaufIndex } from '../../core/analysis/verlauf';
+import { diaryDay, parseDayKey } from '../../core/model/dates';
+import type { Entry } from '../../core/model/types';
+import { useStore } from '../../state/store';
+import { dayTitle } from './DayRow';
+import { StripCells } from './StripCells';
+
+const short = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+
+export const CHANGE_TEXT: Record<Change, string> = { more: '▲ mehr als davor', less: '▼ weniger', same: '≈ gleich' };
+
+/**
+ * Einzelheiten einer Beschwerde aus dem Streifen: seit wann, an wie vielen Tagen, meist wie stark,
+ * mehr oder weniger als davor, was es schlimmer oder besser macht, die letzten Einträge – und
+ * „Heute wieder“, das dieselbe Beschwerde mit der letzten Stärke für heute einträgt.
+ */
+export function ComplaintSheet({ complaintKey, end, length, index, cells, onClose, onOpenDay }: {
+  complaintKey: string;
+  end: string;
+  length: number;
+  index: VerlaufIndex;
+  cells: (number | null)[];
+  onClose: () => void;
+  onOpenDay: (day: string) => void;
+}) {
+  const { data, dispatch } = useStore();
+  const d = useMemo(() => complaintDetail(data, complaintKey, end, length, index), [data, complaintKey, end, length, index]);
+  const [all, setAll] = useState(false);
+  const [added, setAdded] = useState<Entry | null>(null);
+  if (!d) return null;
+  const today = diaryDay(new Date());
+  const title = d.info.tag ? `${d.info.label} · ${d.info.tag}` : d.info.label;
+  const span = length === 28 ? '4 Wochen' : '3 Monaten';
+  const facts = [
+    `an ${d.days} von ${d.tracked} ${d.tracked === 1 ? 'eingetragenen Tag' : 'eingetragenen Tagen'}`,
+    d.typical !== undefined && `meist ${complaintWord(d.typical)}`,
+    d.firstDay && `zuerst am ${firstDayText(d.firstDay, end)}`,
+    d.lastDay && `zuletzt ${dayTitle(d.lastDay) === 'Heute' || dayTitle(d.lastDay) === 'Gestern' ? dayTitle(d.lastDay).toLowerCase() : short(d.lastDay)}`,
+  ].filter(Boolean);
+  const moments = all ? d.moments : d.moments.slice(0, 3);
+  const already = hasToday(d, today);
+  const lastLevel = d.moments[0]?.level;
+  const again = () => {
+    const e = againEntry(data, d, new Date());
+    if (!e) return;
+    dispatch({ type: 'entry/save', entry: e });
+    setAdded(e);
+  };
+  const undo = () => {
+    if (added) dispatch({ type: 'entry/delete', id: added.id });
+    setAdded(null);
+  };
+  return (
+    <Sheet title={title} onClose={onClose} hideFoot>
+      <div className="vl-detail">
+        <p className="vl-detail-facts">{facts.join(' · ')}</p>
+        <StripCells cells={cells} label={`${title}, letzte ${span}`} />
+        {d.change && (
+          <p className={`vl-detail-change ${d.change}`}>
+            <span className={`vl-pill ${d.change}`}>{CHANGE_TEXT[d.change]}</span>
+            <small className="muted">
+              {d.prevDays} {d.prevDays === 1 ? 'Tag' : 'Tage'} in den {span} davor
+            </small>
+          </p>
+        )}
+        {(d.qualities.length > 0 || d.worse.length > 0 || d.better.length > 0) && (
+          <dl className="vl-detail-more">
+            {d.qualities.length > 0 && (
+              <div>
+                <dt>Fühlt sich an:</dt> <dd>{d.qualities.join(', ')}</dd>
+              </div>
+            )}
+            {d.worse.length > 0 && (
+              <div>
+                <dt>Schlimmer bei:</dt> <dd>{d.worse.join(', ')}</dd>
+              </div>
+            )}
+            {d.better.length > 0 && (
+              <div>
+                <dt>Besser bei:</dt> <dd>{d.better.join(', ')}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        <h3 className="vl-detail-h">Letzte Einträge</h3>
+        <ul className="vl-moments">
+          {moments.map((m) => (
+            <li key={`${m.entryId}-${m.timestamp}`}>
+              <button type="button" onClick={() => onOpenDay(m.day)}>
+                <span>
+                  <b>{dayTitle(m.day)}</b> · {m.text}
+                  {m.note && <span className="muted"> · „{m.note}“</span>}
+                </span>
+                <span aria-hidden>›</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {added && (
+          <p className="vl-added" role="status">
+            ✓ Für heute eingetragen: {complaintWord(lastLevel ?? 1)}
+            <button type="button" className="btn ghost small" onClick={undo}>
+              Rückgängig
+            </button>
+          </p>
+        )}
+        <div className="vl-detail-foot">
+          {d.moments.length > 3 && !all ? (
+            <button type="button" className="btn" onClick={() => setAll(true)}>
+              Alle {d.moments.length} Einträge
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={onClose}>
+              Fertig
+            </button>
+          )}
+          {!added && (
+            <button type="button" className="btn primary" disabled={already} onClick={again} aria-label={already ? 'Heute schon eingetragen' : `Heute wieder eintragen: ${complaintWord(lastLevel ?? 1)}`}>
+              {already ? 'Heute schon da ✓' : 'Heute wieder'}
+            </button>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  );
+}

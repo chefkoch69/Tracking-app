@@ -63,7 +63,7 @@ test.describe('Anzeige Arzt und Mehr (375 px, hell)', () => {
       expect(await contrastOf(page, sel), sel).toBeGreaterThanOrEqual(4.5);
     }
 
-    await page.goto('/#/arzt');
+    await page.goto('/#/mehr/arzt');
     await expect(page.locator('.doc-questions li')).toHaveCount(2);
     const fit = await page.evaluate(() => {
       const inner = (el: Element) => {
@@ -74,13 +74,24 @@ test.describe('Anzeige Arzt und Mehr (375 px, hell)', () => {
       const maxRight = (sel: string) => Math.max(...[...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect().right));
       return {
         appt: maxRight('.doc-appt *') <= inner(document.querySelector('.doc-appt')!),
-        questions: maxRight('.doc-questions li') <= inner(document.querySelector('.doc-talk')!),
+        questions: maxRight('.doc-questions li') <= inner(document.querySelector('.doc-questions-card')!),
         remove: maxRight('.doc-questions .chip-x') <= window.innerWidth,
-        report: maxRight('.doc-report-card .report-actions .btn') <= inner(document.querySelector('.doc-report-card')!),
         page: document.documentElement.scrollWidth <= window.innerWidth,
       };
     });
-    expect(fit).toEqual({ appt: true, questions: true, remove: true, report: true, page: true });
+    expect(fit).toEqual({ appt: true, questions: true, remove: true, page: true });
+    // Blatt für den Arzt: Knöpfe ohne Überstand
+    await page.goto('/#/mehr/arzt/blatt');
+    await expect(page.locator('.doc-report-card .report-actions .btn').first()).toBeVisible();
+    expect(
+      await page.evaluate(() => {
+        const card = document.querySelector('.doc-report-card')!;
+        const r = card.getBoundingClientRect();
+        const cs = getComputedStyle(card);
+        const inner = r.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth) + 1;
+        return Math.max(...[...document.querySelectorAll('.doc-report-card .report-actions .btn')].map((e) => e.getBoundingClientRect().right)) <= inner && document.documentElement.scrollWidth <= window.innerWidth;
+      }),
+    ).toBe(true);
 
     await page.goto('/#/settings/health');
     const table = page.locator('.table-scroll.small-table');

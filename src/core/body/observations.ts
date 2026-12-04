@@ -160,3 +160,48 @@ export function regionStats(obs: Observation[], opts: { feature?: string; from?:
 export function topRegions(stats: Record<string, RegionStat>): [string, RegionStat][] {
   return Object.entries(stats).sort((a, b) => b[1].count - a[1].count || b[1].max - a[1].max || b[1].last.localeCompare(a[1].last));
 }
+
+export interface RegionDays {
+  region: string;
+  /** verschiedene Tagebuch-Tage mit einer Beschwerde an dieser Stelle */
+  days: number;
+  /** stärkste Stufe (0,5 … 3) im Zeitraum */
+  max: number;
+  /** Merkmale (z. B. „schmerz“, „kaelte“), häufigstes zuerst */
+  features: string[];
+  /** alles aus Tagebuch-Feldern abgeleitet (z. B. Kopf aus „Kopfschmerz“), nichts direkt am Körper */
+  onlyDerived: boolean;
+}
+
+/**
+ * D-028 Schritt 4 – „Am Körper“ im Verlauf: je Stelle die Zahl der Tage mit einer Beschwerde
+ * (nicht der Einträge), die stärkste Stufe und die Merkmale. Tagebuch-Tage `from`/`to`
+ * einschließlich. Stärke 0 („keine“) zählt nicht. Meiste Tage zuerst, dann stärker, dann Name.
+ * Nur gezählt – keine Ursachen (D-009).
+ */
+export function regionDays(obs: Observation[], from: string, to: string): RegionDays[] {
+  const acc = new Map<string, { days: Set<string>; max: number; features: Map<string, Set<string>>; direct: boolean }>();
+  for (const o of obs) {
+    const level = observationLevel(o);
+    if (level === undefined) continue;
+    const day = entryDay(o.timestamp);
+    if (day < from || day > to) continue;
+    let a = acc.get(o.region);
+    if (!a) acc.set(o.region, (a = { days: new Set(), max: 0, features: new Map(), direct: false }));
+    a.days.add(day);
+    a.max = Math.max(a.max, level);
+    if (!o.derived) a.direct = true;
+    let f = a.features.get(o.feature);
+    if (!f) a.features.set(o.feature, (f = new Set()));
+    f.add(day);
+  }
+  return [...acc.entries()]
+    .map(([region, a]) => ({
+      region,
+      days: a.days.size,
+      max: a.max,
+      features: [...a.features.entries()].sort((x, y) => y[1].size - x[1].size || x[0].localeCompare(y[0])).map(([id]) => id),
+      onlyDerived: !a.direct,
+    }))
+    .sort((a, b) => b.days - a.days || b.max - a.max || a.region.localeCompare(b.region));
+}

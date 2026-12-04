@@ -29,6 +29,8 @@ export function BodyViewer(props: {
   onPick?: (region: string) => void;
   /** K3: Ansicht wählen (Knöpfe im 3D-Bild) */
   onViewChange?: (view: BodyView) => void;
+  /** D-028: kleine Vorschau ohne Bedienung (Verlauf › Am Körper) */
+  preview?: boolean;
 }) {
   const [can3D] = useState(() => typeof document !== 'undefined' && supports3D());
   const [mode, setMode] = useState<'3d' | 'flat'>(() => {
@@ -49,8 +51,8 @@ export function BodyViewer(props: {
     }
   };
   return (
-    <div className="body-viewer" data-mode={mode}>
-      {can3D && mode === 'flat' && (
+    <div className={`body-viewer ${props.preview ? 'is-preview' : ''}`} data-mode={mode}>
+      {can3D && mode === 'flat' && !props.preview && (
         <div className="seg small bv-mode" role="tablist" aria-label="Darstellung">
           <button role="tab" aria-selected={false} onClick={() => pick('3d')}>3D</button>
           <button role="tab" aria-selected className="active">Flach</button>
@@ -60,7 +62,11 @@ export function BodyViewer(props: {
         // Lässt sich das 3D-Bild nicht laden oder anzeigen, bleibt die flache Figur.
         <ErrorBoundary fallback={<BodyFigure view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} />}>
           <Suspense fallback={<div className="body3d loading" aria-busy="true" />}>
-            <Body3D view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} onView={props.onViewChange} onFlat={() => pick('flat')} />
+            {props.preview ? (
+              <Body3D preview view={props.view} fills={props.fills} selected={props.selected} />
+            ) : (
+              <Body3D view={props.view} fills={props.fills} selected={props.selected} onPick={props.onPick} onView={props.onViewChange} onFlat={() => pick('flat')} />
+            )}
           </Suspense>
         </ErrorBoundary>
       ) : (

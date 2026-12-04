@@ -171,6 +171,8 @@ export interface Body3DProps {
   onView?: (view: BodyView) => void;
   /** K3: Umschalter „Flach“ im Bild */
   onFlat?: () => void;
+  /** D-028: kleine Vorschau (Verlauf › Am Körper) – nur die Figur mit den Stellen, ohne Bedienung und ohne Gesten */
+  preview?: boolean;
 }
 
 const VIEW_TABS: [BodyView, string][] = [
@@ -184,7 +186,7 @@ type Closeup = 'legs' | 'left-foot' | 'right-foot' | 'spine';
 
 const HINT_KEY = 'byot:body3d-hint-seen';
 
-export default function Body3D({ fills = {}, selected, onPick, view = 'front', onView, onFlat }: Body3DProps) {
+export default function Body3D({ fills = {}, selected, onPick, view = 'front', onView, onFlat, preview = false }: Body3DProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   const [layer, setLayer] = useState<Layer>('surface');
   const [status, setStatus] = useState<Partial<Record<AtlasLayer, AtlasStatus>>>({});
@@ -195,6 +197,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
   const [closeup, setCloseup] = useState<Closeup | null>(null);
   // Gesten-Hinweis nur beim ersten Mal auf diesem Gerät – er liegt kurz über dem Kopf der Figur (Anzeige-Durchsicht)
   const [showHint] = useState(() => {
+    if (preview) return false;
     try {
       return !localStorage.getItem(HINT_KEY);
     } catch {
@@ -778,6 +781,15 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     setCloseup(area);
     api.current?.closeup(area);
   };
+  if (preview)
+    return (
+      <div className="body3d-panel is-preview">
+        <div className="body3d-stage">
+          <div className="body3d" ref={host} role="img" aria-label="3D-Körper mit den eingetragenen Stellen" />
+        </div>
+        {surfaceError && <p role="alert" className="body3d-error">Das 3D-Modell konnte nicht geladen werden. Grund: {surfaceError}.</p>}
+      </div>
+    );
   return (
     <div className="body3d-panel">
       <div className="body3d-controls body3d-layers" role="group" aria-label="Anatomie-Ebene">
@@ -821,7 +833,6 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
           <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
         </div>
       </div>
-      <a className="body3d-license" href="./muscles-attribution.html" target="_blank" rel="noreferrer">3D-Modelle · Lizenzen</a>
       {pending && <p role="status">Anatomiemodell wird geladen …</p>}
       {surfaceError && (
         <p role="alert" className="body3d-error">

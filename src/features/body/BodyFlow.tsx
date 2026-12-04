@@ -6,6 +6,7 @@ import { COMPANIONS, QUALITIES, allFeatures } from '../../core/body/features';
 import { BETTER, CAUSES, DAYTIMES, EPISODES, PATTERNS, WORSE, lastOnset, onsetFrom, onsetText, type OnsetChoice } from '../../core/body/anamnesis';
 import { observationsOf } from '../../core/body/observations';
 import { REGIONS, mirrorRegion } from '../../core/body/regions';
+import { draftObservations, extraCount, firstStep, mainSteps, type BodyDraft, type MainStep } from '../../core/body/draft';
 import { dayKey } from '../../core/model/dates';
 import { isBelly, levelFromScore, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyMapSvg } from '../../components/BodyMap';
@@ -17,7 +18,6 @@ import { useStore } from '../../state/store';
 import { severityColor } from '../../components/fieldInputs';
 import { mainTracker } from '../../core/diary/mainTracker';
 
-type StepKey = 'where' | 'zone' | 'what' | 'strength' | 'quality' | 'onset' | 'course' | 'factors' | 'with' | 'note';
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
 /**
  * Farbe einer Stärke 0–10 – dieselbe wie auf der Figur und in „Häufigste Stellen“,
@@ -68,11 +68,25 @@ function ObservationOptions({ options, selected, onToggle, draft, setDraft, add,
   );
 }
 
+/** Ein Abschnitt unter „Mehr Angaben“: zu = eine Zeile mit dem, was schon gewählt ist. */
+function MoreSection({ title, value, children }: { title: string; value?: string; children: React.ReactNode }) {
+  return (
+    <details className="bfl-sec">
+      <summary>
+        <span>{title}</span>
+        <small className="muted">{value || 'antippen'}</small>
+      </summary>
+      <div className="bfl-sec-body">{children}</div>
+    </details>
+  );
+}
+
 /**
- * Eine Beschwerde an einer Körperstelle Schritt für Schritt eintragen (B2, angelehnt an SOCRATES):
- * Wo → Was → Wie stark (0–10) → Wie fühlt es sich an → Seit wann/wie begonnen/wodurch → Verlauf →
- * schlimmer/besser → Ausstrahlung & Begleitbeschwerden → Notiz & Schub.
- * Jeder Schritt lässt sich überspringen; „Speichern“ geht ab Schritt 2 jederzeit.
+ * D-028 Schritt 4: Eine Beschwerde am Körper in 3 Schritten – Wo (Tipp in der 3D-Figur, auch
+ * Knochen oder Muskel) · Was · Wie stark (10 … 0, schlecht links, D-021) – dann „Speichern“.
+ * Alles Weitere (Bauchfelder, Gefühl, seit wann, Verlauf, schlimmer/besser, Ausstrahlung,
+ * Begleitbeschwerden, Notiz, Schub) steht unter „＋ Mehr Angaben“ auf demselben Blatt.
+ * Gespeichert werden dieselben Felder wie im früheren Ablauf mit 8–9 Schritten.
  */
 export function BodyFlow({
   regions: initialRegions = [],
@@ -110,6 +124,7 @@ export function BodyFlow({
   const [worse, setWorse] = useState<string[]>([]);
   const [better, setBetter] = useState<string[]>([]);
   const [radiates, setRadiates] = useState<string[]>([]);
+  // wie bisher: ein bekannter Beginn („wie zuletzt“) wird übernommen, auch ohne „Mehr Angaben“ zu öffnen
   const choice = onsetChoice ?? (prevOnset ? 'same' : undefined);
   const onset: Onset | undefined =
     choice === 'same' && prevOnset
@@ -121,18 +136,24 @@ export function BodyFlow({
   const [note, setNote] = useState('');
   const [flare, setFlare] = useState(false);
   const [zones, setZones] = useState<string[]>([]);
+  const [more, setMore] = useState(false);
   const belly = regions.some(isBelly);
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
   const f = features.find((x) => x.id === feature);
 
-  // Solange die Art offen ist, zählt der längste Weg (mit „Wie fühlt es sich an?“) –
-  // die Gesamtzahl kann dann nur noch kleiner werden, nie springen (Durchsicht).
-  const steps: StepKey[] = ['where', ...(belly ? (['zone'] as StepKey[]) : []), ...(initialFeature ? [] : (['what'] as StepKey[])), ...(f?.graded !== false ? (['strength'] as StepKey[]) : []), ...(!feature || feature === 'schmerz' ? (['quality'] as StepKey[]) : []), 'onset', 'course', 'factors', 'with', 'note'];
-  const [step, setStep] = useState<StepKey>(initialRegions.some(isBelly) ? 'zone' : initialRegions.length ? (initialFeature ? (f?.graded === false ? 'onset' : 'strength') : 'what') : 'where');
+  const steps = mainSteps(f?.graded);
+  const [step, setStep] = useState<MainStep>(() => firstStep(initialRegions.length > 0, !!initialFeature, features.find((x) => x.id === initialFeature)?.graded));
   const idx = Math.max(0, steps.indexOf(step));
+  const last = idx === steps.length - 1;
   const go = (d: number) => setStep(steps[Math.min(steps.length - 1, Math.max(0, idx + d))]);
   const canSave = regions.length > 0 && !!feature;
   const canNext = step === 'where' ? regions.length > 0 : step === 'what' ? !!feature : true;
+
+  const draft: BodyDraft = {
+    score, quality, context: withCustom(why, whyDraft), onset, pattern, episode, daytime, worse, better, radiates,
+    with: withCustom(withs, withDraft), note, zones,
+  };
+  const extras = extraCount(draft, flare);
 
   // Hat die Person schon etwas eingegeben (mehr als die mitgegebene Stelle/Art)? Dann fragt „Abbrechen“ nach.
   const touched =
@@ -155,58 +176,26 @@ export function BodyFlow({
       t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'now')!);
       dispatch({ type: 'tracker/save', tracker: t });
     }
-    const context = withCustom(why, whyDraft);
-    const companions = withCustom(withs, withDraft);
-    const body: BodyObservation[] = regions.map((region) => {
-      const o: BodyObservation = { region, feature: feature! };
-      if (score !== undefined && f?.graded !== false) {
-        o.score = score;
-        const l = levelFromScore(score);
-        if (l !== undefined) o.level = l;
-      }
-      if (quality.length) o.quality = quality;
-      if (context.length) o.context = context;
-      if (onset) o.onset = onset;
-      if (pattern) o.pattern = pattern;
-      if (pattern === 'episodes' && episode) o.episode = episode;
-      if (daytime.length) o.daytime = daytime;
-      if (worse.length) o.worse = worse;
-      if (better.length) o.better = better;
-      const rad = radiates.filter((r) => r !== region);
-      if (rad.length) o.radiates = rad;
-      if (companions.length) o.with = companions;
-      if (note.trim()) o.note = note.trim();
-      if (isBelly(region) && zones.length) o.zones = [...zones].sort();
-      return o;
-    });
+    const body = draftObservations(regions, feature!, f?.graded, draft);
     const entry: Entry = { id: uid(), trackerId: t.id, timestamp: at ?? new Date().toISOString(), values: {}, body, ...(flare ? { flare: true } : {}) };
     dispatch({ type: 'entry/save', entry });
     onSaved?.(entry);
     onClose();
   };
 
-  const TITLE: Record<StepKey, string> = {
-    where: 'Wo genau?',
-    zone: 'Wo im Bauch?',
-    what: 'Was ist dort?',
-    strength: 'Wie stark?',
-    quality: 'Wie fühlt es sich an?',
-    onset: 'Seit wann?',
-    course: 'Wie verläuft es?',
-    factors: 'Schlimmer oder besser?',
-    with: 'Strahlt es aus? Und sonst?',
-    note: 'Noch etwas dazu?',
-  };
+  const TITLE: Record<MainStep, string> = { where: 'Wo genau?', what: 'Was ist dort?', strength: 'Wie stark?' };
 
   return (
     <section className="card body-flow" data-dirty={regions.length || feature ? 'true' : undefined} aria-label="Beschwerde eintragen">
       <div className="bfl-head">
         <button type="button" className="btn ghost small" onClick={() => void cancel()}>Abbrechen</button>
         <h2>{TITLE[step]}</h2>
-        <span className="muted small">{idx + 1}/{steps.length}</span>
+        <span className="muted small">Schritt {idx + 1} von {steps.length}</span>
       </div>
-      <div className="bfl-progress" aria-hidden>
-        <i style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
+      <div className="bfl-steps" aria-hidden>
+        {steps.map((s, i) => (
+          <i key={s} className={i <= idx ? 'on' : ''} />
+        ))}
       </div>
       {(regions.length > 0 || feature) && step !== 'where' && (
         <p className="bfl-summary muted small">
@@ -219,22 +208,8 @@ export function BodyFlow({
       {step === 'where' && (
         <>
           <BodyViewer view={view} selected={regions} onPick={(r) => toggle(regions, setRegions, r)} onViewChange={setView} />
-          <p className="muted small center">{regions.length ? `Gewählt: ${regions.map(regionName).join(', ')}` : 'Tippe auf die Stelle – auch mehrere.'}</p>
+          <p className="muted small center">{regions.length ? `Gewählt: ${regions.map(regionName).join(', ')}` : 'Tippe auf die Stelle – auch mehrere. Unter „Muskeln“ und „Knochen“ einzeln.'}</p>
         </>
-      )}
-
-      {step === 'zone' && (
-        <div className="bfl-zone" style={{ '--zone-on': ZONE_COLOR } as React.CSSProperties}>
-          <p className="muted small center">Wie auf dem Arztbogen: Blick von vorne, deine rechte Seite ist links im Bild. Tippe ein oder mehrere Felder an.</p>
-          <BodyMapSvg kind="abdomen" selected={zones} color={ZONE_COLOR} onToggle={(z) => toggle(zones, setZones, z)} />
-          <ul className="bfl-zone-legend">
-            {BODY_MAPS.abdomen.regions.map((r) => (
-              <li key={r.id} className={zones.includes(r.id) ? 'on' : ''}>
-                <b>{r.short}</b> {r.label}
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
 
       {step === 'what' && (
@@ -244,10 +219,11 @@ export function BodyFlow({
               key={x.id}
               type="button"
               className={`bfl-tile ${feature === x.id ? 'on' : ''}`}
+              aria-pressed={feature === x.id}
               style={{ '--cat': x.color } as React.CSSProperties}
               onClick={() => {
                 setFeature(x.id);
-                setStep(x.graded ? 'strength' : 'onset');
+                if (x.graded !== false) setStep('strength');
               }}
             >
               {x.label}
@@ -263,35 +239,62 @@ export function BodyFlow({
             {/* Farbe über --c: im hellen Design als Fläche hinter dunkler Zahl (22-c-koerper.css) */}
             <b style={score ? ({ '--c': SCORE_COLOR(score) } as React.CSSProperties) : undefined}>{score ?? '–'}/10</b>
           </div>
-          {/* wie überall: schlecht (stark) links, gut (keine) rechts */}
-          <input type="range" dir="rtl" min={0} max={10} step={1} value={score ?? 0} aria-label="Stärke von 0 bis 10" onChange={(e) => setScore(Number(e.target.value))} className="bfl-range" />
-          <div className="bfl-score-scale muted small">
-            <span>sehr stark</span>
-            <span>mittel</span>
-            <span>keine</span>
-          </div>
-          <div className="bfl-score-nums">
+          {/* wie überall: schlecht (stark) links, gut (keine) rechts (D-021) */}
+          <div className="bfl-score-nums" role="group" aria-label="Stärke von 10 bis 0">
             {Array.from({ length: 11 }, (_, i) => 10 - i).map((n) => (
               <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': SCORE_COLOR(n) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
                 {n}
               </button>
             ))}
           </div>
+          <div className="bfl-score-scale muted small">
+            <span>sehr stark</span>
+            <span>keine</span>
+          </div>
         </div>
       )}
 
-      {step === 'quality' && (
-        <div className="bfl-tiles">
-          {QUALITIES.map((q) => (
-            <button key={q} type="button" className={`bfl-tile ${quality.includes(q) ? 'on' : ''}`} onClick={() => toggle(quality, setQuality, q)}>
-              {q}
-            </button>
-          ))}
-        </div>
+      {last && canSave && (
+        <button type="button" className="bfl-more-toggle" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+          <span>
+            {more ? '− Weniger Angaben' : '＋ Mehr Angaben'}
+            {!more && <small className="muted"> (seit wann, Gefühl, schlimmer/besser …)</small>}
+          </span>
+          {extras > 0 && <span className="bfl-more-count">{extras}</span>}
+        </button>
       )}
 
-      {step === 'onset' && (
-        <div className="bfl-block">
+      {last && canSave && more && (
+        <div className="bfl-more" aria-label="Mehr Angaben" role="group">
+          {belly && (
+            <MoreSection title="Wo im Bauch?" value={zones.length ? `Feld ${[...zones].sort().join(', ')}` : ''}>
+            <div className="bfl-zone" style={{ '--zone-on': ZONE_COLOR } as React.CSSProperties}>
+              <p className="muted small center">Wie auf dem Arztbogen: Blick von vorne, deine rechte Seite ist links im Bild.</p>
+              <BodyMapSvg kind="abdomen" selected={zones} color={ZONE_COLOR} onToggle={(z) => toggle(zones, setZones, z)} />
+              <ul className="bfl-zone-legend">
+                {BODY_MAPS.abdomen.regions.map((r) => (
+                  <li key={r.id} className={zones.includes(r.id) ? 'on' : ''}>
+                    <b>{r.short}</b> {r.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            </MoreSection>
+          )}
+
+          {feature === 'schmerz' && (
+            <MoreSection title="Wie fühlt es sich an?" value={quality.join(', ')}>
+              <div className="chips" role="group" aria-label="Wie fühlt es sich an?">
+                {QUALITIES.map((q) => (
+                  <button key={q} type="button" className={`chip ${quality.includes(q) ? 'active' : ''}`} aria-pressed={quality.includes(q)} onClick={() => toggle(quality, setQuality, q)}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </MoreSection>
+          )}
+
+          <MoreSection title="Seit wann? Wodurch?" value={[onset ? onsetText(onset, ref) : '', ...draft.context!].filter(Boolean).join(' · ')}>
           <div className="chips" role="group" aria-label="Beginn">
             {prevOnset && (
               <button type="button" className={`chip ${choice === 'same' ? 'active' : ''}`} aria-pressed={choice === 'same'} onClick={() => setOnsetChoice('same')}>
@@ -299,7 +302,7 @@ export function BodyFlow({
               </button>
             )}
             {([['now', 'gerade eben'], ['today', 'heute'], ['yesterday', 'gestern'], ['date', 'anderes Datum']] as [OnsetChoice, string][]).map(([k, label]) => (
-              <button key={k} type="button" className={`chip ${choice === k ? 'active' : ''}`} aria-pressed={choice === k} onClick={() => setOnsetChoice(k)}>
+              <button key={k} type="button" className={`chip ${choice === k ? 'active' : ''}`} aria-pressed={choice === k} onClick={() => setOnsetChoice(choice === k ? undefined : k)}>
                 {label}
               </button>
             ))}
@@ -322,8 +325,6 @@ export function BodyFlow({
             </label>
           )}
           {onset && <p className="bfl-hint">{onsetText(onset, ref)}</p>}
-
-          <h3 className="bfl-sub">Wie hat es angefangen?</h3>
           <div className="chips" role="group" aria-label="Wie angefangen">
             {([['sudden', 'plötzlich'], ['gradual', 'allmählich']] as const).map(([k, label]) => (
               <button key={k} type="button" className={`chip ${onsetMode === k ? 'active' : ''}`} aria-pressed={onsetMode === k} onClick={() => setOnsetMode(onsetMode === k ? undefined : k)}>
@@ -331,38 +332,31 @@ export function BodyFlow({
               </button>
             ))}
           </div>
-
-          <h3 className="bfl-sub">Wodurch, vermutlich?</h3>
+          <h4 className="bfl-sub">Wodurch, vermutlich?</h4>
           <ObservationOptions
             options={CAUSES} selected={why} onToggle={(value) => toggle(why, setWhy, value)}
             label="Anderer Anlass" placeholder="z. B. Umzugskartons getragen"
             draft={whyDraft} setDraft={setWhyDraft} add={() => { setWhy(withCustom(why, whyDraft)); setWhyDraft(''); }}
           />
-        </div>
-      )}
+          </MoreSection>
 
-      {step === 'course' && (
-        <div className="bfl-block">
-          <div className="bfl-tiles">
+          <MoreSection title="Wie verläuft es?" value={[PATTERNS.find((p) => p.id === pattern)?.label, pattern === 'episodes' ? EPISODES.find((x) => x.id === episode)?.label : '', ...daytime].filter(Boolean).join(', ')}>
+          <div className="chips" role="group" aria-label="Verlauf">
             {PATTERNS.map((p) => (
-              <button key={p.id} type="button" className={`bfl-tile ${pattern === p.id ? 'on' : ''}`} aria-pressed={pattern === p.id} onClick={() => setPattern(pattern === p.id ? undefined : p.id)}>
+              <button key={p.id} type="button" className={`chip ${pattern === p.id ? 'active' : ''}`} aria-pressed={pattern === p.id} onClick={() => setPattern(pattern === p.id ? undefined : p.id)}>
                 {p.label}
               </button>
             ))}
           </div>
           {pattern === 'episodes' && (
-            <>
-              <h3 className="bfl-sub">Wie lange jeweils?</h3>
-              <div className="chips" role="group" aria-label="Dauer je Episode">
-                {EPISODES.map((x) => (
-                  <button key={x.id} type="button" className={`chip ${episode === x.id ? 'active' : ''}`} aria-pressed={episode === x.id} onClick={() => setEpisode(episode === x.id ? undefined : x.id)}>
-                    {x.label}
-                  </button>
-                ))}
-              </div>
-            </>
+            <div className="chips" role="group" aria-label="Dauer je Episode">
+              {EPISODES.map((x) => (
+                <button key={x.id} type="button" className={`chip ${episode === x.id ? 'active' : ''}`} aria-pressed={episode === x.id} onClick={() => setEpisode(episode === x.id ? undefined : x.id)}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
           )}
-          <h3 className="bfl-sub">Wann am Tag?</h3>
           <div className="chips" role="group" aria-label="Tageszeit">
             {DAYTIMES.map((d) => (
               <button key={d} type="button" className={`chip ${daytime.includes(d) ? 'active' : ''}`} aria-pressed={daytime.includes(d)} onClick={() => toggle(daytime, setDaytime, d)}>
@@ -370,12 +364,10 @@ export function BodyFlow({
               </button>
             ))}
           </div>
-        </div>
-      )}
+          </MoreSection>
 
-      {step === 'factors' && (
-        <div className="bfl-block">
-          <h3 className="bfl-sub">Schlimmer bei</h3>
+          <MoreSection title="Schlimmer oder besser?" value={[worse.length ? `schlimmer: ${worse.join(', ')}` : '', better.length ? `besser: ${better.join(', ')}` : ''].filter(Boolean).join(' · ')}>
+          <h4 className="bfl-sub">Schlimmer bei</h4>
           <div className="chips" role="group" aria-label="Schlimmer bei">
             {WORSE.map((w) => (
               <button key={w} type="button" className={`chip ${worse.includes(w) ? 'active' : ''}`} aria-pressed={worse.includes(w)} onClick={() => toggle(worse, setWorse, w)}>
@@ -383,7 +375,7 @@ export function BodyFlow({
               </button>
             ))}
           </div>
-          <h3 className="bfl-sub">Besser durch</h3>
+          <h4 className="bfl-sub">Besser durch</h4>
           <div className="chips" role="group" aria-label="Besser durch">
             {BETTER.map((w) => (
               <button key={w} type="button" className={`chip ${better.includes(w) ? 'active' : ''}`} aria-pressed={better.includes(w)} onClick={() => setBetter(w === 'nichts hilft' ? (better.includes(w) ? [] : [w]) : toggle2(better.filter((x) => x !== 'nichts hilft'), w))}>
@@ -391,12 +383,10 @@ export function BodyFlow({
               </button>
             ))}
           </div>
-        </div>
-      )}
+          </MoreSection>
 
-      {step === 'with' && (
-        <div className="bfl-block">
-          <h3 className="bfl-sub">Strahlt es aus – wohin?</h3>
+          <MoreSection title="Strahlt es aus? Und sonst?" value={[...radiates.map(regionName), ...draft.with!].join(', ')}>
+          <h4 className="bfl-sub">Strahlt es aus – wohin?</h4>
           <div className="chips" role="group" aria-label="Ausstrahlung">
             {regions.map(mirrorRegion).filter((r) => !regions.includes(r)).concat(radiates.filter((r) => !regions.map(mirrorRegion).includes(r))).map((r) => (
               <button key={r} type="button" className={`chip ${radiates.includes(r) ? 'active' : ''}`} aria-pressed={radiates.includes(r)} onClick={() => toggle(radiates, setRadiates, r)}>
@@ -410,26 +400,25 @@ export function BodyFlow({
               <option key={r.id} value={r.id}>{r.label}</option>
             ))}
           </select>
-          <h3 className="bfl-sub">Ist noch etwas da?</h3>
+          <h4 className="bfl-sub">Ist noch etwas da?</h4>
           <ObservationOptions
             options={COMPANIONS} selected={withs} onToggle={(value) => toggle(withs, setWiths, value)}
             label="Eigene Begleitbeschwerde" placeholder="z. B. Kribbeln in der Hand"
             draft={withDraft} setDraft={setWithDraft} add={() => { setWiths(withCustom(withs, withDraft)); setWithDraft(''); }}
           />
-        </div>
-      )}
+          </MoreSection>
 
-      {step === 'note' && (
-        <>
+          <MoreSection title="Notiz und Schub" value={[note.trim() ? `„${note.trim()}“` : '', flare ? 'Schub' : ''].filter(Boolean).join(' · ')}>
           <textarea className="bfl-note" rows={3} value={note} placeholder="Optional, z. B. „beim Treppensteigen schlimmer“" onChange={(e) => setNote(e.target.value)} aria-label="Notiz" />
           <label className="bfl-flare">
             <span>
               <b>Als Schub markieren</b>
-              <small className="muted">Schübe stehen hervorgehoben auf „Heute“ und im Arztbericht.</small>
+              <small className="muted">Schübe stehen hervorgehoben auf „Heute“ und im Blatt für den Arzt.</small>
             </span>
             <input type="checkbox" role="switch" checked={flare} onChange={(e) => setFlare(e.target.checked)} />
           </label>
-        </>
+          </MoreSection>
+        </div>
       )}
 
       <div className="bfl-actions">
@@ -438,19 +427,14 @@ export function BodyFlow({
         ) : (
           <span />
         )}
-        {step === 'note' ? (
+        {last ? (
           <button type="button" className="btn primary" disabled={!canSave} onClick={save}>
             <Doodle name="check" size={18} /> Speichern
           </button>
         ) : (
-          <span className="inline">
-            {canSave && step !== 'where' && step !== 'what' && (
-              <button type="button" className="btn ghost" onClick={save}>Speichern</button>
-            )}
-            <button type="button" className="btn primary" disabled={!canNext} onClick={() => go(1)}>
-              {step === 'where' || step === 'what' || (step === 'zone' && zones.length) || (step === 'strength' && score !== undefined) || (step === 'quality' && quality.length) || (step === 'onset' && (onset || onsetMode || why.length || whyDraft.trim())) || (step === 'course' && (pattern || daytime.length)) || (step === 'factors' && (worse.length || better.length)) || (step === 'with' && (radiates.length || withs.length || withDraft.trim())) ? 'Weiter' : 'Überspringen'}
-            </button>
-          </span>
+          <button type="button" className="btn primary" disabled={!canNext} onClick={() => go(1)}>
+            Weiter
+          </button>
         )}
       </div>
     </section>

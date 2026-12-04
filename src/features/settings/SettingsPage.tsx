@@ -6,7 +6,8 @@ import { RemindersPanel } from './RemindersPanel';
 import { ZeppImport } from './ZeppImport';
 import { SessionsCard } from './SessionsCard';
 import { WeatherCard } from './WeatherCard';
-import { dayKey, parseDayKey } from '../../core/model/dates';
+import { dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
+import { questionList } from '../../core/diary/feedback';
 import { saveFile } from '../../platform/save';
 import { DATA_KEY, listUnreadable, loadRestorePoint, readRaw, removeUnreadable, saveRestorePoint, UNREADABLE_PREFIX, type RestorePoint } from '../../platform/localStore';
 import { askConfirm } from '../../components/confirm';
@@ -14,17 +15,20 @@ import { APP_VERSION, IS_WORKER } from '../../app/env';
 import { hardReload, serverHasNewer } from '../../platform/autoUpdate';
 import { emptyData, exportJson, normalize } from '../../core/model/storage';
 import { useStore } from '../../state/store';
-import { navigate } from '../../app/router';
+import { DOCTOR_PATH, navigate } from '../../app/router';
 import { labReports, labSeries } from '../../core/labs/labs';
 import { mainTracker } from '../../core/diary/mainTracker';
+import { DataTable } from '../history/DataTable';
+import { DocumentsCard } from './DocumentsCard';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** Was „Alle Daten löschen“ wirklich löscht – alles, nicht nur Tracker und Einträge. */
 const ERASE_TEXT = 'Löscht alles: Einträge, Befunde, Vorgeschichte und Dokumente, Name und Geburtsdatum, Termin und Fragen, Armband-Daten und Ausprobieren.';
 
 /**
- * N1 – „Mehr“: Gesundheitsdaten (Befunde, Vorgeschichte, Armband, Wirkungen, Ausprobieren) und
- * Einstellungen. Alles mit Erklärungen liegt eine Ebene tiefer, damit die Seite übersichtlich bleibt.
+ * N1/D-028 – „Mehr“, der dritte Reiter: zuerst die Gesundheitsdaten (Arzttermin, Befunde,
+ * Wirkungen, Ausprobieren, Armband & Schlaf), darunter die Einstellungen (Felder anpassen,
+ * Erinnerungen, Daten & Sicherung, Lizenzen). Alles mit Erklärungen liegt eine Ebene tiefer.
  */
 export function SettingsPage({ sub }: { sub?: string }) {
   const { data, dispatch } = useStore();
@@ -34,6 +38,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const online = sync.status !== 'local';
 
   const [restore, setRestore] = useState<RestorePoint | null>(null);
+  const [table, setTable] = useState(false);
   useEffect(() => {
     if (sub === 'data') setRestore(loadRestorePoint());
   }, [sub]);
@@ -78,6 +83,13 @@ export function SettingsPage({ sub }: { sub?: string }) {
     return (
       <div className="page">
         <RemindersPanel />
+      </div>
+    );
+
+  if (sub === 'lizenzen')
+    return (
+      <div className="page">
+        <LicensesCard />
       </div>
     );
 
@@ -148,10 +160,23 @@ export function SettingsPage({ sub }: { sub?: string }) {
         </div>
         {msg && <p className="info">{msg}</p>}
       </section>
+      {/* D-028 Durchsicht: Dateien der ausgeblendeten Vorgeschichte bleiben hier zu öffnen, Papierkorb 30 Tage */}
+      <DocumentsCard />
       {restore && <RestorePointCard point={restore} />}
-      <section className="card">
-        <h2>Für den Arztbericht</h2>
-        <p className="muted">Steht oben im Bericht. Wird mit deinen Einträgen gespeichert.</p>
+      {/* D-028: Tabelle & Export gehören zu „Daten & Sicherung“, nicht in den Verlauf */}
+      <section className="card all-entries">
+        <h2>Alle Einträge</h2>
+        <p className="muted">Als Tabelle ansehen, durchsuchen und als Tabelle (CSV) exportieren – auch Körperkarte und Tageswerte.</p>
+        <div className="actions start">
+          <button className="btn" aria-expanded={table} onClick={() => setTable((v) => !v)}>{table ? 'Tabelle ausblenden' : 'Alle Einträge als Tabelle & Export'}</button>
+        </div>
+      </section>
+      {table && <DataTable />}
+      {/* D-028: Name und Geburtsdatum stehen nicht mehr im Blatt für den Arzt. Alte Angaben bleiben lesbar und änderbar. */}
+      {(data.profile?.name || data.profile?.birthdate) && (
+      <section className="card profile-card">
+        <h2>Name und Geburtsdatum</h2>
+        <p className="muted">Steht nicht mehr im Blatt für den Arzt. Bleibt gespeichert, bis du es hier leerst.</p>
         <div className="cfg-grid">
           <label className="cfg-row">
             <span>Name</span>
@@ -163,6 +188,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
           </label>
         </div>
       </section>
+      )}
       <section className="card danger-zone">
         <h2>Alles löschen</h2>
         <p className="muted small">{ERASE_TEXT} Vorher sichert die App den jetzigen Stand als Datei.</p>
@@ -181,11 +207,21 @@ export function SettingsPage({ sub }: { sub?: string }) {
     ? `Verbunden · zuletzt ${lastHealth.date === dayKey(new Date()) ? 'heute' : parseDayKey(lastHealth.date).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}`
     : 'Noch nicht verbunden';
 
-  const history = data.history ?? [];
   const labs = data.labs ?? [];
   // dieselben Zahlen wie oben auf der Seite „Befunde“: Befunde (Datum + Labor) und verschiedene Werte
   const labCount = labs.length ? `${plural(labReports(labs).length, 'Befund', 'Befunde')} · ${plural(labSeries(labs).length, 'Wert', 'Werte')}` : '';
   const tries = (data.experiments ?? []).filter((x) => x.status === 'running').length;
+  // D-028: Arzttermin als erste Zeile – Termin, bei wem, offene Fragen
+  const appt = data.profile?.appointment && data.profile.appointment >= diaryDay(new Date()) ? data.profile.appointment : undefined;
+  const asked = new Set(data.profile?.questionsDone ?? []);
+  const openQ = questionList(data.profile?.questions).filter((q) => !asked.has(q)).length;
+  const apptText = [
+    appt ? parseDayKey(appt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) : 'Termin eintragen, Fragen sammeln',
+    appt && data.profile?.appointmentWith?.trim(),
+    openQ ? `${plural(openQ, 'Frage', 'Fragen')} offen` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="page more-page">
@@ -194,17 +230,18 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </header>
 
       <SettingsGroup title="Gesundheitsdaten">
+        <Row icon="🩺" title="Arzttermin" text={apptText} href={DOCTOR_PATH} />
         <Row icon="flask" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
-        <Row icon="body" title="Vorgeschichte" text={history.length ? `${history.length} ${history.length === 1 ? 'Ereignis' : 'Ereignisse'} · frühere Verletzungen, Operationen` : 'Frühere Verletzungen, Operationen, Erkrankungen'} href="/body?v=vorgeschichte&from=mehr" />
-        <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
         <Row icon="sprout" title="Ausprobieren" text={tries ? `${tries} laufend` : 'Etwas gezielt testen, z. B. weniger Kaffee'} href="/try" />
+        <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
       </SettingsGroup>
 
       <SettingsGroup title="Einstellungen">
         {main && <Row icon="✏️" title="Felder anpassen" text={`Was „${main.name}“ abfragt`} href={`/t/${main.id}/edit`} />}
         <Row icon="🔔" title="Erinnerungen" text="Sanfte Erinnerung, wenn du eine Weile nichts eingetragen hast" href="/settings/reminders" />
         <Row icon="☁️" title="Daten & Sicherung" text={`${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'} · ${online ? 'online gespeichert' : 'auf diesem Gerät'}`} href="/settings/data" />
+        <Row icon="body" title="Lizenzen" text="Herkunft der 3D-Modelle und der Körperkarte" href="/settings/lizenzen" />
         {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
       </SettingsGroup>
 
@@ -272,6 +309,26 @@ function LocalStorageNotes() {
           </div>
         </div>
       ))}
+    </section>
+  );
+}
+
+/**
+ * D-028: Herkunft und Lizenzen der Anatomiemodelle (CC BY-SA 4.0 / CC BY 4.0) und der flachen Karte
+ * (Apache-2.0). Stand früher als Link unter der 3D-Figur; die vollständige Seite bleibt erhalten.
+ */
+function LicensesCard() {
+  return (
+    <section className="card licenses-card">
+      <h2>3D-Modelle und Körperkarte</h2>
+      <p className="muted">
+        Die 3D-Figur mit Muskeln und Knochen ist adaptiert aus „Écorché“ von Charleeh (CC BY-SA 4.0), mit Teilen aus BodyParts3D
+        (© The Database Center for Life Science, CC BY 4.0) und Z-Anatomy von Gauthier Kervyn (CC BY-SA 4.0). Die Umrisse der flachen
+        Karte stammen aus „body-muscles“ von Ivan Vulović (Apache License 2.0).
+      </p>
+      <a className="btn" href="./muscles-attribution.html" target="_blank" rel="noreferrer">
+        3D-Modelle · Lizenzen
+      </a>
     </section>
   );
 }

@@ -23,6 +23,12 @@ describe('parseRoute', () => {
     expect(parseRoute('#/data')).toEqual({ name: 'data' });
     expect(parseRoute('#/data?d=2026-03-28')).toEqual({ name: 'dashboard', day: '2026-03-28' });
     expect(parseRoute('#/trends')).toEqual({ name: 'data' });
+    // D-028: „Alle Tage“ als Unterseite des Verlaufs
+    expect(parseRoute('#/data/tage')).toEqual({ name: 'data', sub: 'tage' });
+    expect(parseRoute('#/data/unsinn')).toEqual({ name: 'data' });
+    // D-028: lesbarer Name für den Reiter „Verlauf“
+    expect(parseRoute('#/verlauf')).toEqual({ name: 'data' });
+    expect(parseRoute('#/verlauf/tage')).toEqual({ name: 'data', sub: 'tage' });
   });
 
   it('festgehalten: /data?d= prüft das Datum NICHT (anders als die Startseite)', () => {
@@ -39,16 +45,24 @@ describe('parseRoute', () => {
   });
 
   it('Körper mit Stelle, Merkmal und Vorgeschichte', () => {
-    expect(parseRoute('#/body')).toEqual({ name: 'body', region: undefined, feature: undefined, past: undefined });
-    expect(parseRoute('#/body?r=knie-l&f=schmerz')).toEqual({ name: 'body', region: 'knie-l', feature: 'schmerz', past: undefined });
-    expect(parseRoute('#/body?v=vorgeschichte')).toEqual({ name: 'body', region: undefined, feature: undefined, past: true });
-    expect(parseRoute('#/body?v=anders')).toMatchObject({ past: undefined });
+    expect(parseRoute('#/body')).toEqual({ name: 'body', region: undefined, feature: undefined });
+    expect(parseRoute('#/body?r=knie-l&f=schmerz')).toEqual({ name: 'body', region: 'knie-l', feature: 'schmerz' });
+    // D-028: Vorgeschichte ausgeblendet – alte Links öffnen einfach „Körper“
+    expect(parseRoute('#/body?v=vorgeschichte')).toEqual({ name: 'body', region: undefined, feature: undefined });
+    expect(parseRoute('#/body?v=vorgeschichte&from=mehr')).toEqual({ name: 'body', region: undefined, feature: undefined });
+    // D-028: die 3D-Ansicht auch unter #/koerper
+    expect(parseRoute('#/koerper?r=knie-l')).toEqual({ name: 'body', region: 'knie-l', feature: undefined });
   });
 
   it('einfache Seiten', () => {
     expect(parseRoute('#/new')).toEqual({ name: 'new' });
     expect(parseRoute('#/try')).toEqual({ name: 'try' });
     expect(parseRoute('#/arzt')).toEqual({ name: 'doctor' });
+    // D-028: Arzttermin unter „Mehr“, alte Links (#/arzt, #/doctor) führen dorthin
+    expect(parseRoute('#/mehr/arzt')).toEqual({ name: 'doctor' });
+    expect(parseRoute('#/doctor')).toEqual({ name: 'doctor' });
+    expect(parseRoute('#/mehr/arzt/blatt')).toEqual({ name: 'doctor', sheet: true });
+    expect(parseRoute('#/arzt/blatt')).toEqual({ name: 'doctor', sheet: true });
     expect(parseRoute('#/befunde')).toEqual({ name: 'labs' });
     expect(parseRoute('#/wirkungen')).toEqual({ name: 'impacts' });
   });
@@ -74,6 +88,19 @@ describe('parseRoute', () => {
     expect(parseRoute('#/t/t1/entry/e9?d=2026-03-28')).toEqual({ name: 'entry', id: 't1', entryId: 'e9', date: '2026-03-28' });
     // ohne Tracker-ID gibt es keine Tracker-Seite
     expect(parseRoute('#/t')).toEqual({ name: 'dashboard', day: undefined });
+  });
+
+  it('D-028: jede alte Adresse der früheren Reiter führt zu einer der drei Hauptseiten oder ihrer Unterseite', () => {
+    // früher: Heute · Verlauf · Körper · Arzt · Mehr – jetzt: Heute · Verlauf (mit 3D) · Mehr (mit Arzttermin)
+    const tab = (hash: string) => {
+      const r = parseRoute(hash).name;
+      if (r === 'dashboard' || r === 'now' || r === 'entry') return 'Heute';
+      if (r === 'data' || r === 'body') return 'Verlauf';
+      return 'Mehr';
+    };
+    for (const h of ['#/', '#/now', '#/data?d=2026-03-28']) expect(tab(h), h).toBe('Heute');
+    for (const h of ['#/data', '#/trends', '#/body', '#/body?v=vorgeschichte', '#/data/tage']) expect(tab(h), h).toBe('Verlauf');
+    for (const h of ['#/arzt', '#/doctor', '#/arzt/blatt', '#/settings', '#/settings/data', '#/settings/health', '#/settings/reminders', '#/befunde', '#/wirkungen', '#/try']) expect(tab(h), h).toBe('Mehr');
   });
 
   it('Hash ohne Schrägstrich und doppelte Schrägstriche', () => {

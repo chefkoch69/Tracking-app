@@ -59,7 +59,7 @@ export function ReportView({ tracker }: { tracker: Tracker }) {
             text={() => reportText([tracker], data.entries, undefined, from, to, data.profile)}
           />
         </div>
-        <p className="muted small">Alle Tracker zusammen in einem Bericht: <a href="#/arzt">Arztbericht</a>.</p>
+        <p className="muted small">Alle Tracker zusammen auf einer Seite: <a href="#/mehr/arzt/blatt">Blatt für den Arzt</a>.</p>
       </div>
 
       <article className="report card" ref={sheet}>

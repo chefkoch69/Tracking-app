@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { editData, startDiary } from './helpers';
 
 /**
- * Anzeige im hellen Design (D-022): Verlauf, Wochenrückblick und Ausprobieren –
+ * Anzeige im hellen Design (D-022): Verlauf, Wochenrückblick (auf „Heute“) und Ausprobieren –
  * Kontrast der kleinen Urteile, Umbrüche von Zahl und Einheit, Kopfband. Nur synthetische Daten.
  */
 test.use({ viewport: { width: 375, height: 667 } });
@@ -80,7 +80,8 @@ test('Ausprobieren: Urteile lesbar, Zahl und Einheit bleiben zusammen, Kopfband 
 });
 
 test('Wochenrückblick: gleich viele Tage, andere Stärke heißt „stärker“ oder „schwächer“', async ({ page }) => {
-  await startDiary(page, '2026-11-30T10:00:00+01:00'); // Montag
+  // D-028: der Wochenrückblick steht nur noch auf „Heute“ (sonntags die ganze Woche Mo–So)
+  await startDiary(page, '2026-11-29T10:00:00+01:00'); // Sonntag
   await editData(page, (data) => {
     const t = data.trackers[0];
     const id = (label: string) => t.fields.find((f: { label: string }) => f.label === label).id;
@@ -92,7 +93,7 @@ test('Wochenrückblick: gleich viele Tage, andere Stärke heißt „stärker“ 
     add('2026-11-19', 'Übelkeit', 3);
     add('2026-11-26', 'Übelkeit', 1);
   });
-  await page.goto('/#/data');
+  await page.goto('/#/');
   await page.reload();
 
   const rows = page.locator('.week-card .wk-symptoms li');
@@ -103,7 +104,7 @@ test('Wochenrückblick: gleich viele Tage, andere Stärke heißt „stärker“ 
   expect(await contrast(page, '.wk-symptoms li.better b', '.wk-symptoms li.better')).toBeGreaterThanOrEqual(4.5);
 });
 
-test('Verlauf › Tage: „+N“ bleibt in der Zeile der letzten Beschwerde', async ({ page }) => {
+test('Verlauf › Letzte Tage: „+N“ bleibt in der Zeile der letzten Beschwerde', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     const t = data.trackers[0];

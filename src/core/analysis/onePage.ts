@@ -6,6 +6,7 @@ import { fmtLevel, itemName, listItems, polarityOf } from '../fields/fieldTypes'
 import { isMedField } from '../diary/favorites';
 import { MOODS } from '../diary/feedback';
 import { observationsOf } from '../body/observations';
+import { complaintLevel } from '../body/complaints';
 import { featureLabel } from '../body/features';
 import { regionName } from '../body/regions';
 import { labResultText, labStatus, rangeText } from '../labs/labs';
@@ -39,7 +40,7 @@ export interface OnePageSpot {
   feature: string;
   days: number;
   max?: number;
-  /** „seit …“ aus der letzten Angabe mit Beginn (B2), sonst erster Tag im Zeitraum */
+  /** „seit …“ aus der letzten Angabe mit Beginn (B2), sonst „zuerst am …“: erster Tag überhaupt (bis zum Ende des Zeitraums), wie im Verlauf */
   since?: string;
   /** Angaben der letzten Beobachtung (Charakter, Verlauf, schlimmer/besser, Ausstrahlung …) */
   details: string[];
@@ -66,6 +67,12 @@ export interface OnePage {
   labs: LabValue[];
   /** Vorgeschichte (K1b), neueste zuerst */
   history: HistoryEvent[];
+}
+
+/** „14.10.“ – mit Jahr („14.10.2025“), wenn es nicht das Jahr des Zeitraum-Endes ist (wie im Verlauf). */
+export function firstDayText(day: string, end: string): string {
+  const short = parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+  return day.slice(0, 4) !== end.slice(0, 4) ? `${short}${day.slice(0, 4)}` : short;
 }
 
 /** Kurven höchstens über 90 Tage, damit sie auf eine Seite passen. */
@@ -132,10 +139,21 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     if (o.level !== undefined) s.max = Math.max(s.max ?? 0, o.level);
     spotMap.set(k, s);
   }
+  // Erster Tag je Stelle über alle Einträge bis zum Ende des Zeitraums – wie „zuerst am“ im Verlauf
+  // (complaintDetail): nur eigene Angaben mit Beschwerde, nicht nur der erste Tag im Zeitraum.
+  const firstEver = new Map<string, string>();
+  for (const o of observationsOf(trackers, data.entries.filter((e) => ids.has(e.trackerId) && e.body?.length))) {
+    if (o.derived || complaintLevel(o) === undefined) continue;
+    const d = entryDay(o.timestamp);
+    const k = `${o.region}|${o.feature}`;
+    if (d <= to && d < (firstEver.get(k) ?? '9999')) firstEver.set(k, d);
+  }
   const spots = [...spotMap.values()]
     .map((s) => {
-      const firstDay = [...s.days].sort()[0];
-      const since = s.onsetObs?.onset ? onsetText(s.onsetObs.onset, refEnd) : firstDay ? `zuerst am ${parseDayKey(firstDay).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}` : undefined;
+      const inRangeFirst = [...s.days].sort()[0];
+      const ever = firstEver.get(`${s.region}|${s.feature}`);
+      const firstDay = ever && (!inRangeFirst || ever < inRangeFirst) ? ever : inRangeFirst;
+      const since = s.onsetObs?.onset ? onsetText(s.onsetObs.onset, refEnd) : firstDay ? `zuerst am ${firstDayText(firstDay, to)}` : undefined;
       const latest = s.latest ? { ...s.latest, onset: undefined, note: undefined } : undefined;
       return { region: s.region, feature: s.feature, days: s.days.size, max: s.max, since, details: latest ? observationDetails(latest, refEnd) : [], derived: s.derived };
     })
@@ -200,6 +218,42 @@ export function strengthText(typical: number, max: number): string {
   return a === b ? `meist ${a}` : `meist ${a}, bis ${b}`;
 }
 
+/** Eine Zeile unter „Das sage ich“ (Seite Arzttermin): fett gesetzter Name, dann die Zählung. */
+export interface TalkPoint {
+  label: string;
+  text: string;
+}
+
+/**
+ * D-028 – „Das sage ich“: höchstens 4 kurze, vorlesbare Zeilen aus dem Bericht auf einer Seite.
+ * Reihenfolge: die zwei häufigsten Beschwerden, die häufigste Körperstelle, dann weitere;
+ * das häufigste Medikament als letzte Zeile. Nur Zählungen, keine Deutung (D-009).
+ */
+export function talkPoints(p: Pick<OnePage, 'complaints' | 'spots' | 'meds'>, custom: { id: string; label: string }[] = [], max = 4): TalkPoint[] {
+  const complaints: TalkPoint[] = p.complaints.map((c) => ({
+    label: c.label,
+    text: `an ${c.daysWith} von ${c.daysTracked} Tagen, ${strengthText(c.typical, c.max)}${c.trend === 'worse' ? ' – mehr als davor' : c.trend === 'better' ? ' – weniger als davor' : ''}`,
+  }));
+  const spots: TalkPoint[] = p.spots
+    .filter((s) => !s.derived)
+    .map((s) => ({
+      label: `${regionName(s.region)} · ${featureLabel(s.feature, custom)}`,
+      text: [`an ${s.days} ${s.days === 1 ? 'Tag' : 'Tagen'}`, s.since, ...s.details.slice(0, 2)].filter(Boolean).join(' · '),
+    }));
+  const order: TalkPoint[] = [];
+  for (let i = 0; i < Math.max(complaints.length, spots.length); i++) {
+    // je Runde zwei Beschwerden, dann eine Stelle – die häufigsten zuerst
+    if (complaints[2 * i]) order.push(complaints[2 * i]);
+    if (complaints[2 * i + 1]) order.push(complaints[2 * i + 1]);
+    if (spots[i]) order.push(spots[i]);
+  }
+  const med = p.meds[0];
+  const room = med ? max - 1 : max;
+  const out = order.slice(0, Math.max(0, room));
+  if (med && max > 0) out.push({ label: med.name, text: `an ${med.days} ${med.days === 1 ? 'Tag' : 'Tagen'} genommen` });
+  return out;
+}
+
 /** Datum im Bericht: „3.11.26“ (überall gleich, ohne führende Nullen). */
 export const reportDate = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: '2-digit' });
 
@@ -213,7 +267,7 @@ export function curveWords(p: Pick<OnePage, 'moodAvg' | 'symptomAvg' | 'sleepAvg
 }
 
 export interface OnePageTextOptions {
-  /** Vorgeschichte mitnehmen (wie „Inhalt anpassen › Vorgeschichte“) */
+  /** Vorgeschichte mitnehmen. Standard aus: die Vorgeschichte ist in der App ausgeblendet (D-028), die Daten bleiben gespeichert. */
   history?: boolean;
   /** Anhang: Übersicht aller Messgrößen, alle Laborwerte, jeder Tag mit seinen Einträgen */
   appendix?: boolean;
@@ -223,12 +277,13 @@ export interface OnePageTextOptions {
 
 /**
  * Textfassung des Berichts auf einer Seite („Als Text kopieren“): derselbe Inhalt wie die Vorschau –
- * offene Fragen, Verlauf, Beschwerden, Körperstellen, Medikamente, auffällige Laborwerte, Vorgeschichte.
+ * offene Fragen, Verlauf, Beschwerden, Körperstellen, Medikamente, auffällige Laborwerte (Vorgeschichte nur auf ausdrücklichen Wunsch).
  * Die Tagesliste kommt nur mit dem Anhang dazu. Nur Zählungen, keine Deutung (D-009).
  */
 export function onePageText(data: AppData, trackers: Tracker[], from: string, to: string, opts: OnePageTextOptions = {}): string {
   const p = onePage(data, trackers, from, to);
-  const lines = reportHeadLines(from, to, data.profile);
+  // D-028: Name und Geburtsdatum stehen nicht mehr im Blatt für den Arzt (bleiben gespeichert)
+  const lines = reportHeadLines(from, to, data.profile ? { ...data.profile, name: undefined, birthdate: undefined } : undefined);
   const section = (title: string, rows: string[]) => {
     if (!rows.length) return;
     lines.push(title, ...rows.map((r) => `- ${r}`), '');
@@ -258,7 +313,7 @@ export function onePageText(data: AppData, trackers: Tracker[], from: string, to
     'AUFFÄLLIGE LABORWERTE',
     p.labs.map((l) => `${reportDate(l.date)}: ${l.name} ${labResultText(l)} – ${labStatus(l)}${rangeText(l.low, l.high) ? ` (Referenz des Labors ${rangeText(l.low, l.high)})` : ''}`),
   );
-  if (opts.history ?? true) {
+  if (opts.history) {
     section(
       'VORGESCHICHTE',
       p.history.map((h) => `${periodText(h)}: ${h.title}${h.regions?.length ? ` (${h.regions.map(regionName).join(', ')})` : ''} · ${historyTypeLabel(h.type)}, ${historyStatusLabel(h.status)} · ${sourceText(h)}`),

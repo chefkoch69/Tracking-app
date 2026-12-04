@@ -59,20 +59,12 @@ test('Beschwerde-Ablauf: Ziffern lesbar, Knöpfe passen, Leiste sitzt auf der Re
   // große Zahl „5/10“: dunkel auf der Stärke-Farbe
   expect(await contrast(flow.locator('.bfl-score-head b'))).toBeGreaterThanOrEqual(4.5);
 
-  // Titel bleibt einzeilig, der Kopf springt zwischen den Schritten nicht
-  const heights = new Set<number>();
-  for (let i = 0; i < 6; i++) {
-    const h = await flow.locator('.bfl-head h2').evaluate((n) => Math.round(n.getBoundingClientRect().height));
-    heights.add(h);
-    if ((await flow.locator('.bfl-head h2').innerText()) === 'Noch etwas dazu?') break;
-    await flow.getByRole('button', { name: /^(Weiter|Überspringen)$/ }).click();
-  }
-  expect(heights.size).toBe(1);
-
-  // langer Schritt („Seit wann?“ mit Datum): klebende Leiste ohne Streifen über der Reiter-Leiste
-  await flow.getByRole('button', { name: 'Zurück' }).click();
-  for (let i = 0; i < 6 && (await flow.locator('.bfl-head h2').innerText()) !== 'Seit wann?'; i++) await flow.getByRole('button', { name: 'Zurück' }).click();
+  // Titel einzeilig; „Mehr Angaben“ mit langem Abschnitt („Seit wann?“ mit Datum): klebende Leiste ohne Streifen über der Reiter-Leiste
+  expect(await flow.locator('.bfl-head h2').evaluate((n) => Math.round(n.getBoundingClientRect().height))).toBeLessThan(40);
+  await flow.locator('.bfl-more-toggle').click();
+  await flow.locator('.bfl-sec summary', { hasText: 'Seit wann?' }).click();
   await flow.getByRole('button', { name: 'anderes Datum' }).click();
+  for (const b of await flow.locator('.bfl-sec summary').all()) expect(await fits(b)).toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('.tabbar')).toBeVisible();
   const bar = await flow.locator('.bfl-actions').boundingBox();
@@ -80,52 +72,15 @@ test('Beschwerde-Ablauf: Ziffern lesbar, Knöpfe passen, Leiste sitzt auf der Re
   expect(Math.abs(bar!.y + bar!.height - tabs!.y)).toBeLessThanOrEqual(1);
 });
 
-test('Vorgeschichte: Herkunft lesbar, Abstände, Fehlertext, Dokument-Ansicht', async ({ page }) => {
-  await page.route('**/api/file/*', (route) => route.fulfill({ body: '%PDF-1.4\n% synthetisch\n', contentType: 'application/pdf' }));
-  await startDiary(page);
-  await seed(page);
-  await page.goto('/#/body?v=vorgeschichte');
-  const tl = page.getByRole('region', { name: 'Zeitachse' });
-  for (const badge of await tl.locator('.hist-source').all()) expect(await contrast(badge), await badge.innerText()).toBeGreaterThanOrEqual(4.5);
-  // „＋ Ereignis hinzufügen“ klebt nicht an den Karten darüber und darunter
-  const card = await page.locator('.hist-tab > .body-card').boundingBox();
-  const add = await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).boundingBox();
-  const tlBox = await tl.boundingBox();
-  expect(add!.y - (card!.y + card!.height)).toBeGreaterThanOrEqual(12);
-  expect(tlBox!.y - (add!.y + add!.height)).toBeGreaterThanOrEqual(12);
-
-  await page.getByRole('button', { name: '＋ Ereignis hinzufügen' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Früheres Ereignis' });
-  await sheet.getByRole('group', { name: /^Wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2015');
-  await sheet.getByRole('group', { name: /^Bis wann\?/ }).getByRole('textbox', { name: 'Jahr' }).fill('2014');
-  const warn = sheet.getByText('Das Ende liegt vor dem Beginn.');
-  await expect(warn).toBeVisible();
-  expect(await contrast(warn, sheet)).toBeGreaterThanOrEqual(4.5);
-  await sheet.getByRole('button', { name: 'Schließen' }).click();
-
-  // Dokument mit langem Namen: ✕ bleibt rechts im Bild, Link-Knöpfe ohne Unterstrich
-  await tl.getByRole('button', { name: /Knie-Arthroskopie/ }).click();
-  await page.getByRole('dialog', { name: 'Ereignis bearbeiten' }).locator('.hist-doc-open').click();
-  const viewer = page.getByRole('dialog', { name: /^Testdokument-mit-sehr-langem/ });
-  const open = viewer.getByRole('link', { name: 'PDF öffnen' });
-  await expect(open).toBeVisible();
-  const x = await viewer.getByRole('button', { name: 'Schließen' }).boundingBox();
-  const title = await viewer.locator('.sheet-head h2').boundingBox();
-  expect(x!.x + x!.width).toBeLessThanOrEqual(375);
-  expect(x!.x).toBeGreaterThan(title!.x + title!.width);
-  for (const link of [open, viewer.getByRole('link', { name: 'Speichern' })]) {
-    expect(await link.evaluate((n) => [getComputedStyle(n).textDecorationLine, getComputedStyle(n).justifyContent])).toEqual(['none', 'center']);
-  }
-});
-
-test('Jetzt: Zeitraum in einer Reihe, Stern deutlich, Gesten-Hinweis nur beim ersten Mal', async ({ page }) => {
+test('3D-Ansicht: Zeitraum und Art in einer Reihe, Stern deutlich, Gesten-Hinweis nur beim ersten Mal', async ({ page }) => {
   await startDiary(page);
   await seed(page);
   await page.goto('/#/body');
-  const range = page.getByRole('group', { name: 'Zeitraum' }).getByRole('button');
-  await expect(range).toHaveCount(5);
-  const tops = new Set(await range.evaluateAll((list) => list.map((n) => Math.round(n.getBoundingClientRect().top))));
-  expect(tops.size).toBe(1);
+  const range = page.locator('.body-tools').locator('[role="tab"], select');
+  await expect(range).toHaveCount(3);
+  // eine Reihe: die Mitten liegen höchstens ein paar Pixel auseinander
+  const mids = await range.evaluateAll((list) => list.map((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; }));
+  expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 
   // 3D-Hinweis: beim ersten Mal da, danach nicht mehr über dem Kopf der Figur
@@ -136,7 +91,7 @@ test('Jetzt: Zeitraum in einer Reihe, Stern deutlich, Gesten-Hinweis nur beim er
     await expect(page.locator('.body3d-hint')).toHaveCount(0);
   }
 
-  await page.getByRole('region', { name: 'Häufigste Stellen' }).getByRole('button', { name: /Knie rechts/ }).click();
+  await page.goto('/#/body?r=knie-r');
   const star = page.locator('.rp-star').first();
   await star.click();
   await expect(star).toHaveClass(/on/);

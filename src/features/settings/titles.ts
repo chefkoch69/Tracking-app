@@ -4,4 +4,5 @@ export const SETTINGS_TITLES: Record<string, string> = {
   health: 'Armband & Schlaf',
   data: 'Daten & Sicherung',
   reminders: 'Erinnerungen',
+  lizenzen: 'Lizenzen',
 };

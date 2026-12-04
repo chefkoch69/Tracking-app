@@ -117,6 +117,8 @@ const FILES = [
   'src/features/history/Insights.tsx',
   'src/features/history/WeekReviewCard.tsx',
   'src/features/history/HistoryPage.tsx',
+  'src/features/history/ComplaintSheet.tsx',
+  'src/core/analysis/verlauf.ts',
   'src/features/doctor/OnePageSummary.tsx',
   'src/features/doctor/DoctorReport.tsx',
 ];

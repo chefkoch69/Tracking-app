@@ -17,8 +17,8 @@ Ein Tagebuch für chronische Beschwerden hat genau eine Aufgabe: **Wie ging es m
 | 3 | **Ereignisse mit Uhrzeit**: Beschwerde, Essen, Medizin, Toilette, Messwert | Zusammenhänge entstehen aus der zeitlichen Reihenfolge. | Zwischendurch ✅ |
 | 4 | **Die Tagebuchseite**: alles vom Tag, in Reihenfolge | Erinnern und Korrigieren. | Heute → Mein Tag |
 | 5 | **Zurückblättern**: Tage als Liste oder Kalender, auf einen Blick farbig | „Wie war die letzte Woche?“ | Verlauf (E2) |
-| 6 | **Wenige klare Kurven**: Befinden, Beschwerden, Schlaf | Entwicklung über Wochen sehen. | im Verlauf (E2); der Reiter „Trends“ ist entfernt |
-| 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Reiter Arzt (C1, A2); Befunde unter Mehr (L1) |
+| 6 | **Entwicklung auf einen Blick**: Befinden und jede Beschwerde | Entwicklung über Wochen sehen. | im Verlauf als Kalender und Streifen (D-028; die Kurven aus E2/V2 sind ersetzt) |
+| 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Mehr › Arzttermin (C1, A2, D-028); Befunde unter Mehr (L1) |
 
 Dazu kommt das Unsichtbare: **Daten sind sicher** (Sync, Sicherung, Wiederherstellung) – das ist fertig und geprüft.
 
@@ -28,15 +28,17 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 
 ## 2. Die App heute – Seite für Seite
 
-Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](../README.md), Seiten im [Bauplan](NEUSTART.md) Abschnitt 2.
+Drei Reiter Heute · Verlauf · Mehr (D-028, vorher fünf nach D-018), helles Design (D-022). Bedienkonzept im Detail: [README](../README.md), Seiten im [Bauplan](NEUSTART.md) Abschnitt 2.
 
 | Tab | Was drauf ist |
 |---|---|
 | **Heute** | Kopfband mit Datum und runden Pfeilen · Kacheln Schlaf · Energie · Beschwerden · „Eintragen“ (Morgen · Mittag · Abend · Zwischendurch, Nachtragen für frühere Tage) · Beschwerden des Tages · „Mein Tag“ |
-| **Verlauf** | Zeitraum 7/30/90 Tage · Kurven (uPlot) · Tage als Zeilen · Monat · „Was auffällt“ · Wirkungen · Wochenrückblick montags |
-| **Körper** | **Jetzt:** 3D-Figur und flache Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde-Ablauf · **Vorgeschichte:** Ereignisse mit ungefährem Datum, Quelle und Dokumenten |
-| **Arzt** | Termin mit „bei wem“, „Was ich sagen will“, Fragen zum Abhaken, Bericht auf einer Seite (Drucken/PDF) |
-| **Mehr** | Befunde (mit Vergleich), Vorgeschichte, Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung |
+| **Verlauf** (D-028) | Zeitraum 4 Wochen / 3 Monate · Kalender nach Befinden (Tag antippen → Tag darunter, „Öffnen“) · Beschwerden als Streifen mit Einzelheiten und „Heute wieder“ · „Am Körper“ (3D-Vorschau, Tage je Stelle, „3D-Ansicht öffnen“) · Letzte Tage · „Alle Tage“ · Link zu Wirkungen |
+| **Körper · 3D** (aus Verlauf › Am Körper, kein Reiter mehr, D-028) | 3D-Figur mit Ebenen Körper/Muskeln/Knochen/Beides (oder flache Figur), Zeitraum 4 Wochen / 3 Monate, Art, Stellen-Fenster mit Favoriten-Stern und „Verlauf hier“; Eintragen in 3 Schritten Wo · Was · Wie stark, Rest unter „＋ Mehr Angaben“ |
+| **Arzttermin** (unter Mehr, D-028) | Termin mit „bei wem“ und „Termin war ✓“, „Das sage ich“ (höchstens 4 Zeilen), Fragen zum Abhaken, Knopf „Blatt für den Arzt“ (14/30/90 Tage, Drucken/PDF, Teilen) |
+| **Mehr** (D-028) | Gesundheitsdaten: Arzttermin, Befunde (mit Vergleich), Wirkungen, Ausprobieren, Armband & Schlaf · Einstellungen: Felder anpassen, Erinnerungen, Daten & Sicherung (mit „Alle Einträge“: Tabelle, Suche, CSV), Lizenzen der 3D-Modelle |
+
+Alte Adressen der früheren Reiter (`#/body`, `#/arzt`, `#/doctor`, `#/settings/…`, `#/data`, `#/trends`) führen weiter auf dieselbe Seite und markieren den passenden Reiter (Unit-Test `router.test.ts`, Browser-Test `e2e/drei-reiter.spec.ts`).
 
 **Zweite Eingabewege** (Stand 30.11.; die Spalte „Zukunft“ ist seit E1/E1b weitgehend umgesetzt):
 
@@ -78,7 +80,7 @@ Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](.
 ### C. Arzt
 | # | Funktion | Stand | Entscheidung |
 |---|---|---|---|
-| C1 | Arztbericht | ✅ eine Seite „Auf einen Blick“, Anhang auf Wunsch | ✅ (C1) |
+| C1 | Arztbericht | ✅ Blatt für den Arzt auf einer Seite, ohne Anhang und ohne Name (D-028) | ✅ (C1) |
 | C2 | Arztzettel mit Claude | ❌ ging nur in der claude.ai-Vorschau | ✅ **gestrichen** (Zustimmung 01.12., D-014) |
 | C3 | Befunde | ✅ Seite da; Werte kommen über die Befund-Datei | Eigentümer liest die Datei einmal ein |
 
@@ -226,7 +228,7 @@ Das Nacht-Design aus D1 (D-016) gilt seit 02.12. nicht mehr (D-022).
 
 | Ordner | Inhalt | Befund | Erledigt / Vorschlag |
 |---|---|---|---|
-| `src/app` | Rahmen, Navigation, Router | klar; 4 Reiter | ✅ |
+| `src/app` | Rahmen, Navigation, Router | klar; 3 Reiter (D-028) | ✅ |
 | `src/core` (6 Unterordner) | Fachlogik ohne React | sauber getrennt, kein React-Import, gut getestet | ✅ |
 | `src/core/diary` | 15 Dateien | zwei Sprach-Erkenner (`diary/speech.ts`, `body/speech.ts`) | lassen, sind verschieden (Tagebuch / Körper) |
 | `src/state` | ein Store | gut | ✅ |

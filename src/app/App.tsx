@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useStore } from '../state/store';
 import { SyncBadge } from '../platform/cloudSync';
 import { EntryPage } from '../features/entry/EntryPage';
@@ -8,17 +8,18 @@ import { DoodleDefs } from '../components/Doodle';
 import { TodayPage } from '../features/today/TodayPage';
 import { EntryForm } from '../features/entry/EntryForm';
 import { useReminderEngine } from '../platform/reminders';
-import { goBack, navigate, useRoute, type Route } from './router';
+import { DOCTOR_PATH, goBack, navigate, useRoute, type Route } from './router';
 import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SETTINGS_TITLES } from '../features/settings/titles';
 import { HistoryPage } from '../features/history/HistoryPage';
+import { AllDaysPage } from '../features/history/AllDaysPage';
 import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
 import { useWeatherSync } from '../platform/useWeatherSync';
 import { useAppBadge } from '../platform/pushReminders';
 
-// Selten genutzte Seiten erst bei Bedarf laden (V-40); Heute, Eintragen, Verlauf und Körper bleiben direkt da.
+// Selten genutzte Seiten erst bei Bedarf laden (V-40); Heute, Eintragen, Verlauf und die 3D-Ansicht bleiben direkt da.
 const load = {
   builder: () => import('../features/builder/TrackerBuilder'),
   detail: () => import('../features/builder/TrackerDetail'),
@@ -63,11 +64,7 @@ export function App() {
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
 
-  // Vorgeschichte aus „Mehr“ geöffnet (#/body?v=vorgeschichte&from=mehr): Zurück-Leiste und „Mehr“ bleibt markiert.
-  // Je Seitenaufruf gemerkt – die Körper-Seite ersetzt die Adresse beim Umschalten ohne Seitenwechsel.
-  const fromMore = useMemo(() => route.name === 'body' && !!route.past && new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('from') === 'mehr', [route]);
-  const navRoute: Route = fromMore ? { name: 'settings' } : route;
-  const sub = fromMore ? { title: 'Vorgeschichte', backLabel: 'Zurück', fallback: '/mehr' } : subPage(route, tracker?.name);
+  const sub = subPage(route, tracker?.name);
   let page: React.ReactNode;
   if ('id' in route && !tracker) {
     page = (
@@ -102,10 +99,10 @@ export function App() {
         page = <ExperimentsPage />;
         break;
       case 'body':
-        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}|${route.past ? 'v' : ''}`} region={route.region} feature={route.feature} past={route.past} />;
+        page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}`} region={route.region} feature={route.feature} />;
         break;
       case 'doctor':
-        page = <DoctorReport />;
+        page = <DoctorReport key={route.sheet ? 'blatt' : 'termin'} sheet={route.sheet} />;
         break;
       case 'labs':
         page = <LabsPage />;
@@ -114,7 +111,8 @@ export function App() {
         page = <ImpactsPage />;
         break;
       case 'data':
-        page = <HistoryPage />;
+        // D-028: „Alle Tage“ ist eine Unterseite des Verlaufs
+        page = route.sub === 'tage' ? <AllDaysPage /> : <HistoryPage />;
         break;
       case 'health':
         page = <HealthImportPage payload={route.payload} />;
@@ -134,7 +132,7 @@ export function App() {
           </span>
           <span className="brand-text">Mein Befinden</span>
         </a>
-        <TopNav route={navRoute} />
+        <TopNav route={route} />
         <SyncBadge />
       </header>
       {sub && (
@@ -152,7 +150,7 @@ export function App() {
           <Suspense fallback={<div className="page page-loading" aria-busy="true" aria-label="Lädt …" />}>{page}</Suspense>
         </ErrorBoundary>
       </main>
-      <TabBar route={navRoute} />
+      <TabBar route={route} />
       <ConfirmHost />
       <DoodleDefs />
     </>
@@ -161,7 +159,7 @@ export function App() {
 
 /**
  * Unterseiten bekommen oben eine Leiste mit „Zurück“ – Hauptseiten (Tabs) nicht.
- * Überall „Zurück“: der Knopf folgt dem Verlauf (z. B. Befunde aus „Arzt“ führt zurück zu „Arzt“).
+ * Überall „Zurück“: der Knopf folgt dem Verlauf (z. B. Befunde aus „Arzttermin“ führt zurück zum Arzttermin).
  */
 function subPage(route: Route, trackerName?: string): { title: string; backLabel: string; fallback: string } | null {
   switch (route.name) {
@@ -170,7 +168,10 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'entry':
       return { title: route.entryId ? 'Eintrag bearbeiten' : 'Neuer Eintrag', backLabel: 'Zurück', fallback: '/' };
     case 'data':
-      return null;
+      return route.sub === 'tage' ? { title: 'Alle Tage', backLabel: 'Zurück', fallback: '/data' } : null;
+    case 'body':
+      // D-028: 3D-Ansicht aus Verlauf › Am Körper, kein eigener Reiter mehr
+      return { title: 'Körper · 3D', backLabel: 'Zurück', fallback: '/data' };
     case 'tracker':
       return { title: trackerName ?? 'Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'edit':
@@ -178,7 +179,8 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'new':
       return { title: 'Neuer Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'doctor':
-      return null;
+      // D-028: Arzttermin liegt unter „Mehr“, das Blatt für den Arzt darunter
+      return route.sheet ? { title: 'Blatt für den Arzt', backLabel: 'Zurück', fallback: DOCTOR_PATH } : { title: 'Arzttermin', backLabel: 'Zurück', fallback: '/mehr' };
     case 'labs':
       return { title: 'Befunde', backLabel: 'Zurück', fallback: '/mehr' };
     case 'impacts':

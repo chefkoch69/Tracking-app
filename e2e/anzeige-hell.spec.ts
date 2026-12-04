@@ -63,8 +63,8 @@ test('Helles Design: Nebentext, Knöpfe, Skala, Datumsfelder und Chips gut lesba
   // gefüllter Hauptknopf „Speichern“ mindestens 4,5:1
   expect(await contrast(page, '.btn.primary')).toBeGreaterThanOrEqual(4.5);
 
-  // Arzt: Datumsfeld im hellen Farbschema
-  await page.goto('/#/arzt');
+  // Arzttermin: Datumsfeld im hellen Farbschema
+  await page.goto('/#/mehr/arzt');
   const appt = page.locator('.doc-appt input[type=date]').first();
   await expect(appt).toBeVisible();
   expect(await appt.evaluate((e) => getComputedStyle(e).colorScheme)).toBe('light');

@@ -248,9 +248,6 @@ input[type="range"].bfl-range { border: 0 !important; padding: 0 !important; bac
 @keyframes orb-breathe { 0%, 100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--soft-accent) 10%, transparent), 0 10px 30px color-mix(in srgb, var(--soft-accent) 25%, transparent); } 50% { box-shadow: 0 0 0 22px color-mix(in srgb, var(--soft-accent) 6%, transparent), 0 10px 40px color-mix(in srgb, var(--soft-accent) 35%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .speak-orb.on .orb-bars, .speak-orb.on .orb-bars i { animation: none; } }
 .speak-card textarea { border-radius: 16px; background: var(--surface-2); border: 1px solid var(--soft-line); }
-.body-play { display: flex; align-items: center; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
-.bp-track { flex: 1 1 120px; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.bp-track i { display: block; height: 100%; background: var(--soft-blue); transition: width 0.3s; }
 
 /* ---------- Laborwerte ---------- */
 .labs-card { display: flex; flex-direction: column; gap: 0.7rem; }

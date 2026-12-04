@@ -49,10 +49,6 @@
 .report-notes-list li > span { font-weight: 700; }
 @media print { .report-notes-list { break-inside: avoid; } }
 
-/* Körper › Vorgeschichte: Quellen-Abzeichen lesbar */
-:root[data-theme="light"] .hist-source { color: #5b3fb0; background: #ece6fb; }
-:root[data-theme="light"] .hist-source.ok { color: #1d6b62; background: #e0f3f0; }
-
 /* Mehr › Version: Hinweis auf neue Fassung lesbar */
 :root[data-theme="light"] .version-card .version-newer { color: #8a5a00; }
 :root[data-theme="light"] .version-card.newer { border-color: #e8c36a; }

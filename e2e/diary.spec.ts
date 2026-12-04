@@ -12,7 +12,7 @@ test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) =
 
   // E2: Verlauf → Tag antippen öffnet „Mein Tag“ dieses Tages
   await page.getByRole('link', { name: 'Verlauf' }).click();
-  await page.getByRole('region', { name: 'Tage', exact: true }).getByRole('button', { name: /Heute/ }).click();
+  await page.getByRole('region', { name: 'Letzte Tage' }).getByRole('button', { name: /Heute/ }).click();
   const myDay = page.locator('section.my-day');
   await myDay.getByRole('button', { name: /Stress – bearbeiten/ }).click();
   const stress = page.getByRole('checkbox', { name: 'Stress erlebt' });
@@ -49,7 +49,9 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
     });
   });
   await page.reload();
-  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  // D-028: 3D-Ansicht aus Verlauf › Am Körper
+  await page.locator('.tabbar').getByRole('link', { name: 'Verlauf' }).click();
+  await page.getByRole('region', { name: 'Am Körper' }).getByRole('button', { name: '3D-Ansicht öffnen', exact: true }).click();
   // flache Figur (3D ist im Test-Browser ohne Grafik nicht zuverlässig)
   const flat = page.getByRole('tab', { name: 'Flach' });
   await flat.click({ timeout: 3000 }).catch(() => undefined);
@@ -280,7 +282,7 @@ test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Fu
 test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung 01.12.)', async ({ page }) => {
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
-  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Arzt', 'Mehr']);
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Mehr']);
   await page.goto('/#/trends');
   await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
 });
@@ -305,7 +307,10 @@ test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', as
 test('Arztbericht ohne „Arztzettel mit Claude“ (D-014)', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/arzt');
-  await expect(page.getByRole('heading', { name: 'Arzt', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
+  await expect(page.getByText('Arztzettel mit Claude')).toHaveCount(0);
+  await page.goto('/#/mehr/arzt/blatt');
+  await expect(page.locator('article.report')).toBeVisible();
   await expect(page.getByText('Arztzettel mit Claude')).toHaveCount(0);
 });
 
@@ -329,7 +334,7 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
   await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toHaveCount(0);
 });
 
-test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf „Heute“', async ({ page }) => {
+test('E2/D-028: Verlauf zeigt einen früheren Tag im Kalender und in „Letzte Tage“ und öffnet ihn auf „Heute“', async ({ page }) => {
   await startDiary(page);
   // synthetisch: vor drei Tagen Stimmung „schlecht“ und eine Beschwerde
   await editData(page, (data) => {
@@ -344,11 +349,11 @@ test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf �
   });
   await page.goto('/#/data');
   await page.reload();
-  const curves = page.getByRole('region', { name: 'Die letzten 30 Tage' });
-  for (const label of ['Befinden', 'Beschwerden', 'Schlaf']) await expect(curves.getByRole('img', { name: new RegExp(`^${label}:`) })).toBeVisible();
-  await expect(curves).toContainText('Noch 6 Tage mit Einträgen');
+  // Kalender: Farbe und Wort fürs Befinden, Streifen für die Beschwerde
+  await expect(page.getByRole('region', { name: 'Wie es mir ging' }).getByRole('gridcell', { name: /^So\., 29\.11\.: schlecht$/ })).toHaveClass(/mood/);
+  await expect(page.getByRole('region', { name: 'Beschwerden' }).getByRole('button', { name: /^Bauchschmerz: an 1 Tag/ })).toBeVisible();
   // Tageszeile: Befinden als Wort, Beschwerde mit Punkten (●●● = mittel)
-  const row = page.getByRole('region', { name: 'Tage', exact: true }).getByRole('button').first();
+  const row = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-day').first();
   await expect(row).toContainText('schlecht');
   await expect(row).not.toContainText('sehr schlecht');
   await expect(row.locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(3);
@@ -401,7 +406,7 @@ test('H2: Heute – ein Datum, Tageswerte über „Eintragen“, Beschwerdeliste
   await expect(page.locator('.composer .cp-main')).toHaveCount(1);
 });
 
-test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ page }) => {
+test('C1: Blatt für den Arzt passt auf eine Seite, ohne Anhang (D-028)', async ({ page }) => {
   await startDiary(page);
   await editData(page, (d, { tracker: t, fieldId: id }) => {
     // synthetische 14 Tage
@@ -418,7 +423,7 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
       });
     }
   });
-  await page.goto('/#/arzt');
+  await page.goto('/#/mehr/arzt/blatt');
   await page.reload();
   const glance = page.getByLabel('Auf einen Blick');
   await expect(glance.getByRole('img', { name: /^Befinden:/ })).toBeVisible();
@@ -432,13 +437,13 @@ test('C1: Arztbericht passt auf eine Seite, Anhang nur auf Wunsch', async ({ pag
   const pdf = await page.pdf({ preferCSSPageSize: true });
   const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
   expect(pages).toBe(1);
-  await page.getByText('Inhalt anpassen').click();
-  await page.getByRole('checkbox', { name: /Anhang mit allen Tabellen/ }).check();
-  await expect(page.getByRole('heading', { name: 'Anhang' })).toBeVisible();
+  // D-028: keine Einstellungen mehr, kein Anhang
+  await expect(page.getByText('Inhalt anpassen')).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: /Anhang/ })).toHaveCount(0);
 });
 
-test.describe('Arzt bei 390 px (Durchsicht)', () => {
-  test('Bericht: Text wie Vorschau, Befunde wie im Bericht, Tabelle lesbar, eine Druckseite', async ({ page }) => {
+test.describe('Arzttermin bei 390 px (Durchsicht)', () => {
+  test('Blatt: Text wie Blatt, Befunde wie im Bericht, Tabelle lesbar, eine Druckseite', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { (window as unknown as { __copied: string }).__copied = t; } } });
     });
@@ -468,17 +473,18 @@ test.describe('Arzt bei 390 px (Durchsicht)', () => {
       ];
       d.profile = { ...(d.profile ?? {}), name: 'Test Person', questions: 'Frage A?\nFrage B?\nFrage C?', questionsDone: ['Frage B?'] };
     });
-    await page.goto('/#/arzt');
+    await page.goto('/#/mehr/arzt');
     await page.reload();
 
-    const talk = page.getByRole('region', { name: 'Was ich sagen will' });
+    const talk = page.getByRole('region', { name: 'Das sage ich' });
     await expect(talk.locator('.doc-talk-period')).toHaveText('letzte 30 Tage');
     // kein „meist leicht, bis leicht“
-    await expect(talk.getByRole('listitem').filter({ hasText: 'Müdigkeit' })).toContainText('an 20 von 20 Tagen · meist leicht · zuerst');
-    await expect(talk.locator('.doc-points')).not.toContainText(/meist (\S+), bis \1/);
-    // Befunde: dieselben auffälligen Werte wie im Bericht – der alte LDL-Wert nicht als aktuell, Vitamin D nicht hinter „…“
-    await expect(talk.locator('.doc-labs')).toContainText('3 außerhalb der Norm (Ferritin, TSH, Vitamin D)');
+    await expect(talk.getByRole('listitem').filter({ hasText: 'Müdigkeit' })).toContainText('an 20 von 20 Tagen, meist leicht');
+    await expect(talk.locator('.doc-say')).not.toContainText(/meist (\S+), bis \1/);
+    // Befunde: dieselben auffälligen Werte wie im Blatt – der alte LDL-Wert nicht als aktuell, Vitamin D nicht hinter „…“
+    await expect(talk.locator('.doc-labs')).toContainText('Ferritin, TSH, Vitamin D außerhalb des Bereichs des Labors');
     await expect(talk.locator('.doc-labs')).not.toContainText('LDL');
+    await page.getByRole('button', { name: 'Blatt für den Arzt' }).click();
     const glance = page.getByLabel('Auf einen Blick');
     await expect(glance.locator('.op-list li').filter({ hasText: 'Referenz des Labors' })).toHaveCount(3);
 
@@ -501,50 +507,47 @@ test.describe('Arzt bei 390 px (Durchsicht)', () => {
     const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied);
     expect(copied).toContain('MEINE FRAGEN\n1. Frage A?\n2. Frage C?');
     expect(copied).not.toContain('Frage B?');
-    for (const part of ['KÖRPERSTELLEN', 'MEDIKAMENTE', 'AUFFÄLLIGE LABORWERTE', 'VORGESCHICHTE', 'Bauchschmerz: an 5 von 20 Tagen']) expect(copied).toContain(part);
+    for (const part of ['KÖRPERSTELLEN', 'MEDIKAMENTE', 'AUFFÄLLIGE LABORWERTE', 'Bauchschmerz: an 5 von 20 Tagen']) expect(copied).toContain(part);
+    // D-028: Vorgeschichte ausgeblendet – auch nicht im kopierten Text
+    expect(copied).not.toContain('VORGESCHICHTE');
     expect(copied).toContain('Ferritin 24 µg/l – niedrig');
     expect(copied).not.toContain('LDL');
     expect(copied).not.toMatch(/Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag/);
+    // D-028: ohne Name
+    expect(copied).not.toContain('Test Person');
   });
 
-  test('Zeitraum: „Von“ nach „Bis“ wird getauscht, die Karte nennt den Zeitraum; doppelte Frage bleibt stehen', async ({ page }) => {
+  test('Ohne Einträge nur Hinweise; doppelte Frage bleibt stehen', async ({ page }) => {
     await startDiary(page);
-    await page.goto('/#/arzt');
+    await page.goto('/#/mehr/arzt/blatt');
     const glance = page.getByLabel('Auf einen Blick');
     // ohne Einträge nur ein Hinweis
     await expect(glance).toContainText('Keine Beschwerden eingetragen.');
     await expect(page.getByText('Keine Einträge im gewählten Zeitraum.')).toHaveCount(0);
+    // D-028: kein freier Zeitraum, kein Name, kein Geburtsdatum mehr – nur 14/30/90 Tage
+    await expect(page.getByText('Inhalt anpassen')).toHaveCount(0);
+    await expect(page.getByText('Geburtsdatum')).toHaveCount(0);
 
-    // Tage vor dem festen Testtag (02.12.2026, e2e/helpers.ts)
-    const ago = (n: number) => new Date(2026, 11, 2 - n);
-    const iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-    const short = (x: Date) => `${x.getDate()}.${x.getMonth() + 1}.${String(x.getFullYear()).slice(2)}`;
-    await page.getByText('Inhalt anpassen').click();
-    await expect(page.getByText('Geburtsdatum')).toBeVisible();
-    await page.getByLabel('Bis', { exact: true }).fill(iso(ago(5)));
-    await page.getByLabel('Von', { exact: true }).fill(iso(ago(2)));
-    await expect(page.getByLabel('Von', { exact: true })).toHaveValue(iso(ago(5)));
-    await expect(page.getByLabel('Bis', { exact: true })).toHaveValue(iso(ago(2)));
-    await expect(glance.locator('.op-lead')).toHaveText('4 Tage, davon an 0 etwas eingetragen.');
-    const talk = page.getByRole('region', { name: 'Was ich sagen will' });
-    await expect(talk.locator('.doc-talk-period')).toHaveText(`${short(ago(5))} – ${short(ago(2))}`);
-    await expect(talk).toContainText('Im gewählten Zeitraum ist keine Beschwerde eingetragen.');
+    await page.goto('/#/mehr/arzt');
+    const talk = page.getByRole('region', { name: 'Das sage ich' });
+    await expect(talk).toContainText('In den letzten 30 Tagen ist keine Beschwerde eingetragen.');
 
     // dieselbe Frage zweimal: Entwurf bleibt, kurzer Hinweis
-    const ask = talk.getByRole('textbox', { name: 'Neue Frage' });
+    const questions = page.getByRole('region', { name: 'Meine Fragen' });
+    const ask = questions.getByRole('textbox', { name: 'Neue Frage' });
     await ask.fill('Brauche ich Physiotherapie?');
     await ask.press('Enter');
     await ask.fill('Brauche ich Physiotherapie?');
     await ask.press('Enter');
     await expect(ask).toHaveValue('Brauche ich Physiotherapie?');
-    await expect(talk.getByRole('status')).toHaveText('Steht schon auf der Liste.');
-    await expect(talk.locator('.doc-questions li')).toHaveCount(1);
+    await expect(questions.getByRole('status')).toHaveText('Steht schon auf der Liste.');
+    await expect(questions.locator('.doc-questions li')).toHaveCount(1);
   });
 });
 
 test('Drucken: schwarze Schrift auf weißem Papier', async ({ page }) => {
   await startDiary(page);
-  await page.goto('/#/arzt');
+  await page.goto('/#/mehr/arzt/blatt');
   await page.emulateMedia({ media: 'print' });
   const color = await page.locator('.report-head h2').evaluate((el) => getComputedStyle(el).color);
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);

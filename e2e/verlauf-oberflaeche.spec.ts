@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { editData, shot, startDiary } from './helpers';
 
 /**
- * Durchsicht Verlauf (02.12.): Tage-Liste, Kurven-Zeilen, Ablesefeld, Monat, „Was auffällt“, Wirkungen,
+ * Durchsicht Verlauf (02.12., seit D-028 mit Kalender und Streifen): letzte Tage, Farben, Wirkungen,
  * Zurück vom Tag und der Tagebuch-Tag ab 4 Uhr – nur synthetische Daten, Handy-Ansicht.
  */
 
@@ -44,7 +44,7 @@ async function openVerlauf(page: Page) {
   await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
 }
 
-test('Tage-Liste, Kurven-Zeilen, Ablesefeld und Monat', async ({ page }) => {
+test('Letzte Tage und Streifen: Schlaf von Hand, Farben wie die Tasten, Tage ohne Befinden gestreift', async ({ page }) => {
   await startDiary(page);
   const days: Day[] = [];
   for (let o = 0; o < 20; o++) {
@@ -58,77 +58,23 @@ test('Tage-Liste, Kurven-Zeilen, Ablesefeld und Monat', async ({ page }) => {
   await seed(page, days.filter((d) => d.o !== 3)); // eine Lücke in der letzten Woche
   await openVerlauf(page);
 
-  const list = page.getByRole('region', { name: 'Tage' });
-  const rows = list.locator('.vl-day');
-  // Schlaf von Hand steht auch in der Liste (#25); gleiche Rundung wie im Ablesefeld (#41)
+  const rows = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-day');
+  // Schlaf von Hand steht auch in der Liste (#25)
   await expect(rows.nth(0)).toContainText('☾ 7,3 h');
   await expect(rows.nth(2)).toContainText('☾ 6,5 h');
-  // „leicht“ ist gelb wie auf den Tasten (#26)
+  // „leicht“ ist gelb wie auf den Tasten (#26) – in der Zeile und im Streifen
   const leicht = rows.nth(0).locator('.vl-sym', { hasText: 'Bauchschmerz' });
   expect(await leicht.evaluate((el) => getComputedStyle(el).getPropertyValue('--lv').trim().toLowerCase())).toBe('#e9c35a');
-
-  const curves = page.getByRole('region', { name: 'Die letzten 30 Tage' });
-  // Zusammenfassung nach Häufigkeit, keine nie eingetragene Stufe (#27)
-  await curves.getByRole('group', { name: 'Beschwerde wählen' }).getByRole('button', { name: 'Übelkeit' }).click();
-  await expect(curves.locator('.curve-head', { hasText: 'Übelkeit' })).toContainText('an 6 von 19 Tagen · meist leicht');
-  await expect(curves.locator('.curve-head', { hasText: 'Befinden' })).toContainText('meist gut');
-
-  // alle Beschwerde-Chips sichtbar, nichts abgeschnitten (#43)
-  const group = curves.getByRole('group', { name: 'Beschwerde wählen' });
-  const gb = (await group.boundingBox())!;
-  for (const chip of await group.getByRole('button').all()) {
-    const b = (await chip.boundingBox())!;
-    expect(b.x + b.width).toBeLessThanOrEqual(gb.x + gb.width + 1);
-  }
-
-  // Ablesefeld behält seine Höhe, die Kurven springen nicht (#28)
-  const readout = curves.locator('.vl-readout');
-  const chart = curves.locator('.trend-chart').first();
-  const h0 = (await readout.boundingBox())!.height;
-  const y0 = (await chart.boundingBox())!.y;
-  for (const f of [0.95, 0.5, 0.2, 0.75]) {
-    const box = (await chart.boundingBox())!;
-    await page.mouse.click(box.x + box.width * f, box.y + box.height / 2);
-    await expect(readout.getByRole('button', { name: 'Tag öffnen ›' })).toBeVisible();
-    expect(Math.abs((await readout.boundingBox())!.height - h0)).toBeLessThan(1);
-    expect(Math.abs((await chart.boundingBox())!.y - y0)).toBeLessThan(1);
-  }
-
-  // 7 Tage mit einer Lücke: kein „Noch 1 Tag …“, wenn es insgesamt genug Tage gibt (#37)
-  await page.getByRole('tab', { name: '7 T' }).click();
-  await expect(page.getByRole('region', { name: 'Die letzten 7 Tage' })).toBeVisible();
-  await expect(page.locator('.curve-hint')).toHaveCount(0);
-
-  // Monat: dunkle Zahl auf farbigem Tag (#43)
-  await page.getByRole('tab', { name: 'Monat' }).click();
-  const tinted = page.locator('.mg-day.tinted').first();
-  await expect(tinted).toBeVisible();
-  expect(await tinted.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(31, 43, 77)');
+  const strip = page.getByRole('region', { name: 'Beschwerden' }).locator('.vl-strip', { hasText: 'Übelkeit' });
+  await expect(strip.locator('.vl-cells i.on')).toHaveCount(6);
+  expect(await strip.locator('.vl-cells i.on').last().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(233, 195, 90)');
+  // der Tag ohne Eintrag ist im Streifen gestreift, im Kalender ebenso
+  await expect(strip.locator('.vl-cells i').nth(24)).toHaveClass('gap');
+  const cal = page.getByRole('region', { name: 'Wie es mir ging' });
+  await expect(cal.locator('.vl-cal-cell.none')).toHaveCount(28 - 19);
+  // dunkle Zahl auf farbigem Tag (#43)
+  expect(await cal.locator('.vl-cal-cell.mood').first().evaluate((el) => getComputedStyle(el).color)).toBe('rgb(31, 43, 77)');
   await shot(page, 'verlauf-durchsicht');
-});
-
-test('„Was auffällt“: Schritte ohne eigene Seite, Richtung und ganze Zahlen; Bereitschaft ohne „13 von 7“', async ({ page }) => {
-  await startDiary(page);
-  const days: Day[] = [];
-  for (let o = 0; o < 28; o++) days.push({ o, steps: o < 14 ? 5000 + (o % 3) * 101.3 : 8000 + (o % 4) * 77.7 });
-  await seed(page, days);
-  await openVerlauf(page);
-  const notice = page.getByRole('region', { name: 'Was auffällt' });
-  const steps = notice.locator('.insight', { hasText: 'Schritte' });
-  await expect(steps).toBeVisible();
-  // nicht als Knopf, weil es keine Seite dazu gibt (#32)
-  expect(await steps.evaluate((el) => el.tagName)).toBe('DIV');
-  // fallend = ↘, ganze Zahlen (#38)
-  await expect(steps.locator('.insight-icon')).toHaveText('↘');
-  await expect(steps).not.toContainText(/\d,\d/);
-
-  // nur gleichbleibende Einträge an 13 Tagen: keine Muster, aber auch kein „13 von 7“ (#36)
-  const quiet: Day[] = [];
-  for (let o = 0; o < 13; o++) quiet.push({ o, values: { Kopfschmerz: 1 } });
-  await seed(page, quiet);
-  await openVerlauf(page);
-  await expect(notice).toContainText('13 Tage eingetragen');
-  await expect(notice).not.toContainText('von 7');
 });
 
 test('Wirkungen: Richtung als Wort, Prozent in einer Zeile, Fragezeichen nicht allein', async ({ page }) => {
@@ -165,56 +111,66 @@ test('Wirkungen: Richtung als Wort, Prozent in einer Zeile, Fragezeichen nicht a
   for (const c of await cells.all()) await expect(c).not.toContainText(/[+−]/);
 });
 
-test('Zurück vom Tag: Zeitraum, ältere Tage, Scrollposition und Monat bleiben', async ({ page }) => {
+test('Zurück vom Tag: in „Alle Tage“ bleiben ältere Tage und die Scrollposition', async ({ page }) => {
   await startDiary(page);
   const days: Day[] = [];
   for (let o = 0; o < 40; o++) days.push({ o, mood: 1 + (o % 5), values: { Kopfschmerz: o % 4 } });
   await seed(page, days);
-  await openVerlauf(page);
+  await page.goto('/#/data/tage');
+  await page.reload();
 
-  await page.getByRole('tab', { name: '7 T' }).click();
   await page.getByRole('button', { name: 'Ältere Tage anzeigen' }).click();
-  const rows = page.getByRole('region', { name: 'Tage' }).locator('.vl-day');
+  const rows = page.getByRole('region', { name: 'Tage', exact: true }).locator('.vl-day');
   await expect(rows).toHaveCount(28);
   const target = rows.nth(24);
-  await target.scrollIntoViewIfNeeded();
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const y = await page.evaluate(() => window.scrollY);
   await target.click();
   await expect(page).toHaveURL(/\?d=/);
   // erst zurück, wenn der Tag wirklich angezeigt wird (sonst sieht React den Wechsel gar nicht)
   await expect(page.locator('.page.today')).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('tab', { name: '7 T' })).toHaveAttribute('aria-selected', 'true');
   await expect(rows).toHaveCount(28);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 60);
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(y + 60);
-
-  // Monat: vorheriger Monat bleibt nach dem Zurück
-  await page.getByRole('tab', { name: 'Monat' }).click();
-  const title = page.locator('.month-head strong');
-  const now = await title.textContent();
-  await page.getByRole('button', { name: 'Vorheriger Monat' }).click();
-  await expect(title).not.toHaveText(now!);
-  const prev = await title.textContent();
-  await page.locator('.mg-day:not(:disabled)').nth(10).click();
-  await expect(page).toHaveURL(/\?d=/);
-  await page.goBack();
-  await expect(page.getByRole('tab', { name: 'Monat' })).toHaveAttribute('aria-selected', 'true');
-  await expect(title).toHaveText(prev!);
 });
 
-test('Montag: Rückblick auf die ganze letzte Woche', async ({ page }) => {
+test('Zurück aus der 3D-Ansicht: der Verlauf steht wieder bei „Am Körper“, nicht oben', async ({ page }) => {
+  await startDiary(page);
+  const days: Day[] = [];
+  for (let o = 0; o < 20; o++) days.push({ o, mood: 1 + (o % 5), values: { Kopfschmerz: o % 4, Bauchschmerz: (o + 1) % 3 } });
+  await seed(page, days);
+  await editData(page, (data) => {
+    const t = data.trackers[0].id;
+    for (let i = 0; i < 3; i++) data.entries.push({ id: `kn${i}`, trackerId: t, timestamp: new Date(Date.now() - i * 86400000).toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }] });
+  });
+  await openVerlauf(page);
+  const card = page.getByRole('region', { name: 'Am Körper' });
+  for (const go of [() => card.getByRole('listitem').first().getByRole('button').click(), () => card.getByRole('button', { name: '3D-Ansicht öffnen' }).click()]) {
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const y = await page.evaluate(() => window.scrollY);
+    expect(y).toBeGreaterThan(200);
+    await go();
+    await expect(page).toHaveURL(/#\/body/);
+    await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+    await page.locator('.backbar').getByRole('button', { name: /Zurück/ }).click();
+    await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 60);
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThan(y + 60);
+  }
+});
+
+test('Montag: kein doppelter Wochenrückblick im Verlauf (der steht auf „Heute“)', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-30T10:00:00+01:00') }); // Mo., 30.11.2026
   await startDiary(page, false);
   const days: Day[] = [];
   for (let o = 0; o < 15; o++) days.push({ o, mood: 3, values: { Kopfschmerz: o >= 1 && o <= 7 && o % 2 ? 2 : 0 } });
   await seed(page, days);
   await openVerlauf(page);
-  const card = page.locator('.week-card');
-  await expect(card.getByRole('heading', { name: 'Letzte Woche' })).toBeVisible();
-  await expect(card).toContainText('7/7');
-  await expect(card).toContainText('vs. Woche davor');
-  await expect(card).toContainText('▲ mehr');
+  await expect(page.getByRole('region', { name: 'Beschwerden' })).toBeVisible();
+  await expect(page.locator('.week-card')).toHaveCount(0);
+  await page.goto('/#/');
+  await expect(page.locator('.week-card')).toBeVisible();
 });
 
 test('nach Mitternacht bis 4 Uhr: „Heute“ und „Gestern“ nach dem Tagebuch-Tag', async ({ page }) => {
@@ -222,7 +178,9 @@ test('nach Mitternacht bis 4 Uhr: „Heute“ und „Gestern“ nach dem Tagebuc
   await startDiary(page, false);
   await seed(page, [0, 1, 2].map((o) => ({ o, mood: 4, values: { Kopfschmerz: 0 } })));
   await openVerlauf(page);
-  const titles = page.getByRole('region', { name: 'Tage' }).locator('.vl-top b');
+  const titles = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-top b');
   await expect(titles.nth(0)).toHaveText('Heute');
   await expect(titles.nth(1)).toHaveText('Gestern');
+  // der Kalender endet mit dem Tagebuch-Tag 02.12. (Mittwoch): Do.–So. sind Zukunft
+  await expect(page.getByRole('region', { name: 'Wie es mir ging' }).locator('.vl-cal-cell.future')).toHaveCount(4);
 });
