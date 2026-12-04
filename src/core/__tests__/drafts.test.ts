@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftKey, hasContent, readDraft, resumeTab, tabDraftKey, writeDraft } from '../diary/drafts';
+import { RESUME_MS, draftKey, draftTime, hasContent, readDraft, resumeTab, tabDraftKey, writeDraft } from '../diary/drafts';
 
 /** HEUTE-2/EINTRAG-8: Entwurfsspeicher beim Eintragen – nur synthetische Werte. */
 describe('Entwürfe beim Eintragen', () => {
@@ -26,24 +26,45 @@ describe('Entwürfe beim Eintragen', () => {
 /** R-1: der gemerkte Reiter gilt nur mit Angefangenem und offenem Moment. */
 describe('Gemerkter Reiter beim Eintragen', () => {
   const day = '2026-12-02';
+  const t = (h: number, m = 0) => new Date(2026, 11, 2, h, m).getTime();
+  const at = <T extends string>(tab: T, ms: number) => ({ tab, at: ms });
   it('ohne Angefangenes oder nach dem Speichern zählt wieder die Tageszeit', () => {
     // 07:30 Morgen gespeichert (Entwurf weg) → um 12:30 nicht mehr „Morgen“
-    expect(resumeTab('morning', day, 't1', { morning: { timestamp: 'x' } })).toBeUndefined();
+    expect(resumeTab(at('morning', t(7, 30)), day, 't1', { morning: { timestamp: 'x' } }, t(7, 31), 'midday')).toBeUndefined();
     // nur angetippt, nichts angefangen
-    expect(resumeTab('activity', day, 't1', {})).toBeUndefined();
-    expect(resumeTab('evening', day, 't1', {})).toBeUndefined();
-    expect(resumeTab(undefined, day, 't1', {})).toBeUndefined();
+    expect(resumeTab(at('activity', t(12, 30)), day, 't1', {}, t(12, 31), 'midday')).toBeUndefined();
+    expect(resumeTab(at('evening', t(12, 30)), day, 't1', {}, t(12, 31), 'midday')).toBeUndefined();
+    expect(resumeTab(undefined, day, 't1', {}, t(12, 31), 'midday')).toBeUndefined();
   });
   it('mit Angefangenem kommt der Reiter wieder – auch „Beschwerde“', () => {
-    writeDraft(tabDraftKey('midday', day, 't1'), { levels: { kopf: 1 } });
-    writeDraft(tabDraftKey('symptom', day, 't1'), { levels: { bauch: 0.5 } });
-    expect(resumeTab('midday', day, 't1', {})).toBe('midday');
-    expect(resumeTab('symptom', day, 't1', { midday: {} })).toBe('symptom');
+    writeDraft(tabDraftKey('midday', day, 't1'), { levels: { kopf: 1 } }, t(10));
+    writeDraft(tabDraftKey('symptom', day, 't1'), { levels: { bauch: 0.5 } }, t(13));
+    expect(resumeTab(at('midday', t(10)), day, 't1', {}, t(10, 5), 'morning')).toBe('midday');
+    expect(resumeTab(at('symptom', t(13)), day, 't1', { midday: {} }, t(13, 5), 'midday')).toBe('symptom');
     // ist der Moment inzwischen eingetragen, gilt er nicht mehr
-    expect(resumeTab('midday', day, 't1', { midday: {} })).toBeUndefined();
+    expect(resumeTab(at('midday', t(13)), day, 't1', { midday: {} }, t(13, 5), 'midday')).toBeUndefined();
     // anderer Tag, anderer Tracker: nichts
-    expect(resumeTab('midday', '2026-12-03', 't1', {})).toBeUndefined();
-    expect(resumeTab('midday', day, 't2', {})).toBeUndefined();
+    expect(resumeTab(at('midday', t(13)), '2026-12-03', 't1', {}, t(13, 5), 'midday')).toBeUndefined();
+    expect(resumeTab(at('midday', t(13)), day, 't2', {}, t(13, 5), 'midday')).toBeUndefined();
+    writeDraft(tabDraftKey('midday', day, 't1'), undefined);
+    writeDraft(tabDraftKey('symptom', day, 't1'), undefined);
+  });
+  it('R2-2: ein alter Entwurf hält den Reiter nicht Stunden später fest', () => {
+    writeDraft(tabDraftKey('midday', day, 't1'), { levels: { kopf: 1 } }, t(12, 30));
+    writeDraft(tabDraftKey('symptom', day, 't1'), { levels: { bauch: 0.5 } }, t(12, 30));
+    // 12:30 angefangen, 20:30 zurück: Abend ist dran → nicht Mittag (der Entwurf bleibt fürs Antippen)
+    expect(resumeTab(at('midday', t(12, 30)), day, 't1', { morning: {} }, t(20, 30), 'evening')).toBeUndefined();
+    expect(readDraft(tabDraftKey('midday', day, 't1'))).toBeDefined();
+    expect(resumeTab(at('symptom', t(12, 30)), day, 't1', { morning: {} }, t(20, 30), 'evening')).toBeUndefined();
+    // der Reiter ist ohnehin noch dran: er kommt wieder
+    expect(resumeTab(at('midday', t(12, 30)), day, 't1', { morning: {} }, t(16), 'midday')).toBe('midday');
+    // kurz weg (bis 30 Min nach der letzten Benutzung) – zählt auch, wann am Entwurf zuletzt etwas geändert wurde
+    writeDraft(tabDraftKey('midday', day, 't1'), { levels: { kopf: 1 } }, t(10));
+    expect(resumeTab(at('midday', t(10)), day, 't1', {}, t(10) + RESUME_MS, 'morning')).toBe('midday');
+    expect(resumeTab(at('midday', t(10)), day, 't1', {}, t(10) + RESUME_MS + 1, 'morning')).toBeUndefined();
+    writeDraft(tabDraftKey('midday', day, 't1'), { levels: { kopf: 2 } }, t(10, 35));
+    expect(draftTime(tabDraftKey('midday', day, 't1'))).toBe(t(10, 35));
+    expect(resumeTab(at('midday', t(10)), day, 't1', {}, t(10, 50), 'morning')).toBe('midday');
     writeDraft(tabDraftKey('midday', day, 't1'), undefined);
     writeDraft(tabDraftKey('symptom', day, 't1'), undefined);
   });

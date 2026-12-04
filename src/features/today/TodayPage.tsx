@@ -32,7 +32,7 @@ import { mainTracker as findMainTracker } from '../../core/diary/mainTracker';
 import { RunningActivityBar } from '../activity/RunningActivityBar';
 import { ACTIVITY_COLOR } from '../../core/diary/activities';
 import { savedSummary } from '../../core/diary/complaintNotes';
-import { draftKey, readDraft, resumeTab, writeDraft } from '../../core/diary/drafts';
+import { draftKey, readDraft, resumeTab, writeDraft, type RememberedTab } from '../../core/diary/drafts';
 
 
 export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
@@ -242,10 +242,15 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const today = day;
   const checks = dayCheckins(tracker, data.entries, today);
   // HEUTE-2: der gewählte Reiter kommt nach Verlauf, ‹ › oder einer Unterseite wieder – R-1: aber nur, solange
-  // darin etwas angefangen und sein Moment offen ist; sonst der nächste offene Moment nach der Tageszeit
+  // darin etwas angefangen und sein Moment offen ist; R2-2: und er noch dran ist oder man erst kurz weg war.
+  // Sonst der nächste offene Moment nach der Tageszeit.
   const tabKey = draftKey('tab', day, '', tracker.id);
-  const [tab, setTab] = useState<Tab>(() => resumeTab(readDraft<Tab>(tabKey), day, tracker.id, checks) ?? (isToday ? defaultCheckin(h, checks) : 'morning'));
-  useEffect(() => writeDraft(tabKey, tab), [tabKey, tab]);
+  const [tab, setTab] = useState<Tab>(() => {
+    const due: Tab = isToday ? defaultCheckin(h, checks) : 'morning';
+    return resumeTab(readDraft<RememberedTab<Tab>>(tabKey), day, tracker.id, checks, Date.now(), due) ?? due;
+  });
+  // gemerkt mit der Zeit der Wahl – nicht beim Verlassen: eine Stunden offene App zählt nicht als Benutzung
+  useEffect(() => writeDraft(tabKey, { tab, at: Date.now() } satisfies RememberedTab<Tab>), [tabKey, tab]);
   /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
   const [editing, setEditing] = useState<Entry | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);
