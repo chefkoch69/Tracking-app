@@ -174,7 +174,7 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
           </ul>
         </section>
       )}
-      <section className="tl-time" aria-label="Uhrzeit">
+      <section className="tl-time" aria-label="Zeit ändern">
         {a ? (
           <>
             <div className="tl-time-row">

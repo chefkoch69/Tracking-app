@@ -59,7 +59,9 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
     let moved = false;
     let timer = 0;
     let raf = 0;
-    let suppressUntil = 0;
+    /** nach dem Ziehen den nächsten Klick schlucken (bis zur nächsten Berührung, höchstens 0,7 s) */
+    let suppress = false;
+    let suppressTimer = 0;
     let mouse = false;
 
     const yIn = (clientY: number) => clientY - el.getBoundingClientRect().top;
@@ -102,6 +104,7 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
 
     const begin = (clientX: number, clientY: number, hit: Element | null, isMouse: boolean) => {
       reset();
+      suppress = false;
       claimed.current = false;
       h.current.touched?.();
       const t = h.current.classify(hit, clientX, clientY);
@@ -138,7 +141,11 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
       if (phase === 'drag') {
         const m = moved;
         reset();
-        suppressUntil = performance.now() + 700;
+        suppress = true;
+        window.clearTimeout(suppressTimer);
+        suppressTimer = window.setTimeout(() => {
+          suppress = false;
+        }, 700);
         h.current.drop(m);
         return true;
       }
@@ -192,10 +199,10 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
 
     // nach dem Ziehen kein Klick hinterher (würde ein Fenster öffnen bzw. den Entwurf versetzen)
     const onClick = (e: MouseEvent) => {
-      if (performance.now() < suppressUntil) {
+      if (suppress) {
         e.stopPropagation();
         e.preventDefault();
-        suppressUntil = 0;
+        suppress = false;
       }
     };
     // Android/Chrome: langes Drücken öffnet sonst ein Menü
@@ -217,6 +224,7 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
     window.addEventListener('hashchange', onHide);
     return () => {
       abort();
+      window.clearTimeout(suppressTimer);
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchmove', onTouchMove);
       el.removeEventListener('touchend', onTouchEnd);
