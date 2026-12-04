@@ -9,7 +9,7 @@ import { observationsOf } from '../body/observations';
 import { complaintLevel } from '../body/complaints';
 import { featureLabel } from '../body/features';
 import { regionName } from '../body/regions';
-import { labResultText, labStatus, rangeText } from '../labs/labs';
+import { labKey, labResultText, labStatus, rangeText } from '../labs/labs';
 import { curveAverage, dailyCurves, type Curves } from './curves';
 import { checkInDays, inRange, reportDetailLines, reportHeadLines, symptomSummary } from './report';
 
@@ -182,16 +182,7 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
   }
   const meds = [...medDays.values()].map((m) => ({ name: m.name, days: m.days.size })).sort((a, b) => b.days - a.days || a.name.localeCompare(b.name, 'de')).slice(0, 8);
 
-  // Laborwerte: nur außerhalb des Referenzbereichs des Labors (D-012); im Zeitraum, sonst der letzte Befund davor (bis 1 Jahr)
-  const abnormal = (data.labs ?? []).filter((l) => ['hoch', 'niedrig'].includes(labStatus(l)));
-  let labs = abnormal.filter((l) => l.date >= from && l.date <= to);
-  if (!labs.length) {
-    const since = dayKey(addDays(parseDayKey(from), -365));
-    const before = abnormal.filter((l) => l.date < from && l.date >= since);
-    const last = before.reduce((m, l) => (l.date > m ? l.date : m), '');
-    labs = before.filter((l) => l.date === last);
-  }
-  labs = [...labs].sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, 'de')).slice(0, 8);
+  const labs = flaggedLabs(data.labs ?? [], from, to);
 
   return {
     days,
@@ -206,6 +197,29 @@ export function onePage(data: AppData, trackers: Tracker[], from: string, to: st
     labs,
     history: [...(data.history ?? [])].sort((a, b) => fuzzyKey(b.start).localeCompare(fuzzyKey(a.start))).slice(0, 8),
   };
+}
+
+/**
+ * Auffällige Laborwerte für das Blatt und „Das sage ich“: nur außerhalb des Referenzbereichs des Labors (D-012),
+ * und nur, wenn es die **neueste** Messung dieses Werts bis zum Ende des Zeitraums ist – ein später wieder
+ * normaler Wert verdrängt den alten auffälligen. Gibt es im Zeitraum einen Befund, zählen nur Werte aus dem
+ * Zeitraum; sonst die letzten Messungen davor (bis 1 Jahr zurück).
+ */
+export function flaggedLabs(all: LabValue[], from: string, to: string, max = 8): LabValue[] {
+  const since = dayKey(addDays(parseDayKey(from), -365));
+  const latest = new Map<string, LabValue>();
+  for (const l of all) {
+    if (l.date > to || l.date < since) continue;
+    const k = labKey(l.name);
+    const cur = latest.get(k);
+    if (!cur || l.date > cur.date) latest.set(k, l);
+  }
+  const anyInPeriod = all.some((l) => l.date >= from && l.date <= to);
+  return [...latest.values()]
+    .filter((l) => labStatus(l) === 'hoch' || labStatus(l) === 'niedrig')
+    .filter((l) => !anyInPeriod || l.date >= from)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name, 'de'))
+    .slice(0, max);
 }
 
 /** Stärke einer Beschwerde (0–3) in Worten. */

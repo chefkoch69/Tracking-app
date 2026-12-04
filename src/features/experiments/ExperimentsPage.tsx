@@ -42,14 +42,12 @@ export function ExperimentsPage() {
   const runningTitles = new Set(running.map((x) => x.title.toLocaleLowerCase('de-DE')));
 
   return (
-    <div className="page">
-      <section className="hero-band compact">
-        <div className="hero-inner">
-          <h1>Ausprobieren</h1>
-          <p className="hero-lead">Finde heraus, ob dir etwas wirklich hilft – z. B. laktosefrei essen oder das Handy früher weglegen.</p>
-        </div>
-      </section>
-
+    <div className="page try-page">
+      {/* Smooth (MEHR-4): Titel in der Leiste oben, hier nur eine kurze Zeile statt eines zweiten Kopfbands */}
+      <header className="sub-intro">
+        <h1 className="sr-only">Ausprobieren</h1>
+        <p>Finde heraus, ob dir etwas wirklich hilft – z. B. laktosefrei essen oder das Handy früher weglegen.</p>
+      </header>
 
       <button type="button" className="card imp-link" onClick={() => navigate('/wirkungen')}>
         <span className="imp-link-bars" aria-hidden>

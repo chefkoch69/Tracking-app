@@ -2,7 +2,7 @@ import { fieldSpec, polarityOf } from '../fields/fieldTypes';
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { DayNote, Entry, FieldDef, HealthDay, Tracker } from '../model/types';
 import { entriesOf, trackedDays, withQuietDays } from './analytics';
-import { foodGroupsOfList, isFoodField } from './foodGroups';
+import { foodGroupsOf, foodGroupsOfList, isFoodField } from './foodGroups';
 import { normLabel } from '../fields/labels';
 import { FIRST_FACTOR_PREFIX, FIRST_LABEL, lieByDay } from '../diary/getUp';
 
@@ -92,6 +92,8 @@ export function factorsOf(
   weather: Record<string, WeatherDayLike> = {},
 ): Factor[] {
   const map = new Map<string, Factor>();
+  // Gruppe → Faktoren der einzelnen Lebensmittel darin (für das Zusammenlegen am Ende)
+  const members = new Map<string, Set<string>>();
   const add = (id: string, label: string, group: string, day: string) => {
     const f = map.get(id) ?? { id, label, group, days: new Set<string>() };
     f.days.add(day);
@@ -122,7 +124,10 @@ export function factorsOf(
           const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : first ? `${FIRST_FACTOR_PREFIX}${c}` : c;
           add(`${f.id}=${normLabel(c)}`, label, groupName, k);
         }
-        if (food) for (const g of foodGroupsOfList(cats)) add(`food:${g.key}`, g.label, 'Essen & Trinken', k);
+        if (food) {
+          for (const g of foodGroupsOfList(cats)) add(`food:${g.key}`, g.label, 'Essen & Trinken', k);
+          for (const c of cats) for (const g of foodGroupsOf(c)) members.set(`food:${g.key}`, (members.get(`food:${g.key}`) ?? new Set<string>()).add(`${f.id}=${normLabel(c)}`));
+        }
       }
       // Beobachtungen an Körperstellen zählen nicht als Faktor (sie sind Ergebnis).
     }
@@ -153,6 +158,12 @@ export function factorsOf(
     if (w.tmax !== undefined && w.tmax >= 26) add('w:hot', 'Heißer Tag (26 °C+)', 'Wetter', k);
     if ((w.precip ?? 0) >= 3) add('w:rain', 'Regen / Schnee', 'Wetter', k);
     if ((w.humidity ?? 0) >= 85) add('w:humid', 'Sehr feucht (85 %+)', 'Wetter', k);
+  }
+  // Smooth: eine Gruppe mit denselben Tagen wie eines ihrer Lebensmittel („Kaffee & Koffein“ = „Kaffee“)
+  // sagt nichts Neues und stünde mit gleichen Zahlen doppelt da – das eingetragene Lebensmittel bleibt.
+  for (const [gid, ids] of members) {
+    const g = map.get(gid);
+    if (g && [...ids].some((id) => map.get(id)?.days.size === g.days.size)) map.delete(gid);
   }
   return [...map.values()];
 }

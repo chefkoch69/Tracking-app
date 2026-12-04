@@ -87,14 +87,28 @@ test('Arzttermin: Termin mit Countdown, „Das sage ich“ in wenigen Zeilen, Fr
 
   // Mehr zeigt Termin, bei wem, offene Fragen
   await page.goto('/#/mehr');
-  await expect(page.locator('.set-row').first()).toContainText('Do., 10.12. · Hausarzt · 1 Frage offen');
+  await expect(page.locator('.set-row').first()).toContainText('1 Frage offen · Do., 10.12. · Hausarzt');
   // Heute: der Hinweis auf den nahen Termin führt zur Seite
   await page.goto('/#/');
   await page.getByRole('button', { name: /Arzttermin in 8 Tagen/ }).click();
   await expect(page).toHaveURL(/#\/mehr\/arzt$/);
 
-  // „Termin war ✓“: Datum weg, abgehakte Frage fällt weg, offene bleibt (nicht wieder offen)
+  // MEHR-3: vor dem Termin kein „Termin war ✓“ – nur „Absagen“ mit Rückfrage
+  await expect(appt.getByRole('button', { name: 'Termin war ✓' })).toHaveCount(0);
+  await appt.getByRole('button', { name: 'Absagen' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Abbrechen' }).click();
+  await expect(appt).toContainText('in 8 Tagen');
+  await expect(appt.getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
+
+  // „Termin war ✓“ am Tag des Termins: Datum weg, abgehakte Frage fällt weg, offene bleibt (nicht wieder offen)
+  await appt.getByLabel('Termin ändern').fill('2026-12-02');
+  await expect(appt).toContainText('heute');
   await expect(appt).toContainText('Mit „Termin war ✓“ fallen abgehakte Fragen weg');
+  await appt.getByRole('button', { name: 'Termin war ✓' }).click();
+  await expect(appt.getByLabel('Termin')).toHaveValue('');
+  // Rückgängig bringt Datum und „bei wem“ zurück; danach noch einmal erledigen
+  await appt.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(appt.getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
   await appt.getByRole('button', { name: 'Termin war ✓' }).click();
   await expect(appt.getByLabel('Termin')).toHaveValue('');
   await expect(questions.locator('.doc-questions li')).toHaveText(['Soll ich Eisen nehmen?✕']);

@@ -113,7 +113,7 @@ test('Rundgang: Heute → Verlauf (Kalender, Tag öffnen, Streifen, Am Körper, 
   await expect(page.locator('.set-group').first().locator('.set-row strong')).toHaveText(['Arzttermin', 'Befunde', 'Wirkungen', 'Ausprobieren', 'Armband & Schlaf']);
   await expect(page.locator('.set-group').nth(1).locator('.set-row strong')).toHaveText(['Felder anpassen', 'Erinnerungen', 'Daten & Sicherung', 'Lizenzen']);
   await expect(page.getByRole('link', { name: /Vorgeschichte/ })).toHaveCount(0);
-  await expect(page.locator('.set-row').first()).toContainText('Do., 10.12. · Hausarzt · 1 Frage offen');
+  await expect(page.locator('.set-row').first()).toContainText('1 Frage offen · Do., 10.12. · Hausarzt');
   await view(page, '07-mehr');
 
   // Arzttermin: Termin, „Das sage ich“, Fragen, Blatt – keine Notiz nach dem Termin

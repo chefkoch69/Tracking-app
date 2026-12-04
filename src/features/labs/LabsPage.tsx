@@ -33,6 +33,21 @@ import { LabsCompare } from './LabsCompare';
 const STATUS_COLOR: Record<LabStatus, string> = { niedrig: '#5E9FD8', normal: '#3aa79a', hoch: '#E06A78', 'ohne Referenz': '#9aa1b8' };
 const fmtDate = (d: string) => parseDayKey(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
+type LabsTab = 'werte' | 'befunde' | 'vergleich';
+const TAB_KEY = 'mb:befunde-ansicht';
+
+/** Zuletzt gewählte Ansicht dieser Sitzung; sonst „Vergleich“ ab zwei Befunden, „Nach Wert“ davor. */
+function initialTab(reports: number): LabsTab {
+  let saved: string | null = null;
+  try {
+    saved = sessionStorage.getItem(TAB_KEY);
+  } catch {
+    saved = null;
+  }
+  if (saved === 'werte' || saved === 'befunde' || (saved === 'vergleich' && reports >= 2)) return saved;
+  return reports >= 2 ? 'vergleich' : 'werte';
+}
+
 export function LabsPage() {
   const { data, dispatch } = useStore();
   const labs = data.labs ?? [];
@@ -40,14 +55,23 @@ export function LabsPage() {
   const reports = useMemo(() => labReports(labs), [labs]);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useState<'werte' | 'befunde' | 'vergleich'>(() => (labReports(labs).length >= 2 ? 'vergleich' : 'werte'));
+  // MEHR-9: die gewählte Ansicht bleibt für die Sitzung, auch nach „Zurück“
+  const [tab, setTabState] = useState<LabsTab>(() => initialTab(labReports(labs).length));
+  const setTab = (t: LabsTab) => {
+    setTabState(t);
+    try {
+      sessionStorage.setItem(TAB_KEY, t);
+    } catch {
+      /* Speicher gesperrt (z. B. privates Fenster): Ansicht gilt dann nur bis zum Verlassen */
+    }
+  };
   const [msg, setMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Aus „Außerhalb der Norm“ oder dem Vergleich geöffnet: zum Wert springen, sonst passiert es unsichtbar weiter unten.
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   const [jump, setJump] = useState<string | null>(null);
   const openValue = (key: string) => {
-    setTab('werte');
+    setTabState('werte');
     setOpen(key);
     setJump(key);
   };
@@ -72,8 +96,9 @@ export function LabsPage() {
 
   return (
     <div className="page labs-page">
-      <header className="page-head">
-        <h1>Befunde</h1>
+      {/* Smooth (MEHR-4): Titel in der Leiste oben, hier nur eine kurze Zeile statt eines zweiten Kopfbands */}
+      <header className="sub-intro">
+        <h1 className="sr-only">Befunde</h1>
         <p>Laborwerte mit Ampel zum Referenzbereich des Labors und Verlauf über alle Befunde.</p>
       </header>
 
