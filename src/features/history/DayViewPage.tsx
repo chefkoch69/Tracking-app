@@ -14,6 +14,7 @@ import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { mainTracker } from '../../core/diary/mainTracker';
 import {
   EDGE_GRAB_PX,
+  UNDO_CHANGED,
   HANDLE_HIT,
   changeText,
   draftFromDraw,
@@ -26,6 +27,7 @@ import {
   retimeDraft,
   snap,
   undoFields,
+  undoTimes,
   yToTime,
   type Clamp,
   type DragResult,
@@ -197,11 +199,19 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     dispatch({ type: 'entry/save', entry: next });
     setHighlight(id);
     const it = tlRef.current.items.find((x) => x.id === id);
+    // #76 §2-4: nur zurück, solange der Eintrag noch so ist wie nach dieser Änderung (`next`)
     undo.show(changeText(before, next, it ? shortTitle(it) : 'Eintrag'), () => {
-      const cur = dataRef.current.entries.find((e) => e.id === id);
-      if (cur) dispatch({ type: 'entry/save', entry: undoFields(cur, before) });
+      const back = undoTimes(dataRef.current.entries.find((e) => e.id === id), next, before);
+      if (typeof back === 'string') return back;
+      dispatch({ type: 'entry/save', entry: back });
     });
   };
+  /** Löschen im Fenster: „Eintrag gelöscht · Rückgängig“ bringt dieselbe ID zurück – #76 §2-4: nicht, wenn es sie inzwischen wieder gibt (Abgleich) */
+  const undoDelete = (snapshot: Entry) =>
+    undo.show('Eintrag gelöscht', () => {
+      if (dataRef.current.entries.some((e) => e.id === snapshot.id)) return UNDO_CHANGED;
+      dispatch({ type: 'entry/save', entry: snapshot });
+    });
   const handlers: GestureHandlers = {
     classify: (el, _x, cy) => {
       if (!main || !el) return null;
@@ -617,7 +627,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         </button>
       )}
 
-      {open && <TimelineItemSheet item={open} onClose={() => setOpen(null)} onEdit={edit} onUndoable={undo.show} />}
+      {open && <TimelineItemSheet item={open} onClose={() => setOpen(null)} onEdit={edit} onDeleted={undoDelete} />}
       {more && (
         <Sheet title={`Um ${clockText(more.start)} · ${more.items.length} weitere`} icon="calendar" onClose={() => setMore(null)}>
           <ul className="dv-more-list">

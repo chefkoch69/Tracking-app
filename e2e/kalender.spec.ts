@@ -624,5 +624,28 @@ for (const [width, height] of [
       await expect(page.locator('.dv-draft')).toContainText('Neu · 15:00');
       await expect(page.locator('.dv-draft .dv-handle')).toHaveCount(0);
     });
+
+    test('23 (#76 §2-4): Rückgängig auf der Seite überschreibt keine spätere Änderung aus dem Fenster', async ({ page }) => {
+      await startDiary(page);
+      await seed(page, ['kopf']);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await scrollTo(page, 12, 30);
+      const kopf = item(page, 'Kopfschmerz');
+      const c = await center(kopf);
+      await drag(page, c, { x: c.x, y: c.y + 0.5 * HOUR });
+      await expect.poll(async () => local((await entryById(page, 'kz-kopf')).timestamp)).toBe('14:00');
+      const bar = page.locator('.undo-bar');
+      await expect(bar).toContainText('Kopfschmerz: 13:30 → 14:00');
+      await kopf.getByRole('button').first().click();
+      const sheet = page.getByRole('dialog', { name: /Kopfschmerz/ });
+      await sheet.getByRole('button', { name: 'Um 15 Minuten später' }).click();
+      await expect.poll(async () => local((await entryById(page, 'kz-kopf')).timestamp)).toBe('14:15');
+      await sheet.getByRole('button', { name: 'Schließen' }).click();
+      await expect(sheet).toHaveCount(0);
+      await bar.getByRole('button', { name: 'Rückgängig' }).click();
+      await expect(bar).toContainText('Inzwischen geändert – nicht zurückgenommen');
+      await page.waitForTimeout(100);
+      expect(local((await entryById(page, 'kz-kopf')).timestamp)).toBe('14:15');
+    });
   });
 }

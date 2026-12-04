@@ -468,3 +468,19 @@ export function undoFields(current: Entry, before: Entry): Entry {
 export function sameTimes(a: Entry, b: Entry): boolean {
   return a.timestamp === b.timestamp && a.activity?.minutes === b.activity?.minutes && !!a.activity?.ongoing === !!b.activity?.ongoing;
 }
+
+/** #76 §2-4: Texte, wenn „Rückgängig“ nichts schreibt (statt „✓ Zurückgenommen“). */
+export const UNDO_GONE = 'Eintrag gibt es nicht mehr – nichts zurückgenommen';
+export const UNDO_CHANGED = 'Inzwischen geändert – nicht zurückgenommen';
+
+/**
+ * #76 §2-4: Rückgängig für Uhrzeit bzw. Dauer (Verschieben, Dauer, Beenden) – nur, solange der Eintrag
+ * zeitlich noch so ist, wie die Änderung ihn gespeichert hat (`after`). Inzwischen im Fenster, auf einem
+ * anderen Gerät oder per Abgleich anders gesetzt bzw. gelöscht: nichts überschreiben, sondern den Grund
+ * liefern. Sonst der zu speichernde Eintrag (undoFields: inzwischen getippte Notizen bleiben).
+ */
+export function undoTimes(current: Entry | undefined, after: Entry, before: Entry): Entry | string {
+  if (!current) return UNDO_GONE;
+  if (!sameTimes(current, after)) return UNDO_CHANGED;
+  return undoFields(current, before);
+}

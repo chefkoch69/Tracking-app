@@ -10,7 +10,7 @@ import { ACTIVITY_COLOR, durationText, finishActivity } from '../../core/diary/a
 import { complaintsInEntry, withComplaintNote, type EntryComplaint, type NoteTarget } from '../../core/diary/complaintNotes';
 import { symptomWord } from '../../core/diary/feedback';
 import { clockText, type TimelineItem } from '../../core/diary/dayTimeline';
-import { changeText, resizeBy, retimeEntry, setActivityEnd, shiftEntry, undoFields, type DragResult } from '../../core/diary/timelineDrag';
+import { changeText, resizeBy, retimeEntry, setActivityEnd, shiftEntry, undoTimes, type DragResult } from '../../core/diary/timelineDrag';
 import { formatClock } from '../../core/model/dates';
 import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -29,12 +29,12 @@ const keyOf = (t: NoteTarget) => (t.kind === 'field' ? `f|${t.fieldId}` : `b|${t
  * D-032: ein Eintrag aus der 24-Stunden-Ansicht – zum Lesen ohne Seitenwechsel: der Eintrag wie in
  * „Mein Tag“, je Beschwerde eine Notiz-Zeile (D-031), dazu „Bearbeiten“ und „Löschen“.
  */
-export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
+export function TimelineItemSheet({ item, onClose, onEdit, onDeleted }: {
   item: TimelineItem;
   onClose: () => void;
   onEdit: (tracker: Tracker, entry: Entry) => void;
-  /** D-034: nach dem Löschen „Eintrag gelöscht · Rückgängig“ auf der Seite (das Fenster ist dann zu) */
-  onUndoable?: (text: string, undo: () => void) => void;
+  /** D-034: nach dem Löschen „Eintrag gelöscht · Rückgängig“ auf der Seite (das Fenster ist dann zu); `snapshot` = Eintrag samt getippter Notizen */
+  onDeleted?: (snapshot: Entry) => void;
 }) {
   const { data, dispatch } = useStore();
   const dataRef = useRef(data);
@@ -106,9 +106,11 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
     setTimeNote(r.clamp ? { text: hints[r.clamp] } : null);
     const next = extra ? extra(r.entry) : r.entry;
     dispatch({ type: 'entry/save', entry: next });
+    // #76 §2-4: nur zurück, solange der Eintrag noch so ist wie nach dieser Änderung (`next`)
     undo.show(changeText(before, r.entry, shortTitle(item)), () => {
-      const cur = dataRef.current.entries.find((e) => e.id === before.id);
-      if (cur) dispatch({ type: 'entry/save', entry: undoFields(cur, before) });
+      const back = undoTimes(dataRef.current.entries.find((e) => e.id === before.id), next, before);
+      if (typeof back === 'string') return back;
+      dispatch({ type: 'entry/save', entry: back });
       setTimeNote(null);
     });
     return next;
@@ -147,10 +149,10 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
   if (!entry || !tracker) return null;
   const remove = async () => {
     if (!(await askConfirm('Diesen Eintrag löschen?', { okLabel: 'Löschen' }))) return;
-    // D-034: dieselbe ID kommt mit „Rückgängig“ zurück (beim Abgleich sicher: der gemeinsame Stand kennt sie dann nicht mehr)
+    // D-034: dieselbe ID kommt mit „Rückgängig“ auf der Seite zurück (beim Abgleich sicher: der gemeinsame Stand kennt sie dann nicht mehr)
     const snapshot = withNotes(entry);
     dispatch({ type: 'entry/delete', id: entry.id });
-    onUndoable?.('Eintrag gelöscht', () => dispatch({ type: 'entry/save', entry: snapshot }));
+    onDeleted?.(snapshot);
     onClose();
   };
   const startMs = new Date(entry.timestamp).getTime();

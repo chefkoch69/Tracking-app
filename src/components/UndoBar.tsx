@@ -4,12 +4,21 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 export const UNDO_MS = 6000;
 /** So lange steht „✓ Zurückgenommen“. */
 const DONE_MS = 2000;
+/** So lange steht „Inzwischen geändert – nicht zurückgenommen“ (länger zu lesen). */
+const FAILED_MS = 5000;
+
+/**
+ * Rückgängig-Funktion: nimmt zurück und liefert nichts – oder liefert den Grund, warum sie nichts
+ * geschrieben hat (#76 §2-4, z. B. „Inzwischen geändert – nicht zurückgenommen“).
+ */
+export type UndoFn = () => string | void;
 
 interface UndoItem {
   key: number;
   text: string;
-  undo?: () => void;
+  undo?: UndoFn;
   done?: boolean;
+  failed?: boolean;
 }
 
 /**
@@ -22,7 +31,7 @@ export function useUndo() {
   const itemRef = useRef(item);
   itemRef.current = item;
   const expired = useRef(false);
-  const show = useCallback((text: string, undo: () => void) => {
+  const show = useCallback((text: string, undo: UndoFn) => {
     expired.current = false;
     setItem({ key: Date.now() + Math.random(), text, undo });
   }, []);
@@ -30,14 +39,15 @@ export function useUndo() {
   const run = useCallback(() => {
     const cur = itemRef.current;
     if (!cur?.undo || cur.done) return;
-    cur.undo();
-    setItem({ key: cur.key, text: '✓ Zurückgenommen', done: true });
+    // #76 §2-4: nur „✓ Zurückgenommen“, wenn wirklich zurückgenommen – sonst der Grund
+    const reason = cur.undo();
+    setItem(reason ? { key: cur.key, text: reason, done: true, failed: true } : { key: cur.key, text: '✓ Zurückgenommen', done: true });
   }, []);
 
   useEffect(() => {
     if (!item) return;
     if (item.done) {
-      const t = window.setTimeout(() => setItem((cur) => (cur?.key === item.key ? null : cur)), DONE_MS);
+      const t = window.setTimeout(() => setItem((cur) => (cur?.key === item.key ? null : cur)), item.failed ? FAILED_MS : DONE_MS);
       return () => window.clearTimeout(t);
     }
     const t = window.setTimeout(() => {
@@ -76,7 +86,7 @@ export function UndoBar({ undo, inline = false }: { undo: ReturnType<typeof useU
   });
   if (!item) return null;
   return (
-    <div ref={ref} className={`undo-bar ${inline ? 'inline' : ''} ${item.done ? 'done' : ''}`} role="status" aria-live="polite">
+    <div ref={ref} className={`undo-bar ${inline ? 'inline' : ''} ${item.done ? 'done' : ''} ${item.failed ? 'failed' : ''}`} role="status" aria-live="polite">
       <span className="undo-text">{item.text}</span>
       {!item.done && item.undo && (
         <button type="button" className="btn small undo-btn" onClick={run}>

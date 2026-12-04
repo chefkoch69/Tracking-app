@@ -17,11 +17,14 @@ import {
   resizeBy,
   retimeDraft,
   retimeEntry,
+  UNDO_CHANGED,
+  UNDO_GONE,
   sameTimes,
   setActivityEnd,
   shiftEntry,
   snap,
   undoFields,
+  undoTimes,
   yToTime,
   type DragResult,
 } from '../diary/timelineDrag';
@@ -316,6 +319,29 @@ describe('Daten sicher', () => {
     expect(undoFields(ended, run).activity).toEqual({ name: 'Skifahren', ongoing: true });
     const k = point('k', ts(1, 13, 30));
     expect(undoFields({ ...k, timestamp: ts(1, 14) }, k)).toEqual(k);
+  });
+
+  it('#76 §2-4: Rückgängig nur auf die gespeicherte Fassung – nie still über eine spätere Änderung', () => {
+    const k = point('k', ts(1, 13, 30), { updatedAt: '2026-12-04T10:00:00.000Z' });
+    const after = ok(moveEntry(k, 30 * MIN, LATER)).entry;
+    // unverändert (eine Notiz darf dazugekommen sein): zurück auf 13:30
+    const noted: Entry = { ...after, symptomDetails: { f1: { note: 'später' } } };
+    expect(undoTimes(noted, after, k)).toEqual({ ...noted, timestamp: k.timestamp });
+    // im Fenster bzw. auf einem anderen Gerät inzwischen auf 14:15 bzw. 16:00: nichts schreiben
+    expect(undoTimes({ ...after, timestamp: ts(1, 14, 15) }, after, k)).toBe(UNDO_CHANGED);
+    expect(undoTimes({ ...after, timestamp: ts(1, 16, 0), updatedAt: '2026-12-04T11:00:00.000Z' }, after, k)).toBe(UNDO_CHANGED);
+    // inzwischen gelöscht
+    expect(undoTimes(undefined, after, k)).toBe(UNDO_GONE);
+    // Aktivität: Dauer inzwischen geändert bzw. Beenden danach verschoben
+    const ski = act('s', ts(1, 10), { minutes: 180 });
+    const longer = ok(resizeActivity(ski, 'end', ms(1, 13, 30), LATER)).entry;
+    expect(undoTimes({ ...longer, timestamp: ts(1, 10, 15) }, longer, ski)).toBe(UNDO_CHANGED);
+    expect(undoTimes({ ...longer, activity: { ...longer.activity!, minutes: 225 } }, longer, ski)).toBe(UNDO_CHANGED);
+    expect(undoTimes(longer, longer, ski)).toEqual({ ...longer, activity: { name: 'Skifahren', minutes: 180 } });
+    const run = act('r', ts(2, 13), { ongoing: true });
+    const ended = ok(resizeActivity(run, 'end', ms(2, 15), new Date(2026, 11, 2, 15))).entry;
+    expect(undoTimes({ ...ended, timestamp: ts(2, 12, 45) }, ended, run)).toBe(UNDO_CHANGED);
+    expect((undoTimes(ended, ended, run) as Entry).activity).toEqual({ name: 'Skifahren', ongoing: true });
   });
 
   const data = (entries: Entry[]): AppData => ({ version: 1, trackers: [], reminders: {}, entries });
