@@ -18,6 +18,7 @@ import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
 import { useWeatherSync } from '../platform/useWeatherSync';
 import { useAppBadge } from '../platform/pushReminders';
+import { useTabScroll } from './tabScroll';
 
 // Selten genutzte Seiten erst bei Bedarf laden (V-40); Heute, Eintragen, Verlauf und die 3D-Ansicht bleiben direkt da.
 const load = {
@@ -61,6 +62,8 @@ export function App() {
   useAppBadge();
   usePreloadPages();
   const route = useRoute();
+  // nach useRoute: Reiter behalten ihre Scrollposition, nochmal antippen = nach oben (GLOBAL-8)
+  useTabScroll(route);
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
 
@@ -171,7 +174,7 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
       return route.sub === 'tage' ? { title: 'Alle Tage', backLabel: 'Zurück', fallback: '/data' } : null;
     case 'body':
       // D-028: 3D-Ansicht aus Verlauf › Am Körper, kein eigener Reiter mehr
-      return { title: 'Körper · 3D', backLabel: 'Zurück', fallback: '/data' };
+      return { title: 'Am Körper', backLabel: 'Zurück', fallback: '/data' };
     case 'tracker':
       return { title: trackerName ?? 'Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'edit':

@@ -91,7 +91,7 @@ main.has-back .page > .page-head { padding-top: 1rem; }
 .cp-head, .qc-head { background: var(--calm-band); }
 
 /* ---------- Knöpfe: weiche Pillen ---------- */
-.btn { border-radius: 999px; }
+.btn { border-radius: var(--radius-btn); }
 .btn.primary { background: var(--soft-accent); color: #fff; border: 0; box-shadow: 0 2px 0 var(--soft-accent-deep); }
 .btn.primary:disabled { opacity: 0.45; box-shadow: none; }
 .btn.big { min-height: 54px; font-size: 1.1rem; }

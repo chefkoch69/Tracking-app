@@ -215,10 +215,11 @@ export function SettingsPage({ sub }: { sub?: string }) {
   const appt = data.profile?.appointment && data.profile.appointment >= diaryDay(new Date()) ? data.profile.appointment : undefined;
   const asked = new Set(data.profile?.questionsDone ?? []);
   const openQ = questionList(data.profile?.questions).filter((q) => !asked.has(q)).length;
+  // MEHR-7: das Wichtigste zuerst (offene Fragen), damit es bei schmalem Bildschirm nicht abgeschnitten wird
   const apptText = [
-    appt ? parseDayKey(appt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) : 'Termin eintragen, Fragen sammeln',
-    appt && data.profile?.appointmentWith?.trim(),
     openQ ? `${plural(openQ, 'Frage', 'Fragen')} offen` : '',
+    appt ? parseDayKey(appt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) : openQ ? '' : 'Termin eintragen, Fragen sammeln',
+    appt && data.profile?.appointmentWith?.trim(),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -231,7 +232,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
 
       <SettingsGroup title="Gesundheitsdaten">
         <Row icon="🩺" title="Arzttermin" text={apptText} href={DOCTOR_PATH} />
-        <Row icon="flask" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
+        <Row icon="flask" title="Befunde" text={labCount || 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
         <Row icon="sprout" title="Ausprobieren" text={tries ? `${tries} laufend` : 'Etwas gezielt testen, z. B. weniger Kaffee'} href="/try" />
         <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
@@ -239,9 +240,9 @@ export function SettingsPage({ sub }: { sub?: string }) {
 
       <SettingsGroup title="Einstellungen">
         {main && <Row icon="✏️" title="Felder anpassen" text={`Was „${main.name}“ abfragt`} href={`/t/${main.id}/edit`} />}
-        <Row icon="🔔" title="Erinnerungen" text="Sanfte Erinnerung, wenn du eine Weile nichts eingetragen hast" href="/settings/reminders" />
+        <Row icon="🔔" title="Erinnerungen" text="Wenn du länger nichts eingetragen hast" href="/settings/reminders" />
         <Row icon="☁️" title="Daten & Sicherung" text={`${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'} · ${online ? 'online gespeichert' : 'auf diesem Gerät'}`} href="/settings/data" />
-        <Row icon="body" title="Lizenzen" text="Herkunft der 3D-Modelle und der Körperkarte" href="/settings/lizenzen" />
+        <Row icon="body" title="Lizenzen" text="Herkunft der 3D-Modelle" href="/settings/lizenzen" />
         {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
       </SettingsGroup>
 
@@ -336,6 +337,22 @@ function LicensesCard() {
 /** Welche Fassung läuft hier – und gibt es eine neuere? „App neu laden“ holt sie sicher. */
 function VersionCard() {
   const [state, setState] = useState<'checking' | 'current' | 'newer' | 'unknown'>('checking');
+  // Smooth (GLOBAL-4): ohne Netz nicht neu laden – die App bliebe sonst als Fehlerseite stehen
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [offline, setOffline] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  useEffect(() => {
+    const on = () => {
+      setOnline(navigator.onLine !== false);
+      setOffline(false);
+    };
+    window.addEventListener('online', on);
+    window.addEventListener('offline', on);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', on);
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     void serverHasNewer().then((n) => alive && setState(n === null ? 'unknown' : n ? 'newer' : 'current'));
@@ -353,9 +370,25 @@ function VersionCard() {
           {state === 'checking' ? 'prüfe …' : state === 'current' ? '✓ neueste Fassung' : state === 'newer' ? 'Neue Fassung verfügbar' : 'Stand nicht prüfbar (offline?)'}
         </small>
       </div>
-      <button type="button" className={`btn ${state === 'newer' ? 'primary' : ''}`} onClick={() => void hardReload()}>
-        App neu laden
-      </button>
+      <div className="version-actions">
+        <button
+          type="button"
+          className={`btn ${state === 'newer' ? 'primary' : ''}`}
+          disabled={!online || reloading}
+          onClick={async () => {
+            setReloading(true);
+            setOffline((await hardReload()) === 'offline');
+            setReloading(false);
+          }}
+        >
+          {reloading ? 'Lädt …' : 'App neu laden'}
+        </button>
+        {(!online || offline) && (
+          <small className="muted" role="status">
+            Gerade ohne Verbindung – später nochmal.
+          </small>
+        )}
+      </div>
     </section>
   );
 }

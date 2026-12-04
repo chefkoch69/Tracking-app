@@ -1,0 +1,75 @@
+/* Smooth · Verlauf (VERLAUF-1 … VERLAUF-12). Nur Verlauf, Am Körper, Alle Tage, Beschwerde-Ablauf. */
+
+/* ---------- VERLAUF-1: Am Körper – Arten getrennt ---------- */
+.vl-body-kinds { display: flex; width: 100%; box-sizing: border-box; margin: 0 0 0.6rem; }
+.vl-body-kinds button { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0.3rem 0.45rem; font-size: 0.84rem; white-space: nowrap; }
+.vl-body-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem 0.75rem;
+  margin: 0.45rem 0 0;
+  font-size: 0.8rem;
+  color: var(--n-muted, var(--muted));
+}
+.vl-body-legend span { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.vl-body-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.vl-body-legend small { font-size: inherit; white-space: nowrap; }
+.vl-body-sub { margin: 0.75rem 0 0; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--n-muted, var(--muted)); }
+.vl-body-group:first-of-type .vl-body-sub { margin-top: 0.5rem; }
+.vl-body-group .vl-body-list { margin-top: 0.15rem; }
+
+/* ---------- VERLAUF-8: Platzhalter in fertiger Größe, bis die Figur geladen ist ---------- */
+.vl-body-ph { width: 100%; height: 280px; border-radius: 18px; background: var(--n-card-2, var(--surface-2)); }
+/* auch der Lade-Platzhalter der Vorschau hat die fertige Höhe (vorher 456 px → Sprung auf 280 px) */
+.vl-body-fig .body-viewer.is-preview .body3d.loading { height: 280px; min-height: 0; }
+
+/* ---------- VERLAUF-5: Stärke 10 … 0 – die Worte stehen in den Tasten „10“ und „0“ ---------- */
+.bfl-score-nums .sr-btn[data-cap] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; line-height: 1; padding: 0.2rem 0.1rem; }
+.bfl-score-nums .sr-btn[data-cap]::after {
+  content: attr(data-cap);
+  font: 700 0.6rem/1.05 var(--font, system-ui);
+  letter-spacing: 0;
+  text-align: center;
+  white-space: normal;
+  max-width: 100%;
+  opacity: 0.9;
+}
+.bfl-score-scale { display: none; }
+.bfl-step-back { white-space: nowrap; }
+
+/* ---------- VERLAUF-3: Namen im Streifen brechen nur zwischen Wörtern ---------- */
+.vl-strip-top { align-items: flex-start; }
+.vl-strip-name { display: flex; flex-wrap: wrap; flex: 1 1 auto; align-items: center; gap: 0.15rem 0.4rem; overflow-wrap: normal; min-width: 0; }
+.vl-strip-label { overflow-wrap: normal; word-break: normal; hyphens: manual; min-width: 0; }
+.vl-strip-count { padding-top: 0.05rem; }
+
+/* ---------- VERLAUF-4: der Tag unter dem Kalender rutscht nicht unter die Reiter-Leiste ---------- */
+.vl-dayline { scroll-margin-bottom: calc(var(--nav-space, 96px) + 12px); scroll-margin-top: 72px; }
+
+/* ---------- VERLAUF-10: Legende mit den Farben der Tage, kompakt bei 375 px ---------- */
+.vl-cal-legend { gap: 0.3rem 0.7rem; }
+.vl-cal-legend i { width: 14px; }
+@media (max-width: 380px) {
+  .vl-cal-legend { gap: 0.3rem 0.55rem; font-size: 0.8rem; }
+}
+
+/* ---------- VERLAUF-11: Tag unter dem Kalender – Beschwerden je Zeile mit Punkten ---------- */
+.vl-dayline-sleep { font-weight: 600; font-size: 0.88rem; white-space: nowrap; }
+.vl-dayline .vl-syms.stacked { flex-direction: column; align-items: flex-start; gap: 0.15rem; margin-top: 0.15rem; }
+.vl-dayline .vl-syms.stacked .vl-sym { font-size: 0.88rem; }
+
+/* ---------- VERLAUF-6/7: Monatsüberschriften in Alle Tage und in den Einzelheiten ---------- */
+.vl-month { margin: 0.6rem 0 0.1rem; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.02em; color: var(--n-muted, var(--muted)); }
+.vl-month:first-child { margin-top: 0.2rem; }
+.vl-month-sticky {
+  position: sticky;
+  top: var(--backbar-h, 52px);
+  z-index: 2;
+  padding: 0.35rem 0.2rem;
+  margin: 0.4rem -0.2rem 0;
+  background: var(--n-card, var(--surface));
+}
+.vl-older { margin-top: 0.9rem; }
+.vl-sentinel { height: 1px; }

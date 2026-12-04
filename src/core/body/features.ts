@@ -45,6 +45,27 @@ export const LEVELS = [
 ];
 export const levelName = (v?: number) => LEVELS.find((l) => l.value === v)?.label;
 
+/**
+ * Farben der Arten in der 3D-Ansicht (und der flachen Figur, Verlauf › Am Körper). Eigene Palette,
+ * damit Art und Stärke nie verwechselt werden: Die Stärke-Farben rot → grün (D-021) bleiben den
+ * Stufen vorbehalten; auf der Figur zeigt sich die Stärke als Größe und Deckkraft des Leuchtflecks.
+ * Gemessen (CIE76 ΔE): ≥ 44 zu Stärke-Rot, ≥ 29 zu Stärke-Gelb, ≥ 40 untereinander (D-029).
+ */
+export const KIND_GLOW: Record<string, string> = {
+  schmerz: '#FF4D9D',
+  kaelte: '#38C6FF',
+  kribbeln: '#F4F06A',
+  verspannung: '#B57BFF',
+  schwellung: '#4DF0B0',
+};
+/** Farbe für alle übrigen Arten (Jucken, Verletzung, Haut, eigene) – „Weitere“. */
+export const OTHER_GLOW = '#E8E8F0';
+/** Reihenfolge der Arten in der Auswahl „Alle · Schmerz · Kälte …“ */
+export const KIND_ORDER = ['schmerz', 'kaelte', 'kribbeln', 'verspannung', 'schwellung', 'jucken', 'verletzung', 'haut'];
+export const kindColor = (feature: string) => KIND_GLOW[feature] ?? OTHER_GLOW;
+/** Kurzer Name einer Art für die Auswahl über der Figur */
+export const KIND_SHORT: Record<string, string> = { kribbeln: 'Kribbeln/Taub', verspannung: 'Verspannt', haut: 'Haut' };
+
 export function allFeatures(custom: { id: string; label: string }[] = []): Feature[] {
   return [...FEATURES, ...custom.map((c) => ({ id: c.id, label: c.label, graded: true, color: '#7C93C9', custom: true }))];
 }

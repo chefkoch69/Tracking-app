@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatDay, parseDayKey } from '../../core/model/dates';
 import { parseHealthText } from '../../core/diary/health';
+import { healthFacts, shortDay, sleepClock } from '../../core/diary/healthDays';
 import type { HealthDay } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { askConfirm, notify } from '../../components/confirm';
@@ -210,53 +211,35 @@ export function HealthSettings() {
       )}
 
       {days.length > 0 && (
-        <>
+        <section className="health-days-wrap" aria-label="Letzte Tage">
           <h3>Letzte Tage</h3>
-          <div className="table-scroll small-table">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Tag</th>
-                  <th className="num">Aufgewacht</th>
-                  <th className="num">Schlaf</th>
-                  <th className="num">Schritte</th>
-                  <th className="num">Ruhepuls</th>
-                  <th className="num">Aktiv</th>
-                  <th className="num">Training</th>
-                  <th className="num">Gewicht</th>
-                  <th className="num">Fett</th>
-                  <th>Quelle</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {days.map((d) => (
-                  <tr key={d.date}>
-                    <td>{formatDay(parseDayKey(d.date))}</td>
-                    <td className="num">{d.wake ?? '–'}</td>
-                    <td className="num">{d.sleepHours !== undefined ? `${d.sleepHours.toLocaleString('de-DE')} h` : '–'}</td>
-                    <td className="num">{d.steps?.toLocaleString('de-DE') ?? '–'}</td>
-                    <td className="num">{d.restingHr ?? '–'}</td>
-                    <td className="num">{d.activeKcal !== undefined ? `${d.activeKcal} kcal` : '–'}</td>
-                    <td className="num">{d.exerciseMin !== undefined ? `${d.exerciseMin} min` : '–'}</td>
-                    <td className="num">{d.weight !== undefined ? `${d.weight.toLocaleString('de-DE')} kg` : '–'}</td>
-                    <td className="num">{d.bodyFat !== undefined ? `${d.bodyFat.toLocaleString('de-DE')} %` : '–'}</td>
-                    <td className="muted small">{d.source === 'health' ? 'Health' : d.source === 'demo' ? 'Beispiel' : 'manuell'}</td>
-                    <td>
-                      <button
-                        className="btn ghost small danger"
-                        aria-label={`Gesundheitsdaten vom ${d.date} löschen`}
-                        onClick={async () => (await askConfirm(`Gesundheitsdaten vom ${formatDay(parseDayKey(d.date))} löschen?`, { okLabel: 'Löschen' })) && dispatch({ type: 'health/delete', date: d.date })}
-                      >
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+          {/* MEHR-6: eine Zeile je Tag statt einer breiten Tabelle; nur vorhandene Werte, Schlaf als h:mm */}
+          <ul className="health-days">
+            {days.map((d) => (
+              <li key={d.date}>
+                <div className="hd-main">
+                  <b className="hd-day">{shortDay(d.date)}</b>
+                  <span className="hd-facts">
+                    {healthFacts(d).map((f) => (
+                      <span key={f.key} className="hd-fact">
+                        <small>{f.label}</small> {f.value}
+                      </span>
+                    ))}
+                    {!healthFacts(d).length && <span className="muted">keine Werte</span>}
+                  </span>
+                </div>
+                <small className="muted hd-source">{d.source === 'health' ? 'Health' : d.source === 'demo' ? 'Beispiel' : 'manuell'}</small>
+                <button
+                  className="btn ghost small danger"
+                  aria-label={`Gesundheitsdaten vom ${d.date} löschen`}
+                  onClick={async () => (await askConfirm(`Gesundheitsdaten vom ${formatDay(parseDayKey(d.date))} löschen?`, { okLabel: 'Löschen' })) && dispatch({ type: 'health/delete', date: d.date })}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </section>
   );
@@ -265,7 +248,7 @@ export function HealthSettings() {
 function describe(d: HealthDay): string {
   const parts = [formatDay(parseDayKey(d.date))];
   if (d.wake) parts.push(`aufgewacht ${d.wake}`);
-  if (d.sleepHours !== undefined) parts.push(`${d.sleepHours.toLocaleString('de-DE')} h Schlaf`);
+  if (d.sleepHours !== undefined) parts.push(`${sleepClock(d.sleepHours)} Schlaf`);
   if (d.steps !== undefined) parts.push(`${d.steps.toLocaleString('de-DE')} Schritte`);
   if (d.restingHr !== undefined) parts.push(`Ruhepuls ${d.restingHr}`);
   if (d.activeKcal !== undefined) parts.push(`${d.activeKcal} kcal aktiv`);

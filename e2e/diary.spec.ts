@@ -53,7 +53,7 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   await page.locator('.tabbar').getByRole('link', { name: 'Verlauf' }).click();
   await page.getByRole('region', { name: 'Am Körper' }).getByRole('button', { name: '3D-Ansicht öffnen', exact: true }).click();
   // flache Figur (3D ist im Test-Browser ohne Grafik nicht zuverlässig)
-  const flat = page.getByRole('tab', { name: 'Flach' });
+  const flat = page.getByRole('button', { name: 'Flache Figur' });
   await flat.click({ timeout: 3000 }).catch(() => undefined);
   // K2: flache Karte zeigt vorne und hinten zugleich; Umschalter Vorne/Hinten gilt nur für 3D
   const figure = page.locator('.body-stage .body-figure');
@@ -72,22 +72,29 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   expect(await cx(back.getByRole('button', { name: 'Kniekehle rechts' }))).toBeGreaterThan(await mid(back));
   await rightKnee.press('Enter');
   await expect(rightKnee).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.body-selection')).toHaveText('Knie rechts');
+  await expect(page.locator('.region-sheet .sheet-head h2')).toHaveText('Knie rechts');
   // kleine Stellen als Tipp-Punkte
   await back.getByRole('button', { name: 'Kreuzbein / Steiß' }).click();
-  await expect(page.locator('.body-selection')).toHaveText('Kreuzbein / Steiß');
+  await expect(page.locator('.region-sheet .sheet-head h2')).toHaveText('Kreuzbein / Steiß');
   await shot(page, 'k2-flach');
 });
 
-test('Stimmung mit Gefühl: die Karte führt zu „Eintragen“ (FB-02, E1b: ein Ort)', async ({ page }) => {
+test('Stimmung mit Gefühl: die Karte öffnet ihr eigenes Fenster wie Energie (FB-02, HEUTE-6)', async ({ page }) => {
   await startDiary(page);
+  await page.locator('#dc-mood').scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => scrollY);
   await page.locator('#dc-mood .dc-head').click();
-  // kein eigenes Fenster mehr – oben „Eintragen“ ist offen
-  await expect(page.locator('.sheet')).toHaveCount(0);
-  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
-  await log.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
-  await log.getByRole('button', { name: 'müde', exact: true }).click();
+  // kein Flug nach oben zu „Eintragen“: ein Fenster an Ort und Stelle
+  const sheet = page.getByRole('dialog', { name: 'Stimmung' });
+  await sheet.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
+  await sheet.getByRole('button', { name: 'müde', exact: true }).click();
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+  await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(page.locator('#dc-mood')).toContainText('gut · müde');
+  // derselbe Wert wie bei „Mittag“ unter „Eintragen“
+  const log = page.getByRole('region', { name: 'Eintragen mit Uhrzeit' });
+  await log.getByRole('tab', { name: /Mittag/ }).click();
+  await expect(log.getByRole('radio', { name: 'Wie geht’s dir?: gut' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('Beschwerden-Karte: nur anzeigen, Körperstelle eintragen, sonst oben „Eintragen“ (FB-03, E1b)', async ({ page }) => {
@@ -98,7 +105,7 @@ test('Beschwerden-Karte: nur anzeigen, Körperstelle eintragen, sonst oben „Ei
   await expect(sheet.getByRole('radiogroup')).toHaveCount(0);
   await sheet.getByRole('button', { name: '＋ Beschwerde am Körper' }).click();
   await expect(page.getByRole('heading', { name: 'Wo genau?' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Flach' }).click({ timeout: 3000 }).catch(() => undefined);
+  await page.getByRole('button', { name: 'Flache Figur' }).click({ timeout: 3000 }).catch(() => undefined);
   await sheet.getByRole('button', { name: 'Knie rechts' }).press('Enter');
   await page.getByRole('button', { name: 'Weiter' }).click();
   await expect(page.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
@@ -290,7 +297,8 @@ test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung
 test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/body');
-  const box = page.locator('.body3d').first();
+  // erst messen, wenn das Modell geladen ist: beim Wechsel von „lädt“ zur Figur wird das Element ersetzt
+  const box = page.locator('.body3d:not(.loading)').first();
   await expect(box).toBeVisible();
   const height = async () => (await box.boundingBox())!.height;
   // statt fester Wartezeit: warten, bis die Höhe über mehrere gezeichnete Bilder gleich bleibt …

@@ -119,10 +119,12 @@ test('Zurück vom Tag: in „Alle Tage“ bleiben ältere Tage und die Scrollpos
   await page.goto('/#/data/tage');
   await page.reload();
 
-  await page.getByRole('button', { name: 'Ältere Tage anzeigen' }).click();
+  // Smooth: ältere Tage laden von selbst, wenn das Ende der Liste ins Bild kommt (30 je Schritt)
   const rows = page.getByRole('region', { name: 'Tage', exact: true }).locator('.vl-day');
-  await expect(rows).toHaveCount(28);
-  const target = rows.nth(24);
+  await expect(rows).toHaveCount(30);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(rows).toHaveCount(40);
+  const target = rows.nth(34);
   await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const y = await page.evaluate(() => window.scrollY);
   await target.click();
@@ -130,7 +132,7 @@ test('Zurück vom Tag: in „Alle Tage“ bleiben ältere Tage und die Scrollpos
   // erst zurück, wenn der Tag wirklich angezeigt wird (sonst sieht React den Wechsel gar nicht)
   await expect(page.locator('.page.today')).toBeVisible();
   await page.goBack();
-  await expect(rows).toHaveCount(28);
+  await expect(rows).toHaveCount(40);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 60);
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(y + 60);
 });
@@ -152,7 +154,7 @@ test('Zurück aus der 3D-Ansicht: der Verlauf steht wieder bei „Am Körper“,
     expect(y).toBeGreaterThan(200);
     await go();
     await expect(page).toHaveURL(/#\/body/);
-    await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+    await expect(page.locator('.backbar-title')).toHaveText('Am Körper');
     await page.locator('.backbar').getByRole('button', { name: /Zurück/ }).click();
     await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 60);

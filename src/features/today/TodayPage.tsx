@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { onCompose } from './compose';
 import { Doodle } from '../../components/Doodle';
 import { FoldToggle, useFold } from '../../components/Fold';
@@ -82,6 +82,7 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
             if (Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) shift(dx > 0 ? -1 : 1);
           }}
         >
+          {/* Feste Höhe an jedem Tag: Name oben, Datum darunter; „Zurück zu heute“ hängt unten am Band */}
           <div className="day-nav">
             <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
             <h1>
@@ -92,7 +93,9 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
           </div>
           {isToday && today !== dayKey(now) && <p className="muted small">Nach Mitternacht – zählt noch zum Vortag (bis 4 Uhr).</p>}
           {!isToday && (
-            <button type="button" className="btn small dn-today" onClick={() => goDay(today)}>Zurück zu heute</button>
+            <button type="button" className="dn-today" aria-label="Zurück zu heute" onClick={() => goDay(today)}>
+              Zurück zu heute <span aria-hidden>›</span>
+            </button>
           )}
         </header>
 
@@ -212,7 +215,6 @@ function DayClose({ day }: { day: string }) {
  */
 function LogCard({ tracker, now, day, isToday, checks }: { tracker: Tracker; now: Date; day: string; isToday: boolean; checks: ReturnType<typeof dayCheckins> }) {
   const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : 'offen');
-  const dayName = parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <section className="log-card" aria-label="Eintragen mit Uhrzeit">
       <TodayLog
@@ -221,7 +223,8 @@ function LogCard({ tracker, now, day, isToday, checks }: { tracker: Tracker; now
         now={now}
         day={day}
         isToday={isToday}
-        heading={isToday ? 'Eintragen' : `Nachtragen · ${dayName}`}
+        // Das Datum steht schon oben im Kopf – die Überschrift bleibt einzeilig
+        heading={isToday ? 'Eintragen' : 'Nachtragen'}
         status={`Morgen ${at(checks.morning)} · Mittag ${at(checks.midday)} · Abend ${at(checks.evening)}`}
       />
     </section>
@@ -251,27 +254,53 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
   const [logOpen, toggleLog, setLogOpen] = useFold('eintragen');
 
-  const pick = (t: Tab) => {
+  /**
+   * Wohin nach dem nächsten Rendern gescrollt wird (vor dem Zeichnen, damit nichts springt):
+   * 'top' – Karte „Eintragen“ oben ausrichten (nach dem Speichern, aus „Mein Tag“);
+   * 'reveal' – nur, wenn das geöffnete Formular unter der Tab-Leiste verschwinden würde.
+   */
+  const scrollTo = useRef<'top' | 'reveal' | null>(null);
+  const pick = (t: Tab, scroll: 'top' | 'reveal' | null = 'reveal') => {
+    scrollTo.current = scroll;
     setLogOpen(true);
     setTab(t);
     setEditing(null);
     setSaved(null);
   };
+  useLayoutEffect(() => {
+    const want = scrollTo.current;
+    scrollTo.current = null;
+    if (!want) return;
+    const card = document.querySelector<HTMLElement>('.composer');
+    if (!card) return;
+    const top = card.getBoundingClientRect().top;
+    const gap = 8;
+    if (want === 'top') {
+      // sofort (kein langer Flug über die Seite); der Browser hat die Seite eben erst gekürzt.
+      // Steht die Karte schon gut sichtbar oben, bleibt alles, wo es ist.
+      if (top < 0 || top > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + top - gap, behavior: 'instant' });
+      return;
+    }
+    const body = card.querySelector('.cp-body');
+    const nav = document.querySelector('nav.tabbar')?.getBoundingClientRect().height ?? 0;
+    if (body && body.getBoundingClientRect().top > window.innerHeight - nav - 120) {
+      // Kachelreihe nach oben holen, damit man sieht, dass sich das Formular geöffnet hat
+      const tiles = card.querySelector('.cp-main') ?? card;
+      window.scrollTo({ top: window.scrollY + tiles.getBoundingClientRect().top - gap, behavior: 'smooth' });
+    }
+  });
   // E1b: Karten aus „Mein Tag“ führen hierher (ein Ort zum Eintragen)
   useEffect(
-    () =>
-      onCompose((want) => {
-        pick(want === 'mood' && !checks.midday ? 'midday' : 'symptom');
-        window.setTimeout(() => document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
-      }),
+    () => onCompose((want) => pick(want === 'mood' && !checks.midday ? 'midday' : 'symptom', 'top')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [checks.midday],
   );
   const onSaved = (s: SavedNote) => {
+    // Das lange Formular wird gleich durch die kurze Bestätigung ersetzt: im selben Bild nach oben
+    scrollTo.current = 'top';
     setSaved(s);
     setUndone(false);
     setEditing(null);
-    window.setTimeout(() => document.querySelector('.composer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
   };
   const at = (e?: { timestamp: string }) => (e ? formatClock(new Date(e.timestamp)) : '');
   const MAIN: { key: CheckinKey; icon: string; label: string; sub: string; color: string }[] = [
@@ -403,7 +432,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   return (
     <>
       {/* Die Nachfrage gilt dem Essen von heute (jetzt) – beim Nachtragen eines anderen Tages nicht zeigen */}
-      {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom')} />}
+      {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom', 'top')} />}
 
       <section className={`card composer ${logOpen ? '' : 'folded'}`}>
         <div className="cp-head">

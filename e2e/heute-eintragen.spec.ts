@@ -49,7 +49,7 @@ test('Nachtragen: „zuletzt …“ zeigt nur Werte vor dem Zeitpunkt, nicht von
   await page.getByRole('button', { name: 'Tag davor' }).click();
   await log(page).getByRole('tab', { name: /Morgen/ }).click();
   const body = log(page).locator('.cp-body');
-  await expect(body.locator('.cs-row', { hasText: 'Nase zu' })).toContainText('zuletzt 1 (07:00)');
+  await expect(body.locator('.cs-row', { hasText: 'Nase zu' })).toContainText('zuletzt: leicht · 07:00');
   await expect(body).not.toContainText('09:00');
   await expect(body).not.toContainText('13:00');
 });
@@ -86,7 +86,8 @@ test('Mittag ändern zeigt dieselben Kacheln mit Stimmung, vorausgefüllt; „Be
   const kopf = l.getByRole('button', { name: /^Kopfschmerz/ });
   for (let i = 0; i < 4; i++) await kopf.click();
   await l.getByRole('button', { name: /^Bauchschmerz/ }).click();
-  await l.getByRole('button', { name: 'Speichern', exact: true }).click();
+  // klebende Leiste zählt mit: „Speichern (2)“
+  await l.getByRole('button', { name: 'Speichern (2)' }).click();
   // „Bearbeiten“ auf der Gespeichert-Karte: dieselben Kacheln, kein anderes Formular
   await l.getByRole('button', { name: 'Bearbeiten' }).click();
   await expect(page).not.toHaveURL(/\/entry\//);
@@ -122,7 +123,7 @@ test('Eine selbst gewählte Beschwerde bleibt als Kachel', async ({ page }) => {
   const tile = l.locator('.qc-tile', { hasText: 'Schwindel' });
   for (let i = 0; i < 3; i++) await tile.click();
   await expect(tile).toHaveAttribute('aria-label', 'Schwindel: mittel');
-  await l.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.getByRole('button', { name: /^Speichern/ }).click();
   await l.getByRole('button', { name: 'Fertig', exact: true }).click();
   await page.reload();
   await l.locator('.cp-chip', { hasText: 'Beschwerde' }).click();

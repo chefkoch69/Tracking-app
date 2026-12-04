@@ -89,7 +89,7 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
 
 
 /* Knöpfe: Aufkleber mit versetztem Schatten */
-.btn.primary { background: var(--forest); color: #fff; border: 2px solid var(--ink); box-shadow: var(--pop-sm); border-radius: 12px; }
+.btn.primary { background: var(--forest); color: #fff; border: 2px solid var(--ink); box-shadow: var(--pop-sm); border-radius: var(--radius-btn); }
 .btn.primary:active { transform: translate(2px, 2px); box-shadow: none; }
 .qc-good { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); box-shadow: var(--pop-sm); border-radius: 12px; }
 /* Nacht-Design (D-016): immer aktiv */

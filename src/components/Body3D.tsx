@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -7,9 +7,11 @@ import muscleUrl from '../assets/muscles-ecorche.glb?url';
 import { skeletonRegion } from '../core/body/skeletonRegions';
 import bodyModelUrl from '../assets/body-aligned.glb?url';
 import type { BodyView } from '../core/body/regions';
-import { FOOT_DETAILS, regionName } from '../core/body/regions';
-import { ANCHORS, meshAnchors, type V3 } from '../core/body/anchors3d';
+import { FOOT_DETAILS, regionBaseName, regionName } from '../core/body/regions';
+import { ANCHORS, CAMERA_3D, fitCamera, meshAnchors, type V3 } from '../core/body/anchors3d';
 import { isBodyRegionVisible, pickBodyRegion } from '../core/body/pickRegion';
+import { atlasStructureName, structureLabel } from '../core/body/atlasNames';
+import type { BodyFill } from './Body3DFallback';
 
 /**
  * 3D-Körper (K3: Aussehen „digitaler Zwilling“): mit einem Finger drehen, mit zwei Fingern zoomen,
@@ -29,29 +31,88 @@ const layers: Record<Layer, AtlasLayer[]> = {
   combined: ['skeleton', 'muscles'],
 };
 
+/** Nächster Punkt der Oberfläche je Ankerpunkt – ohne für jeden Eckpunkt ein Objekt anzulegen. */
 function markersOnMesh(model: THREE.Object3D): Record<string, V3> {
-  const points: THREE.Vector3[] = [];
   model.updateMatrixWorld(true);
+  const chunks: Float32Array[] = [];
+  const v = new THREE.Vector3();
   model.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     const positions = object.geometry.getAttribute('position');
+    const out = new Float32Array(positions.count * 3);
     for (let i = 0; i < positions.count; i++) {
-      points.push(new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld));
+      v.fromBufferAttribute(positions, i).applyMatrix4(object.matrixWorld);
+      out[i * 3] = v.x;
+      out[i * 3 + 1] = v.y;
+      out[i * 3 + 2] = v.z;
     }
+    chunks.push(out);
   });
-  return Object.fromEntries(Object.entries(meshAnchors).map(([id, anchor]) => {
-    const target = new THREE.Vector3(...anchor);
-    let point = target;
+  return Object.fromEntries(Object.entries(meshAnchors).map(([id, [tx, ty, tz]]) => {
+    let best: V3 = [tx, ty, tz];
     let distance = Infinity;
-    for (const candidate of points) {
-      const current = candidate.distanceToSquared(target);
-      if (current < distance) {
-        distance = current;
-        point = candidate;
+    for (const p of chunks) {
+      for (let i = 0; i < p.length; i += 3) {
+        const d = (p[i] - tx) ** 2 + (p[i + 1] - ty) ** 2 + (p[i + 2] - tz) ** 2;
+        if (d < distance) {
+          distance = d;
+          best = [p[i], p[i + 1], p[i + 2]];
+        }
       }
     }
-    return [id, point.toArray()];
+    return [id, best];
   }));
+}
+
+/**
+ * Modelle nur einmal laden und entpacken (Smooth: früher bei jedem Öffnen 300–400 ms).
+ * Jede Ansicht bekommt eine Kopie (gleiche Geometrie, eigene Objekte); Fortschritt für die Anzeige „… 45 %“.
+ */
+interface CachedModel {
+  promise: Promise<THREE.Group>;
+  /** 0 … 1, unbekannt ohne Größenangabe des Servers */
+  progress?: number;
+  listeners: Set<(progress: number) => void>;
+}
+const modelCache = new Map<string, CachedModel>();
+function loadModel(url: string): CachedModel {
+  let entry = modelCache.get(url);
+  if (entry) return entry;
+  const created: CachedModel = { listeners: new Set(), promise: Promise.resolve(new THREE.Group()) };
+  created.promise = new Promise<THREE.Group>((resolve, reject) => {
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
+      url,
+      ({ scene }) => resolve(scene),
+      (e) => {
+        if (!e.total) return;
+        const progress = Math.min(1, e.loaded / e.total);
+        created.progress = progress;
+        created.listeners.forEach((listener) => listener(progress));
+      },
+      (err) => {
+        // beim nächsten Öffnen neu versuchen
+        modelCache.delete(url);
+        reject(err);
+      },
+    );
+  });
+  entry = created;
+  modelCache.set(url, entry);
+  return entry;
+}
+
+let bodyModel: Promise<{ scene: THREE.Group; anchors: Record<string, V3> }> | undefined;
+/** Oberfläche laden und die Ankerpunkte einmal suchen. Auch zum Vorladen (Verlauf › Am Körper). */
+export function preloadBodyModel() {
+  bodyModel ??= loadModel(bodyModelUrl).promise.then((scene) => {
+    // BodyParts3D 4.0 export origins differ by 21.4 mm along the front axis.
+    scene.position.z = 0.0214;
+    return { scene, anchors: markersOnMesh(scene) };
+  });
+  bodyModel.catch(() => {
+    bodyModel = undefined;
+  });
+  return bodyModel;
 }
 
 /**
@@ -161,18 +222,22 @@ function buildFigure(material: THREE.Material): THREE.Group {
 }
 
 export interface Body3DProps {
-  /** Farbe je Region (z. B. nach Stärke) */
-  fills?: Record<string, { color: string; opacity: number }>;
+  /** Leuchtflecken je Region – mehrere je Region möglich (eine je Art) */
+  fills?: Record<string, BodyFill | BodyFill[]>;
   selected?: string | string[];
   onPick?: (region: string) => void;
   /** Ansicht zum Hindrehen (Knöpfe Vorne/Hinten/…) */
   view?: BodyView;
   /** K3: Knöpfe Vorne/Hinten/Rechts/Links im Bild – meldet die gewählte Ansicht */
   onView?: (view: BodyView) => void;
-  /** K3: Umschalter „Flach“ im Bild */
+  /** Wechsel zur flachen Figur – letzter Knopf in der Zeile unter der Bühne */
   onFlat?: () => void;
   /** D-028: kleine Vorschau (Verlauf › Am Körper) – nur die Figur mit den Stellen, ohne Bedienung und ohne Gesten */
   preview?: boolean;
+  /** Rand der Figur tönen, z. B. Eisblau bei „ganzer Körper kalt“ */
+  rimTint?: string;
+  /** Zeile direkt unter der Bühne (Legende der Arten) */
+  legend?: ReactNode;
 }
 
 const VIEW_TABS: [BodyView, string][] = [
@@ -182,20 +247,40 @@ const VIEW_TABS: [BodyView, string][] = [
   ['left', 'Links'],
 ];
 
+const LAYER_TABS: [Layer, string][] = [
+  ['surface', 'Körper'],
+  ['muscles', 'Muskeln'],
+  ['skeleton', 'Knochen'],
+  ['combined', 'Beides'],
+];
+const LAYER_NAME: Record<AtlasLayer, string> = { muscles: 'Muskeln', skeleton: 'Knochen' };
+
 type Closeup = 'legs' | 'left-foot' | 'right-foot' | 'spine';
 
 const HINT_KEY = 'byot:body3d-hint-seen';
+const RIM = '#b6baff';
 
-export default function Body3D({ fills = {}, selected, onPick, view = 'front', onView, onFlat, preview = false }: Body3DProps) {
+/** Ring der gewählten Stelle (Weltmaß bei ganzer Figur) */
+const RING_OUTER = 0.034;
+
+/** Für Tests und Fehlersuche: zuletzt gemessene Zeit bis zur fertigen Figur (ms) */
+declare global {
+  interface Window {
+    __body3dReadyMs?: number;
+  }
+}
+
+export default function Body3D({ fills = {}, selected, onPick, view = 'front', onView, onFlat, preview = false, rimTint, legend }: Body3DProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   const [layer, setLayer] = useState<Layer>('surface');
   const [status, setStatus] = useState<Partial<Record<AtlasLayer, AtlasStatus>>>({});
+  const [progress, setProgress] = useState<Partial<Record<AtlasLayer, number>>>({});
   const [failedLayer, setFailedLayer] = useState<AtlasLayer>();
   /** Grund, falls die 3D-Oberfläche nicht lädt – sichtbar statt stiller Rückfall auf die alte Figur */
   const [surfaceError, setSurfaceError] = useState<string>();
-  const pending = layers[layer].some((part) => status[part] !== 'ready');
+  const pendingParts = layers[layer].filter((part) => status[part] !== 'ready' && status[part] !== 'error');
   const [closeup, setCloseup] = useState<Closeup | null>(null);
-  // Gesten-Hinweis nur beim ersten Mal auf diesem Gerät – er liegt kurz über dem Kopf der Figur (Anzeige-Durchsicht)
+  // Gesten-Hinweis nur beim ersten Mal auf diesem Gerät – als Zeile unter der Bühne, bis der Finger die Figur berührt
   const [showHint] = useState(() => {
     if (preview) return false;
     try {
@@ -204,6 +289,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       return true;
     }
   });
+  const [touched, setTouched] = useState(false);
   useEffect(() => {
     if (!showHint) return;
     try {
@@ -213,7 +299,16 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     }
   }, [showHint]);
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setMarkers: (f: Body3DProps['fills'], s: string[]) => void; turnTo: (a: number) => void; zoom: (direction: -1 | 1) => void; reset: () => void; closeup: (area: Closeup) => void; tilt: (direction: -1 | 1) => void; setLayer: (layer: Layer) => void } | null>(null);
+  const api = useRef<{
+    setMarkers: (f: Body3DProps['fills'], s: string[]) => void;
+    turnTo: (a: number) => void;
+    zoom: (direction: -1 | 1) => void;
+    reset: () => void;
+    closeup: (area: Closeup) => void;
+    tilt: (direction: -1 | 1) => void;
+    setLayer: (layer: Layer) => void;
+    setRim: (color?: string) => void;
+  } | null>(null);
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
   const viewRef = useRef({ view, onView });
@@ -224,6 +319,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
   useEffect(() => {
     const el = host.current;
     if (!el) return;
+    const started = performance.now();
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -234,11 +330,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
 
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
-    const FAR = 4.3;
-    const NEAR = 0.39;
-    let dist = FAR;
-    const center = new THREE.Vector3(0, 0.865, 0);
+    const camera = new THREE.PerspectiveCamera(CAMERA_3D.fov, 1, 0.1, 20);
+    let FAR: number = CAMERA_3D.far;
+    const NEAR = CAMERA_3D.near;
+    let dist: number = FAR;
+    const center = new THREE.Vector3(0, fitCamera(1).centerY, 0);
     const target = center.clone();
     const focus = center.clone();
     const pan = new THREE.Vector3();
@@ -257,7 +353,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     scene.add(rim);
 
     const skin = twinMaterial();
-    let body: THREE.Object3D = buildFigure(skin);
+    /** Figur: leer, bis das Modell da ist (keine grobe Ersatzfigur, die dann umspringt); bei Fehler die Ersatzfigur */
+    let body: THREE.Object3D = new THREE.Group();
+    /** eigene Geometrie (nur die Ersatzfigur) – die geladenen Modelle teilen ihre Geometrie mit dem Zwischenspeicher */
+    let ownBody = false;
+    let ready = false;
     let anchors = ANCHORS;
     let activeLayer: Layer = 'surface';
     const models: Partial<Record<AtlasLayer, THREE.Object3D>> = {};
@@ -266,9 +366,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       const model = models[part];
       return model ? [model] : [];
     });
-    /** angetippter Knochen/Muskel (türkis) und die Stelle, für die er gewählt wurde */
+    /** angetippter Knochen/Muskel und die Stelle, für die er gewählt wurde */
     let highlighted: THREE.Mesh | undefined;
     let highlightedRegion: string | undefined;
+    /** genauer Treffpunkt auf Knochen/Muskel: Ring und Namensschild sitzen dort statt am Ankerpunkt der Stelle */
+    let picked: { region: string; point: V3; label: string } | undefined;
     const highlight = new THREE.MeshStandardMaterial({ color: 0x9aa0ff, emissive: 0x2b2e72, roughness: 0.5 });
     const clearHighlight = () => {
       if (highlighted) highlighted.material = highlighted.userData.atlasMaterial;
@@ -278,8 +380,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     const root = new THREE.Group();
     root.add(body);
     scene.add(root);
-    // Boden: leuchtender Ring statt Schatten (Nacht-Design)
-    // dezent: darf nicht wie eine leuchtende Markierung an den Füßen wirken (Rückmeldung 02.12.)
+    // Boden: dezenter Schatten und Ring – darf nicht wie eine Markierung an den Füßen wirken (Rückmeldung 02.12.)
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.3, 48), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = -0.005;
@@ -318,6 +419,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       }
       markers.clear();
     };
+    /** Stelle der Auswahl: genauer Treffpunkt (Knochen/Muskel) oder Ankerpunkt */
+    const selectionPoint = (id: string): V3 | undefined => (picked?.region === id ? picked.point : anchors[id]);
     const setMarkers = (f: Body3DProps['fills'] = {}, sel: string[] = []) => {
       currentFills = f;
       // für Tests und Fehlersuche: welche Stellen gerade leuchten (eingetragen) bzw. gewählt sind
@@ -325,75 +428,92 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       el.dataset.selected = sel.join(',');
       if (sel.at(-1) !== currentSelection.at(-1)) zoomSelected = true;
       currentSelection = sel;
-      // Stelle geschlossen oder abgewählt: auch der türkis markierte Knochen/Muskel wird wieder normal
+      if (picked && !sel.includes(picked.region)) picked = undefined;
+      // Stelle geschlossen oder abgewählt: auch der markierte Knochen/Muskel wird wieder normal
       if (highlightedRegion && !sel.includes(highlightedRegion)) clearHighlight();
       clearMarkers();
-      const dot = (id: string, color: string, r: number, opacity: number) => {
-        const p = anchors[id];
-        if (!p) return;
-        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: anchors !== ANCHORS }));
-        m.position.set(...p);
-        m.renderOrder = 2;
-        m.userData.region = id;
-        markers.add(m);
+      const depthTest = anchors !== ANCHORS;
+      const add = (object: THREE.Object3D, id: string, kind: string, size: number, opacity: number, at: V3) => {
+        object.position.set(...at);
+        object.userData = { region: id, kind, size, opacity };
+        markers.add(object);
       };
-      /** weicher Leuchtfleck wie bei einer Wärmekarte – immer zur Kamera gedreht */
-      const glow = (id: string, color: string, strength: number, additive = false) => {
-        const p = anchors[id];
-        if (!p) return;
-        // Stärke-Farben normal gemischt (rot bleibt rot); nur die Auswahl leuchtet additiv
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.55 + strength * 0.45), depthTest: anchors !== ANCHORS, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
-        const size = 0.15 + strength * 0.1;
-        sp.scale.set(size, size, 1);
-        sp.position.set(...p);
+      const dot = (id: string, color: string, r: number, at: V3) => {
+        add(new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest })), id, 'dot', r, 0.95, at);
+        markers.children.at(-1)!.renderOrder = 2;
+      };
+      /** weicher Leuchtfleck in der Farbe der Art – Größe und Deckkraft zeigen die Stärke (D-029) */
+      const glow = (id: string, color: string, strength: number, at: V3) => {
+        const size = 0.12 + strength * 0.11;
+        // dunkler Rand dahinter: auf roten Muskeln bleiben Magenta und Orange lesbar (nur in den Muskel-Ebenen sichtbar)
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: '#05060f', transparent: true, opacity: 0.6, depthTest, depthWrite: false }));
+        halo.renderOrder = 0;
+        add(halo, id, 'halo', size * 1.3, 0.6, at);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: Math.min(1, 0.5 + strength * 0.5), depthTest, depthWrite: false }));
         sp.renderOrder = 1;
-        sp.userData.region = id;
-        markers.add(sp);
+        add(sp, id, 'glow', size, Math.min(1, 0.5 + strength * 0.5), at);
       };
-      for (const [id, v] of Object.entries(f ?? {})) {
-        glow(id, v.color, v.opacity);
-        dot(id, v.color, 0.016, 0.95);
+      for (const [id, value] of Object.entries(f ?? {})) {
+        const base = anchors[id];
+        if (!base) continue;
+        const list = Array.isArray(value) ? value : [value];
+        list.forEach((v, i) => {
+          // mehrere Arten an einer Stelle: Flecken leicht versetzt nebeneinander
+          const a = (i / list.length) * Math.PI * 2 + Math.PI / 2;
+          const off = list.length > 1 ? 0.024 : 0;
+          const at: V3 = [base[0] + Math.cos(a) * off, base[1] + Math.sin(a) * off, base[2]];
+          glow(id, v.color, v.opacity, at);
+          dot(id, v.color, 0.012, at);
+        });
       }
       for (const id of sel) {
-        glow(id, '#ffffff', 0.9, true);
-        dot(id, '#eaf6f9', 0.03, 0.95);
-        dot(id, '#8f95ff', 0.02, 1);
+        const at = selectionPoint(id);
+        if (!at) continue;
+        // Auswahl: weißer Ring mit dunklem Rand – kein heller Fleck, der die Stelle überdeckt
+        const outline = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.12, 48), new THREE.MeshBasicMaterial({ color: '#0b0d24', transparent: true, opacity: 0.55, depthTest: false, depthWrite: false }));
+        outline.renderOrder = 3;
+        add(outline, id, 'ring', RING_OUTER, 0.55, at);
+        const white = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1, depthTest: false, depthWrite: false }));
+        white.renderOrder = 4;
+        add(white, id, 'ring', RING_OUTER, 1, at);
       }
+      invalidate();
+    };
+    const setRim = (color?: string) => {
+      el.dataset.rim = color ?? '';
+      skin.uniforms.uRim.value.set(color ?? RIM);
       invalidate();
     };
 
     let disposed = false;
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(bodyModelUrl, ({ scene: model }) => {
-      if (disposed) {
-        model.traverse((object) => {
-          if (object instanceof THREE.Mesh) {
-            object.geometry.dispose();
-            object.material.dispose();
-          }
-        });
-        return;
-      }
-      // BodyParts3D 4.0 export origins differ by 21.4 mm along the front axis.
-      model.position.z = 0.0214;
-      anchors = markersOnMesh(model);
+    const markReady = (model: 'aligned' | 'fallback') => {
+      ready = true;
+      el.dataset.model = model;
+      if (model === 'aligned') window.__body3dReadyMs = Math.round(performance.now() - started);
+    };
+    preloadBodyModel().then(({ scene: cached, anchors: found }) => {
+      if (disposed) return;
+      const model = cached.clone(true);
+      anchors = found;
       model.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          object.material.dispose();
-          object.material = skin;
-        }
+        if (object instanceof THREE.Mesh) object.material = skin;
       });
       root.remove(body);
-      body.traverse((object) => {
-        if (object instanceof THREE.Mesh) object.geometry.dispose();
-      });
       body = model;
       root.add(body);
       body.visible = activeModels().length === 0;
       setMarkers(currentFills, currentSelection);
-      el.dataset.model = 'aligned';
-    }, undefined, (err) => {
+      markReady('aligned');
+    }, (err) => {
       if (disposed) return;
-      el.dataset.model = 'fallback';
+      // Ersatzfigur nur, wenn das Modell nicht lädt – mit sichtbarem Hinweis
+      root.remove(body);
+      body = buildFigure(skin);
+      ownBody = true;
+      root.add(body);
+      body.visible = activeModels().length === 0;
+      setMarkers(currentFills, currentSelection);
+      markReady('fallback');
       const msg = err instanceof Error ? err.message : String(err ?? '');
       setSurfaceError(msg.slice(0, 160) || 'unbekannter Fehler');
     });
@@ -401,22 +521,24 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     const refreshLayer = () => {
       const visibleModels = activeModels();
       body.visible = visibleModels.length === 0;
-      // Markierungen bleiben in jeder Ebene sichtbar – „Leuchtet (Zeitraum): …“ gilt auch für Muskeln und Knochen.
-      // Sie sitzen auf der (dann unsichtbaren) Oberfläche und damit vor Muskeln und Knochen.
+      // Markierungen bleiben in jeder Ebene sichtbar – sie sitzen auf der (dann unsichtbaren) Oberfläche.
       for (const model of Object.values(models)) model.visible = visibleModels.includes(model);
       el.dataset.layer = visibleModels.length === layers[activeLayer].length ? activeLayer : 'surface';
       invalidate();
     };
 
-    const loadModel = (next: AtlasLayer) => {
+    const loadAtlas = (next: AtlasLayer) => {
       if (models[next] || loading.has(next)) return;
       loading.add(next);
       setStatus((previous) => ({ ...previous, [next]: 'loading' }));
-      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(atlas[next], ({ scene: model }) => {
-        if (disposed) {
-          disposeAtlas(model);
-          return;
-        }
+      const entry = loadModel(atlas[next]);
+      const onProgress = (p: number) => setProgress((previous) => ({ ...previous, [next]: p }));
+      entry.listeners.add(onProgress);
+      if (entry.progress !== undefined) onProgress(entry.progress);
+      entry.promise.then((cached) => {
+        entry.listeners.delete(onProgress);
+        if (disposed) return;
+        const model = cached.clone(true);
         model.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
           object.userData.atlasMaterial = object.material;
@@ -427,7 +549,8 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
         loading.delete(next);
         setStatus((previous) => ({ ...previous, [next]: 'ready' }));
         refreshLayer();
-      }, undefined, () => {
+      }, () => {
+        entry.listeners.delete(onProgress);
         if (disposed) return;
         loading.delete(next);
         setStatus((previous) => ({ ...previous, [next]: 'error' }));
@@ -443,20 +566,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     const setModelLayer = (next: Layer) => {
       activeLayer = next;
       setFailedLayer(undefined);
-      layers[next].forEach(loadModel);
+      layers[next].forEach(loadAtlas);
       refreshLayer();
     };
-
-    function disposeAtlas(model: THREE.Object3D) {
-      const materials = new Set<THREE.Material>();
-      model.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) return;
-        object.geometry.dispose();
-        const material = object.userData.atlasMaterial ?? object.material;
-        for (const item of Array.isArray(material) ? material : [material]) materials.add(item);
-      });
-      materials.forEach((material) => material.dispose());
-    }
 
     let angle = 0;
     let goal = 0;
@@ -474,6 +586,20 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      // ganze Figur zwischen den Knöpfen oben (Ansicht) und unten (Ebene)
+      const box = el.getBoundingClientRect();
+      const stage = el.parentElement;
+      const views = stage?.querySelector('.body3d-views')?.getBoundingClientRect();
+      const layerBar = stage?.querySelector('.body3d-layers')?.getBoundingClientRect();
+      const fit = fitCamera(h, views ? views.bottom - box.top + 4 : 0, layerBar ? box.bottom - layerBar.top + 4 : 0);
+      const whole = dist === FAR && !fixedFocus;
+      FAR = fit.far;
+      center.y = fit.centerY;
+      if (whole) {
+        dist = FAR;
+        focus.copy(center);
+      } else dist = Math.min(dist, FAR);
+      el.dataset.camera = `${FAR.toFixed(4)} ${center.y.toFixed(4)}`;
       invalidate();
     };
     resize();
@@ -496,7 +622,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       const zoom = (FAR - dist) / (FAR - NEAR);
       target.copy(center).lerp(root.localToWorld(focus.clone()), fixedFocus ? 1 : zoom);
       target.add(pan);
-      camera.position.set(target.x, target.y + Math.sin(pitch) * dist + 0.05, target.z + Math.cos(pitch) * dist);
+      camera.position.set(target.x, target.y + Math.sin(pitch) * dist + CAMERA_3D.lift, target.z + Math.cos(pitch) * dist);
       camera.lookAt(target);
       root.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
@@ -553,10 +679,11 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     };
     api.current = {
       setMarkers,
+      setRim,
       turnTo,
       setLayer: setModelLayer,
       zoom(direction) {
-        const selectedAnchor = anchors[currentSelection.at(-1) ?? ''];
+        const selectedAnchor = selectionPoint(currentSelection.at(-1) ?? '');
         if (zoomSelected && selectedAnchor && direction > 0) {
           focus.set(...selectedAnchor);
           pan.set(0, 0, 0);
@@ -588,6 +715,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       },
     };
     const onDown = (e: PointerEvent) => {
+      setTouched(true);
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, t: Date.now() };
@@ -655,7 +783,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       endPointer(e);
       const d = downAt;
       downAt = null;
-      if (Math.abs(goal - angle) > 0.01) return;
+      if (!ready || Math.abs(goal - angle) > 0.01) return;
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 600 || !pickRef.current) return;
       updateCamera();
       let hit = hitBody(e.clientX, e.clientY);
@@ -674,13 +802,18 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       const boneRegion = part === 'skeleton' ? skeletonRegion(name, local.x < 0, eye[2] < 0) : undefined;
       const region = boneRegion ?? pickBodyRegion(part ? meshAnchors : anchors, local.toArray(), eye, anchors !== ANCHORS && dist <= 0.95);
       if (!region) return;
+      clearHighlight();
+      picked = undefined;
       if (part && hit.object instanceof THREE.Mesh) {
-        clearHighlight();
         highlighted = hit.object;
         highlightedRegion = region;
         highlighted.material = highlight;
+        // Ring und Namensschild am angetippten Knochen/Muskel, mit seinem Namen (gespeichert wird die Region, D-003)
+        picked = { region, point: local.toArray() as V3, label: structureLabel(atlasStructureName(name), regionName(region)) };
+        el.dataset.structure = picked.label;
         invalidate();
-      }
+      } else delete el.dataset.structure;
+      if (currentSelection.at(-1) === region) setMarkers(currentFills, currentSelection);
       pickRef.current(region);
     };
     const onWheel = (e: WheelEvent) => {
@@ -693,16 +826,20 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       if (anchor) zoomAround(distance, anchor, e.clientX, e.clientY);
       invalidate();
     };
+    const onCancel = (e: PointerEvent) => {
+      downAt = null;
+      endPointer(e);
+    };
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerup', onUp);
-    canvas.addEventListener('pointercancel', (e) => {
-      downAt = null;
-      endPointer(e);
-    });
+    canvas.addEventListener('pointercancel', onCancel);
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const camInverse = new THREE.Quaternion();
+    const tmp = new THREE.Vector3();
+    const up = new THREE.Vector3();
     function loop() {
       raf = 0;
       applyPinch();
@@ -716,19 +853,34 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
         renderedPixelRatio = ratio;
       }
       const eye: V3 = [-Math.sin(angle), Math.sin(pitch), Math.cos(angle)];
+      // Flecken und Ring schrumpfen beim Hineinzoomen mit – in der Fuß-Nahaufnahme bleibt der Zeh sichtbar
+      const k = THREE.MathUtils.clamp(dist / FAR, 0.18, 1);
+      const close = dist < 1.2;
+      const muscles = layers[activeLayer].includes('muscles') && !!models.muscles;
+      camInverse.copy(root.quaternion).invert().multiply(camera.quaternion);
       for (const marker of markers.children) {
-        marker.visible = isBodyRegionVisible(marker.userData.region, eye);
+        const { region, kind, size, opacity } = marker.userData as { region: string; kind: string; size: number; opacity: number };
+        // angetippter Knochen/Muskel: der Ring bleibt sichtbar, auch wenn die Stelle sonst zur Rückseite gehört (Wirbel von vorne)
+        const shown = kind === 'ring' && picked?.region === region ? true : isBodyRegionVisible(region, eye);
+        marker.visible = ready && shown && (kind !== 'halo' || muscles);
+        const s = size * k;
+        marker.scale.set(s, s, kind === 'glow' || kind === 'halo' ? 1 : s);
+        if (kind === 'ring') marker.quaternion.copy(camInverse);
+        if (kind === 'glow' && marker instanceof THREE.Sprite) marker.material.opacity = close ? Math.min(opacity, 0.55) : opacity;
       }
       renderer.render(scene, camera);
-      // Namensschild an der gewählten Stelle – wandert beim Drehen mit
+      // Namensschild über dem Ring der gewählten Stelle – wandert beim Drehen mit und liegt nie auf der Stelle
       const lab = labelRef.current;
       const last = currentSelection.at(-1);
-      const at = last ? anchors[last] : undefined;
+      const at = last ? selectionPoint(last) : undefined;
       if (lab) {
-        if (last && at && isBodyRegionVisible(last, eye)) {
-          const v = root.localToWorld(new THREE.Vector3(...at)).project(camera);
-          lab.style.transform = `translate(${((v.x + 1) / 2) * canvas.clientWidth}px, ${((1 - v.y) / 2) * canvas.clientHeight}px)`;
-          lab.textContent = regionName(last);
+        if (ready && last && at && (picked?.region === last || isBodyRegionVisible(last, eye))) {
+          const world = root.localToWorld(tmp.set(...at));
+          const v = world.clone().project(camera);
+          up.set(0, RING_OUTER * k * 1.15, 0).applyQuaternion(camera.quaternion).add(world).project(camera);
+          const radius = Math.abs(up.y - v.y) / 2 * canvas.clientHeight;
+          lab.style.transform = `translate(${((v.x + 1) / 2) * canvas.clientWidth}px, ${((1 - v.y) / 2) * canvas.clientHeight - radius - 6}px)`;
+          lab.textContent = picked?.region === last ? picked.label : regionName(last);
           lab.hidden = false;
         } else lab.hidden = true;
       }
@@ -741,17 +893,20 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       clearMarkers();
       cancelAnimationFrame(raf);
       ro.disconnect();
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onCancel);
+      canvas.removeEventListener('wheel', onWheel);
       api.current = null;
-      for (const model of Object.values(models)) {
-        root.remove(model);
-        disposeAtlas(model);
-      }
+      clearHighlight();
+      // Geometrie und Materialien der geladenen Modelle gehören dem Zwischenspeicher (nächstes Öffnen ohne Laden)
+      if (ownBody) body.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
       highlight.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
-      scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
+      shadow.geometry.dispose();
+      ring.geometry.dispose();
       skin.dispose();
       shadow.material.dispose();
       ring.material.dispose();
@@ -765,6 +920,9 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     api.current?.setMarkers(fills, sel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(fills), sel.join('|')]);
+  useEffect(() => {
+    api.current?.setRim(rimTint);
+  }, [rimTint]);
   useEffect(() => {
     const own = reportedView.current === view;
     reportedView.current = null;
@@ -781,25 +939,26 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
     setCloseup(area);
     api.current?.closeup(area);
   };
+  const known = pendingParts.every((part) => progress[part] !== undefined);
+  const percent = pendingParts.length && known ? Math.round((pendingParts.reduce((sum, part) => sum + (progress[part] ?? 0), 0) / pendingParts.length) * 100) : undefined;
+  const pendingText = pendingParts.length ? `${pendingParts.map((part) => LAYER_NAME[part]).join(' und ')} laden …${percent !== undefined ? ` ${percent} %` : ''}` : '';
+  const wait = <p className="body3d-wait" role="status"><i aria-hidden className="body3d-spinner" /> 3D-Figur wird geladen …</p>;
+
   if (preview)
     return (
       <div className="body3d-panel is-preview">
         <div className="body3d-stage">
           <div className="body3d" ref={host} role="img" aria-label="3D-Körper mit den eingetragenen Stellen" />
+          {wait}
         </div>
         {surfaceError && <p role="alert" className="body3d-error">Das 3D-Modell konnte nicht geladen werden. Grund: {surfaceError}.</p>}
       </div>
     );
   return (
     <div className="body3d-panel">
-      <div className="body3d-controls body3d-layers" role="group" aria-label="Anatomie-Ebene">
-        <button type="button" className="body3d-control" aria-label="Oberfläche" aria-pressed={layer === 'surface'} onClick={() => selectLayer('surface')}>Körper</button>
-        <button type="button" className="body3d-control" aria-label="Muskeln" aria-pressed={layer === 'muscles'} onClick={() => selectLayer('muscles')}>Muskeln</button>
-        <button type="button" className="body3d-control" aria-label="Knochen & Gelenke" aria-pressed={layer === 'skeleton'} onClick={() => selectLayer('skeleton')}>Knochen</button>
-        <button type="button" className="body3d-control" aria-label="Muskeln + Knochen" aria-pressed={layer === 'combined'} onClick={() => selectLayer('combined')}>Beides</button>
-      </div>
-      <div className="body3d-stage">
+      <div className={`body3d-stage ${pendingParts.length ? 'is-pending' : ''}`}>
         <div className="body3d" ref={host} role="img" aria-label={`3D-Körper${sel.length ? ` – gewählt: ${sel.map(regionName).join(', ')}` : ''}`} />
+        {wait}
         <div className="body3d-label" ref={labelRef} hidden aria-hidden />
         {onView && (
           <div className="body3d-views" role="tablist" aria-label="Ansicht">
@@ -820,53 +979,58 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
             ))}
           </div>
         )}
-        {onFlat && (
-          <div className="body3d-mode" role="tablist" aria-label="Darstellung">
-            <button type="button" role="tab" aria-selected>3D</button>
-            <button type="button" role="tab" aria-selected={false} onClick={onFlat}>Flach</button>
-          </div>
-        )}
-        {showHint && <p className="body3d-gesture body3d-hint" aria-hidden>Drehen mit einem Finger · Zoomen mit zwei</p>}
+        {/* Ebenen im Bild unten links – spart eine eigene Zeile über der Figur */}
+        <div className="body3d-controls body3d-layers" role="group" aria-label="Anatomie-Ebene">
+          {LAYER_TABS.map(([value, label]) => (
+            <button key={value} type="button" className="body3d-control" aria-pressed={layer === value} onClick={() => selectLayer(value)}>{label}</button>
+          ))}
+        </div>
         <div className="body3d-controls body3d-zoom" role="group" aria-label="Zoom der 3D-Figur">
+          {footSide && (
+            <>
+              <button type="button" className="body3d-control" aria-label="Mehr von oben" onClick={() => api.current?.tilt(1)}>↑</button>
+              <button type="button" className="body3d-control" aria-label="Mehr von unten" onClick={() => api.current?.tilt(-1)}>↓</button>
+            </>
+          )}
           <button type="button" className="body3d-control" aria-label="Vergrößern" onClick={() => api.current?.zoom(1)}>＋</button>
           <button type="button" className="body3d-control" aria-label="Ganze Figur" onClick={() => { setCloseup(null); api.current?.reset(); }}>⤢</button>
           <button type="button" className="body3d-control" aria-label="Verkleinern" onClick={() => api.current?.zoom(-1)}>−</button>
         </div>
+        {/* Laden der Ebene im Bild statt als Zeile darunter: nichts verschiebt sich */}
+        {(pendingParts.length > 0 || failedLayer) && (
+          <p className="body3d-layer-status" role="status">
+            {failedLayer ? `${failedLayer === 'skeleton' ? 'Das Knochenmodell' : 'Das Muskelmodell'} konnte nicht geladen werden.` : pendingText}
+          </p>
+        )}
       </div>
-      {pending && <p role="status">Anatomiemodell wird geladen …</p>}
+      {showHint && <p className={`body3d-gesture body3d-hint ${touched ? 'is-done' : ''}`} aria-hidden={touched}>Drehen mit einem Finger · Zoomen mit zwei</p>}
+      {legend}
       {surfaceError && (
         <p role="alert" className="body3d-error">
           Das 3D-Modell konnte auf diesem Gerät nicht geladen werden – du siehst die einfache Ersatzfigur. Grund: {surfaceError}.{' '}
           <button type="button" className="btn small" onClick={() => window.location.reload()}>Neu laden</button>
         </p>
       )}
-      {failedLayer && <p role="status">{failedLayer === 'skeleton' ? 'Das Knochenmodell' : 'Das Muskelmodell'} konnte nicht geladen werden.</p>}
       <div className="body3d-controls body3d-areas" role="group" aria-label="Ausschnitt der 3D-Figur">
-        {layers[layer].includes('skeleton') && status.skeleton === 'ready' && (
-          <button type="button" className="body3d-control" aria-pressed={closeup === 'spine'} onClick={() => chooseCloseup('spine')}>Wirbelsäule</button>
-        )}
         <button type="button" className="body3d-control" aria-pressed={closeup === 'legs'} onClick={() => chooseCloseup('legs')}>Beine</button>
         <button type="button" className="body3d-control" aria-pressed={closeup === 'left-foot'} onClick={() => chooseCloseup('left-foot')}>Linker Fuß</button>
         <button type="button" className="body3d-control" aria-pressed={closeup === 'right-foot'} onClick={() => chooseCloseup('right-foot')}>Rechter Fuß</button>
+        {layers[layer].includes('skeleton') && status.skeleton === 'ready' && (
+          <button type="button" className="body3d-control" aria-pressed={closeup === 'spine'} onClick={() => chooseCloseup('spine')}>Wirbelsäule</button>
+        )}
+        {onFlat && <button type="button" className="body3d-control body3d-flat" onClick={onFlat}>Flache Figur</button>}
       </div>
-      {footSide && (
-        <>
-          <div className="body3d-controls" role="group" aria-label="Blickwinkel auf den Fuß">
-            <button type="button" className="body3d-control" onClick={() => api.current?.tilt(1)}>Mehr von oben</button>
-            <button type="button" className="body3d-control" onClick={() => api.current?.tilt(-1)}>Mehr von unten</button>
+      {footSide && onPick && (
+        <details className="body3d-details">
+          <summary>Genaue Stelle auswählen</summary>
+          <h3 className="body3d-subhead">{footSide === 'l' ? 'Linker Fuß' : 'Rechter Fuß'}</h3>
+          <div className="body3d-controls body3d-foot" role="group" aria-label={footSide === 'l' ? 'Linker Fuß' : 'Rechter Fuß'}>
+            {['fuss', 'ferse', 'fusssohle', ...FOOT_DETAILS.map(([id]) => id)].map((base) => {
+              const id = `${base}-${footSide}`;
+              return <button type="button" className="body3d-control" key={id} aria-pressed={sel.includes(id)} onClick={() => onPick(id)}>{regionBaseName(id)}</button>;
+            })}
           </div>
-          {onPick && (
-            <details className="body3d-details">
-              <summary>Genaue Stelle auswählen</summary>
-              <div className="body3d-controls" role="group" aria-label="Stellen am Fuß">
-                {['fuss', 'ferse', 'fusssohle', ...FOOT_DETAILS.map(([id]) => id)].map((base) => {
-                  const id = `${base}-${footSide}`;
-                  return <button type="button" className="body3d-control" key={id} aria-pressed={sel.includes(id)} onClick={() => onPick(id)}>{regionName(id)}</button>;
-                })}
-              </div>
-            </details>
-          )}
-        </>
+        </details>
       )}
     </div>
   );

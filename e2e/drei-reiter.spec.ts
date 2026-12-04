@@ -98,7 +98,7 @@ test('Rundgang: Heute → Verlauf (Kalender, Tag öffnen, Streifen, Am Körper, 
   await view(page, '04-verlauf-am-koerper');
   await body.getByRole('button', { name: '3D-Ansicht öffnen' }).click();
   await expect(page).toHaveURL(/#\/body$/);
-  await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+  await expect(page.locator('.backbar-title')).toHaveText('Am Körper');
   await expect(bar.getByRole('link', { name: 'Verlauf' })).toHaveAttribute('aria-current', 'page');
   const figure = page.locator('.body3d');
   await expect(figure).toHaveAttribute('data-model', 'aligned');
@@ -113,7 +113,7 @@ test('Rundgang: Heute → Verlauf (Kalender, Tag öffnen, Streifen, Am Körper, 
   await expect(page.locator('.set-group').first().locator('.set-row strong')).toHaveText(['Arzttermin', 'Befunde', 'Wirkungen', 'Ausprobieren', 'Armband & Schlaf']);
   await expect(page.locator('.set-group').nth(1).locator('.set-row strong')).toHaveText(['Felder anpassen', 'Erinnerungen', 'Daten & Sicherung', 'Lizenzen']);
   await expect(page.getByRole('link', { name: /Vorgeschichte/ })).toHaveCount(0);
-  await expect(page.locator('.set-row').first()).toContainText('Do., 10.12. · Hausarzt · 1 Frage offen');
+  await expect(page.locator('.set-row').first()).toContainText('1 Frage offen · Do., 10.12. · Hausarzt');
   await view(page, '07-mehr');
 
   // Arzttermin: Termin, „Das sage ich“, Fragen, Blatt – keine Notiz nach dem Termin
@@ -141,8 +141,8 @@ test('Alte Adressen der früheren Reiter führen auf die richtige Seite und mark
     ['/#/data', 'Verlauf', (p) => expect(p.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible()],
     ['/#/verlauf', 'Verlauf', (p) => expect(p.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible()],
     ['/#/trends', 'Verlauf', (p) => expect(p.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible()],
-    ['/#/body', 'Verlauf', (p) => expect(p.locator('.backbar-title')).toHaveText('Körper · 3D')],
-    ['/#/body?v=vorgeschichte', 'Verlauf', (p) => expect(p.locator('.backbar-title')).toHaveText('Körper · 3D')],
+    ['/#/body', 'Verlauf', (p) => expect(p.locator('.backbar-title')).toHaveText('Am Körper')],
+    ['/#/body?v=vorgeschichte', 'Verlauf', (p) => expect(p.locator('.backbar-title')).toHaveText('Am Körper')],
     ['/#/arzt', 'Mehr', (p) => expect(p.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible()],
     ['/#/doctor', 'Mehr', (p) => expect(p.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible()],
     ['/#/arzt/blatt', 'Mehr', (p) => expect(p.locator('.backbar-title')).toHaveText('Blatt für den Arzt')],
@@ -180,9 +180,11 @@ test('Beschwerde am Körper in 3D: Wo (Muskel antippen) · Was · Wie stark, Res
   await canvas.scrollIntoViewIfNeeded();
   const chest = async () => {
     const box = (await canvas.boundingBox())!;
+    // Abstand und Blickhöhe passt die Figur an die Knöpfe im Bild an (data-camera)
+    const [far, centerY] = (await figure.getAttribute('data-camera'))!.split(' ').map(Number);
     const camera = new PerspectiveCamera(30, box.width / box.height, 0.1, 20);
-    camera.position.set(0, 0.915, 4.3);
-    camera.lookAt(0, 0.865, 0);
+    camera.position.set(0, centerY + 0.05, far);
+    camera.lookAt(0, centerY, 0);
     camera.updateMatrixWorld();
     const p = new Vector3(0.077, 1.28, 0.10).project(camera);
     await page.touchscreen.tap(box.x + (1 + p.x) * box.width / 2, box.y + (1 - p.y) * box.height / 2);

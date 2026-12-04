@@ -12,8 +12,9 @@ export const ENERGY_LEVELS = [
   { value: 5, label: 'voll' },
 ];
 import { SearchOrCreate } from '../../components/SearchOrCreate';
-import { MOOD_COLORS, MOOD_WORD, faceOf, moodScoreOf } from '../../core/diary/mood';
-import { dayFieldValue, symptomWord } from '../../core/diary/feedback';
+import { MOOD_COLORS, MOOD_WORD, faceOf, momentMood, momentMoodPatch, moodScoreOf } from '../../core/diary/mood';
+import { MoodFeelings } from './MoodFeelings';
+import { MOODS, dayFieldValue, symptomWord } from '../../core/diary/feedback';
 import { BodyFlow } from '../body/BodyFlow';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
@@ -27,6 +28,7 @@ import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
 import { openCompose } from './compose';
+import { groupComplaints } from '../../core/diary/complaintGroups';
 import { fieldByLabel, normLabel } from '../../core/fields/labels';
 
 /**
@@ -221,6 +223,35 @@ export function EnergyPanel({ day }: { day: string }) {
   );
 }
 
+/**
+ * Stimmung des Tages im eigenen Fenster – wie Energie und Schlaf (HEUTE-6): Mittag, Abend und Gefühle.
+ * Dieselben Werte wie bei „Mittag“ und „Abend“ unter „Eintragen“.
+ */
+export function MoodPanel({ day, morning }: { day: string; morning?: string }) {
+  const { data, dispatch } = useStore();
+  const note = data.days?.[day];
+  const levels = MOODS.map((m) => ({ value: m.value, label: m.label }));
+  const isToday = day === diaryDay(new Date());
+  const evening = momentMood(note, 'evening');
+  const showEvening = evening !== undefined || !isToday || new Date().getHours() >= 17;
+  return (
+    <div className="mood-panel">
+      {morning && <p className="muted small">Beim Aufstehen: {morning}</p>}
+      <div className="field quick-field">
+        <label>{isToday ? 'Wie geht’s dir?' : 'Wie ging es dir?'}</label>
+        <LevelButtons label="Wie geht’s dir?" size="big" levels={levels} polarity="higher-better" value={momentMood(note, 'midday')} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'midday', v) })} />
+      </div>
+      {showEvening && (
+        <div className="field quick-field">
+          <label>Wie war der Tag insgesamt?</label>
+          <LevelButtons label="Wie war der Tag?" size="big" levels={levels} polarity="higher-better" value={evening} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'evening', v) })} />
+        </div>
+      )}
+      <MoodFeelings day={day} />
+    </div>
+  );
+}
+
 export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const { data, dispatch } = useStore();
   const d = useDaily(tracker, day);
@@ -248,6 +279,27 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
     .flatMap((e) => e.body!.map((o, i) => ({ key: `${e.id}-${i}`, entryId: e.id, o })));
   const bodyText = (o: (typeof bodyToday)[number]['o']) =>
     `${regionName(o.region)} · ${featureLabel(o.feature, data.bodyFeatures)}${typeof o.score === 'number' ? ` ${o.score}/10` : ''}`;
+  /** Zeilen fürs Beschwerden-Fenster: Körperstellen und Tagebuch-Felder, nach Art gruppiert */
+  const woKalt = byLabel('Wo kalt?');
+  const coldAt = woKalt && Array.isArray(d.value(woKalt)) ? (d.value(woKalt) as string[]) : [];
+  const symGroups = groupComplaints(
+    [
+      ...bodyToday.map((b) => {
+        const sev = (b.o.score ?? (b.o.level ?? 1) * 3) / 10;
+        return {
+          key: b.key,
+          fieldId: `body:${b.o.region}:${b.o.feature}`,
+          label: `${regionName(b.o.region)} · ${featureLabel(b.o.feature, data.bodyFeatures)}`,
+          word: typeof b.o.score === 'number' ? `${b.o.score}/10` : '',
+          extra: b.o.quality?.length ? b.o.quality.join(', ') : '',
+          level: sev * 3,
+          sev,
+        };
+      }),
+      ...withValue.map((f) => ({ key: f.id, fieldId: f.id, label: f.label, word: symptomWord(f, d.value(f) as number), extra: '', level: d.value(f) as number, sev: (d.value(f) as number) / 3 })),
+    ],
+    { coldPlaces: coldAt },
+  );
   const flowAt = day === diaryDay(new Date()) ? undefined : new Date(parseDayKey(day).getTime() + 12 * 3600e3).toISOString();
 
   // --- Einflüsse: alles, was an diesem Tag passiert ist (aus allen Einträgen)
@@ -338,12 +390,11 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         title="Stimmung"
         filled={moodFace !== undefined}
         color={moodFace ? MOOD_COLORS[moodFace] : undefined}
-        open={false}
-        onToggle={() => undefined}
-        onOpen={() => openCompose('mood')}
+        open={open.includes('mood')}
+        onToggle={() => toggle('mood')}
         summary={moodScore || morningText ? [...(moodScore ? [note?.moodMidday !== undefined && note?.moodEvening !== undefined ? `Mittag ${MOOD_WORD(note.moodMidday * 2)} · Abend ${MOOD_WORD(note.moodEvening * 2)}` : MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])] : []), morningText].filter(Boolean).join(' · ') : 'Antippen zum Eintragen'}
       >
-        {null}
+        <MoodPanel day={day} morning={morningText.replace(/^morgens /, '')} />
       </DayCard>,
 
       <DayCard
@@ -363,27 +414,21 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         ) : (
         <>
         <button type="button" className="btn primary big sym-add" onClick={() => setBodyFlow({})}>＋ Beschwerde am Körper</button>
-        {bodyToday.length > 0 && (
-          <ul className="sym-body-list">
-            {bodyToday.map((b) => (
-              <li key={b.key}>
-                <span className="sym-body-dot" style={{ background: severityColor((b.o.score ?? (b.o.level ?? 1) * 3) / 10) }} />
-                {bodyText(b.o)}
-                {b.o.quality?.length ? <small className="muted"> · {b.o.quality.join(', ')}</small> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-        {withValue.length > 0 && (
-          <ul className="sym-body-list">
-            {withValue.map((f) => (
-              <li key={f.id}>
-                <span className="sym-body-dot" style={{ background: severityColor((d.value(f) as number) / 3) }} />
-                {symText(f)}
-              </li>
-            ))}
-          </ul>
-        )}
+        {/* HEUTE-14: nach Art getrennt wie auf „Heute“ – Kälte aus Tagebuch und Körperkarte in einer Zeile */}
+        {symGroups.map((g) => (
+          <div key={g.kind} className="sym-group">
+            {symGroups.length > 1 && <h4 className="sym-group-title">{g.title}</h4>}
+            <ul className="sym-body-list">
+              {g.items.map((it) => (
+                <li key={it.key}>
+                  <span className="sym-body-dot" style={{ background: severityColor(it.sev) }} />
+                  {it.label} {it.word}
+                  {it.extra ? <small className="muted"> · {it.extra}</small> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         {!withValue.length && !bodyToday.length && <p className="muted">{answered.length ? (isToday ? 'Heute keine Beschwerden eingetragen.' : 'An diesem Tag keine Beschwerden eingetragen.') : 'Noch nichts eingetragen.'}</p>}
         <button
           type="button"

@@ -31,8 +31,9 @@ export function ImpactsPage() {
 
   return (
     <div className="page impacts-page">
-      <header className="page-head">
-        <h1>Wirkungen</h1>
+      <header className="page-head imp-head">
+        {/* Smooth: der Titel steht schon in der Leiste oben – hier nur für Vorlese-Programme */}
+        <h1 className="sr-only">Wirkungen</h1>
         <div className="seg small imp-mode" role="tablist" aria-label="Darstellung">
           <button role="tab" aria-selected={mode === 'list'} className={mode === 'list' ? 'active' : ''} onClick={() => setMode('list')}>Liste</button>
           <button role="tab" aria-selected={mode === 'grid'} className={mode === 'grid' ? 'active' : ''} onClick={() => setMode('grid')}>Raster</button>

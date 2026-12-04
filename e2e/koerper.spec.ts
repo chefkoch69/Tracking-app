@@ -42,9 +42,11 @@ test('D-028: Verlauf › Am Körper (Tage je Stelle, 3D-Vorschau) → Stelle in 
   await page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '4 Wochen' }).click();
   await shot(page, 'verlauf-am-koerper');
 
+  // nur Beschwerden (keine Kälte): keine Auswahl der Art, die Adresse bleibt ohne Art
+  await expect(card.getByRole('tablist', { name: 'Art' })).toHaveCount(0);
   await rows.first().getByRole('button').click();
   await expect(page).toHaveURL(/#\/body\?r=knie-r$/);
-  await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+  await expect(page.locator('.backbar-title')).toHaveText('Am Körper');
   await expect(page.getByRole('heading', { name: 'Knie rechts' })).toBeVisible();
   // Ebenen bleiben in der 3D-Ansicht
   if (await page.locator('.body3d').count()) await expect(page.getByRole('group', { name: 'Anatomie-Ebene' }).getByRole('button')).toHaveText(['Körper', 'Muskeln', 'Knochen', 'Beides']);
@@ -55,7 +57,7 @@ test('D-028: Verlauf › Am Körper (Tage je Stelle, 3D-Vorschau) → Stelle in 
   await expect(page.locator('.body-page .body-favs')).toHaveCount(0);
   await expect(page.getByRole('link', { name: '3D-Modelle · Lizenzen' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   // Wo ist schon gewählt → Schritt 2 von 3
   await expect(flow.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
@@ -119,7 +121,7 @@ test('N1: drei Reiter (D-028: Arzttermin unter Mehr, Körper im Verlauf), jede H
   await page.goto('/#/mehr');
   await expect(page.getByRole('link', { name: /Vorgeschichte/ })).toHaveCount(0);
   await page.goto('/#/body?v=vorgeschichte&from=mehr');
-  await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+  await expect(page.locator('.backbar-title')).toHaveText('Am Körper');
   await expect(page.getByRole('tab', { name: 'Vorgeschichte' })).toHaveCount(0);
   // die 3D-Ansicht gehört zum Verlauf
   await expect(bar.getByRole('link', { name: 'Verlauf' })).toHaveAttribute('aria-current', 'page');
@@ -189,10 +191,11 @@ test('B2/D-028: Beschwerde genau beschreiben – alles unter „＋ Mehr Angaben
   expect(o).toMatchObject({ region: 'nacken', feature: 'schmerz', score: 6, quality: ['ziehend'], context: ['nach dem Aufwachen'], onset: { time: '07:30', mode: 'sudden' }, pattern: 'episodes', episode: 'minutes', daytime: ['morgens'], worse: ['Bewegung'], better: ['Wärme'], radiates: ['schulter-r'] });
 
   // Stellen-Fenster zeigt alles in einer Zeile; nächster Eintrag übernimmt „wie zuletzt“
-  await expect(page.locator('.rp-history')).toContainText('seit gestern 07:30, plötzlich');
-  await expect(page.locator('.rp-history')).toContainText('schlimmer bei Bewegung');
-  await expect(page.locator('.rp-history')).toContainText('strahlt aus in Schulter rechts');
-  await page.getByRole('button', { name: 'Schmerz', exact: true }).first().click();
+  await expect(page.locator('.rs-history')).toContainText('seit gestern 07:30, plötzlich');
+  await expect(page.locator('.rs-history')).toContainText('schlimmer bei Bewegung');
+  await expect(page.locator('.rs-history')).toContainText('strahlt aus in Schulter rechts');
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
+  await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
   await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
   const since2 = await moreSection(flow, 'Seit wann?');
   await expect(since2.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: /wie zuletzt: seit gestern/ })).toHaveAttribute('aria-pressed', 'true');
@@ -252,7 +255,8 @@ test('A2: Arzttermin – Termin, „Das sage ich“ mit seit wann, Fragen abhake
   await appt.locator('input[type="date"]').fill('');
   await expect(appt).toContainText('in 10 Tagen');
 
-  // „Termin war ✓“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  // „Termin war ✓“ (erst am Tag des Termins): abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  await appt.getByLabel('Termin ändern').fill('2026-12-02');
   await expect(appt).toContainText('abgehakte Fragen weg');
   await appt.getByRole('button', { name: 'Termin war ✓' }).click();
   await expect(questions.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
@@ -280,8 +284,8 @@ test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreibe
   await more.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Ruhe' }).click();
   await shot(more, 'b3-uebel');
   await more.getByRole('button', { name: 'Fertig ✓' }).click();
-  await expect(log.locator('.qc-details-sum')).toContainText('seit gestern, allmählich');
-  await log.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(log.locator('.qc-details-sum').first()).toContainText('seit gestern, allmählich');
+  await log.getByRole('button', { name: /^Speichern/ }).click();
 
   const saved = await stored(page);
   const e = saved.entries.at(-1);
@@ -363,7 +367,7 @@ test('Durchsicht: Heute zeigt Beschwerden am Körper wie die Figur', async ({ pa
   await expect(list).not.toContainText('Hand');
 });
 
-test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Farbe wie in 3D, ein Knopf', async ({ page }) => {
+test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Arten getrennt, Farbe wie in 3D, ein Knopf', async ({ page }) => {
   await startDiary(page);
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
   await seedBody(page);
@@ -371,16 +375,20 @@ test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Far
   const card = page.getByRole('region', { name: 'Am Körper' });
   const rows = card.getByRole('listitem');
 
-  // 4 Wochen: sechs Stellen an je einem Tag – die stärkste (Schulter 8/10) oben, der Rest „und 1 weitere“.
+  // 4 Wochen: sechs Stellen an je einem Tag. Smooth: Arten getrennt – Beschwerden (je 3) und Kälte, der Rest „und 1 weitere“.
   // Die Wade (0/10) und der Beispiel-Tracker (Hände) zählen nicht; die Füße kommen aus dem Tagebuch (kurz vor 4 Uhr = gestern).
+  await expect(card.getByRole('tablist', { name: 'Art' }).getByRole('tab')).toHaveText(['Alle', 'Beschwerden', 'Kälte']);
   await expect(rows).toHaveCount(5);
-  await expect(rows.first()).toContainText('Schulter rechts');
-  // gleich viele Tage und gleich stark (mittel): nach Name – Fuß rechts vor Knie rechts
-  await expect(rows.nth(1)).toContainText('Fuß rechts');
-  await expect(rows.nth(2)).toContainText('Knie rechts');
+  const besch = card.getByRole('list', { name: 'Beschwerden' }).getByRole('listitem');
+  await expect(besch).toHaveCount(3);
+  await expect(besch.first()).toContainText('Schulter rechts');
+  await expect(besch.nth(1)).toContainText('Knie rechts');
+  const kalt = card.getByRole('list', { name: 'Kälte' }).getByRole('listitem');
+  await expect(kalt).toHaveCount(2);
+  await expect(kalt.first()).toContainText('Fuß rechts');
   await expect(card).toContainText('und 1 weitere in der 3D-Ansicht');
-  await expect(card.locator('.vl-body-list')).not.toContainText('Wade');
-  await expect(card.locator('.vl-body-list')).not.toContainText('Hand');
+  await expect(rows.filter({ hasText: 'Wade' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Hand' })).toHaveCount(0);
   await expect(rows.filter({ hasText: 'Fuß rechts' })).toContainText('aus „Heute“');
   // flache Figur zeigt vorne und hinten zugleich: kein Umschalter
   await expect(card.getByRole('tablist', { name: 'Seite' })).toBeHidden();
@@ -388,26 +396,26 @@ test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Far
 
   await card.getByRole('button', { name: '3D-Ansicht öffnen', exact: true }).click();
   await expect(page).toHaveURL(/#\/body$/);
-  // „ganzer Körper“ kalt hat keine Stelle – steht als Hinweis unter der Figur
-  await expect(page.locator('.body-cold-all')).toHaveText('Dazu: ganzer Körper kalt (1×, aus dem Tagebuch)');
+  // „ganzer Körper“ kalt hat keine Stelle – zählt zur Art Kälte (Legende unter der Figur)
+  await expect(page.locator('.body-legend')).toContainText('Kälte 2 Tage (1× ganzer Körper)');
 
-  // Filter „Art“: Farbe bleibt die Stärke-Farbe (wie der Punkt im Verlauf), nicht die Merkmalsfarbe
-  await page.getByRole('combobox', { name: 'Art' }).selectOption('kaelte');
+  // Art „Kälte“: Farbe der Art (D-029) – dieselbe wie der Punkt im Verlauf
+  await page.getByRole('tablist', { name: 'Art' }).getByRole('tab', { name: 'Kälte' }).click();
   const foot = page.locator('.bf-region.has[aria-label="Fuß rechts"]');
   await expect(foot).toBeVisible();
   const footColor = await foot.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--bf'));
-  expect(footColor.toLowerCase()).not.toBe('#4fb3c4');
+  expect(footColor.toLowerCase()).toBe('#38c6ff');
   expect(await foot.evaluate((el, c) => { const s = document.createElement('i'); s.style.background = c; return s.style.background; }, footColor)).toBe(dot);
-  await page.getByRole('combobox', { name: 'Art' }).selectOption('');
+  await page.getByRole('tablist', { name: 'Art' }).getByRole('tab', { name: 'Alle' }).click();
 
-  // ohne gewählte Stelle kein Eintragen-Knopf; mit Stelle „Beschwerde hier eintragen“ und das Stellen-Fenster
-  await expect(page.getByRole('button', { name: 'Beschwerde hier eintragen' })).toHaveCount(0);
+  // ohne gewählte Stelle kein Eintragen-Knopf; mit Stelle das kleine Fenster mit „Neu eintragen“
+  await expect(page.getByRole('button', { name: '＋ Neu eintragen' })).toHaveCount(0);
   await page.locator('.body-figure').getByRole('button', { name: 'Knie rechts', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Knie rechts' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Beschwerde hier eintragen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '＋ Neu eintragen' })).toBeVisible();
 
   // nach dem Speichern: Bestätigung sichtbar oben bei der Figur
-  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -421,7 +429,7 @@ test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurü
   await expect(page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '3 Monate' })).toHaveAttribute('aria-selected', 'true');
 
   // Tagebuch-Angabe (kalte Füße) öffnet den Tagebuch-Eintrag; Zurück → gleiche Stelle, gleicher Zeitraum
-  await page.locator('.rp-history').getByRole('button', { name: /aus dem Tagebuch/ }).click();
+  await page.locator('.rs-history').getByRole('button', { name: /aus dem Tagebuch/ }).click();
   await expect(page).toHaveURL(/#\/t\/.+\/entry\/kalt/);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Fuß rechts' })).toBeVisible();
@@ -429,25 +437,25 @@ test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurü
 
   // Körper-Angabe: bleibt auf der Seite, zeigt „Angabe löschen“; löschen entfernt nur diese
   await page.goto('/#/body?r=knie-r');
-  const row = page.locator('.rp-history li').filter({ hasText: '5/10' });
+  const row = page.locator('.rs-history li').filter({ hasText: '5/10' });
   await row.getByRole('button').first().click();
   await expect(page).toHaveURL(/#\/body/);
   await row.getByRole('button', { name: 'Angabe löschen' }).click();
   await page.getByRole('button', { name: 'Löschen', exact: true }).click();
-  await expect(page.locator('.rp-history')).toHaveCount(0);
+  await expect(page.locator('.rs-history')).toHaveCount(0);
   await expect(page.getByText('Hier ist noch nichts eingetragen.')).toBeVisible();
   const ids = (await stored(page)).entries.map((e: { id: string }) => e.id);
   expect(ids).not.toContain('knie');
   expect(ids).toContain('wade');
 });
 
-test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
+test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, Figur in der Farbe der Art, Abbrechen fragt nach', async ({ page }) => {
   await startDiary(page);
   // flache Figur: dort lässt sich die Farbe der Stelle direkt ablesen
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
   await page.goto('/#/body?r=knie-r');
   await page.reload();
-  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   const count = flow.locator('.bfl-head .muted');
   await expect(flow.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();
@@ -471,18 +479,21 @@ test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, gleiche Far
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText(/Gespeichert um/)).toBeVisible();
 
-  // gleiche Stärke = gleiche Farbe im Ablauf und auf der Figur
+  // gleiche Stärke = gleiche Farbe im Ablauf und im Fenster der Stelle (D-021); die Figur zeigt die Art (D-029)
+  const badge = page.locator('.rs-history .rs-strength').first();
+  await expect(badge).toHaveText('5/10');
+  expect(await badge.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(flowColor);
   const knee = page.locator('.body-figure').getByRole('button', { name: 'Knie rechts', exact: true });
   const figureColor = await knee.evaluate((e) => (e as SVGElement).style.getPropertyValue('--bf'));
-  expect(figureColor).toBe(flowColor);
+  expect(figureColor.toLowerCase()).toBe('#ff4d9d');
 
   // ohne eigene Eingaben schließt Abbrechen sofort
-  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await expect(flow).toHaveCount(0);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   // mit Eingaben: „Verwerfen“ schließt ohne zu speichern
-  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   await flow.getByRole('button', { name: 'Kälte', exact: true }).click();
   await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Verwerfen' }).click();

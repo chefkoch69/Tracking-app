@@ -94,9 +94,10 @@ test.describe('Anzeige Arzt und Mehr (375 px, hell)', () => {
     ).toBe(true);
 
     await page.goto('/#/settings/health');
-    const table = page.locator('.table-scroll.small-table');
-    await expect(table).toBeVisible();
-    expect(await table.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    // MEHR-6: Letzte Tage als Liste – nichts ragt über die Karte, kein Querscrollen
+    const list = page.locator('.health-days');
+    await expect(list).toBeVisible();
+    expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const title = page.locator('.backbar-title');
     await expect(title).toHaveText('Armband & Schlaf');
     expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

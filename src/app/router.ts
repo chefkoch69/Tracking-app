@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useState } from 'react';
 
 export type Route =
   | { name: 'dashboard'; day?: string }
@@ -80,11 +80,16 @@ export function useRoute(): Route {
   useEffect(() => {
     const on = () => {
       track(window.location.hash);
-      setRoute(parseRoute(window.location.hash));
-      window.scrollTo(0, 0);
+      // Smooth (MEHR-2): als Übergang – die bisherige Seite bleibt stehen, bis eine nachgeladene Seite
+      // bereit ist, statt ~300 ms eine leere Seite („Lädt …“) zu zeigen.
+      startTransition(() => setRoute(parseRoute(window.location.hash)));
     };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
+  // erst nach oben, wenn die neue Seite steht – sonst springt die alte Seite kurz nach oben
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route]);
   return route;
 }

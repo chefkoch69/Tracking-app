@@ -42,7 +42,7 @@ const TABS: Tab[] = [
     key: 'more',
     href: '#/mehr',
     label: 'Mehr',
-    match: ['settings', 'health', 'labs', 'tracker', 'edit', 'new', 'impacts', 'try', 'doctor'],
+    match: ['settings', 'health', 'labs', 'tracker', 'edit', 'new', 'try', 'doctor'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <circle cx="5.5" cy="12" r="1.6" />
@@ -53,11 +53,30 @@ const TABS: Tab[] = [
   },
 ];
 
+/**
+ * Smooth: „Wirkungen“ erreicht man aus dem Verlauf und aus „Ausprobieren“ (unter Mehr). Die Leiste
+ * bleibt beim Reiter, von dem man kam – direkt geöffnet gilt „Mehr“ (dort steht Wirkungen in der Liste).
+ */
+const SHARED: Partial<Record<Route['name'], string>> = { impacts: 'more' };
+let lastTab: string | undefined;
+
+function activeTab(route: Route): string | undefined {
+  const own = TABS.find((t) => t.match.includes(route.name))?.key;
+  if (own) {
+    lastTab = own;
+    return own;
+  }
+  const fallback = SHARED[route.name];
+  if (!fallback) return undefined;
+  return lastTab === 'data' || lastTab === 'more' ? lastTab : fallback;
+}
+
 export function TopNav({ route }: { route: Route }) {
+  const current = activeTab(route);
   return (
     <nav aria-label="Hauptnavigation">
       {TABS.map((t) => (
-        <a key={t.key} href={t.href} className={t.match.includes(route.name) ? 'active' : ''} aria-current={t.match.includes(route.name) ? 'page' : undefined}>
+        <a key={t.key} href={t.href} className={current === t.key ? 'active' : ''} aria-current={current === t.key ? 'page' : undefined}>
           {t.label}
         </a>
       ))}
@@ -66,10 +85,11 @@ export function TopNav({ route }: { route: Route }) {
 }
 
 export function TabBar({ route }: { route: Route }) {
+  const current = activeTab(route);
   return (
     <nav className="tabbar no-print" aria-label="Hauptnavigation">
       {TABS.map((t) => {
-        const active = t.match.includes(route.name);
+        const active = current === t.key;
         return (
           <a key={t.key} href={t.href} className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>
             <span className="tab-icon" aria-hidden>{t.icon}</span>

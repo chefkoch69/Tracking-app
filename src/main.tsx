@@ -12,6 +12,12 @@ import '@fontsource/shantell-sans/latin-700.css';
 import '@fontsource/shantell-sans/latin-800.css';
 import './styles/index.css';
 import { startAutoUpdate } from './platform/autoUpdate';
+import { installCalmScrolling } from './app/motion';
+import { installViewportInsets } from './app/viewport';
+
+// Smooth: „Bewegung reduzieren“ auch beim Scrollen per Skript; Tastatur-Abstand für feste Leisten
+installCalmScrolling();
+installViewportInsets();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

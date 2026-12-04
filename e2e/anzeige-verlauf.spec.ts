@@ -73,9 +73,9 @@ test('Ausprobieren: Urteile lesbar, Zahl und Einheit bleiben zusammen, Kopfband 
   expect(await done.locator('.exp-head small').evaluate((e) => e.textContent!.includes('15 Tage'))).toBe(true);
   expect(await card.locator('.exp-freq').first().evaluate((e) => /\d von \d/.test(e.textContent!))).toBe(true);
 
-  // dasselbe Kopfband (Violett → Blau) wie auf Verlauf und Wirkungen
-  const band = await page.locator('.page > .hero-band').evaluate((e) => getComputedStyle(e).backgroundImage);
-  expect(band).toContain('linear-gradient');
+  // Smooth (MEHR-4): Unterseite – Titel in der Leiste oben, kein zweites Kopfband
+  await expect(page.locator('.backbar-title')).toHaveText('Ausprobieren');
+  await expect(page.locator('.page > .hero-band')).toHaveCount(0);
   expect(await noSideScroll(page)).toBe(true);
 });
 
