@@ -38,10 +38,11 @@ const narrowTitle = (it: TimelineItem) => it.short ?? it.headline;
 
 const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; highlight: boolean; onOpen: (it: TimelineItem) => void }) {
   const lines = subLines(it);
-  // schmal: zwei Karten nebeneinander oder neben einem Streifen – Titel auf zwei Zeilen, ohne Uhrzeit (steht links)
-  const narrow = !it.long && (it.lanes > 1 || !!it.inset);
   // TAG-2: kurzer Block (unter ~1 Std hoch) – Titel in einer Zeile, ohne Unterzeile (sonst ragt Text heraus)
   const low = it.long && it.height < HOUR_PX;
+  // schmal: zwei Karten nebeneinander oder neben einem Streifen – Titel auf zwei Zeilen, ohne Uhrzeit (steht links);
+  // R-3: auch ein kurzer Block, der sich die Zeile teilt (25 Min Fitness neben „Morgen“ – sonst „Fitne…“)
+  const narrow = (!it.long || low) && (it.lanes > 1 || !!it.inset);
   // TAG-9: schmale Beschwerde-Karte ohne Gesicht – der farbige Punkt zeigt die Stärke, der Name bekommt den Platz
   const icon = !(narrow && it.strength !== undefined);
   const cls = `dv-item k-${it.kind} ${it.long ? 'long' : ''} ${low ? 'low' : ''} ${it.strip ? 'strip' : ''} ${narrow ? 'narrow' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''}`;
@@ -62,14 +63,41 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
       </div>
     );
   }
+  if (narrow) {
+    // R-3: Name ganz (zwei Zeilen, richtig getrennt), „+N“ und Punkt rechts daneben; darunter nur die erste
+    // Notiz ohne Vorsatz – passt der Name nicht in eine Zeile, hat er Vorrang (die Notiz steht im Fenster)
+    const many = (it.kind === 'complaint' || it.kind === 'body') && it.complaints.length > 1;
+    const note = it.complaints.find((c) => c.note)?.note;
+    return (
+      <div role="listitem" className={cls} style={laneStyle(it, it.color)} data-entry={it.id}>
+        <button type="button" className="dv-card" aria-label={it.aria} onClick={() => onOpen(it)}>
+          {it.fromBefore && <small className="dv-flag">↑ seit gestern</small>}
+          <span className="dv-card-top">
+            {icon && <Doodle name={it.mood ? `face${it.mood}` : it.icon} size={16} />}
+            <span className="dv-ntext">
+              <span className="dv-title">{many ? it.complaints[0].label : narrowTitle(it)}</span>
+              {note && !low && <span className="dv-nnote">{`„${note}“`}</span>}
+            </span>
+            {(it.strength !== undefined || many) && (
+              <span className="dv-side" aria-hidden>
+                {it.strength !== undefined && <i className="dv-dot" style={{ background: severityColor(it.strength) }} />}
+                {many && <small className="dv-plus">{`+${it.complaints.length - 1}`}</small>}
+              </span>
+            )}
+          </span>
+          {(it.ongoing || it.continues) && !low && <small className="dv-flag end">{it.ongoing ? 'läuft noch' : '↓ geht weiter'}</small>}
+        </button>
+      </div>
+    );
+  }
   return (
     <div role="listitem" className={cls} style={laneStyle(it, it.color)} data-entry={it.id}>
       <button type="button" className="dv-card" aria-label={it.aria} onClick={() => onOpen(it)}>
         {it.fromBefore && <small className="dv-flag">↑ seit gestern</small>}
         <span className="dv-card-top">
-          {!narrow && <b className="dv-time">{clockText(it.at)}</b>}
+          <b className="dv-time">{clockText(it.at)}</b>
           {icon && <Doodle name={it.mood ? `face${it.mood}` : it.icon} size={16} />}
-          <span className="dv-title">{narrow ? narrowTitle(it) : it.headline}</span>
+          <span className="dv-title">{it.headline}</span>
           {it.strength !== undefined && <i className="dv-dot" style={{ background: severityColor(it.strength) }} aria-hidden />}
         </span>
         {lines.length > 0 && !low && <span className={`dv-sub ${it.complaints.some((c) => c.note) ? 'has-note' : ''}`}>{lines.join(' · ')}</span>}

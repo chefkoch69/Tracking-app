@@ -14,6 +14,66 @@ const toHistoryAndBack = async (page: Page) => {
   await expect(log(page)).toBeVisible();
 };
 
+/**
+ * Steht `text` in der Karte ganz im Bild (nicht abgeschnitten, nicht unter „…“ oder einer Zeilen-Grenze)?
+ * Misst die Zeichen selbst (Range) gegen alle abschneidenden Vorfahren bis zur Karte.
+ */
+const fullyShown = (page: Page, cardText: string, text: string) =>
+  page.evaluate(
+    ([cardText, text]) => {
+      const card = [...document.querySelectorAll<HTMLElement>('.dv-item')].find((c) => c.textContent!.includes(cardText));
+      if (!card) return `keine Karte mit ${cardText}`;
+      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const i = n.textContent!.indexOf(text);
+        if (i < 0) continue;
+        const range = document.createRange();
+        range.setStart(n, i);
+        range.setEnd(n, i + text.length);
+        const c0 = card.getBoundingClientRect();
+        const clip = { l: c0.left, t: c0.top, r: c0.right, b: c0.bottom };
+        for (let a = n.parentElement; a && a !== card; a = a.parentElement) {
+          const st = getComputedStyle(a);
+          if (st.overflowX === 'visible' && st.overflowY === 'visible') continue;
+          const r = a.getBoundingClientRect();
+          clip.l = Math.max(clip.l, r.left);
+          clip.t = Math.max(clip.t, r.top);
+          clip.r = Math.min(clip.r, r.right);
+          clip.b = Math.min(clip.b, r.bottom);
+        }
+        // Zeile ganz außerhalb des Kastens (unter einer Zeilen-Grenze) oder seitlich darüber hinaus
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+        const out = rects.find((r) => r.left < clip.l - 1 || r.right > clip.r + 1 || (r.top + r.bottom) / 2 < clip.t || (r.top + r.bottom) / 2 > clip.b);
+        // „…“ am Ende: der Browser kürzt sichtbar, auch wenn die Zeichen im Kasten liegen
+        const ell = [...card.querySelectorAll('*')].some((el) => el.contains(n) && getComputedStyle(el).textOverflow === 'ellipsis' && (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1);
+        return out ? `abgeschnitten: ${text}` : ell ? `gekürzt: ${text}` : rects.length ? true : `unsichtbar: ${text}`;
+      }
+      return `nicht gefunden: ${text}`;
+    },
+    [cardText, text],
+  );
+
+/** Skitag (01.12.): Fitness 25 Min neben „Morgen“, im Skifahren-Block Müdigkeit+Bauchschmerz und Kopfschmerz mit Notizen, daneben Essen */
+async function seedSkiDay(page: Page) {
+  await editData(page, (data, { tracker, fieldId }) => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 1, h, m).toISOString();
+    const ev = fieldId('Was ist passiert?');
+    const meal = fieldId('Was gegessen?');
+    data.entries.push(
+      { id: 'nb-fit', trackerId: tracker.id, timestamp: at(8, 0), values: { [ev]: ['Bewegung'] }, activity: { name: 'Fitness', minutes: 25 } },
+      { id: 'nb-morgen', trackerId: tracker.id, timestamp: at(8, 5), values: { [ev]: ['aufgestanden'] } },
+      { id: 'nb-ski', trackerId: tracker.id, timestamp: at(10), values: { [ev]: ['Bewegung'] }, activity: { name: 'Skifahren', minutes: 180 } },
+      { id: 'nb-mued', trackerId: tracker.id, timestamp: at(11), values: { [fieldId('Müdigkeit')]: 2, [fieldId('Bauchschmerz')]: 1 }, symptomDetails: { [fieldId('Müdigkeit')]: { note: 'Beine schwer' }, [fieldId('Bauchschmerz')]: { note: 'nach dem Tee' } } },
+      { id: 'nb-apfel', trackerId: tracker.id, timestamp: at(11, 5), values: { [ev]: ['gegessen'], [meal]: 'Apfel' } },
+      { id: 'nb-kopf', trackerId: tracker.id, timestamp: at(12, 15), values: { [fieldId('Kopfschmerz')]: 2 }, symptomDetails: { [fieldId('Kopfschmerz')]: { note: 'pochend' } } },
+      { id: 'nb-tee', trackerId: tracker.id, timestamp: at(12, 20), values: { [ev]: ['gegessen'], [meal]: 'Tee' } },
+      { id: 'nb-bauch', trackerId: tracker.id, timestamp: at(16), values: { [fieldId('Bauchschmerz')]: 1 }, symptomDetails: { [fieldId('Bauchschmerz')]: { note: 'drückt' } } },
+      { id: 'nb-brot', trackerId: tracker.id, timestamp: at(16, 5), values: { [ev]: ['gegessen'], [meal]: 'Brot' } },
+    );
+  });
+  await page.reload();
+}
+
 for (const width of [390, 375]) {
   test.describe(`NACHBESSERN (${width} px)`, () => {
     test.use({ viewport: { width, height: 844 } });
@@ -68,6 +128,29 @@ for (const width of [390, 375]) {
       await g.getByRole('button', { name: 'Spazieren' }).click();
       await g.getByRole('button', { name: 'Speichern', exact: true }).click();
       await expect.poll(async () => (await stored(page)).entries.at(-1).activity.name).toBe('Spazieren');
+    });
+
+    test('R-3: schmale Karten – Namen ganz, „+N“ sichtbar, Notiz ohne Vorsatz', async ({ page }) => {
+      await startDiary(page);
+      await seedSkiDay(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await expect(page.locator('.dv-lanes')).toBeVisible();
+      const mued = page.locator('.dv-item').filter({ hasText: 'Müdigkeit' });
+      await expect(mued).toHaveClass(/narrow/);
+      // Name einmal, „+1“ bleibt, keine Vorsilbe „Müdigkeit:“ vor der Notiz
+      expect([await fullyShown(page, 'Müdigkeit', 'Müdigkeit'), await fullyShown(page, 'Müdigkeit', '+1'), await fullyShown(page, 'Fitness', 'Fitness'), await fullyShown(page, 'Kopfschmerz', 'Kopfschmerz')]).toEqual([true, true, true, true]);
+      await expect(mued).not.toContainText('Müdigkeit:');
+      await expect(mued).not.toContainText('nach dem Tee');
+      // eine Beschwerde mit Notiz, halbe Breite (16:00 neben „Brot“): Name ganz, die Notiz ohne Vorsatz darunter
+      expect(await fullyShown(page, 'drückt', 'Bauchschmerz')).toBe(true);
+      expect(await fullyShown(page, 'drückt', '„drückt“')).toBe(true);
+      // noch schmaler (neben Streifen und Essen): der Name geht vor – getrennt, nie „Kopfsch…“
+      // 25 Min Fitness neben „Morgen“: Name ganz, ohne „Fitne…“
+      await expect(page.locator('.dv-item').filter({ hasText: 'Fitness' })).toHaveClass(/narrow/);
+      expect(await fullyShown(page, 'Fitness', 'Fitness')).toBe(true);
+      // die Notiz bleibt im Fenster ganz lesbar
+      await mued.getByRole('button').click();
+      await expect(page.getByRole('dialog')).toContainText('Beine schwer');
     });
   });
 }
