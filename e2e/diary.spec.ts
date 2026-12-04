@@ -297,7 +297,8 @@ test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung
 test('Körper: die 3D-Fläche hat eine feste Höhe und wächst nicht endlos', async ({ page }) => {
   await startDiary(page);
   await page.goto('/#/body');
-  const box = page.locator('.body3d').first();
+  // erst messen, wenn das Modell geladen ist: beim Wechsel von „lädt“ zur Figur wird das Element ersetzt
+  const box = page.locator('.body3d:not(.loading)').first();
   await expect(box).toBeVisible();
   const height = async () => (await box.boundingBox())!.height;
   // statt fester Wartezeit: warten, bis die Höhe über mehrere gezeichnete Bilder gleich bleibt …
