@@ -22,11 +22,12 @@ export function parseRoute(hash: string): Route {
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'new') return { name: 'new' };
   // E2: ein Tag aus dem Verlauf öffnet „Heute“ an diesem Tag (Mein Tag); alte Links /data?d= ebenso.
-  if (parts[0] === 'data') return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : parts[1] === 'tage' ? { name: 'data', sub: 'tage' } : { name: 'data' };
+  // D-028: „Verlauf“ ist der zweite Reiter; #/verlauf ist ein lesbarer Name für #/data.
+  if (parts[0] === 'data' || parts[0] === 'verlauf') return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : parts[1] === 'tage' ? { name: 'data', sub: 'tage' } : { name: 'data' };
   if (parts[0] === 'now') return { name: 'now', talk: parts[1] === 'talk', moment: params.get('m') ?? undefined, at: params.get('at') ?? undefined };
   if (parts[0] === 'try') return { name: 'try' };
   // D-028: 3D-Ansicht (aus Verlauf › Am Körper); alte Links (#/body?v=vorgeschichte) öffnen sie einfach.
-  if (parts[0] === 'body') return { name: 'body', region: params.get('r') ?? undefined, feature: params.get('f') ?? undefined };
+  if (parts[0] === 'body' || parts[0] === 'koerper') return { name: 'body', region: params.get('r') ?? undefined, feature: params.get('f') ?? undefined };
   // D-028: der Arzttermin liegt unter „Mehr“ (#/mehr/arzt); alte Links #/arzt und #/doctor führen dorthin.
   if (parts[0] === 'arzt' || parts[0] === 'doctor') return doctorRoute(parts[1]);
   if (parts[0] === 'befunde') return { name: 'labs' };

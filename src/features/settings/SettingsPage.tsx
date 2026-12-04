@@ -25,8 +25,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const ERASE_TEXT = 'Löscht alles: Einträge, Befunde, Vorgeschichte und Dokumente, Name und Geburtsdatum, Termin und Fragen, Armband-Daten und Ausprobieren.';
 
 /**
- * N1 – „Mehr“: Gesundheitsdaten (Befunde, Armband, Wirkungen, Ausprobieren) und
- * Einstellungen. Alles mit Erklärungen liegt eine Ebene tiefer, damit die Seite übersichtlich bleibt.
+ * N1/D-028 – „Mehr“, der dritte Reiter: zuerst die Gesundheitsdaten (Arzttermin, Befunde,
+ * Wirkungen, Ausprobieren, Armband & Schlaf), darunter die Einstellungen (Felder anpassen,
+ * Erinnerungen, Daten & Sicherung, Lizenzen). Alles mit Erklärungen liegt eine Ebene tiefer.
  */
 export function SettingsPage({ sub }: { sub?: string }) {
   const { data, dispatch } = useStore();
@@ -228,20 +229,17 @@ export function SettingsPage({ sub }: { sub?: string }) {
       <SettingsGroup title="Gesundheitsdaten">
         <Row icon="🩺" title="Arzttermin" text={apptText} href={DOCTOR_PATH} />
         <Row icon="flask" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
-        <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />
         <Row icon="sprout" title="Ausprobieren" text={tries ? `${tries} laufend` : 'Etwas gezielt testen, z. B. weniger Kaffee'} href="/try" />
+        <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
       </SettingsGroup>
 
       <SettingsGroup title="Einstellungen">
         {main && <Row icon="✏️" title="Felder anpassen" text={`Was „${main.name}“ abfragt`} href={`/t/${main.id}/edit`} />}
         <Row icon="🔔" title="Erinnerungen" text="Sanfte Erinnerung, wenn du eine Weile nichts eingetragen hast" href="/settings/reminders" />
         <Row icon="☁️" title="Daten & Sicherung" text={`${data.entries.length} ${data.entries.length === 1 ? 'Eintrag' : 'Einträge'} · ${online ? 'online gespeichert' : 'auf diesem Gerät'}`} href="/settings/data" />
-        {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
-      </SettingsGroup>
-
-      <SettingsGroup title="Über die App">
         <Row icon="body" title="Lizenzen" text="Herkunft der 3D-Modelle und der Körperkarte" href="/settings/lizenzen" />
+        {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
       </SettingsGroup>
 
       <VersionCard />

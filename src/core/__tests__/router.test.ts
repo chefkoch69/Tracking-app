@@ -26,6 +26,9 @@ describe('parseRoute', () => {
     // D-028: „Alle Tage“ als Unterseite des Verlaufs
     expect(parseRoute('#/data/tage')).toEqual({ name: 'data', sub: 'tage' });
     expect(parseRoute('#/data/unsinn')).toEqual({ name: 'data' });
+    // D-028: lesbarer Name für den Reiter „Verlauf“
+    expect(parseRoute('#/verlauf')).toEqual({ name: 'data' });
+    expect(parseRoute('#/verlauf/tage')).toEqual({ name: 'data', sub: 'tage' });
   });
 
   it('festgehalten: /data?d= prüft das Datum NICHT (anders als die Startseite)', () => {
@@ -47,6 +50,8 @@ describe('parseRoute', () => {
     // D-028: Vorgeschichte ausgeblendet – alte Links öffnen einfach „Körper“
     expect(parseRoute('#/body?v=vorgeschichte')).toEqual({ name: 'body', region: undefined, feature: undefined });
     expect(parseRoute('#/body?v=vorgeschichte&from=mehr')).toEqual({ name: 'body', region: undefined, feature: undefined });
+    // D-028: die 3D-Ansicht auch unter #/koerper
+    expect(parseRoute('#/koerper?r=knie-l')).toEqual({ name: 'body', region: 'knie-l', feature: undefined });
   });
 
   it('einfache Seiten', () => {
@@ -83,6 +88,19 @@ describe('parseRoute', () => {
     expect(parseRoute('#/t/t1/entry/e9?d=2026-03-28')).toEqual({ name: 'entry', id: 't1', entryId: 'e9', date: '2026-03-28' });
     // ohne Tracker-ID gibt es keine Tracker-Seite
     expect(parseRoute('#/t')).toEqual({ name: 'dashboard', day: undefined });
+  });
+
+  it('D-028: jede alte Adresse der früheren Reiter führt zu einer der drei Hauptseiten oder ihrer Unterseite', () => {
+    // früher: Heute · Verlauf · Körper · Arzt · Mehr – jetzt: Heute · Verlauf (mit 3D) · Mehr (mit Arzttermin)
+    const tab = (hash: string) => {
+      const r = parseRoute(hash).name;
+      if (r === 'dashboard' || r === 'now' || r === 'entry') return 'Heute';
+      if (r === 'data' || r === 'body') return 'Verlauf';
+      return 'Mehr';
+    };
+    for (const h of ['#/', '#/now', '#/data?d=2026-03-28']) expect(tab(h), h).toBe('Heute');
+    for (const h of ['#/data', '#/trends', '#/body', '#/body?v=vorgeschichte', '#/data/tage']) expect(tab(h), h).toBe('Verlauf');
+    for (const h of ['#/arzt', '#/doctor', '#/arzt/blatt', '#/settings', '#/settings/data', '#/settings/health', '#/settings/reminders', '#/befunde', '#/wirkungen', '#/try']) expect(tab(h), h).toBe('Mehr');
   });
 
   it('Hash ohne Schrägstrich und doppelte Schrägstriche', () => {
