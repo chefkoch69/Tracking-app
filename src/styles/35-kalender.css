@@ -7,6 +7,9 @@
 /* Beim Ziehen kein Gummiband-Effekt (iOS) – die Seite selbst bleibt rollbar (kein overflow:hidden, iOS springt sonst) */
 html.dv-dragging, html.dv-dragging body { overscroll-behavior: none; }
 
+/* KALENDER T3: das Raster ist ein eigener Stapel – Entwurf, Griffe, Kopie, Linie und Blase bleiben UNTER dem klebenden Tageskopf */
+.dv-grid { isolation: isolate; }
+
 /* Gedrückt halten öffnet kein Menü und markiert keinen Text */
 .dv-lanes .dv-card, .dv-lanes .dv-handle, .dv-draft {
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;

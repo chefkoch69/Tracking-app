@@ -369,6 +369,36 @@ for (const [width, height] of [
       expect(e.activity).toEqual({ name: 'Spazieren', minutes: 75 });
     });
 
+    test('16 (T3): Entwurf und Zeit-Blase liegen unter dem klebenden Tageskopf', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await scrollTo(page, 14);
+      const p = await at(page, 15, 0);
+      await page.mouse.click(p.x, p.y + 6);
+      const draft = page.locator('.dv-draft');
+      await expect(draft).toContainText('15:00 – 16:00');
+      await page.waitForTimeout(400);
+      // Entwurf unter den Kopf rollen (seine Mitte liegt hinter Datum und Knöpfen)
+      await page.evaluate(() => {
+        const head = document.querySelector('.dv-head')!.getBoundingClientRect();
+        const d = document.querySelector('.dv-draft')!.getBoundingClientRect();
+        window.scrollBy(0, d.top + d.height / 2 - (head.top + head.height / 2));
+      });
+      await nextFrames(page);
+      const hits = await page.evaluate(() => {
+        const head = document.querySelector('.dv-head')!;
+        const pts = [head.querySelector('h1')!, head.querySelector('[aria-label="Tag danach"]')!, head.querySelector('.dv-today')!].map((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2];
+        });
+        return pts.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.dv-head'));
+      });
+      expect(hits).toEqual([true, true, true]);
+      // „Heute“ antippen geht zum Tag – nicht in den Entwurf
+      await page.locator('.dv-head').getByRole('button', { name: 'Heute' }).click();
+      await expect(page).toHaveURL(/d=2026-12-02$/);
+    });
+
     test('13+14: leerer Tag heute – Hinweis nicht auf der Jetzt-Linie; Bild in hell', async ({ page }) => {
       await startDiary(page);
       await page.goto('/#/verlauf/tag?d=2026-12-02');
