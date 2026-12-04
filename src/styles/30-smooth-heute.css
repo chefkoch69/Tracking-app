@@ -46,3 +46,36 @@ body:has(.page.onboarding) nav.tabbar { display: none; }
   background: var(--surface); border-top: 1px solid var(--border); border-radius: 0 0 inherit inherit;
 }
 .page.onboarding > .ob-actions { margin: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 16px rgba(31, 43, 77, 0.08); }
+
+/* HEUTE-11: Tagesverlauf – Beschriftung notfalls zweizeilig statt abgeschnitten */
+.rh-label { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* HEUTE-12: ein Abstand zwischen allen Blöcken von „Heute“ (statt 23–40 px) */
+:root .page.today { display: flex; flex-direction: column; row-gap: 24px !important; }
+:root .page.today > * { margin-bottom: 0 !important; }
+:root .page.today > :not(.today-head) { margin-top: 0 !important; }
+/* Nachfrage nach dem Essen, „Eintragen“ und Körper-Favoriten: eigene Karten mit Abstand, keine Naht */
+:root .page.today .log-card { display: flex; flex-direction: column; gap: 12px; }
+:root .page.today .log-card > * { margin: 0 !important; }
+
+/* HEUTE-13: Beschwerde-Zeilen in einer festen Form – Name und Stufen in einer Zeile, „zuletzt …“ darunter */
+:root .composer .cs-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name steps" "hint hint";
+  align-items: center; column-gap: 0.6rem; row-gap: 2px;
+}
+:root .composer .cs-row > .cs-label { display: contents; }
+:root .composer .cs-row .cs-name {
+  grid-area: name; min-width: 0; line-height: 1.2;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; hyphens: auto; overflow-wrap: break-word;
+}
+:root .composer .cs-row > .cs-label small { grid-area: hint; contain: none; min-height: 1.2em; }
+:root .composer .cs-row > .cs-steps { grid-area: steps; margin-left: 0; }
+:root .page.today > .page-head.today-head { margin-bottom: 0 !important; }
+
+/* HEUTE-14: Beschwerden nach Art – kleine Zwischenüberschriften (Schmerzen, Kälte, …) */
+:root .tw-symptoms li.tw-group-title {
+  display: block; padding: 12px 0 2px; border-bottom: 0;
+  font-size: 0.74rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted);
+}
+:root .tw-symptoms li.tw-group-title:first-child { padding-top: 6px; }
+.sym-group-title { margin: 0.2rem 0 -0.4rem; font-size: 0.74rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
