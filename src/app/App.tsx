@@ -18,6 +18,7 @@ import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
 import { useWeatherSync } from '../platform/useWeatherSync';
 import { useAppBadge } from '../platform/pushReminders';
+import { useTabScroll } from './tabScroll';
 
 // Selten genutzte Seiten erst bei Bedarf laden (V-40); Heute, Eintragen, Verlauf und die 3D-Ansicht bleiben direkt da.
 const load = {
@@ -61,6 +62,8 @@ export function App() {
   useAppBadge();
   usePreloadPages();
   const route = useRoute();
+  // nach useRoute: Reiter behalten ihre Scrollposition, nochmal antippen = nach oben (GLOBAL-8)
+  useTabScroll(route);
   const { data } = useStore();
   const tracker = 'id' in route ? data.trackers.find((t) => t.id === route.id) : undefined;
 
