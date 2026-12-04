@@ -101,6 +101,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 | R5-08 | Experimente | ✅ | Ausprobieren |
 | R5-09 | Arztbericht, PDF (Druck), CSV, JSON | 🟡 | Körperkarte im Bericht offen |
 | R5-11 | Befunde (Laborwerte): eigener Reiter, ganzer Befund auf einmal, Text-Ergebnisse (z. B. „negativ“), Ampel zum Labor-Referenzbereich, weitere Bereiche mit Quelle (Leitlinie/Land/Arzt), Verlauf, Datei einlesen (ergänzt) und sichern | ✅ | `#/befunde`, `core/labs/labs.ts` mit Tests, D-012, D-013 |
+| R5-13 | Tagesansicht 24 Stunden im Verlauf: Einträge, Schlaf und Aktivitäten zur Uhrzeit, Eintragen per Tipp auf eine Uhrzeit | ✅ | D-032; `core/diary/dayTimeline.ts` mit Unit-Tests, `e2e/tagesansicht.spec.ts` (390 und 375 px). Status bestätigt der Eigentümer |
 | R5-12 | Befunde: Einheiten umrechnen (mg/dl ↔ mmol/l), Text aus PDF/Portal einfügen | ⬜ | für Befunde aus anderen Ländern/Laboren |
 | R5-10 | Optionale KI-Auswertung | 🟡 | die claude.ai-Vorschau ist entfernt (D-014), in der App gibt es keine KI-Auswertung; ausdrückliche Zustimmung nötig. Status bestätigt der Eigentümer |
 
