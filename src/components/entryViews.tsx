@@ -6,6 +6,7 @@ import type { Entry, FieldDef, Tracker } from '../core/model/types';
 import { useStore } from '../state/store';
 import { severityColor } from './fieldInputs';
 import { navigate } from '../app/router';
+import { scaleWord } from '../core/fields/scaleWord';
 
 /** Werte eines Eintrags als kompakte Pills; Skalen ampelfarbig. */
 /** „Keine Beschwerden“: Skalenwert auf dem Minimum eines Symptoms (höher = schlechter). */
@@ -13,7 +14,7 @@ export function isNone(f: FieldDef, v: unknown): boolean {
   return f.type === 'scale' && typeof v === 'number' && v === (f.config.min ?? 0) && polarityOf(f) === 'higher-worse';
 }
 
-export function ValuePills({ tracker, entry, limit, hideNone = true }: { tracker: Tracker; entry: Entry; limit?: number; hideNone?: boolean }) {
+export function ValuePills({ tracker, entry, limit, hideNone = true, words = false }: { tracker: Tracker; entry: Entry; limit?: number; hideNone?: boolean; /** Skalen als Wort („mittel“) statt Zahl */ words?: boolean }) {
   // Werte auf „keine“ blähen die Anzeige auf – sie stehen bei Bedarf in einer eigenen Zeile.
   const filled = tracker.fields.filter(
     (f) =>
@@ -32,7 +33,9 @@ export function ValuePills({ tracker, entry, limit, hideNone = true }: { tracker
             <span className="vp-label">{f.label}</span>
             <span className="vp-value" style={sev !== null ? { background: severityColor(sev), color: '#fff' } : undefined}>
               {isScale
-                ? formatShort(f, v)
+                ? words
+                  ? scaleWord(f, v)
+                  : formatShort(f, v)
                 : f.type === 'checkbox'
                   ? '✓'
                   : isTimeRange(v) && rangeMinutes(v) !== null

@@ -11,8 +11,10 @@ import { useStore } from '../../state/store';
 import { severityColor } from '../../components/fieldInputs';
 import { navigate } from '../../app/router';
 import { ValuePills } from '../../components/entryViews';
+import { scaleWord } from '../../core/fields/scaleWord';
 
-const PAGE = 100;
+// MEHR-5: 50 Zeilen, dann „Weitere anzeigen“ – keine hohe Tabelle mit eigenem Scrollbereich
+const PAGE = 50;
 const RANGES = [
   { days: 7, label: '7 Tage' },
   { days: 30, label: '30 Tage' },
@@ -206,7 +208,7 @@ export function DataTable({ fixedTracker }: { fixedTracker?: Tracker }) {
                         <td>
                           <div className="dt-values">
                             {!!e.body?.length && <BodyPills body={e.body} custom={custom} />}
-                            <ValuePills tracker={t} entry={e} limit={5} />
+                            <ValuePills tracker={t} entry={e} limit={5} words />
                           </div>
                         </td>
                       )}
@@ -274,7 +276,7 @@ function Cell({ field, entry }: { field: FieldDef; entry: Entry }) {
   if (!text) return <span className="muted">–</span>;
   const sev = severity(field, v);
   if (sev !== null) {
-    return <span className="sev-badge" style={{ background: severityColor(sev) }} title={formatValue(field, v)}>{text}</span>;
+    return <span className="sev-badge" style={{ background: severityColor(sev) }} title={formatValue(field, v)}>{scaleWord(field, v) || text}</span>;
   }
   return <span title={formatValue(field, v)}>{field.type === 'checkbox' ? (v ? '✓' : '–') : text}</span>;
 }
