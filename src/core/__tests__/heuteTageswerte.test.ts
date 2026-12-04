@@ -38,7 +38,7 @@ describe('Tageswert aus Einträgen mit Uhrzeit (Messen, Toilette)', () => {
   });
 });
 
-describe('Stärke einer Beschwerde überall gleich (D-021)', () => {
+describe('Stärke einer Beschwerde überall gleich (D-035)', () => {
   it('Wort statt Zahl, „schwer“ heißt „stark“', () => {
     const kopf = f('Kopfschmerz');
     expect([0.5, 1, 2, 3].map((v) => symptomWord(kopf, v))).toEqual(['sehr leicht', 'leicht', 'mittel', 'stark']);
@@ -56,8 +56,8 @@ describe('Stärke einer Beschwerde überall gleich (D-021)', () => {
   });
 });
 
-describe('Stimmung mit denselben Wörtern wie Schlaf und Befinden (D-021)', () => {
-  it('sehr schlecht … sehr gut', () => {
+describe('Stimmung mit denselben Wörtern wie Schlaf und Befinden (D-035)', () => {
+  it('Werte 1–5: sehr schlecht … sehr gut (angezeigt gut links, D-035)', () => {
     expect(MOODS.map((m) => m.label)).toEqual(['sehr schlecht', 'schlecht', 'okay', 'gut', 'sehr gut']);
     const sleepWords = t.fields.find((x) => x.label === 'Schlafqualität')!.config.levels!.map((l) => l.label);
     expect(MOODS.map((m) => m.label)).toEqual(sleepWords);

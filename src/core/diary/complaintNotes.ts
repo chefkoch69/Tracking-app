@@ -19,7 +19,7 @@ export interface EntryComplaint {
   label: string;
   /** Stufe wie gespeichert (Skala 0,5–3, Körper 0,5–3) */
   level: number;
-  /** 0 … 1 für die Farbe (D-021) */
+  /** 0 … 1 für die Farbe (D-035) */
   strength: number;
   note?: string;
   /** Schlüssel wie in der Tagesübersicht (`ComplaintLine.fieldId`): Feld-ID bzw. `body:<Region>:<Merkmal>` */
@@ -121,7 +121,7 @@ export function shortNote(note: string, max = 40): string {
 
 /**
  * EINTRAG-6: Was nach dem Speichern in der Bestätigung steht – die Beschwerden des Eintrags (stärkste zuerst)
- * mit ihren eigenen Worten, gekürzt: „Kopfschmerz sehr leicht · „pochend, rechts hinter …“ · Bauchschmerz leicht“.
+ * mit ihren eigenen Worten, gekürzt: „Kopfschmerz: sehr leicht ✓ · „pochend, rechts hinter …“ · Bauchschmerz: leicht ✓“.
  * Beschwerden, die die Rückmeldung schon mit früher vergleicht (`compared`, Feld-IDs), stehen nur mit ihrer Notiz da
  * („Kopfschmerz: „…““).
  * Wörtlich, ohne Deutung (D-009).
@@ -134,7 +134,8 @@ export function savedSummary(trackers: Tracker[], entry: Entry, compared: Iterab
     const id = c.target.kind === 'field' ? c.target.fieldId : undefined;
     const f = id ? tracker?.fields.find((x) => x.id === id) : undefined;
     const shown = !id || !skip.has(id);
-    if (shown) out.push(`${c.label} ${f ? symptomWord(f, c.level) : complaintWord(c.level)}`);
+    // D-035: das Wort der Stufe gut sichtbar mit Haken („Bauchschmerz: stark ✓“) – Gewöhnung an die umgedrehte Reihe
+    if (shown) out.push(`${c.label}: ${f ? symptomWord(f, c.level) : complaintWord(c.level)} ✓`);
     // ohne eigene Zeile davor steht der Name an der Notiz – sonst läse sie sich wie die der Beschwerde davor
     if (c.note) out.push(shown ? `„${shortNote(c.note)}“` : `${c.label}: „${shortNote(c.note)}“`);
   }

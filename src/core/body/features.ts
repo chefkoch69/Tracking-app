@@ -47,7 +47,7 @@ export const levelName = (v?: number) => LEVELS.find((l) => l.value === v)?.labe
 
 /**
  * Farben der Arten in der 3D-Ansicht (und der flachen Figur, Verlauf › Am Körper). Eigene Palette,
- * damit Art und Stärke nie verwechselt werden: Die Stärke-Farben rot → grün (D-021) bleiben den
+ * damit Art und Stärke nie verwechselt werden: Die Stärke-Farben grün → rot (D-035) bleiben den
  * Stufen vorbehalten; auf der Figur zeigt sich die Stärke als Größe und Deckkraft des Leuchtflecks.
  * Gemessen (CIE76 ΔE): ≥ 44 zu Stärke-Rot, ≥ 29 zu Stärke-Gelb, ≥ 40 untereinander (D-029).
  */

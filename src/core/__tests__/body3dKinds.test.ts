@@ -73,14 +73,14 @@ describe('3D-Ansicht: Unterteilung nach Art (Beschwerden, Kälte …)', () => {
     expect(Object.keys(regionKinds(obs, range, ['kaelte'])).sort()).toEqual(['fuss-l', 'fuss-r', 'hand-l', 'hand-r']);
   });
 
-  it('kindFills: Farbe = Art, Deckkraft = Stärke – nie die Stärke-Farben (D-021)', () => {
+  it('kindFills: Farbe = Art, Deckkraft = Stärke – nie die Stärke-Farben (D-035)', () => {
     const fills = kindFills(regionKinds(obs, range));
     expect(fills['knie-r']).toEqual([
       { color: KIND_GLOW.schmerz, opacity: strengthOpacity(3) },
       { color: KIND_GLOW.verspannung, opacity: strengthOpacity(1) },
     ]);
     expect(fills['hand-r'].map((f) => f.color)).toEqual([KIND_GLOW.kaelte, OTHER_GLOW]);
-    // Stufen-Farben aus fieldInputs.severityColor (D-021)
+    // Stufen-Farben aus fieldInputs.severityColor (D-035)
     const strength = ['#81b29a', '#e9b44c', '#d9644a'];
     for (const c of [...Object.values(KIND_GLOW), OTHER_GLOW]) expect(strength).not.toContain(c.toLowerCase());
     expect(strengthOpacity(0.5)).toBeLessThan(strengthOpacity(3));
