@@ -1,17 +1,21 @@
 import { memo, type CSSProperties, type MouseEvent } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { severityColor } from '../../components/fieldInputs';
-import { HOUR_PX, POINT_PX, clockText, slotAt, timelineY, type DayTimeline, type PlacedItem, type TimelineItem, type TimelineOverflow } from '../../core/diary/dayTimeline';
+import { FREE_PX, HOUR_PX, POINT_PX, STRIP_PX, clockText, slotAt, timelineY, type DayTimeline, type PlacedItem, type TimelineItem, type TimelineOverflow } from '../../core/diary/dayTimeline';
 
-/** Breite und Lage einer Karte in ihrer Spalte (wie bei Google Calendar). */
-const laneStyle = (x: { top: number; height: number; lane: number; lanes: number }, color?: string): CSSProperties =>
-  ({
-    top: x.top,
-    height: x.height,
-    left: `calc(${x.lane} * 100% / ${x.lanes})`,
-    width: `calc(100% / ${x.lanes} - 4px)`,
-    ...(color ? { '--cat': color } : {}),
-  }) as CSSProperties;
+/**
+ * Breite und Lage einer Karte (wie bei Google Calendar): rechts bleibt immer ein freier Rand zum
+ * Antippen (FREE_PX); Karten neben langen Blöcken lassen deren Streifen links frei (STRIP_PX);
+ * ein langer Block mit Karten darüber beginnt als Streifen und reicht als Hintergrund bis zum Rand.
+ */
+const laneStyle = (x: { top: number; height: number; lane: number; lanes: number; inset?: number; strip?: boolean }, color?: string): CSSProperties => {
+  const inset = (x.inset ?? 0) * STRIP_PX;
+  const room = `(100% - ${FREE_PX + inset}px)`;
+  const pos = x.strip
+    ? { left: x.lane * STRIP_PX, width: `calc(100% - ${FREE_PX + x.lane * STRIP_PX}px)` }
+    : { left: `calc(${inset}px + ${x.lane} * ${room} / ${x.lanes})`, width: `calc(${room} / ${x.lanes} - 3px)` };
+  return { top: x.top, height: x.height, ...pos, ...(color ? { '--cat': color } : {}) } as CSSProperties;
+};
 
 /** Unterzeile einer Karte: Notiz zur Beschwerde zuerst, dann Beschwerden, Angaben, eigene Worte. */
 function subLines(it: TimelineItem): string[] {
@@ -24,16 +28,42 @@ function subLines(it: TimelineItem): string[] {
   return out;
 }
 
+/** Schmale Karte mit mehreren Beschwerden: die stärkste zuerst, der Rest als „+N“ (alles steht im Fenster). */
+function narrowTitle(it: TimelineItem): string {
+  if (it.complaints.length < 2 || (it.kind !== 'complaint' && it.kind !== 'body')) return it.headline;
+  const top = [...it.complaints].sort((a, b) => b.strength - a.strength)[0];
+  return `${top.label} ${top.word} +${it.complaints.length - 1}`;
+}
+
 const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; highlight: boolean; onOpen: (it: TimelineItem) => void }) {
   const lines = subLines(it);
+  // schmal: zwei Karten nebeneinander oder neben einem Streifen – Titel auf zwei Zeilen, ohne Uhrzeit (steht links)
+  const narrow = !it.long && (it.lanes > 1 || !!it.inset);
+  const cls = `dv-item k-${it.kind} ${it.long ? 'long' : ''} ${it.strip ? 'strip' : ''} ${narrow ? 'narrow' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''}`;
+  if (it.strip) {
+    // T2: Block mit Karten darüber – Hintergrund über die ganze Breite, antippbar nur der Streifen links
+    const [name, ...rest] = it.headline.split(' · ');
+    return (
+      <div role="listitem" className={cls} style={laneStyle(it, it.color)} data-entry={it.id}>
+        <i className="dv-strip-bg" aria-hidden />
+        <button type="button" className="dv-card dv-strip" aria-label={it.aria} onClick={() => onOpen(it)}>
+          <Doodle name={it.icon} size={18} />
+          <span className="dv-vtext">
+            <b>{name}</b>
+            {rest[0] ? ` · ${rest[0]}` : ''}
+          </span>
+        </button>
+      </div>
+    );
+  }
   return (
-    <div role="listitem" className={`dv-item k-${it.kind} ${it.long ? 'long' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''}`} style={laneStyle(it, it.color)} data-entry={it.id}>
+    <div role="listitem" className={cls} style={laneStyle(it, it.color)} data-entry={it.id}>
       <button type="button" className="dv-card" aria-label={it.aria} onClick={() => onOpen(it)}>
         {it.fromBefore && <small className="dv-flag">↑ seit gestern</small>}
         <span className="dv-card-top">
-          <b className="dv-time">{clockText(it.at)}</b>
+          {!narrow && <b className="dv-time">{clockText(it.at)}</b>}
           <Doodle name={it.mood ? `face${it.mood}` : it.icon} size={16} />
-          <span className="dv-title">{it.headline}</span>
+          <span className="dv-title">{narrow ? narrowTitle(it) : it.headline}</span>
           {it.strength !== undefined && <i className="dv-dot" style={{ background: severityColor(it.strength) }} aria-hidden />}
         </span>
         {lines.length > 0 && <span className={`dv-sub ${it.complaints.some((c) => c.note) ? 'has-note' : ''}`}>{lines.join(' · ')}</span>}
@@ -110,7 +140,8 @@ export function DayTimelineGrid({
           <Card key={it.id} it={it} highlight={highlight === it.id} onOpen={onOpen} />
         ))}
         {tl.overflow.map((o) => (
-          <div key={o.key} role="listitem" className="dv-item dv-more" style={laneStyle(o)}>
+          // „+N“ im freien Rand rechts – die Karten behalten ihre Breite
+          <div key={o.key} role="listitem" className="dv-item dv-more" style={{ top: o.top, height: POINT_PX, right: 0, width: FREE_PX }}>
             <button type="button" className="dv-card" aria-label={`${o.items.length} weitere Einträge um ${clockText(o.start)}`} onClick={() => onOverflow(o)}>
               +{o.items.length}
             </button>

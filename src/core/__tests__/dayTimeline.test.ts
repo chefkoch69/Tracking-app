@@ -276,6 +276,30 @@ describe('Spalten wie bei Google Calendar (layoutLanes)', () => {
     const r = layoutLanes([p(0), p(POINT_MS)], POINT_MS);
     expect(r.placed.every((x) => x.lanes === 1)).toBe(true);
   });
+  it('Skifahren mit Karten darüber: Block wird Streifen links, Karten volle Breite daneben; Beschwerden vor Toilette und Tee (T2)', () => {
+    const es = [
+      entry('ski', ts(1, 10), { 'Was ist passiert?': ['Bewegung'] }, { activity: { name: 'Skifahren', minutes: 180 } }),
+      entry('to', ts(1, 11, 5), { 'Was ist passiert?': ['Toilette'] }),
+      entry('tee', ts(1, 11, 10), { 'Was ist passiert?': ['Medikament genommen'], Medikamente: 'Tee' }),
+      entry('kopf', ts(1, 11, 15), { Kopfschmerz: 3 }, { symptomDetails: { [id('Kopfschmerz')]: { note: 'stechend links' } } }),
+      entry('es', ts(1, 16), { 'Was ist passiert?': ['gegessen'], 'Was gegessen?': 'Suppe' }),
+    ];
+    const tl = buildDayTimeline(input(es), DAY, NOW);
+    const by = (x: string) => tl.items.find((i) => i.id === x);
+    expect(by('ski')).toMatchObject({ long: true, strip: true, lane: 0, height: 3 * HOUR_PX });
+    // zwei Karten nebeneinander, beide neben dem Streifen; die Beschwerde mit Notiz ist eine davon
+    expect(by('kopf')).toMatchObject({ inset: 1, lanes: 2 });
+    expect([by('to'), by('tee')].filter(Boolean)).toHaveLength(1);
+    expect(tl.overflow).toHaveLength(1);
+    expect(tl.overflow[0].items.map((x) => x.kind)).toEqual([expect.stringMatching(/toilet|med/)]);
+    // später, ohne Block: keine Einrückung, volle Breite
+    expect(by('es')).toMatchObject({ lane: 0, lanes: 1 });
+    expect(by('es')!.inset).toBeUndefined();
+  });
+  it('Block ohne Karten darüber bleibt ein breiter Block', () => {
+    const tl = buildDayTimeline(input([entry('ski', ts(1, 10), {}, { activity: { name: 'Skifahren', minutes: 60 } }), entry('es', ts(1, 12), { 'Was ist passiert?': ['gegessen'] })]), DAY, NOW);
+    expect(tl.items.find((i) => i.id === 'ski')!.strip).toBeUndefined();
+  });
   it('in der Ansicht: sechs Einträge um 14 Uhr ergeben „+4“', () => {
     const es = Array.from({ length: 6 }, (_, i) => entry(`x${i}`, ts(1, 14, i), { Kopfschmerz: 1 }));
     const tl = buildDayTimeline(input(es), DAY, NOW);

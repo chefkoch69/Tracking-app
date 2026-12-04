@@ -26,6 +26,15 @@ export const HOUR_PX = 64;
 export const POINT_PX = 44;
 /** Spalten nebeneinander auf dem Handy; mehr wird zu „+N“. */
 export const MAX_LANES = 3;
+/**
+ * Karten ohne Dauer nebeneinander (T2): höchstens zwei – dann sind sie breit genug für den Namen.
+ * Was nicht passt, steht als „+N“ im freien Rand rechts; Beschwerden kommen zuerst auf die Karten.
+ */
+export const MAX_POINT_LANES = 2;
+/** Breite eines langen Blocks, wenn Karten darüber liegen (schmaler Streifen links, wie bei Google Calendar). */
+export const STRIP_PX = 36;
+/** Freier Rand rechts in jeder Spalte: dort antippen trägt immer etwas ein (T3). */
+export const FREE_PX = 36;
 const HOUR = 3600e3;
 /** Eine Karte ohne Dauer belegt für Überschneidungen so viel Zeit, wie sie hoch ist (≈ 41 Min). */
 export const POINT_MS = (POINT_PX / HOUR_PX) * HOUR;
@@ -112,6 +121,10 @@ export interface PlacedItem extends TimelineItem {
   lanes: number;
   top: number;
   height: number;
+  /** Karte ohne Dauer neben langen Blöcken: so viele Streifen links freilassen */
+  inset?: number;
+  /** langer Block mit Karten darüber: nur ein schmaler Streifen links ist antippbar (Hintergrund bleibt frei) */
+  strip?: boolean;
 }
 
 export interface TimelineOverflow {
@@ -371,8 +384,17 @@ export interface LaneInput {
 }
 
 export interface LaneResult<T> {
-  placed: (T & { lane: number; lanes: number })[];
+  /** `group`: Nummer der Gruppe sich überschneidender Karten */
+  placed: (T & { lane: number; lanes: number; group: number })[];
   overflow: { lane: number; lanes: number; start: number; end: number; items: T[] }[];
+}
+
+export interface LaneOptions<T> {
+  maxLanes?: number;
+  /** Wichtigkeit (kleiner = wichtiger): wer bei zu vielen Spalten auf eine Karte kommt */
+  rank?: (x: T) => number;
+  /** „+N“ steht außerhalb (im freien Rand): alle `maxLanes` Spalten bleiben für Karten */
+  outside?: boolean;
 }
 
 /**
@@ -381,7 +403,8 @@ export interface LaneResult<T> {
  * mehr als `maxLanes` Spalten, werden die Karten ab der vorletzten erlaubten Spalte zu „+N“.
  * `minSpanMs`: so lange belegt eine Karte ohne Dauer Platz (ihre sichtbare Höhe).
  */
-export function layoutLanes<T extends LaneInput>(items: T[], minSpanMs: number, maxLanes = MAX_LANES): LaneResult<T> {
+export function layoutLanes<T extends LaneInput>(items: T[], minSpanMs: number, opts: number | LaneOptions<T> = {}): LaneResult<T> {
+  const { maxLanes = MAX_LANES, rank, outside = false } = typeof opts === 'number' ? { maxLanes: opts } : opts;
   const span = (x: T) => ({ s: x.start, e: Math.max(x.end, x.start + minSpanMs) });
   const sorted = [...items].sort((a, b) => a.start - b.start || span(b).e - span(a).e);
   const clusters: T[][] = [];
@@ -401,7 +424,7 @@ export function layoutLanes<T extends LaneInput>(items: T[], minSpanMs: number, 
 
   const placed: LaneResult<T>['placed'] = [];
   const overflow: LaneResult<T>['overflow'] = [];
-  for (const cluster of clusters) {
+  for (const [group, cluster] of clusters.entries()) {
     const order = [...cluster.filter((x) => x.long), ...cluster.filter((x) => !x.long)];
     const lanes: { s: number; e: number }[][] = [];
     const laneOf = new Map<T, number>();
@@ -414,38 +437,75 @@ export function layoutLanes<T extends LaneInput>(items: T[], minSpanMs: number, 
     }
     const n = lanes.length;
     if (n <= maxLanes) {
-      for (const x of cluster) placed.push({ ...x, lane: laneOf.get(x)!, lanes: n });
+      for (const x of cluster) placed.push({ ...x, lane: laneOf.get(x)!, lanes: n, group });
       continue;
     }
-    const keep = maxLanes - 1;
+    const keep = outside ? maxLanes : maxLanes - 1;
     const rest: T[] = [];
-    for (const x of cluster) {
-      if (laneOf.get(x)! < keep) placed.push({ ...x, lane: laneOf.get(x)!, lanes: maxLanes });
-      else rest.push(x);
+    if (rank) {
+      // die wichtigsten zuerst auf die Karten (lange Blöcke vorne), dann der Reihe nach
+      const byRank = [...order].sort((a, b) => Number(!a.long) - Number(!b.long) || rank(a) - rank(b) || a.start - b.start);
+      const kept: { s: number; e: number }[][] = Array.from({ length: keep }, () => []);
+      const lane2 = new Map<T, number>();
+      for (const x of byRank) {
+        const sp = span(x);
+        const lane = kept.findIndex((l) => l.every((o) => sp.e <= o.s || sp.s >= o.e));
+        if (lane < 0) rest.push(x);
+        else {
+          kept[lane].push(sp);
+          lane2.set(x, lane);
+        }
+      }
+      const used = Math.max(1, kept.filter((l) => l.length).length);
+      for (const x of cluster) if (lane2.has(x)) placed.push({ ...x, lane: lane2.get(x)!, lanes: outside ? used : maxLanes, group });
+    } else {
+      for (const x of cluster) {
+        if (laneOf.get(x)! < keep) placed.push({ ...x, lane: laneOf.get(x)!, lanes: outside ? keep : maxLanes, group });
+        else rest.push(x);
+      }
     }
     // „+N“ je zusammenhängendem Stück der übrigen Karten
     rest.sort((a, b) => a.start - b.start);
-    let group: T[] = [];
+    let bunch: T[] = [];
     let gs = 0;
     let ge = -Infinity;
     const flush = () => {
-      if (group.length) overflow.push({ lane: keep, lanes: maxLanes, start: gs, end: ge, items: group });
-      group = [];
+      if (bunch.length) overflow.push({ lane: keep, lanes: maxLanes, start: gs, end: ge, items: bunch });
+      bunch = [];
     };
     for (const x of rest) {
       const sp = span(x);
-      if (group.length && sp.s >= ge) flush();
-      if (!group.length) {
+      if (bunch.length && sp.s >= ge) flush();
+      if (!bunch.length) {
         gs = sp.s;
         ge = sp.e;
       }
-      group.push(x);
+      bunch.push(x);
       ge = Math.max(ge, sp.e);
     }
     flush();
   }
   return { placed, overflow };
 }
+
+/** Wer bei zu vielen gleichzeitigen Karten sichtbar bleibt: Beschwerden zuerst, Toilette zuletzt. */
+const RANK: Record<TimelineKind, number> = {
+  complaint: 0,
+  body: 0,
+  morning: 1,
+  midday: 1,
+  evening: 1,
+  activity: 1,
+  talk: 2,
+  note: 2,
+  measure: 2,
+  meal: 3,
+  med: 3,
+  help: 3,
+  toilet: 4,
+  other: 4,
+};
+const rankOf = (x: { kind: TimelineKind }) => RANK[x.kind] ?? 4;
 
 // ---------------------------------------------------------------------------
 // Der ganze Tag
@@ -535,15 +595,29 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
     raw.push({ ...rest, start: c.s, end: c.e, ...(c.fromBefore ? { fromBefore: true } : {}), ...(it.long && c.continues ? { continues: true } : {}) });
   }
   raw.sort((a, b) => a.start - b.start);
-  const lanes = layoutLanes(raw, POINT_MS);
-  const items: PlacedItem[] = lanes.placed
-    .map((x) => {
+  // T2: lange Blöcke und Karten getrennt verteilen. Liegen Karten über einem Block, wird der Block ein
+  // schmaler Streifen links (sein Hintergrund bleibt sichtbar), die Karten bekommen die übrige Breite.
+  const longs = layoutLanes(raw.filter((x) => x.long), POINT_MS, { outside: true });
+  const points = layoutLanes(raw.filter((x) => !x.long), POINT_MS, { maxLanes: MAX_POINT_LANES, rank: rankOf, outside: true });
+  const pSpan = (x: { start: number }) => ({ s: x.start, e: x.start + POINT_MS });
+  const lSpan = (x: { start: number; end: number }) => ({ s: x.start, e: Math.max(x.end, x.start + POINT_MS) });
+  const meets = (a: { s: number; e: number }, b: { s: number; e: number }) => a.s < b.e && b.s < a.e;
+  const coveredGroups = new Set(longs.placed.filter((l) => points.placed.some((p) => meets(lSpan(l), pSpan(p))) || points.overflow.some((o) => meets(lSpan(l), { s: o.start, e: o.end }))).map((l) => l.group));
+  const placedAll = [
+    ...longs.placed.map((x) => ({ ...x, ...(coveredGroups.has(x.group) ? { strip: true } : {}) })),
+    ...points.placed.map((x) => {
+      const inset = Math.max(0, ...longs.placed.filter((l) => meets(lSpan(l), pSpan(x))).map((l) => l.lanes));
+      return { ...x, ...(inset ? { inset } : {}) };
+    }),
+  ];
+  const items: PlacedItem[] = placedAll
+    .map(({ group: _g, ...x }) => {
       const top = y(x.start);
       const h = x.long ? Math.max(POINT_PX, y(x.end) - top) : POINT_PX;
       return { ...x, top, height: h };
     })
     .sort((a, b) => a.start - b.start || a.lane - b.lane);
-  const overflow: TimelineOverflow[] = lanes.overflow.map((o, i) => ({
+  const overflow: TimelineOverflow[] = [...longs.overflow, ...points.overflow].map((o, i) => ({
     key: `of-${i}-${o.start}`,
     lane: o.lane,
     lanes: o.lanes,
