@@ -36,7 +36,9 @@ Drei Reiter Heute · Verlauf · Mehr (D-028, vorher fünf nach D-018), helles De
 | **Verlauf** (D-028) | Zeitraum 4 Wochen / 3 Monate · Kalender nach Befinden (Tag antippen → Tag darunter, „Öffnen“) · Beschwerden als Streifen mit Einzelheiten und „Heute wieder“ · „Am Körper“ (3D-Vorschau, Tage je Stelle, „3D-Ansicht öffnen“) · Letzte Tage · „Alle Tage“ · Link zu Wirkungen |
 | **Körper · 3D** (aus Verlauf › Am Körper, kein Reiter mehr, D-028) | 3D-Figur mit Ebenen Körper/Muskeln/Knochen/Beides (oder flache Figur), Zeitraum 4 Wochen / 3 Monate, Art, Stellen-Fenster mit Favoriten-Stern und „Verlauf hier“; Eintragen in 3 Schritten Wo · Was · Wie stark, Rest unter „＋ Mehr Angaben“ |
 | **Arzttermin** (unter Mehr, D-028) | Termin mit „bei wem“ und „Termin war ✓“, „Das sage ich“ (höchstens 4 Zeilen), Fragen zum Abhaken, Knopf „Blatt für den Arzt“ (14/30/90 Tage, Drucken/PDF, Teilen) |
-| **Mehr** | Befunde (mit Vergleich), Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung (mit „Alle Einträge als Tabelle & Export“); Lizenzen der 3D-Modelle |
+| **Mehr** (D-028) | Gesundheitsdaten: Arzttermin, Befunde (mit Vergleich), Wirkungen, Ausprobieren, Armband & Schlaf · Einstellungen: Felder anpassen, Erinnerungen, Daten & Sicherung (mit „Alle Einträge“: Tabelle, Suche, CSV), Lizenzen der 3D-Modelle |
+
+Alte Adressen der früheren Reiter (`#/body`, `#/arzt`, `#/doctor`, `#/settings/…`, `#/data`, `#/trends`) führen weiter auf dieselbe Seite und markieren den passenden Reiter (Unit-Test `router.test.ts`, Browser-Test `e2e/drei-reiter.spec.ts`).
 
 **Zweite Eingabewege** (Stand 30.11.; die Spalte „Zukunft“ ist seit E1/E1b weitgehend umgesetzt):
 

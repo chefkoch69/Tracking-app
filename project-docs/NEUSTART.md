@@ -1,4 +1,4 @@
-# Mein Befinden – Bauplan (Stand 02.12.2026)
+# Mein Befinden – Bauplan (Stand 04.12.2026)
 
 > **Zuerst lesen.** Die Richtung und die Etappen stehen im [MASTERPLAN](MASTERPLAN.md). Dieser Bauplan ist
 > die **Detailplanung für Etappe 2 („Getting Real“)**: Reiter, jede Seite von oben nach unten, jeder Knopf
@@ -29,15 +29,16 @@ Alles, was keinem dieser vier Ziele dient, kommt unter „Mehr“ oder fällt we
 
 ## 1. Grundgerüst
 
-### 1.1 Fünf Reiter (unten, gleich breit, immer sichtbar außer beim Tippen)
+### 1.1 Drei Reiter (unten, gleich breit, immer sichtbar außer beim Tippen) – D-028, 04.12.
 
 | # | Reiter | Symbol | Frage, die er beantwortet |
 |---|---|---|---|
 | 1 | **Heute** | Sonne | Wie geht es mir heute – und eintragen |
-| 2 | **Verlauf** | Kurve | Wie ging es mir in den letzten Wochen |
-| 3 | **Körper** | Figur | Wo tut es weh – jetzt und früher |
-| 4 | **Arzt** | Stethoskop | Was nehme ich zum Termin mit |
-| 5 | **Mehr** | drei Punkte | Befunde, Armband, Wirkungen, Einstellungen |
+| 2 | **Verlauf** | Kurve | Wie ging es mir in den letzten Wochen – mit „Am Körper“ und der 3D-Ansicht (`#/body`) |
+| 3 | **Mehr** | drei Punkte | Arzttermin, Befunde, Wirkungen, Ausprobieren, Armband & Schlaf; Einstellungen |
+
+Früher fünf Reiter (N1): „Körper“ ist jetzt Verlauf › Am Körper › 3D-Ansicht (Ebenen Körper/Muskeln/Knochen bleiben),
+„Arzt“ ist Mehr › Arzttermin. Alte Adressen (`#/body`, `#/arzt`, `#/doctor`, `#/settings/…`, `#/data`, `#/trends`) führen weiter hin.
 
 ### 1.2 Seiten-Landkarte (alle Wege)
 
@@ -48,17 +49,18 @@ Heute ─┬─ Kachel Schlaf ──────────► Fenster „Schla
        ├─ Eintragen (Morgen · Mittag · Abend · Zwischendurch)
        ├─ Beschwerde in der Liste ► Körper › Jetzt (Stelle gewählt)
        └─ Eintrag in „Mein Tag“ ──► Eintrag bearbeiten
-Verlauf ┬─ Tag antippen ──────────► Heute an diesem Tag
-        └─ „Was auffällt“ ────────► Mehr › Wirkungen
-Körper ─┬─ Jetzt ─ Stelle ────────► Stellen-Fenster ─► Beschwerde hier eintragen
-        └─ Vorgeschichte ─ Stelle ► Ereignis ─► Dokumente
-Arzt ───┬─ Fragen · Termin · Bericht (Drucken/PDF)
-        └─ Auswahl & Vorschau ────► Export (Etappe 3; Online-Freigabe erst nach Tor G5)
-Mehr ───┬─ Befunde ───────────────► Vergleich · Wert-Verlauf
-        ├─ Armband & Schlaf ──────► Zepp/Amazfit-Import · Apple Health
+Verlauf ┬─ Kalender: Tag antippen ► Tag darunter ─► „Öffnen“ ─► Heute an diesem Tag
+        ├─ Beschwerde-Streifen ───► Einzelheiten („Heute wieder“)
+        ├─ Am Körper ─ Stelle ────► 3D-Ansicht (Stelle gewählt) ─► Wo · Was · Wie stark ─► ＋ Mehr Angaben
+        ├─ Letzte Tage ───────────► Alle Tage
+        └─ Wirkungen ─────────────► Mehr › Wirkungen
+Mehr ───┬─ Arzttermin ────────────► Termin · Das sage ich · Fragen ─► Blatt für den Arzt (Drucken/PDF, Teilen)
+        ├─ Befunde ───────────────► Vergleich · Wert-Verlauf
         ├─ Wirkungen · Ausprobieren
-        └─ Einstellungen: Felder · Erinnerungen · Daten & Sicherung · Abmelden
+        ├─ Armband & Schlaf ──────► Zepp/Amazfit-Import · Apple Health
+        └─ Einstellungen: Felder anpassen · Erinnerungen · Daten & Sicherung (mit „Alle Einträge“) · Lizenzen · Abmelden
 ```
+(D-028: die Vorgeschichte ist ausgeblendet, ihre Daten bleiben gespeichert.)
 
 ### 1.3 Seitenaufbau (für jede Seite gleich)
 
@@ -172,11 +174,11 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 
 | Bereich | Datei(en) |
 |---|---|
-| Reiter, Wege | `src/app/Nav.tsx` (5 Reiter), `src/app/router.ts` (umgesetzt: `/`, `/data` = Verlauf, `/body` = Körper, `/arzt`, `/mehr`, Unterseiten `/mehr/<sub>` und `/befunde`; alte Wege wie `/settings`, `/trends` leiten weiter) |
+| Reiter, Wege | `src/app/Nav.tsx` (3 Reiter, D-028), `src/app/router.ts` (`/`, `/data` oder `/verlauf` = Verlauf, `/body` oder `/koerper` = 3D-Ansicht, `/mehr`, `/mehr/arzt`, Unterseiten `/mehr/<sub>` und `/befunde`; alte Wege wie `/arzt`, `/doctor`, `/settings`, `/trends` leiten weiter) |
 | Heute | `features/today/TodayPage.tsx` (nur Reihenfolge), `TodayOverview.tsx` (Kacheln, Liste), `DayCards.tsx` (ohne Schlaf/Energie) |
 | Verlauf | `features/history/HistoryPage.tsx` |
-| Körper | `features/body/BodyPage.tsx` (Jetzt), neu `features/body/HistoryTab.tsx` (Vorgeschichte) |
-| Arzt | `features/doctor/DoctorReport.tsx` → Reiter (N1); Auswahl & Vorschau später (Etappe 3) |
+| Körper | `features/history/BodyCard.tsx` (Verlauf › Am Körper), `features/body/BodyPage.tsx` (3D-Ansicht), `features/body/BodyFlow.tsx` (Wo · Was · Wie stark) |
+| Arzttermin | `features/doctor/DoctorReport.tsx` unter Mehr (D-028); Auswahl & Vorschau später (Etappe 3) |
 | Mehr | umgesetzt in `features/settings/SettingsPage.tsx` (Seite „Mehr“ und ihre Unterseiten, kein eigener Ordner `more/`); Befunde `features/labs/LabsPage.tsx` + `LabsCompare.tsx` |
 | Fachlogik | `core/labs/compare.ts` (L1), `core/body/history.ts` (K1b) – je mit Unit-Tests |
 | Aussehen | heute `src/styles/*.css` in der Reihenfolge von `index.css`; Ziel `src/styles/app.css` (S1, offen, Paket B14) |
@@ -196,6 +198,7 @@ Alles neu ist **optional**; alte Daten bleiben lesbar (Migrationstest je Schritt
 | ✅ **L1** | (Wunsch) | **Mehr › Befunde** (live, #56): Vergleich zweier Befunde wie 2.5 | Mai/Nov (synthetisch nachgebaut) korrekt verglichen |
 | **S1** (offen) | – | Aussehen: alle Stil-Dateien → `app.css`, ohne sichtbare Änderung; vorgeschlagen als Paket B14 (erst Bild-Sicherheitsnetz, dann tote Regeln, dann zusammenführen) | Bildvergleich aller Seiten vorher/nachher |
 | ✅ **V2** | 3 | **Verlauf** wie 2.2 | Test: Zeitraum, Kurven, Tag öffnen |
+| ⏳ **D-028** | 3 | **3 Reiter** Heute · Verlauf · Mehr (Branch `claude/drei-reiter`, Schritte 1–5): Vorgeschichte ausgeblendet, Arzttermin unter Mehr, Verlauf neu (Kalender, Streifen), Körper in den Verlauf (3D bleibt), Eintragen Wo · Was · Wie stark | Browser-Tests `e2e/drei-reiter.spec.ts` (Rundgang, alte Adressen, 3D in 3 Schritten); wartet auf Freigabe |
 | **R1-08 · R2-07 · R2-05 · R2-04** | 4 | Sicherheitsnetz: CI als Merge-Bedingung, feste Feld-Schlüssel, wöchentlicher Export nach außen, Health-Eingang härten | je eigener Test; **Tor G1**: Export und Wiederherstellung mit synthetischen Daten geprüft |
 
 Danach: **Tor G1** prüfen → Etappe 3 (HealthEvent, Arzt-Demonstrator, Native-Entscheidung) laut Masterplan.

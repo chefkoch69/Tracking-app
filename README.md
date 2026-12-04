@@ -6,15 +6,13 @@ Medikamente, Abendroutine – mit Auswertung, „Ausprobieren“-Liste und Arztb
 
 ## Bedienkonzept
 
-Fünf Bereiche in der Tab-Leiste (D-018, Bauplan in `project-docs/NEUSTART.md`):
+Drei Bereiche in der Tab-Leiste (D-028, Bauplan in `project-docs/NEUSTART.md`):
 
 | Tab | Zweck |
 | --- | --- |
 | **Heute** | Hier wird eingetragen: oben Schlaf · Energie · Beschwerden als Kacheln, darunter Eintragen (Morgen · Mittag · Abend · Zwischendurch), die Beschwerden des Tages und „Mein Tag“. |
-| **Verlauf** | Kurven der letzten Wochen, Tage als Zeilen, Monatskalender; Tag antippen öffnet „Heute“ an diesem Tag. |
-| **Körper** | **Jetzt:** 3D-Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde eintragen. **Vorgeschichte:** frühere Verletzungen, Operationen, Erkrankungen mit ungefährem Datum und Quelle. |
-| **Arzt** | Termin, Fragen, Bericht auf einer Seite (Drucken/PDF). |
-| **Mehr** | Befunde (mit Vergleich), Vorgeschichte, Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung. |
+| **Verlauf** | Kalender nach Befinden (Tag antippen → „Öffnen“), Beschwerden als Streifen mit Einzelheiten, „Am Körper“ mit 3D-Vorschau und der 3D-Ansicht (Ebenen Körper/Muskeln/Knochen; eintragen in 3 Schritten Wo · Was · Wie stark, Rest unter „＋ Mehr Angaben“), letzte Tage. |
+| **Mehr** | Arzttermin (Termin, „Das sage ich“, Fragen, Blatt für den Arzt), Befunde (mit Vergleich), Wirkungen, Ausprobieren, Armband & Schlaf; Einstellungen: Felder, Erinnerungen, Daten & Sicherung, Lizenzen. |
 
 Unterseiten haben oben eine Leiste mit „‹ Zurück“.
 
