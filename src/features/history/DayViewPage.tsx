@@ -672,6 +672,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           pageDay={day}
           draft={draft}
           notAfterNow={isToday}
+          tappedLater={draft.source === 'tap' && !!draft.atNow}
           onClose={dropDraft}
           onSaved={(e) => {
             dropDraft();

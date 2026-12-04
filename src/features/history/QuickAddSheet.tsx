@@ -41,7 +41,7 @@ export interface QuickDraft {
  * „Heute“ (ComposerBody), mit fester Uhrzeit am gewählten Tag; eine Aktivität übernimmt Beginn und Dauer
  * aus dem Entwurf (und umgekehrt). „Erzählen“ fehlt hier, weil es immer „jetzt“ speichert.
  */
-export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow = false, onClose, onSaved, onKind, onDraft, onInput }: {
+export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow = false, tappedLater = false, onClose, onSaved, onKind, onDraft, onInput }: {
   tracker: Tracker;
   /** Tagebuch-Tag des Entwurfs (dort wird gespeichert) */
   day: string;
@@ -50,6 +50,8 @@ export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow 
   draft: QuickDraft;
   /** heute: keine Uhrzeit nach jetzt (TAG-4) */
   notAfterNow?: boolean;
+  /** #76 §3-6: heute eine Stelle nach jetzt angetippt – der Entwurf steht auf „jetzt“ (sichtbar sagen) */
+  tappedLater?: boolean;
   onClose: () => void;
   onSaved: (entry: Entry) => void;
   onKind: (kind: ComposerExtra | undefined) => void;
@@ -117,6 +119,11 @@ export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow 
           <span>Uhrzeit</span>
           <input type="time" aria-label="Uhrzeit" value={clock} max={nowMax} onChange={(e) => setTime(e.target.value)} />
         </label>
+      )}
+      {!activity && tappedLater && draft.atNow && (
+        <small className="qa-future qa-now" role="status">
+          Später als jetzt geht nicht – eingetragen wird jetzt ({valid}).
+        </small>
       )}
       {!activity && future && (
         <small className="qa-future" role="status">

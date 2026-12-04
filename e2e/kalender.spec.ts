@@ -761,5 +761,19 @@ for (const [width, height] of [
       await expect(page.getByRole('dialog', { name: 'Was war um 23:45?' })).toBeVisible();
       await expect(page.locator('.qa-day')).toHaveText('Mo 30.11. 23:45 · zählt zum Vortag');
     });
+
+    test('26 (#76 §3-6): heute in der Zukunft angetippt – sichtbar, dass „jetzt“ gilt', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-02');
+      await scrollTo(page, 17);
+      const p = await at(page, 18, 0);
+      await page.mouse.click(p.x, p.y + 6);
+      await expect(page.getByRole('dialog', { name: 'Was war um 15:00?' })).toBeVisible();
+      await expect(page.locator('.qa-now')).toHaveText('Später als jetzt geht nicht – eingetragen wird jetzt (15:00).');
+      // eine Uhrzeit selbst gewählt: der Hinweis geht
+      await page.getByRole('dialog').getByLabel('Uhrzeit').fill('13:00');
+      await expect(page.getByRole('dialog', { name: 'Was war um 13:00?' })).toBeVisible();
+      await expect(page.locator('.qa-now')).toHaveCount(0);
+    });
   });
 }
