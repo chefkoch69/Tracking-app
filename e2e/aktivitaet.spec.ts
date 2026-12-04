@@ -115,8 +115,11 @@ for (const width of [390, 375]) {
       const end = bar.getByRole('button', { name: 'Beenden' });
       expect((await end.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await end.click();
-      await expect(bar).toHaveCount(0);
+      // HEUTE-6: an derselben Stelle kurz „✓ Spazieren beendet · 1½ Std · Rückgängig“, dann ist die Leiste weg
+      await expect(bar.getByRole('status')).toContainText('Spazieren beendet · 1½ Std');
+      await expect(bar.getByRole('button', { name: 'Rückgängig' })).toBeVisible();
       expect((await stored(page)).entries.at(-1).activity).toEqual({ name: 'Spazieren', minutes: 90 });
+      await expect(bar).toHaveCount(0, { timeout: 10_000 });
     });
 
     test('„Beenden“ im Formular behält Notiz und Anstrengung (B1)', async ({ page }) => {

@@ -71,9 +71,10 @@ for (const width of [390, 375]) {
       const kopf = item(page, 'Kopfschmerz mittel');
       expect(Math.abs((await topOf(page, kopf)) - yOf(14, 5))).toBeLessThanOrEqual(4);
       await expect(kopf).toContainText('„beim Bücken schlimmer“');
-      expect(Math.abs((await topOf(page, item(page, 'Gegessen: Brot mit Käse'))) - yOf(12, 30))).toBeLessThanOrEqual(4);
+      // TAG-9: schmale Karte neben dem Streifen nur mit dem Was („Gegessen:“ sagt das Symbol)
+      expect(Math.abs((await topOf(page, item(page, 'Brot mit Käse'))) - yOf(12, 30))).toBeLessThanOrEqual(4);
       // Essen liegt während des Skifahrens: zwei Spalten, Skifahren links
-      const meal = (await item(page, 'Gegessen').boundingBox())!;
+      const meal = (await item(page, 'Brot mit Käse').boundingBox())!;
       expect(meal.x).toBeGreaterThan((await ski.boundingBox())!.x + 20);
       await expect(page.locator('.dv-now')).toHaveCount(0);
       expect(await noSideScroll(page)).toBe(true);
@@ -151,7 +152,10 @@ for (const width of [390, 375]) {
       expect(x.x).toBeGreaterThan(width - 80);
       await sheet.getByRole('button', { name: /Notiz zu Kopfschmerz: beim Bücken schlimmer – ändern/ }).click();
       await sheet.getByLabel('Notiz zu Kopfschmerz').fill('beim Bücken und Husten schlimmer');
-      await sheet.getByRole('button', { name: 'Fertig' }).first().click();
+      // EINTRAG-10/11: die Taste der Notiz heißt „Notiz speichern“ (das „Fertig“ unten schließt das Fenster)
+      await expect(sheet.getByRole('button', { name: 'Fertig' })).toHaveCount(1);
+      await sheet.getByRole('button', { name: 'Notiz speichern' }).click();
+      await expect(sheet.getByRole('status').filter({ hasText: '✓ gespeichert' })).toBeVisible();
       const kopfId = await page.evaluate(() => {
         const d = JSON.parse(localStorage.getItem('byot:data')!);
         return d.trackers.find((t: { quick?: boolean }) => t.quick).fields.find((f: { label: string }) => f.label === 'Kopfschmerz').id as string;

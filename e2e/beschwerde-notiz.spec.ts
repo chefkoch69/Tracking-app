@@ -44,7 +44,13 @@ for (const width of [390, 375]) {
       await add.click();
       const area = l.getByLabel('Notiz zu Kopfschmerz');
       await expect(area).toBeFocused();
-      expect(Math.abs((await area.boundingBox())!.y - before)).toBeLessThanOrEqual(8);
+      // Das Textfeld öffnet an der Stelle der Zeile; liegt sein „Fertig“ sonst unter der Speichern-Leiste,
+      // rollt die Seite nur so weit, dass es darüber steht (EINTRAG-4, D-033 Regel 2) – nie nach unten.
+      await page.waitForTimeout(500);
+      expect((await area.boundingBox())!.y - before).toBeLessThanOrEqual(8);
+      expect((await area.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+      const doneBox = (await l.locator('.note-line .nl-done').boundingBox())!;
+      expect(doneBox.y + doneBox.height).toBeLessThanOrEqual((await l.locator('.mc-save').boundingBox())!.y + 1);
       await area.fill('beim Bücken schlimmer');
       await shot(page, `notiz-mittag-${width}`);
       await l.locator('.note-line').getByRole('button', { name: 'Fertig' }).click();
@@ -110,7 +116,10 @@ for (const width of [390, 375]) {
       await sheet.getByRole('button', { name: 'Notiz um 14:05 hinzufügen' }).click();
       await sheet.getByLabel('Notiz um 14:05').fill('hinter den Augen');
       await shot(page, `notiz-fenster-${width}`);
-      await sheet.locator('.note-line').getByRole('button', { name: 'Fertig' }).click();
+      // EINTRAG-11/HEUTE-10: außerhalb eines Formulars heißt die Taste „Notiz speichern“ und bestätigt kurz
+      await expect(sheet.locator('.nl-foot')).toContainText('Wird auch beim Schließen gespeichert');
+      await sheet.locator('.note-line').getByRole('button', { name: 'Notiz speichern' }).click();
+      await expect(sheet.getByRole('status').filter({ hasText: '✓ gespeichert' })).toBeVisible();
       const kopf = await fieldIdOf(page, 'Kopfschmerz');
       const k2 = (await stored(page)).entries.find((e: { id: string }) => e.id === 'k2');
       expect(k2.symptomDetails[kopf].note).toBe('hinter den Augen');
@@ -127,7 +136,7 @@ for (const width of [390, 375]) {
       const area = vs.getByLabel(/^Notiz zu Heute/);
       await expect(area).toHaveValue('hinter den Augen');
       await area.fill('hinter den Augen, pochend');
-      await vs.locator('.note-line').getByRole('button', { name: 'Fertig' }).click();
+      await vs.locator('.note-line').getByRole('button', { name: 'Notiz speichern' }).click();
       await expect(vs.locator('.vl-moments li').first()).toContainText('„hinter den Augen, pochend“');
       const k2b = (await stored(page)).entries.find((e: { id: string }) => e.id === 'k2');
       expect(k2b.symptomDetails[kopf].note).toBe('hinter den Augen, pochend');

@@ -181,12 +181,22 @@ for (const size of SIZES) {
       expect(Math.abs((await topOf(tile)) - t0)).toBeLessThanOrEqual(2);
       await expect(tile).toHaveAccessibleName('Kopfschmerz: mittel');
       await expect(l.locator('.qc-tile.on')).toHaveCount(1);
-      // liegt „… – genauer · ＋ Notiz“ unter der Leiste, führt ein Knopf über der Leiste dorthin (erst auf Tipp)
+      // liegt „… – genauer · ＋ Notiz“ unter der Leiste, führt ein Knopf über der Leiste dorthin (erst auf Tipp).
+      // HEUTE-1: läge der Knopf über einer Kachel, erscheint er nicht – der nächste Tipp träfe sonst ihn.
       const peek = l.locator('.qc-peek');
       if (!(await inView(head))) {
-        await expect(peek).toHaveText('↓ Kopf genauer · ＋ Notiz');
-        if (size.width === 375) await shot(page, 'ausklappen-genauer-hinweis-375');
-        await peek.click();
+        if (await peek.isVisible()) {
+          await expect(peek).toHaveText('↓ Kopf genauer · ＋ Notiz');
+          const pb = (await peek.boundingBox())!;
+          for (const t of await l.locator('.qc-tile').all()) {
+            const tb = await t.boundingBox();
+            if (tb) expect(tb.y + tb.height <= pb.y || tb.y >= pb.y + pb.height || tb.x + tb.width <= pb.x || tb.x >= pb.x + pb.width).toBe(true);
+          }
+          if (size.width === 375) await shot(page, 'ausklappen-genauer-hinweis-375');
+          await peek.click();
+        } else {
+          await head.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        }
         await page.waitForTimeout(700);
       }
       expect(await inView(head)).toBe(true);
