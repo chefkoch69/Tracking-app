@@ -38,5 +38,36 @@ for (const width of [390, 375]) {
       await toHistoryAndBack(page);
       await expect(tab(page, /Abend/)).toHaveAttribute('aria-selected', 'true');
     });
+
+    test('R-2: Chip nach „＋ Eigenes“ gewinnt – beim Eintragen und beim Ändern', async ({ page }) => {
+      await startDiary(page);
+      const l = log(page);
+      await l.locator('.cp-extra').getByRole('button', { name: 'Aktivität' }).click();
+      const f = page.getByRole('form', { name: 'Aktivität eintragen' });
+      await f.getByRole('button', { name: '＋ Eigenes' }).click();
+      await f.getByLabel('Eigene Aktivität').fill('Langl');
+      await f.getByRole('button', { name: 'Skifahren' }).click();
+      await expect(f.getByRole('button', { name: 'Skifahren' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(f.getByLabel('Eigene Aktivität')).toHaveCount(0);
+      await f.getByRole('button', { name: '1 Std', exact: true }).click();
+      await f.getByRole('button', { name: 'Speichern', exact: true }).click();
+      const e = (await stored(page)).entries.at(-1);
+      expect(e.activity).toEqual({ name: 'Skifahren', minutes: 60 });
+
+      // Ändern: wieder „＋ Eigenes“ angefangen, dann doch „Spazieren“
+      await editData(page, (data) => {
+        data.entries.at(-1).activity = { name: 'Skifahren', minutes: 60 };
+      });
+      await page.reload();
+      await page.locator('section.my-day').getByText('Skifahren · 1 Std').first().click();
+      const g = page.getByRole('form', { name: 'Aktivität ändern' });
+      await g.getByRole('button', { name: '＋ Eigenes' }).click();
+      await g.getByLabel('Eigene Aktivität').fill('Rodeln');
+      // während getippt wird, ist kein Chip mehr gewählt (das Getippte zählt)
+      await expect(g.locator('.act-name.on')).toHaveCount(0);
+      await g.getByRole('button', { name: 'Spazieren' }).click();
+      await g.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect.poll(async () => (await stored(page)).entries.at(-1).activity.name).toBe('Spazieren');
+    });
   });
 }

@@ -198,9 +198,20 @@ export function ActivityForm({
         <legend>Was?</legend>
         <div className="act-names">
           {names.map((n) => {
-            const on = normLabel(n) === normLabel(name);
+            // R-2: die letzte Wahl gilt – solange ein eigener Name getippt ist, ist kein Chip gewählt;
+            // ein Chip danach schließt das Eigene (sonst würde das Getippte still gespeichert)
+            const on = !typed && normLabel(n) === normLabel(name);
             return (
-              <button key={n} type="button" className={`act-name ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setName(on ? '' : n)}>
+              <button
+                key={n}
+                type="button"
+                className={`act-name ${on ? 'on' : ''}`}
+                aria-pressed={on}
+                onClick={() => {
+                  setName(on ? '' : n);
+                  setOwn(null);
+                }}
+              >
                 <Doodle name={activityIcon(n)} size={18} /> {n}
               </button>
             );
