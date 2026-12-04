@@ -4,6 +4,7 @@ import {
   AUTOSCROLL_MAX,
   EDGE_PX,
   changeText,
+  draftDayNote,
   draftFromDraw,
   draftFromTap,
   draftMove,
@@ -296,6 +297,17 @@ describe('Mitrollen beim Ziehen (KALENDER T1)', () => {
 });
 
 describe('Texte', () => {
+  it('#76 §3-2: Entwurf in der Nacht – Kalenderdatum und Tag, zu dem er zählt', () => {
+    // Seite 01.12. (Di): 01:15 am Mittwoch zählt zum Dienstag
+    expect(draftDayNote(ms(2, 1, 15), '2026-12-01', '2026-12-01')).toBe('Mi 02.12. 01:15 · zählt zum Di 01.12.');
+    // Vorabend oben auf der Achse: zählt zum Vortag
+    expect(draftDayNote(ms(30, 23, 45, 11), '2026-11-30', '2026-12-01')).toBe('Mo 30.11. 23:45 · zählt zum Vortag');
+    // tagsüber und abends am eigenen Tag: kein Zusatz
+    expect(draftDayNote(ms(1, 15, 0), '2026-12-01', '2026-12-01')).toBeNull();
+    expect(draftDayNote(ms(1, 23, 45), '2026-12-01', '2026-12-01')).toBeNull();
+    // Umstellungstag: 03:30 Sommerzeit am 29.03. zählt zum 28.03.
+    expect(draftDayNote(ms(29, 3, 30, 3), '2026-03-28', '2026-03-28')).toBe('So 29.03. 03:30 · zählt zum Sa 28.03.');
+  });
   it('Blase und Rückgängig-Zeile', () => {
     expect(dragLabel(ms(1, 14, 15))).toBe('14:15');
     expect(dragLabel(ms(1, 10), ms(1, 13, 30))).toBe('10:00 – 13:30 · 3½ Std');

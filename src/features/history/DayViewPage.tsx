@@ -669,6 +669,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         <QuickAddSheet
           tracker={main}
           day={draft.day}
+          pageDay={day}
           draft={draft}
           notAfterNow={isToday}
           onClose={dropDraft}

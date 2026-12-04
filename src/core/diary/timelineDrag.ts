@@ -1,4 +1,4 @@
-import { entryDay } from '../model/dates';
+import { dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { Entry } from '../model/types';
 import { MAX_ACTIVITY_HOURS, activityEnd, durationText, minutesBetween } from './activities';
 import { HOUR_PX, clockText, diaryDayRange, type DayTimeline } from './dayTimeline';
@@ -425,6 +425,24 @@ export function dragLabel(start: number, end?: number, clamp?: Clamp): string {
     default:
       return base;
   }
+}
+
+const WEEKDAY = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const two = (n: number) => String(n).padStart(2, '0');
+/** „Mi 02.12.“ */
+const dateText = (d: Date) => `${WEEKDAY[d.getDay()]} ${two(d.getDate())}.${two(d.getMonth() + 1)}.`;
+
+/**
+ * #76 §3-2: Zusatz im Fenster eines Entwurfs, wenn Kalenderdatum und Tagebuch-Tag (04:00–04:00) bzw. der
+ * angezeigte Tag auseinanderfallen: „Mi 02.12. 01:15 · zählt zum Di 01.12.“, oben auf der Achse (Vorabend)
+ * „Mo 30.11. 23:45 · zählt zum Vortag“. Sonst null.
+ */
+export function draftDayNote(start: number, day: string, pageDay: string): string | null {
+  const d = new Date(start);
+  const at = `${dateText(d)} ${clockText(start)}`;
+  if (dayKey(d) !== day) return `${at} · zählt zum ${dateText(parseDayKey(day))}`;
+  if (day !== pageDay) return `${at} · zählt zum ${day < pageDay ? 'Vortag' : dateText(parseDayKey(day))}`;
+  return null;
 }
 
 const endOf = (e: Entry): number | undefined => (e.activity?.minutes ? startOf(e) + e.activity.minutes * MIN : undefined);

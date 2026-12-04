@@ -731,5 +731,35 @@ for (const [width, height] of [
       expect((await entryById(page, 'kz-walk')).activity).toEqual({ name: 'Spazieren', minutes: 120 });
       expect(local((await entryById(page, 'kz-walk')).timestamp)).toBe('12:45');
     });
+
+    test('25 (#76 §3-2): Entwurf in der Nacht – Kalenderdatum und der Tag, zu dem er zählt', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      // nach Mitternacht: anderes Kalenderdatum
+      await scrollTo(page, 24, 30);
+      const p = await at(page, 25, 15);
+      await page.mouse.click(p.x, p.y + 6);
+      await expect(page.getByRole('dialog', { name: 'Was war um 01:15?' })).toBeVisible();
+      await expect(page.locator('.qa-day')).toHaveText('Mi 02.12. 01:15 · zählt zum Di 01.12.');
+      await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
+      // mitten am Tag: kein Zusatz
+      await scrollTo(page, 14);
+      const q = await at(page, 15, 0);
+      await page.mouse.click(q.x, q.y + 6);
+      await expect(page.getByRole('dialog', { name: 'Was war um 15:00?' })).toBeVisible();
+      await expect(page.locator('.qa-day')).toHaveCount(0);
+      await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
+      // Vorabend oben auf der Achse (Schlaf ab 23:10): zählt zum Vortag
+      await seed(page, ['eve']);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await expect(lanes(page)).toBeVisible();
+      await page.waitForTimeout(150);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await nextFrames(page);
+      const box = (await lanes(page).boundingBox())!;
+      await page.mouse.click(box.x + box.width - 14, box.y + 0.75 * HOUR + 6);
+      await expect(page.getByRole('dialog', { name: 'Was war um 23:45?' })).toBeVisible();
+      await expect(page.locator('.qa-day')).toHaveText('Mo 30.11. 23:45 · zählt zum Vortag');
+    });
   });
 }

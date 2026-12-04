@@ -101,6 +101,8 @@ html.dv-dragging, html.dv-dragging body { overscroll-behavior: none; }
 .qa-sheet .qa-input { display: contents; }
 .qa-sheet .qa-input > * { flex-shrink: 0; }
 .qa-point { display: block; font-size: 0.86rem; font-weight: 650; }
+/* #76 §3-2: Kalenderdatum und Tag, zu dem der Entwurf zählt (Nacht, Vorabend) */
+.qa-day { display: block; font-size: 0.86rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Uhrzeit im Fenster eines Eintrags (zugänglicher Weg ohne Ziehen) */
 .tl-time { display: grid; gap: 0.45rem; margin: 0 0 0.8rem; padding: 0.6rem 0.7rem; border-radius: 14px; background: var(--surface-2); }

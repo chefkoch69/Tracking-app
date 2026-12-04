@@ -5,6 +5,7 @@ import { EntryDayProvider, type EntryDraft } from '../../components/entryContext
 import { navigate } from '../../app/router';
 import { ACTIVITY_COLOR, durationText } from '../../core/diary/activities';
 import { clockText } from '../../core/diary/dayTimeline';
+import { draftDayNote } from '../../core/diary/timelineDrag';
 import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { toLocalInput } from '../../core/model/dates';
 import type { Entry, Tracker } from '../../core/model/types';
@@ -40,9 +41,12 @@ export interface QuickDraft {
  * „Heute“ (ComposerBody), mit fester Uhrzeit am gewählten Tag; eine Aktivität übernimmt Beginn und Dauer
  * aus dem Entwurf (und umgekehrt). „Erzählen“ fehlt hier, weil es immer „jetzt“ speichert.
  */
-export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClose, onSaved, onKind, onDraft, onInput }: {
+export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow = false, onClose, onSaved, onKind, onDraft, onInput }: {
   tracker: Tracker;
+  /** Tagebuch-Tag des Entwurfs (dort wird gespeichert) */
   day: string;
+  /** angezeigter Tag der Seite (#76 §3-2: Hinweis, wenn der Entwurf zu einem anderen Tag zählt) */
+  pageDay?: string;
   draft: QuickDraft;
   /** heute: keine Uhrzeit nach jetzt (TAG-4) */
   notAfterNow?: boolean;
@@ -81,6 +85,7 @@ export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClos
     onDraft({ start: t });
   };
   const chosen = KINDS.find((k) => k.key === kind);
+  const dayNote = draftDayNote(draft.start, day, pageDay);
   // Aktivität hat ihr eigenes „Wann ging es los?“; über ＋ „jetzt“ ohne feste Uhrzeit – dann rückt eine
   // gewählte Dauer den Beginn zurück („gerade zu Ende“, T6) wie auf „Heute“
   const activity = kind === 'activity';
@@ -106,6 +111,7 @@ export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClos
       : undefined;
   return (
     <Sheet title={title} icon={chosen?.icon ?? 'calendar'} color={chosen?.color} onClose={onClose} hideFoot modal={false} className={`qa-sheet ${chosen ? 'qa-open' : 'qa-peek'}`}>
+      {dayNote && <small className="qa-day">{dayNote}</small>}
       {!activity && (
         <label className="qa-time">
           <span>Uhrzeit</span>
