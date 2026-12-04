@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS, lastHint, nowAllowed, presetFor, recentChips, recentValues, roundClock, startFor } from '../fields/presets';
+import { PRESETS, isLiveEntry, lastHint, nowAllowed, presetFor, recentChips, recentValues, roundClock, startFor } from '../fields/presets';
 import type { Entry } from '../model/types';
 
 // D-039 – Vorbelegungen und Startwerte. Nur synthetische Werte.
@@ -16,6 +16,10 @@ describe('presetFor: Zuordnung über den normalisierten Namen', () => {
     expect(presetFor({ label: '  WECKER gestellt AUF ' })).toBe(alarm);
     expect(presetFor({ label: 'Blutdruck oben' })).toBe(bpTop);
     expect(presetFor({ label: 'Körpertemperatur' })?.start).toBe(36.8);
+  });
+  it('bewusst nicht: doppelte Leerzeichen oder Satzzeichen im Namen (wie fieldByLabel)', () => {
+    expect(presetFor({ label: 'Wecker  gestellt auf' })).toBeUndefined();
+    expect(presetFor({ label: 'Puls?' })).toBeUndefined();
   });
   it('unbekannte Felder haben keinen Startwert', () => {
     expect(presetFor({ label: 'Wasser (Gläser)' })).toBeUndefined();
@@ -98,8 +102,9 @@ describe('recentChips: „06:30 wie zuletzt“ nur aus eigenen Werten', () => {
     expect(recentChips(alarm, ['08:00'])).toEqual([]);
     expect(recentChips(alarm, [])).toEqual([]);
   });
-  it('Handy: gerundet, der eigene Startwert darf Chip sein', () => {
-    expect(recentChips(phone, ['23:12', '23:08', '22:31'])).toEqual(['23:10', '22:30']);
+  it('Handy: Chips genau wie eingetragen (passt zu „zuletzt 23:12 Uhr“), nur das Rad startet gerundet', () => {
+    expect(recentChips(phone, ['23:12', '23:12', '23:08', '22:31'])).toEqual(['23:12', '23:08']);
+    expect(startFor(phone, { isToday: false, now: at(4, 21, 45), recent: ['23:12'] })).toBe('23:10');
   });
   it('Felder ohne Chips', () => {
     expect(recentChips(bpTop, [120, 130])).toEqual([]);
@@ -141,5 +146,38 @@ describe('roundClock', () => {
     expect(roundClock('23:13')).toBe('23:15');
     expect(roundClock('23:58')).toBe('00:00');
     expect(roundClock('kaputt')).toBe('kaputt');
+  });
+});
+
+describe('isLiveEntry: wird gerade für „jetzt“ eingetragen?', () => {
+  const now = at(4, 21, 45);
+  it('heute ohne feste Uhrzeit ja, früherer Tag nein', () => {
+    expect(isLiveEntry(phone, { day: '2026-12-04', now })).toBe(true);
+    expect(isLiveEntry(phone, { day: '2026-12-03', now })).toBe(false);
+  });
+  it('feste Uhrzeit aus der Tagesansicht (QuickAddSheet): nie, auch heute', () => {
+    expect(isLiveEntry(phone, { day: '2026-12-04', now, clock: '21:45' })).toBe(false);
+    expect(isLiveEntry(undefined, { day: '2026-12-04', now, clock: '14:15' })).toBe(false);
+  });
+  it('ausdrücklicher Zeitpunkt (Formular „Wann?“): nur nah an jetzt', () => {
+    expect(isLiveEntry(phone, { day: '2026-12-04', now, at: at(4, 21, 40) })).toBe(true);
+    expect(isLiveEntry(phone, { day: '2026-12-04', now, at: at(4, 8, 0) })).toBe(false);
+    expect(isLiveEntry(phone, { day: '2026-12-03', now, at: at(3, 21, 45) })).toBe(false);
+    expect(isLiveEntry(phone, { day: '2026-12-04', now, at: new Date('kaputt') })).toBe(true);
+  });
+  it('Schlaf-Karte „letzte Nacht“: Nachtfelder gehören zum Vorabend – um 21:45 und 00:30 kein „jetzt“ (F1)', () => {
+    expect(isLiveEntry(phone, { day: '2026-12-04', now, nightOf: '2026-12-03' })).toBe(false);
+    // 00:30 am 05.12. ist noch Tagebuch-Tag 04.12.; die letzte Nacht davon ist die vom 03.12.
+    expect(isLiveEntry(phone, { day: '2026-12-04', now: at(5, 0, 30), nightOf: '2026-12-03' })).toBe(false);
+    // „nächste Nacht“ (Abend heute) darf „jetzt“ haben
+    expect(isLiveEntry(phone, { day: '2026-12-05', now, nightOf: '2026-12-04' })).toBe(true);
+    // Felder, die nicht die Nacht beschreiben, bleiben beim angezeigten Tag
+    expect(isLiveEntry(bpTop, { day: '2026-12-04', now, nightOf: '2026-12-03' })).toBe(true);
+  });
+  it('Handy in der Schlaf-Karte um 21:45: Start beim eigenen Wert bzw. 23:00, nicht jetzt', () => {
+    const live = isLiveEntry(phone, { day: '2026-12-04', now, nightOf: '2026-12-03' });
+    expect(startFor(phone, { isToday: live, now, recent: [] })).toBe('23:00');
+    expect(startFor(phone, { isToday: live, now, recent: ['23:12'] })).toBe('23:10');
+    expect(nowAllowed(phone, { isToday: live, hour: 21 })).toBe(false);
   });
 });

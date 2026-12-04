@@ -28,8 +28,13 @@ export interface InputPreset {
   recent?: number;
   /** Geplante Uhrzeit (Wecker): kein Ereignis, keine Zukunftssperre. */
   planned?: boolean;
-  /** Uhrzeiten aus eigenen Werten auf so viele Minuten runden (Handy 23:12 → 23:10). */
+  /** Startwert aus eigenen Uhrzeiten auf so viele Minuten runden (Handy 23:12 → Rad bei 23:10). Chips bleiben genau. */
   round?: number;
+  /**
+   * Das Feld beschreibt die Nacht (Handy weggelegt, Wecker). In der Schlaf-Karte („letzte Nacht“) gehört es
+   * zum Abend davor – dann zählt für „jetzt“ dieser Abend, nicht der angezeigte Tag ({@link isLiveEntry}).
+   */
+  night?: boolean;
 }
 
 const measure = (start: number): InputPreset => ({ startFrom: ['recent'], start });
@@ -37,9 +42,9 @@ const measure = (start: number): InputPreset => ({ startFrom: ['recent'], start 
 /** Startwerte je Feldname (normalisiert). Typische Messwerte nur als unsichtbarer Startpunkt des „+“. */
 export const PRESETS: Record<string, InputPreset> = {
   // Wunsch des Eigentümers (04.12.): der Wecker startet immer bei 08:00, nie „jetzt“
-  'wecker gestellt auf': { start: '08:00', now: 'never', recent: 2, planned: true },
+  'wecker gestellt auf': { start: '08:00', now: 'never', recent: 2, planned: true, night: true },
   // abends heute: jetzt (man trägt kurz vor dem Schlafen ein); sonst der eigene letzte Wert, sonst 23:00
-  'handy weggelegt um': { startFrom: ['now', 'recent'], start: '23:00', now: 'evening', recent: 2, round: 5 },
+  'handy weggelegt um': { startFrom: ['now', 'recent'], start: '23:00', now: 'evening', recent: 2, round: 5, night: true },
   // N4 (eigene Aufstehzeit-Steuerung) folgt später; hier nur „jetzt“ vor 10 Uhr und der Startwert im Formular „Alles“
   'aufgestanden um': { startFrom: ['wake+10', 'now', 'recent'], start: '07:30', now: 'morning', round: 5 },
   'blutdruck oben': measure(120),
@@ -52,9 +57,45 @@ export const PRESETS: Record<string, InputPreset> = {
   'körpergewicht': measure(70),
 };
 
-/** Startwerte eines Felds über seinen Namen (Groß/Klein und Leerzeichen am Rand egal). */
+/**
+ * Startwerte eines Felds über seinen Namen. Groß/Klein und Leerzeichen am Rand sind egal (`normLabel`, wie
+ * `fieldByLabel` und die Momente). Bewusst nicht: doppelte Leerzeichen oder Satzzeichen im Namen
+ * („Puls?“) – ein so umbenanntes Feld hat dann keinen Startwert und verhält sich wie bisher.
+ */
 export function presetFor(field: Pick<FieldDef, 'label'>): InputPreset | undefined {
   return PRESETS[normLabel(field.label)];
+}
+
+/** Wie lange ein ausdrücklich gewählter Eintragszeitpunkt noch als „jetzt“ gilt (Formular „Alles“). */
+export const LIVE_WINDOW_MIN = 30;
+
+export interface LiveContext {
+  /** Tagebuch-Tag, in den eingetragen wird. */
+  day: string;
+  now: Date;
+  /** Feste Uhrzeit aus der Tagesansicht (D-032) – dann ist es nie „jetzt“. */
+  clock?: string;
+  /** Ausdrücklicher Zeitpunkt des Eintrags (Formular mit „Wann?“, Bearbeiten). */
+  at?: Date;
+  /** Schlaf-Karte: Tagebuch-Tag des Abends, zu dem Nachtfelder gehören (letzte Nacht = Vortag). */
+  nightOf?: string;
+}
+
+/**
+ * Wird gerade für „jetzt“ eingetragen? Nur dann darf es „jetzt“ geben und nur dann zählt der Startwert „jetzt“.
+ * - feste Uhrzeit (Tagesansicht): nie
+ * - Nachtfeld in der Schlaf-Karte: nur, wenn der Abend dieser Nacht heute ist (letzte Nacht: nie)
+ * - ausdrücklicher Zeitpunkt: nur heute und höchstens {@link LIVE_WINDOW_MIN} Minuten von jetzt entfernt
+ * - sonst: wenn der Tag der heutige Tagebuch-Tag ist
+ */
+export function isLiveEntry(p: InputPreset | undefined, ctx: LiveContext): boolean {
+  const today = diaryDay(ctx.now);
+  if (ctx.clock) return false;
+  if (p?.night && ctx.nightOf) return ctx.nightOf === today;
+  if (ctx.at && Number.isFinite(ctx.at.getTime())) {
+    return diaryDay(ctx.at) === today && Math.abs(ctx.at.getTime() - ctx.now.getTime()) <= LIVE_WINDOW_MIN * 60000;
+  }
+  return ctx.day === today;
 }
 
 /** Darf „jetzt“ angeboten werden? Nur am heutigen Tag und nur, wenn die Tageszeit zur Frage passt. */
@@ -101,10 +142,10 @@ const clamp = (n: number, min?: number, max?: number) => {
   return x;
 };
 
-/** Ein eigener Wert als Startwert/Chip: Uhrzeiten gerundet, alles andere unverändert. */
-function asOwn(p: InputPreset, v: FieldValue): string | number | undefined {
+/** Ein eigener Wert als Startwert (`rounded`: Uhrzeiten auf `p.round` Minuten) bzw. als Chip (genau). */
+function asOwn(p: InputPreset, v: FieldValue, rounded = false): string | number | undefined {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
-  if (typeof v === 'string' && CLOCK.test(v)) return p.round ? roundClock(v, p.round) : v;
+  if (typeof v === 'string' && CLOCK.test(v)) return rounded && p.round ? roundClock(v, p.round) : v;
   return undefined;
 }
 
@@ -131,7 +172,7 @@ export function startFor(p: InputPreset, ctx: StartContext): string | number | u
   let out: string | number | undefined;
   for (const src of p.startFrom ?? []) {
     if (src === 'now' && nowAllowed(p, { isToday: ctx.isToday, hour: ctx.now.getHours() })) out = clockOf(ctx.now);
-    else if (src === 'recent') out = ctx.recent.map((v) => asOwn(p, v)).find((v) => v !== undefined);
+    else if (src === 'recent') out = ctx.recent.map((v) => asOwn(p, v, true)).find((v) => v !== undefined);
     else if (src === 'wake+10' && ctx.wake) out = plusMinutes(ctx.wake, 10);
     else if (src === 'alarm' && ctx.alarm && CLOCK.test(ctx.alarm)) out = ctx.alarm;
     if (out !== undefined) break;
@@ -141,7 +182,8 @@ export function startFor(p: InputPreset, ctx: StartContext): string | number | u
 }
 
 /**
- * Chips „06:30 wie zuletzt“: höchstens `p.recent` verschiedene eigene Werte, neueste zuerst.
+ * Chips „06:30 wie zuletzt“: höchstens `p.recent` verschiedene eigene Werte, neueste zuerst – genau so,
+ * wie sie eingetragen wurden (nicht gerundet: „wie zuletzt“ muss zum Hinweis „zuletzt 23:12 Uhr“ passen).
  * Ein fester Startwert (Wecker 08:00) wird nicht noch einmal als Chip angeboten.
  */
 export function recentChips(p: InputPreset, recent: FieldValue[]): (string | number)[] {
