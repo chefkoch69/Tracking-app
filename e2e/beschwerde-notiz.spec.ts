@@ -24,8 +24,14 @@ for (const width of [390, 375]) {
       await l.getByRole('button', { name: 'Kopfschmerz', exact: true }).click();
       const add = l.getByRole('button', { name: 'Notiz zu Kopfschmerz hinzufügen' });
       await expect(add).toBeVisible();
-      // die Zeile bleibt beim Öffnen an ihrem Platz (D-033) – erst messen, wenn sie ruhig steht
-      // (kurz nach dem Antippen der Kachel wird die Zeile „… – genauer“ ins Bild geholt, AUSKLAPPEN-6)
+      // T1: die Seite rollt nicht von selbst; liegt die Zeile unter der Speichern-Leiste, führt nach einer
+      // Pause „↓ Kopf genauer · ＋ Notiz“ dorthin. Die Zeile bleibt beim Öffnen an ihrem Platz (D-033).
+      const peek = l.locator('.qc-peek');
+      await page.waitForTimeout(1100);
+      if (await peek.isVisible()) {
+        await peek.click();
+        await page.waitForTimeout(700);
+      }
       let before = Number.NaN;
       await expect
         .poll(async () => {

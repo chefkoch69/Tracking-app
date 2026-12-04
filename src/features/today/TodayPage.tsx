@@ -24,6 +24,7 @@ import { dayCheckins, defaultCheckin, type CheckinKey } from '../../core/diary/m
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
 import { DOCTOR_PATH, canGoBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
 import { EntryDayProvider } from '../../components/entryContext';
@@ -247,12 +248,15 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
 
   /**
    * Wohin nach dem nächsten Rendern gescrollt wird (vor dem Zeichnen, damit nichts springt):
-   * 'top' – Karte „Eintragen“ oben ausrichten (nach dem Speichern, aus „Mein Tag“);
-   * 'reveal' – nur, wenn das geöffnete Formular unter der Tab-Leiste verschwinden würde.
+   * 'top' – Karte „Eintragen“ oben ausrichten (nach dem Speichern, aus „Mein Tag“).
+   * Ein angetippter Knopf (`from`) bleibt dagegen stehen (D-033, T7): vom Formular wird nur der Anfang
+   * gezeigt, falls er unter der Tab-Leiste läge – höchstens ~160 px plus die Speichern-Leiste.
    */
-  const scrollTo = useRef<'top' | 'reveal' | null>(null);
-  const pick = (t: Tab, scroll: 'top' | 'reveal' | null = 'reveal') => {
+  const scrollTo = useRef<'top' | null>(null);
+  const keep = useKeepInView();
+  const pick = (t: Tab, scroll: 'top' | null = null, from?: Element) => {
     scrollTo.current = scroll;
+    if (from && !scroll) keep(from, { reveal: () => document.querySelector('.composer .cp-body') });
     setLogOpen(true);
     setTab(t);
     setEditing(null);
@@ -266,19 +270,9 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     if (!card) return;
     const top = card.getBoundingClientRect().top;
     const gap = 8;
-    if (want === 'top') {
-      // sofort (kein langer Flug über die Seite); der Browser hat die Seite eben erst gekürzt.
-      // Steht die Karte schon gut sichtbar oben, bleibt alles, wo es ist.
-      if (top < 0 || top > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + top - gap, behavior: 'instant' });
-      return;
-    }
-    const body = card.querySelector('.cp-body');
-    const nav = document.querySelector('nav.tabbar')?.getBoundingClientRect().height ?? 0;
-    if (body && body.getBoundingClientRect().top > window.innerHeight - nav - 120) {
-      // Kachelreihe nach oben holen, damit man sieht, dass sich das Formular geöffnet hat
-      const tiles = card.querySelector('.cp-main') ?? card;
-      window.scrollTo({ top: window.scrollY + tiles.getBoundingClientRect().top - gap, behavior: 'smooth' });
-    }
+    // sofort (kein langer Flug über die Seite); der Browser hat die Seite eben erst gekürzt.
+    // Steht die Karte schon gut sichtbar oben, bleibt alles, wo es ist.
+    if (want === 'top' && (top < 0 || top > window.innerHeight * 0.45)) window.scrollTo({ top: window.scrollY + top - gap, behavior: 'instant' });
   });
   // E1b: Karten aus „Mein Tag“ führen hierher (ein Ort zum Eintragen)
   useEffect(
@@ -392,7 +386,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
                   aria-selected={tab === m.key}
                   className={`cp-mode ${tab === m.key ? 'on' : ''} ${d ? 'done' : ''}`}
                   style={{ '--cat': m.color } as React.CSSProperties}
-                  onClick={() => pick(m.key)}
+                  onClick={(e) => pick(m.key, null, e.currentTarget)}
                 >
                   <Doodle name={d ? 'check' : m.icon} size={26} />
                   <span>{m.label}</span>
@@ -409,7 +403,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
                 type="button"
                 className={`cp-chip ${tab === x.key ? 'on' : ''}`}
                 style={{ '--cat': x.color } as React.CSSProperties}
-                onClick={() => pick(x.key)}
+                onClick={(e) => pick(x.key, null, e.currentTarget)}
               >
                 <Doodle name={x.icon} size={18} /> {x.label}
               </button>

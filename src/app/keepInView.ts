@@ -79,7 +79,10 @@ export function revealBelow(trigger: Element | null | undefined, panel: Element 
   const scroller = scrollParent(panel);
   const area = visibleArea(scroller);
   const p = panel.getBoundingClientRect();
-  const want = Math.min(show, p.height);
+  // Eine klebende Speichern-Leiste IM neuen Inhalt deckt nach dem Rollen dessen Anfang zu: ihre Höhe
+  // zählt dazu (T7) – mehr nicht, also nie das ganze Panel.
+  const bar = p.height > show ? [...panel.querySelectorAll('.mc-save')].find((b) => getComputedStyle(b).position === 'sticky') : undefined;
+  const want = Math.min(show + (bar?.getBoundingClientRect().height ?? 0), p.height);
   if (p.top + want <= area.bottom) return;
   let delta = p.top + want - area.bottom;
   if (trigger?.isConnected) delta = Math.min(delta, trigger.getBoundingClientRect().top - (area.top + gap));

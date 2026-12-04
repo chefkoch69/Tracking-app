@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
-import { revealBelow, useKeepInView } from '../../app/keepInView';
+import { revealBelow, useKeepInView, visibleArea } from '../../app/keepInView';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
 import { momentMood, momentMoodPatch } from '../../core/diary/mood';
@@ -98,6 +98,26 @@ export function QuickCheck({
   const revealTimer = useRef(0);
   const revealFor = useRef<string | null>(null);
   useEffect(() => () => window.clearTimeout(revealTimer.current), []);
+  /**
+   * T1: Solange man auf Kacheln tippt, rollt die Seite NIE von selbst (sonst landet der nächste Tipp auf
+   * einer anderen Beschwerde). Liegt die Zeile „… genauer · ＋ Notiz“ unter der Speichern-Leiste, zeigt
+   * nach einer Pause ein kleiner Knopf über der Leiste den Weg dorthin – gerollt wird erst auf Tipp.
+   */
+  const [peek, setPeek] = useState<string | null>(null);
+  const rowHidden = (id: string | null) => {
+    const el = id ? document.getElementById(`qc-det-${id}`) : null;
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top + Math.min(r.height, 96) > visibleArea().bottom;
+  };
+  useEffect(() => {
+    if (!peek) return;
+    const check = () => {
+      if (!rowHidden(peek)) setPeek(null);
+    };
+    window.addEventListener('scroll', check, { passive: true });
+    return () => window.removeEventListener('scroll', check);
+  }, [peek]);
   // D-033: angetippter Kopf bleibt stehen, auch wenn ein anderer Bereich darüber zuklappt (Akkordeon)
   const stay = useKeepInView();
   const toggleDetails = (id: string, head: HTMLElement) => {
@@ -155,6 +175,7 @@ export function QuickCheck({
     setToilet(false);
     setTimeKey('now');
     setBlocksKey((k) => k + 1);
+    setPeek(null);
   };
   const saveChosen = () => {
     const vals: Record<string, FieldValue> = Object.fromEntries(chosen.map((f) => [f.id, levels[f.id]]));
@@ -167,19 +188,17 @@ export function QuickCheck({
     save(vals, sd);
   };
   const allGood = () => save(Object.fromEntries(sf.main.filter((f) => TILE[f.label]).map((f) => [f.id, 0])));
-  const tap = (f: FieldDef, tile: HTMLElement) => {
-    // Neu gewählt: die Zeile „… – genauer“ samt „＋ Notiz“ erst zeigen, wenn man aufgehört hat zu tippen
-    // (1–4 schnelle Tipps auf dieselbe Kachel) – vorher bewegt sich nichts unter dem Finger.
-    const fresh = levels[f.id] === undefined;
-    if (fresh || revealTimer.current) {
-      const id = fresh ? f.id : revealFor.current;
-      window.clearTimeout(revealTimer.current);
-      revealFor.current = id;
-      revealTimer.current = window.setTimeout(() => {
-        revealTimer.current = 0;
-        revealBelow(tile, document.getElementById(`qc-det-${id}`));
-      }, 900);
-    }
+  const tap = (f: FieldDef) => {
+    // T1: nach dem letzten Tipp (Pause 0,9 s) nur prüfen, ob „… genauer · ＋ Notiz“ zu sehen ist –
+    // sonst erscheint der Hinweis-Knopf über der Leiste. Die Seite selbst bewegt sich nie.
+    window.clearTimeout(revealTimer.current);
+    revealFor.current = f.id;
+    revealTimer.current = window.setTimeout(() => {
+      revealTimer.current = 0;
+      const id = revealFor.current;
+      setPeek(rowHidden(id) ? id : null);
+    }, 900);
+    setPeek(null);
     setLevels((s) => {
       const n = next(s[f.id]);
       const copy = { ...s };
@@ -201,6 +220,7 @@ export function QuickCheck({
     </>
   );
   const count = chosen.length + extraCount;
+  const peekField = peek ? chosen.find((f) => f.id === peek) : undefined;
 
   return (
     <div className="qc" ref={rootRef} data-dirty={chosen.length > 0 || extraCount > 0 ? 'true' : undefined}>
@@ -221,7 +241,7 @@ export function QuickCheck({
               className={`qc-tile ${v !== undefined ? 'on' : ''}`}
               style={{ '--cat': t.color, ...(v !== undefined ? { '--sev': severityColor(v / 3) } : {}) } as React.CSSProperties}
               aria-label={`${f.label}${v !== undefined ? `: ${STEP_NAME[v] ?? fmtLevel(v)}` : ''}`}
-              onClick={(e) => tap(f, e.currentTarget)}
+              onClick={() => tap(f)}
             >
               <Doodle className="qc-ticon" name={t.icon} size={34} />
               <span className="qc-tname">{t.name}</span>
@@ -332,6 +352,19 @@ export function QuickCheck({
           sobald es etwas zu speichern gibt */}
       {(editing || count > 0 || moodOnly) && (
         <div className={`mc-save qc-actions ${moodOnly ? 'mood-only' : ''}`}>
+          {peekField && (
+            <button
+              type="button"
+              className="qc-peek"
+              onClick={() => {
+                const row = document.getElementById(`qc-det-${peekField.id}`);
+                setPeek(null);
+                revealBelow(null, row, { show: 120 });
+              }}
+            >
+              ↓ {tileOf(peekField).name} genauer · ＋ Notiz
+            </button>
+          )}
           {!editing && !moodOnly && (
             <WhenSelect value={timeKey} onChange={setTimeKey} />
           )}

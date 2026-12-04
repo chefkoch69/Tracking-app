@@ -173,10 +173,24 @@ for (const size of SIZES) {
       await tile.click();
       await page.waitForTimeout(300);
       expect(Math.abs((await topOf(tile)) - t0)).toBeLessThanOrEqual(2);
-      // danach steht die Zeile „… – genauer“ samt „＋ Notiz“ über der Speichern-Leiste im Bild, die Kachel bleibt sichtbar
+      // T1: auch nach einer Pause rollt die Seite nicht von selbst – ein langsamer dritter Tipp trifft dieselbe Kachel
       await page.waitForTimeout(1500);
+      expect(Math.abs((await topOf(tile)) - t0)).toBeLessThanOrEqual(2);
+      await tile.click();
+      await page.waitForTimeout(1500);
+      expect(Math.abs((await topOf(tile)) - t0)).toBeLessThanOrEqual(2);
+      await expect(tile).toHaveAccessibleName('Kopfschmerz: mittel');
+      await expect(l.locator('.qc-tile.on')).toHaveCount(1);
+      // liegt „… – genauer · ＋ Notiz“ unter der Leiste, führt ein Knopf über der Leiste dorthin (erst auf Tipp)
+      const peek = l.locator('.qc-peek');
+      if (!(await inView(head))) {
+        await expect(peek).toHaveText('↓ Kopf genauer · ＋ Notiz');
+        if (size.width === 375) await shot(page, 'ausklappen-genauer-hinweis-375');
+        await peek.click();
+        await page.waitForTimeout(700);
+      }
       expect(await inView(head)).toBe(true);
-      expect(await topOf(tile)).toBeGreaterThanOrEqual(8);
+      await expect(peek).toHaveCount(0);
       expect((await page.evaluate(() => document.documentElement.scrollHeight)) - h0).toBeLessThan(400);
 
       // „genauer“ öffnen: der Kopf bleibt im Bild, der Anfang der Fragen ist über der Speichern-Leiste
@@ -198,6 +212,24 @@ for (const size of SIZES) {
       const search = l.getByPlaceholder('Beschwerde suchen oder anlegen');
       await expect(search).toBeFocused();
       expect(Math.abs((await topOf(search)) - o0)).toBeLessThanOrEqual(40);
+    });
+
+    test('T7: Zwischendurch-Knöpfe bleiben stehen – vom Formular höchstens der Anfang ins Bild', async ({ page }) => {
+      await startDiary(page);
+      const l = log(page);
+      for (const name of ['Aktivität', 'Essen', 'Medizin', 'Toilette', 'Messen']) {
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
+        await page.waitForTimeout(100);
+        const chip = l.locator('.cp-extra').getByRole('button', { name, exact: false }).first();
+        const before = await topOf(chip);
+        await chip.click();
+        await page.waitForTimeout(900);
+        const after = await topOf(chip);
+        // der Knopf bleibt sichtbar und rückt höchstens um ~160 px plus Speichern-Leiste
+        expect(after).toBeGreaterThanOrEqual(8);
+        expect(before - after).toBeLessThanOrEqual(250);
+        expect(await inView(l.locator('.cp-body'))).toBe(true);
+      }
     });
 
     test('AUSKLAPPEN-8: „Karten anpassen“ öffnet sich unter dem Knopf, der Knopf bleibt stehen', async ({ page }) => {
