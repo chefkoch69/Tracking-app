@@ -173,7 +173,7 @@ function TalkCard() {
   const { from, to } = lastDays(TALK_DAYS);
   const p = useMemo(() => onePage(data, trackers, from, to), [data, trackers, from, to]);
   const lines = talkPoints(p, data.bodyFeatures);
-  // dieselben auffälligen Laborwerte wie im Blatt (im Zeitraum, sonst der letzte Befund davor)
+  // dieselben auffälligen Laborwerte wie im Blatt (neueste Messung je Wert; im Zeitraum, sonst davor)
   const flagged = [...new Set(p.labs.map((l) => l.name.trim()))];
   const labDates = [...new Set(p.labs.map((l) => l.date))];
   return (
