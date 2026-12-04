@@ -17,7 +17,8 @@ import { conditionMet, fmtLevel, formatValue, isEmptyValue, validateValues } fro
 import { extraSymptomTiles, lastValueBefore, mergeQuickValues } from '../../core/diary/quickEntry';
 import type { SavedNote } from './MomentCard';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
-import { useEntryDay, useEntryTime } from '../../components/entryContext';
+import { useEntryClock, useEntryDay, useEntryTime } from '../../components/entryContext';
+import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { MIDDAY_EXTRAS, extraFields, mergeExtras, wasToilet, withExtraValues } from '../../core/diary/extras';
 import { entriesOf } from '../../core/analysis/analytics';
 import { TIME_CHOICES, WhenSelect, nextHint } from '../entry/EntryPage';
@@ -68,16 +69,21 @@ export function QuickCheck({
   const today = useEntryDay();
   const entryAt = useEntryTime();
   const mood = momentMood(data.days?.[today], 'midday');
-  const [extras, setExtras] = useState<string[]>([]);
+  // HEUTE-2: Angefangenes (Stufen, Angaben, Notizen) überlebt einen Wechsel von Reiter, Moment oder Tag
+  const fixedClock = useEntryClock();
+  const dKey = editing || fixedClock ? null : draftKey('qc', today, momentKey ?? 'symptom', tracker.id);
+  type Draft = { extras: string[]; levels: Record<string, number>; details: Record<string, FieldValue>; more: Record<string, SymptomDetail>; extra: Record<string, FieldValue>; toilet: boolean };
+  const [draft] = useState(() => readDraft<Draft>(dKey));
+  const [extras, setExtras] = useState<string[]>(() => draft?.extras ?? []);
   const sf = symptomFields(tracker);
   const allSymptoms = [...sf.main, ...sf.more];
   // Selbst gewählte Beschwerden bleiben als Kachel (nicht nur bis zum Speichern)
   const keep = new Set(extraSymptomTiles(sf.more, data.entries, new Date()).map((f) => f.id));
   // Beim Ändern: die eingetragenen Stufen, Details und genauen Angaben vorausgefüllt
   const had = (f: FieldDef) => typeof editing?.values[f.id] === 'number' && (editing.values[f.id] as number) > 0;
-  const [levels, setLevels] = useState<Record<string, number>>(() => Object.fromEntries(allSymptoms.filter(had).map((f) => [f.id, editing!.values[f.id] as number])));
+  const [levels, setLevels] = useState<Record<string, number>>(() => draft?.levels ?? Object.fromEntries(allSymptoms.filter(had).map((f) => [f.id, editing!.values[f.id] as number])));
   const [details, setDetails] = useState<Record<string, FieldValue>>(() =>
-    Object.fromEntries(allSymptoms.flatMap((f) => detailsOf(tracker, f)).flatMap((d) => (editing && !isEmptyValue(editing.values[d.id]) ? [[d.id, editing.values[d.id]]] : []))),
+    draft?.details ?? Object.fromEntries(allSymptoms.flatMap((f) => detailsOf(tracker, f)).flatMap((d) => (editing && !isEmptyValue(editing.values[d.id]) ? [[d.id, editing.values[d.id]]] : []))),
   );
   const tiles = [
     ...sf.main.filter((f) => TILE[f.label] || had(f)),
@@ -88,7 +94,7 @@ export function QuickCheck({
     if (!TILE[l]) setExtras((x) => (x.includes(l) ? x : [...x, l]));
   };
   // B3: seit wann, Verlauf, schlimmer/besser … je Beschwerde
-  const [more, setMore] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
+  const [more, setMore] = useState<Record<string, SymptomDetail>>(() => draft?.more ?? editing?.symptomDetails ?? {});
   /** Zeitpunkt wie bei Morgen, Abend, Essen …: „Jetzt“, „vor 15 Min“ … (beim Ändern bleibt die Zeit) */
   const [timeKey, setTimeKey] = useState<string>('now');
   const minutesAgo = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
@@ -149,9 +155,13 @@ export function QuickCheck({
   const withExtras = momentKey === 'midday';
   const extraDefs = withExtras ? MIDDAY_EXTRAS.flatMap((k) => extraFields(tracker, k, moment)) : [];
   const [extra, setExtra] = useState<Record<string, FieldValue>>(() =>
-    Object.fromEntries(extraDefs.flatMap((f) => (editing && !isEmptyValue(editing.values[f.id]) ? [[f.id, editing.values[f.id]]] : []))),
+    draft?.extra ?? Object.fromEntries(extraDefs.flatMap((f) => (editing && !isEmptyValue(editing.values[f.id]) ? [[f.id, editing.values[f.id]]] : []))),
   );
-  const [toilet, setToilet] = useState(() => withExtras && !!editing && wasToilet(tracker, editing.values));
+  const [toilet, setToilet] = useState(() => draft?.toilet ?? (withExtras && !!editing && wasToilet(tracker, editing.values)));
+  useEffect(() => {
+    const d: Draft = { extras, levels, details, more, extra, toilet };
+    writeDraft(dKey, hasContent({ levels, more, extra, toilet }) ? d : undefined);
+  }, [dKey, extras, levels, details, more, extra, toilet]);
   // Nach dem Speichern starten die Blöcke wieder zugeklappt
   const [blocksKey, setBlocksKey] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -184,6 +194,8 @@ export function QuickCheck({
       entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom', minutesAgo).toISOString(), values: vals, ...sd };
     }
     dispatch({ type: 'entry/save', entry });
+    // gespeichert: der Entwurf ist erledigt (die Karte verschwindet gleich, ein Effekt liefe nicht mehr)
+    writeDraft(dKey, undefined);
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: withExtras && isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, entry.values) : null });
     setLevels({});
     setDetails({});
