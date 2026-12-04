@@ -18,7 +18,7 @@ Ein Tagebuch für chronische Beschwerden hat genau eine Aufgabe: **Wie ging es m
 | 4 | **Die Tagebuchseite**: alles vom Tag, in Reihenfolge | Erinnern und Korrigieren. | Heute → Mein Tag |
 | 5 | **Zurückblättern**: Tage als Liste oder Kalender, auf einen Blick farbig | „Wie war die letzte Woche?“ | Verlauf (E2) |
 | 6 | **Wenige klare Kurven**: Befinden, Beschwerden, Schlaf | Entwicklung über Wochen sehen. | im Verlauf (E2); der Reiter „Trends“ ist entfernt |
-| 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Reiter Arzt (C1, A2); Befunde unter Mehr (L1) |
+| 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Mehr › Arzttermin (C1, A2, D-028); Befunde unter Mehr (L1) |
 
 Dazu kommt das Unsichtbare: **Daten sind sicher** (Sync, Sicherung, Wiederherstellung) – das ist fertig und geprüft.
 
@@ -35,7 +35,7 @@ Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](.
 | **Heute** | Kopfband mit Datum und runden Pfeilen · Kacheln Schlaf · Energie · Beschwerden · „Eintragen“ (Morgen · Mittag · Abend · Zwischendurch, Nachtragen für frühere Tage) · Beschwerden des Tages · „Mein Tag“ |
 | **Verlauf** | Zeitraum 7/30/90 Tage · Kurven (uPlot) · Tage als Zeilen · Monat · „Was auffällt“ · Wirkungen · Wochenrückblick montags |
 | **Körper** | 3D-Figur und flache Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde-Ablauf (Vorgeschichte seit D-028 ausgeblendet, Daten bleiben gespeichert) |
-| **Arzt** | Termin mit „bei wem“, „Was ich sagen will“, Fragen zum Abhaken, Bericht auf einer Seite (Drucken/PDF) |
+| **Arzttermin** (unter Mehr, D-028) | Termin mit „bei wem“ und „Termin war ✓“, „Das sage ich“ (höchstens 4 Zeilen), Fragen zum Abhaken, Knopf „Blatt für den Arzt“ (14/30/90 Tage, Drucken/PDF, Teilen) |
 | **Mehr** | Befunde (mit Vergleich), Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung (mit „Alle Einträge als Tabelle & Export“) |
 
 **Zweite Eingabewege** (Stand 30.11.; die Spalte „Zukunft“ ist seit E1/E1b weitgehend umgesetzt):
@@ -78,7 +78,7 @@ Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](.
 ### C. Arzt
 | # | Funktion | Stand | Entscheidung |
 |---|---|---|---|
-| C1 | Arztbericht | ✅ eine Seite „Auf einen Blick“, Anhang auf Wunsch | ✅ (C1) |
+| C1 | Arztbericht | ✅ Blatt für den Arzt auf einer Seite, ohne Anhang und ohne Name (D-028) | ✅ (C1) |
 | C2 | Arztzettel mit Claude | ❌ ging nur in der claude.ai-Vorschau | ✅ **gestrichen** (Zustimmung 01.12., D-014) |
 | C3 | Befunde | ✅ Seite da; Werte kommen über die Befund-Datei | Eigentümer liest die Datei einmal ein |
 
