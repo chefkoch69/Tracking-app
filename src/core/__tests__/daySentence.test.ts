@@ -42,6 +42,18 @@ describe('D-037: ein Satz je Tag', () => {
     expect(sentence(es).parts).toContain('Müdigkeit den ganzen Tag mittel');
   });
 
+  it('Tageszeit gehört zur Stufe: fallender Tag nennt nur die Zeit des Höchstwerts (L1)', () => {
+    const es = [entry(at(3, 13), { Bauchschmerz: 2 }), entry(at(3, 20), { Bauchschmerz: 1 })];
+    expect(sentence(es).text).toBe('Bauchschmerz mittags mittel, abends besser.');
+    const es2 = [entry(at(3, 8), { Bauchschmerz: 3 }), entry(at(3, 13), { Bauchschmerz: 3 }), entry(at(3, 20), { Bauchschmerz: 1 })];
+    expect(sentence(es2).text).toBe('Bauchschmerz morgens und mittags stark, abends besser.');
+  });
+
+  it('Tageszeit gehört zur Stufe: steigender Tag nennt die Zeit des Höchstwerts (L1)', () => {
+    const es = [entry(at(3, 8), { Bauchschmerz: 1 }), entry(at(3, 20), { Bauchschmerz: 3 })];
+    expect(sentence(es).text).toBe('Bauchschmerz abends stark.');
+  });
+
   it('nur Morgen eingetragen (vergangener Tag): Hinweis auf die Lücke, heute nicht', () => {
     const es = [entry(at(3, 7, 30), { Kopfschmerz: 1 })];
     expect(sentence(es).parts).toEqual(['Kopfschmerz morgens leicht', ONLY_MORNING]);

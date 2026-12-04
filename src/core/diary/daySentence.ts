@@ -104,6 +104,8 @@ export function daySentence(input: DaySentenceInput, date: string, today?: strin
   if (sleep) parts.push(sleep);
 
   // 2. stärkste Beschwerde mit Tageszeit (Tagebuch-Skalen und Körperkarte, wie in der Tageszeile)
+  // `times`: nur die Tageszeiten, in denen der Höchstwert vorkam – die Tageszeit gehört zur Stufe (sonst stünde
+  // „mittags und abends mittel“, obwohl es abends nur leicht war)
   interface Seen { label: string; word: (v: number) => string; max: number; level: number; times: Set<Part>; first: number; values: { t: string; v: number; daily: boolean }[] }
   const seen = new Map<string, Seen>();
   let anyZero = false;
@@ -116,9 +118,10 @@ export function daySentence(input: DaySentenceInput, date: string, today?: strin
         s.max = v;
         s.word = word;
         s.level = level;
+        s.times = new Set<Part>();
       }
       // Tageswerte (Tageskarte) haben keine echte Uhrzeit
-      if (!e.daily) s.times.add(partOfDay(new Date(e.timestamp).getHours()));
+      if (v === s.max && !e.daily) s.times.add(partOfDay(new Date(e.timestamp).getHours()));
     } else anyZero = true;
     seen.set(key, s);
   };
