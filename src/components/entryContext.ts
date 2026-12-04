@@ -27,29 +27,25 @@ export interface EntryDraft {
 }
 const EntryDraftContext = createContext<EntryDraft | undefined>(undefined);
 
-export function EntryDayProvider({ day, clock, draft, children }: { day: string | null; clock?: string; draft?: EntryDraft; children: ReactNode }) {
+export function EntryDayProvider({ day, clock, draft, at, children }: { day: string | null; clock?: string; draft?: EntryDraft; at?: string; children: ReactNode }) {
   // Ein innerer Tag ohne eigene Uhrzeit übernimmt die Uhrzeit von außen (z. B. MomentCard im Fenster der Tagesansicht)
   const outerClock = useContext(EntryClockContext);
+  const outerAt = useContext(EntryAtContext);
   // ein innerer Tag ohne Entwurf hat auch keinen (z. B. eine vorhandene Aktivität im Fenster)
   return createElement(
     EntryDayContext.Provider,
     { value: day },
-    createElement(EntryDraftContext.Provider, { value: draft }, createElement(EntryClockContext.Provider, { value: clock ?? outerClock }, children)),
+    createElement(
+      EntryDraftContext.Provider,
+      { value: draft },
+      createElement(EntryClockContext.Provider, { value: clock ?? outerClock }, createElement(EntryAtContext.Provider, { value: at ?? outerAt }, children)),
+    ),
   );
 }
 
 /** Entwurf mit Länge aus der Tagesansicht (D-034), sonst undefined. */
 export function useEntryDraft(): EntryDraft | undefined {
   return useContext(EntryDraftContext);
-export function EntryDayProvider({ day, clock, at, children }: { day: string | null; clock?: string; at?: string; children: ReactNode }) {
-  // Ein innerer Tag ohne eigene Uhrzeit übernimmt die Uhrzeit von außen (z. B. MomentCard im Fenster der Tagesansicht)
-  const outerClock = useContext(EntryClockContext);
-  const outerAt = useContext(EntryAtContext);
-  return createElement(
-    EntryDayContext.Provider,
-    { value: day },
-    createElement(EntryClockContext.Provider, { value: clock ?? outerClock }, createElement(EntryAtContext.Provider, { value: at ?? outerAt }, children)),
-  );
 }
 
 /**
