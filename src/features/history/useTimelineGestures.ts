@@ -1,12 +1,12 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { AUTOSCROLL_MAX, EDGE_PX, LONG_PRESS_MS, SLOP_PX } from '../../core/diary/timelineDrag';
+import { LONG_PRESS_MS, SLOP_PX, edgeScroll, type EdgeArmed } from '../../core/diary/timelineDrag';
 
 /** Was unter dem Finger liegt. */
 export type GestureTarget =
   | { type: 'empty' }
   /** `edge`: am Rand eines Blocks bzw. am Griff – zieht Beginn oder Ende; `instant`: ohne Gedrückthalten (Griff, ausgewählter Eintrag) */
   | { type: 'item'; id: string; edge?: 'start' | 'end'; instant?: boolean }
-  /** Entwurf: Körper (verschiebt) oder Griff unten (Ende) – immer ohne Gedrückthalten */
+  /** Entwurf: Körper (verschiebt nach Gedrückthalten, sonst rollt Wischen die Seite) oder Griff unten (Ende, sofort) */
   | { type: 'draft'; edge?: 'end' };
 
 export interface GestureHandlers {
@@ -37,7 +37,9 @@ const MOUSE_PRESS_MS = 300;
  * ein eigenes `touchmove` mit `{ passive: false }`, das erst NACH dem Abheben `preventDefault()` ruft. Abheben
  * erst nach ~0,5 s Gedrückthalten ohne Bewegung – dann hat iOS noch nicht zu scrollen begonnen. Bewegt sich
  * der Finger vorher mehr als 8 px, ist es Scrollen bzw. Wischen (Tag wechseln) wie bisher.
- * Griffe und ausgewählte Einträge (`touch-action: none`) ziehen sofort.
+ * Griffe und ausgewählte Einträge (`touch-action: none`) ziehen sofort; der Körper des Entwurfs wie ein
+ * Eintrag erst nach dem Gedrückthalten (KALENDER T1: Wischen über ihn rollt die Seite).
+ * Mitrollen am Rand: erst, wenn der Finger in die Zone hinein bewegt wurde, und nur bei genug sichtbarem Raster.
  *
  * Rückgabe: `claimed()` – seit dem Abheben bis zur nächsten Berührung gehört die Geste dem Raster
  * (Tag-Wischen ignoriert sie dann).
@@ -57,6 +59,7 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
     let y0 = 0;
     let lastY = 0;
     let moved = false;
+    let armed: EdgeArmed = { top: false, bottom: false };
     let timer = 0;
     let raf = 0;
     /** nach dem Ziehen den nächsten Klick schlucken (bis zur nächsten Berührung, höchstens 0,7 s) */
@@ -83,6 +86,8 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
         return false;
       }
       phase = 'drag';
+      // in einer Mitroll-Zone abgehoben: sie rollt erst, nachdem der Finger sie einmal verlassen hat
+      armed = edgeScroll(lastY, h.current.area(), { top: false, bottom: false }).armed;
       claimed.current = true;
       html.classList.add('dv-dragging');
       return true;
@@ -90,10 +95,9 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
     const autoscroll = () => {
       raf = 0;
       if (phase !== 'drag') return;
-      const a = h.current.area();
-      let v = 0;
-      if (lastY < a.top + EDGE_PX) v = -AUTOSCROLL_MAX * Math.min(1, (a.top + EDGE_PX - lastY) / EDGE_PX);
-      else if (lastY > a.bottom - EDGE_PX) v = AUTOSCROLL_MAX * Math.min(1, (lastY - (a.bottom - EDGE_PX)) / EDGE_PX);
+      const r = edgeScroll(lastY, h.current.area(), armed);
+      armed = r.armed;
+      const v = r.v;
       if (!v) return;
       const before = window.scrollY;
       window.scrollBy(0, v);
@@ -115,11 +119,11 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
       y0 = clientY;
       lastY = clientY;
       phase = 'pending';
-      // Entwurf und Griffe ziehen sofort; alles andere erst nach dem Gedrückthalten
-      if (t.type === 'draft') return;
+      // der Griff am Entwurf zieht sofort; alles andere (auch der Körper des Entwurfs) erst nach dem Gedrückthalten
+      if (t.type === 'draft' && t.edge === 'end') return;
       timer = window.setTimeout(() => lift(true), isMouse ? MOUSE_PRESS_MS : LONG_PRESS_MS);
     };
-    const instant = () => target?.type === 'draft' || (target?.type === 'item' && !!target.instant);
+    const instant = () => (target?.type === 'draft' && target.edge === 'end') || (target?.type === 'item' && !!target.instant);
     /** true = die Bewegung gehört dem Raster (dann kein Scrollen) */
     const moveTo = (clientX: number, clientY: number): boolean => {
       if (phase === 'pending') {
@@ -132,6 +136,7 @@ export function useTimelineGestures(ref: RefObject<HTMLElement | null>, handlers
       }
       if (phase !== 'drag') return false;
       lastY = clientY;
+      armed = edgeScroll(clientY, h.current.area(), armed).armed;
       if (Math.abs(clientY - y0) > 2) moved = true;
       h.current.move(yIn(clientY));
       if (!raf) raf = window.requestAnimationFrame(autoscroll);

@@ -399,6 +399,82 @@ for (const [width, height] of [
       await expect(page).toHaveURL(/d=2026-12-02$/);
     });
 
+    test('17 (T1): offenes Formular – Raster bleibt sichtbar; am Griff ziehen und halten ändert nur um den gezogenen Betrag', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await scrollTo(page, 10, 30);
+      const p = await at(page, 11, 15);
+      await page.mouse.click(p.x, p.y + 6);
+      await page.getByRole('dialog', { name: 'Was war um 11:15?' }).getByRole('button', { name: 'Aktivität', exact: true }).click();
+      const f = page.getByRole('form', { name: 'Aktivität eintragen' });
+      await expect(f).toBeVisible();
+      await page.waitForTimeout(700);
+      // mindestens 200 px und rund 40 % Raster über dem Fenster
+      const strip = await page.evaluate(() => {
+        const head = document.querySelector('.dv-head')!.getBoundingClientRect().bottom;
+        const sheet = document.querySelector('.qa-sheet .sheet')!.getBoundingClientRect().top;
+        return { px: sheet - head, share: (sheet - head) / (window.innerHeight - head) };
+      });
+      expect(strip.px).toBeGreaterThanOrEqual(200);
+      expect(strip.share).toBeGreaterThanOrEqual(0.37);
+      const draft = page.locator('.dv-draft');
+      await expect(draft).toContainText('11:15 – 12:15');
+      // der Griff ist zu sehen und antippbar (nicht vom Fenster verdeckt)
+      const h0 = await center(draft.locator('.dv-handle'));
+      expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.dv-draft .dv-handle'), [h0.x, h0.y])).toBe(true);
+      const y0 = await page.evaluate(() => window.scrollY);
+      // 20 px nach unten ziehen und 1 s halten: die Seite rollt nicht davon
+      const to = { x: h0.x, y: h0.y + 20 };
+      await drag(page, h0, to, { hold: 0, release: false });
+      await page.waitForTimeout(1000);
+      await touch(page, 'touchend', to);
+      expect(Math.abs((await page.evaluate(() => window.scrollY)) - y0)).toBeLessThanOrEqual(2);
+      await expect(draft).toContainText('11:15 – 12:30');
+      await expect(f.getByRole('button', { name: '1¼ Std', exact: true })).toHaveCount(0);
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('12:30');
+    });
+
+    test('18 (T1): gezeichnet – Ende samt Griff über dem Fenster; Wischen über den Entwurf rollt, statt ihn zu versetzen', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await scrollTo(page, 11, 30);
+      await drag(page, await at(page, 12, 5), await at(page, 14, 30));
+      const draft = page.locator('.dv-draft');
+      await expect(draft).toContainText('12:00 – 14:30');
+      const f = page.getByRole('form', { name: 'Aktivität eintragen' });
+      await expect(f).toBeVisible();
+      await page.waitForTimeout(700);
+      const h = await center(draft.locator('.dv-handle'));
+      expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.dv-draft .dv-handle'), [h.x, h.y])).toBe(true);
+      // mit echten Touch-Ereignissen 60 px über den sichtbaren Teil des Entwurfs wischen (ohne Halten)
+      const pt = await page.evaluate(() => {
+        const head = document.querySelector('.dv-head')!.getBoundingClientRect().bottom;
+        const sheet = document.querySelector('.qa-sheet .sheet')!.getBoundingClientRect().top;
+        const d = document.querySelector('.dv-draft')!.getBoundingClientRect();
+        const top = Math.max(d.top, head);
+        const bottom = Math.min(d.bottom, sheet);
+        return { x: d.left + d.width / 2, y: (top + bottom) / 2 + 20 };
+      });
+      const y0 = await page.evaluate(() => window.scrollY);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pt.x, y: pt.y }] });
+      for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: pt.x, y: pt.y - i * 10 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(300);
+      await expect(draft).toContainText('12:00 – 14:30');
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('12:00');
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(y0 + 20);
+      // gedrückt halten verschiebt den Entwurf weiterhin (Länge bleibt)
+      const c = await page.evaluate(() => {
+        const head = document.querySelector('.dv-head')!.getBoundingClientRect().bottom;
+        const d = document.querySelector('.dv-draft')!.getBoundingClientRect();
+        return { x: d.left + d.width / 2, y: Math.max(d.top, head) + 20 };
+      });
+      await drag(page, c, { x: c.x, y: c.y + HOUR / 2 });
+      await expect(draft).toContainText('12:30 – 15:00');
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('12:30');
+    });
+
     test('13+14: leerer Tag heute – Hinweis nicht auf der Jetzt-Linie; Bild in hell', async ({ page }) => {
       await startDiary(page);
       await page.goto('/#/verlauf/tag?d=2026-12-02');

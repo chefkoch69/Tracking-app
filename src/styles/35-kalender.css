@@ -14,8 +14,9 @@ html.dv-dragging, html.dv-dragging body { overscroll-behavior: none; }
 .dv-lanes .dv-card, .dv-lanes .dv-handle, .dv-draft {
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
-/* Ausgewählter Eintrag, Griffe und Entwurf ziehen sofort (kein Scrollen auf ihnen) */
-.dv-item.sel .dv-card, .dv-handle, .dv-draft { touch-action: none; }
+/* Ausgewählter Eintrag und Griffe ziehen sofort (kein Scrollen auf ihnen); über den Entwurf wischen rollt die Seite (T1) */
+.dv-item.sel .dv-card, .dv-handle { touch-action: none; }
+.dv-draft { touch-action: pan-y; }
 
 /* Ausgewählt: Rahmen, über den anderen */
 .dv-item.sel { z-index: 5; }
@@ -79,7 +80,9 @@ html.dv-dragging, html.dv-dragging body { overscroll-behavior: none; }
 /* Kleines Fenster unten (Entwurf bleibt darüber sichtbar); nach der Wahl der Art größer */
 .qa-sheet.is-peek .sheet { max-height: min(34vh, 290px); min-height: 230px; }
 @media (max-height: 700px) { .qa-sheet.is-peek .sheet { min-height: 0; max-height: 236px; } }
-.qa-sheet.is-peek.qa-open .sheet { max-height: min(72vh, 640px); min-height: 0; }
+/* KALENDER T1: auch mit Formular bleiben rund 40 % Raster sichtbar – dort lassen sich Entwurf und Griff weiter ziehen */
+.qa-sheet.is-peek.qa-open .sheet { max-height: min(52vh, 640px); min-height: 0; }
+@media (max-height: 700px) { .qa-sheet.is-peek.qa-open .sheet { max-height: 50vh; } }
 .qa-sheet .sheet-head { padding-top: 0.35rem; padding-bottom: 0.45rem; }
 .qa-sheet .sheet-head h2 { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
 /* Platz unter dem Raster, damit auch ein später Entwurf über das Fenster gerollt werden kann */

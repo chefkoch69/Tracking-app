@@ -13,6 +13,7 @@ import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { mainTracker } from '../../core/diary/mainTracker';
 import {
   EDGE_GRAB_PX,
+  HANDLE_HIT,
   changeText,
   draftFromDraw,
   draftFromTap,
@@ -440,11 +441,17 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
       const d = draftRef.current;
       if (!lanes || !d) return;
       const area = handlers.area();
-      const top = lanes.getBoundingClientRect().top + timelineY(tl, d.start);
-      const shown = d.end !== undefined && (!d.kind || d.kind === 'activity') ? timelineY(tl, d.end) - timelineY(tl, d.start) : 44;
-      const bottom = top + Math.min(shown, Math.max(44, area.bottom - area.top - 32));
-      if (top >= area.top + 8 && bottom <= area.bottom - 8) return;
-      window.scrollTo({ top: Math.max(0, window.scrollY + top - (area.top + 16)), behavior: scrollBehavior() });
+      const y0 = lanes.getBoundingClientRect().top;
+      const top = y0 + timelineY(tl, d.start);
+      // KALENDER T1: mit Länge zählt das ENDE samt Griff (halbe Tippfläche darunter) – dort zieht man weiter
+      const sized = d.end !== undefined && (!d.kind || d.kind === 'activity');
+      const bottom = sized ? y0 + timelineY(tl, d.end!) + HANDLE_HIT / 2 : top + 44;
+      const pad = 8;
+      if (top >= area.top + pad && bottom <= area.bottom - pad) return;
+      // passt alles hinein: so wenig wie möglich rollen; sonst das Ende samt Griff unten über dem Fenster
+      const fits = bottom - top <= area.bottom - area.top - 2 * pad;
+      const dy = fits && top < area.top + pad ? top - (area.top + pad) : bottom - (area.bottom - pad);
+      window.scrollTo({ top: Math.max(0, window.scrollY + dy), behavior: scrollBehavior() });
     });
     return () => window.cancelAnimationFrame(raf);
     // nur nach einem neuen Entwurf bzw. einer gewählten Art

@@ -25,6 +25,8 @@ export const SLOP_PX = 8;
 export const EDGE_PX = 56;
 /** Höchstes Tempo beim Mitrollen (Pixel je Bild). */
 export const AUTOSCROLL_MAX = 14;
+/** Unter so viel sichtbarem Raster (Pixel) rollt die Seite beim Ziehen gar nicht mit (sonst läuft sie davon). */
+export const MIN_AUTOSCROLL_AREA = 200;
 /** Tippfläche eines Griffs (der sichtbare Punkt ist 12 px). */
 export const HANDLE_HIT = 44;
 /** Oberer bzw. unterer Rand eines Blocks, an dem Gedrückthalten die Dauer zieht. */
@@ -259,6 +261,43 @@ export function setActivityEnd(e: Entry, clock: string, now: Date): DragResult |
   const m = Math.max(1, Math.round((end - start) / MIN));
   if (!e.activity.ongoing && e.activity.minutes === m) return null;
   return { entry: withMinutes(e, start, m), start, end: start + m * MIN, ...(clamp ? { clamp } : {}) };
+}
+
+// ---------------------------------------------------------------------------
+// Mitrollen beim Ziehen (KALENDER T1)
+
+/** Sichtbarer Bereich des Rasters (Bildschirm-Koordinaten): unter dem Kopf, über Tab-Leiste bzw. Fenster. */
+export interface VisibleArea {
+  top: number;
+  bottom: number;
+}
+/** Welche Zone (oben/unten) darf mitrollen? Erst, wenn der Finger einmal außerhalb von ihr war. */
+export interface EdgeArmed {
+  top: boolean;
+  bottom: boolean;
+}
+
+/** Höhe der Mitroll-Zone oben und unten: höchstens EDGE_PX und ein Viertel des sichtbaren Rasters; unter MIN_AUTOSCROLL_AREA keine. */
+export function edgeZone(area: VisibleArea): number {
+  const h = area.bottom - area.top;
+  return h < MIN_AUTOSCROLL_AREA ? 0 : Math.min(EDGE_PX, h / 4);
+}
+
+/**
+ * Tempo beim Mitrollen (Pixel je Bild, − = nach oben) für den Finger bei `y` – wie Google Calendar erst,
+ * wenn er in eine Zone HINEIN bewegt wurde: Wer in einer Zone abhebt (Griff unten über dem Fenster),
+ * muss sie erst verlassen. `armed` merkt das; vor dem ersten Aufruf beide false.
+ */
+export function edgeScroll(y: number, area: VisibleArea, armed: EdgeArmed): { v: number; armed: EdgeArmed } {
+  const zone = edgeZone(area);
+  if (!zone) return { v: 0, armed };
+  const inTop = y < area.top + zone;
+  const inBottom = y > area.bottom - zone;
+  const next = { top: armed.top || !inTop, bottom: armed.bottom || !inBottom };
+  let v = 0;
+  if (inTop && next.top) v = -AUTOSCROLL_MAX * Math.min(1, (area.top + zone - y) / zone);
+  else if (inBottom && next.bottom) v = AUTOSCROLL_MAX * Math.min(1, (y - (area.bottom - zone)) / zone);
+  return { v, armed: next };
 }
 
 // ---------------------------------------------------------------------------

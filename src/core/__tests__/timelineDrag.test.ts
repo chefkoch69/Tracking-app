@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HOUR_PX } from '../diary/dayTimeline';
 import {
+  AUTOSCROLL_MAX,
+  EDGE_PX,
   changeText,
   draftFromDraw,
   draftFromTap,
   draftMove,
   draftResize,
   dragLabel,
+  edgeScroll,
+  edgeZone,
   entryBounds,
   moveEntry,
   resizeActivity,
@@ -244,6 +248,37 @@ describe('Entwurf', () => {
     expect(draftMove({ start: ms(1, 10), end: ms(1, 11) }, 2 * 3600e3, tl, LATER, false)).toEqual({ start: ms(1, 12), end: ms(1, 13) });
     expect(draftMove({ start: ms(1, 10), end: ms(1, 11) }, 9 * 3600e3, tl, now, true)).toEqual({ start: ms(1, 15), end: ms(1, 16), clamp: 'now' });
     expect(draftMove({ start: ms(1, 5) }, -3 * 3600e3, tl, LATER, false)).toEqual({ start: ms(1, 4) });
+  });
+});
+
+describe('Mitrollen beim Ziehen (KALENDER T1)', () => {
+  const NONE = { top: false, bottom: false };
+  it('Zone höchstens ein Viertel des sichtbaren Rasters, unter 200 px gar keine', () => {
+    expect(edgeZone({ top: 100, bottom: 700 })).toBe(EDGE_PX);
+    expect(edgeZone({ top: 100, bottom: 300 })).toBe(50);
+    expect(edgeZone({ top: 110, bottom: 236 })).toBe(0);
+    expect(edgeZone({ top: 110, bottom: 186 })).toBe(0);
+  });
+  it('zu wenig Raster sichtbar (großes Fenster offen): nie mitrollen', () => {
+    const area = { top: 110, bottom: 236 };
+    expect(edgeScroll(230, area, { top: true, bottom: true }).v).toBe(0);
+    expect(edgeScroll(112, area, { top: true, bottom: true }).v).toBe(0);
+  });
+  it('erst, wenn der Finger in eine Zone HINEIN bewegt wurde – nicht, wenn er dort abhebt', () => {
+    const area = { top: 100, bottom: 700 };
+    // in der unteren Zone abgehoben: kein Mitrollen, auch tiefer in der Zone nicht
+    let s = edgeScroll(680, area, NONE);
+    expect(s.v).toBe(0);
+    s = edgeScroll(695, area, s.armed);
+    expect(s.v).toBe(0);
+    // Zone verlassen, wieder hinein: jetzt rollt es mit (unten = nach unten, voll am Rand)
+    s = edgeScroll(500, area, s.armed);
+    expect(s.v).toBe(0);
+    s = edgeScroll(700, area, s.armed);
+    expect(s.v).toBe(AUTOSCROLL_MAX);
+    // oben: in der Mitte abgehoben, nach oben in die Zone = nach oben rollen
+    const t = edgeScroll(400, area, NONE);
+    expect(edgeScroll(100 + EDGE_PX / 2, area, t.armed).v).toBeCloseTo(-AUTOSCROLL_MAX / 2);
   });
 });
 
