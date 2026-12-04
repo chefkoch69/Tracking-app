@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { TEMPLATES } from '../../core/fields/templates';
 import { setupState } from '../../core/fields/trackerEdit';
 import { useStore } from '../../state/store';
 import { askConfirm } from '../../components/confirm';
 import { mainTracker } from '../../core/diary/mainTracker';
+import type { Tracker } from '../../core/model/types';
+
+/** Die Vorlage „Mein Befinden“ – einmal gebaut, sie hängt von keinem Tag und keinem Eintrag ab. */
+let template: Pick<Tracker, 'fields'> | undefined;
+const nowTemplate = () => (template ??= TEMPLATES.find((t) => t.key === 'now')!.build());
 
 /**
  * „App startklar machen“: räumt Reste aus früheren Versionen und Ausprobier-Phasen
@@ -12,7 +17,8 @@ import { mainTracker } from '../../core/diary/mainTracker';
 export function SetupCard() {
   const { data, dispatch } = useStore();
   const [hidden, setHidden] = useState(false);
-  const s = setupState(data.trackers, data.entries, TEMPLATES.find((t) => t.key === 'now')!.build());
+  // Nur neu rechnen, wenn sich Tracker oder Einträge ändern – nicht bei jedem Tageswechsel
+  const s = useMemo(() => setupState(data.trackers, data.entries, nowTemplate()), [data.trackers, data.entries]);
   const quick = mainTracker(data.trackers);
   const steps = [
     s.upgrade && {
