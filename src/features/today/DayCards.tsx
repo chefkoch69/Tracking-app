@@ -12,7 +12,7 @@ export const ENERGY_LEVELS = [
   { value: 5, label: 'voll' },
 ];
 import { SearchOrCreate } from '../../components/SearchOrCreate';
-import { MOOD_COLORS, MOOD_WORD, faceOf, momentMood, momentMoodPatch, moodScoreOf } from '../../core/diary/mood';
+import { MOOD_COLORS, faceOf, momentFeelings, momentMood, momentMoodPatch, moodScoreOf, moodSummary } from '../../core/diary/mood';
 import { MoodFeelings } from './MoodFeelings';
 import { MOODS, dayFieldValue, symptomWord } from '../../core/diary/feedback';
 import { BodyFlow } from '../body/BodyFlow';
@@ -240,14 +240,16 @@ export function MoodPanel({ day, morning }: { day: string; morning?: string }) {
       <div className="field quick-field">
         <label>{isToday ? 'Wie geht’s dir?' : 'Wie ging es dir?'}</label>
         <LevelButtons label="Wie geht’s dir?" size="big" levels={levels} polarity="higher-better" value={momentMood(note, 'midday')} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'midday', v) })} />
+        {/* D-038: Gefühle je Moment – unter der Stimmung, zu der sie gehören */}
+        {(momentMood(note, 'midday') !== undefined || momentFeelings(note, 'midday').length > 0) && <MoodFeelings day={day} moment="midday" />}
       </div>
       {showEvening && (
         <div className="field quick-field">
           <label>Wie war der Tag insgesamt?</label>
           <LevelButtons label="Wie war der Tag?" size="big" levels={levels} polarity="higher-better" value={evening} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'evening', v) })} />
+          {(evening !== undefined || momentFeelings(note, 'evening').length > 0) && <MoodFeelings day={day} moment="evening" />}
         </div>
       )}
-      <MoodFeelings day={day} />
     </div>
   );
 }
@@ -392,7 +394,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         color={moodFace ? MOOD_COLORS[moodFace] : undefined}
         open={open.includes('mood')}
         onToggle={() => toggle('mood')}
-        summary={moodScore || morningText ? [...(moodScore ? [note?.moodMidday !== undefined && note?.moodEvening !== undefined ? `Mittag ${MOOD_WORD(note.moodMidday * 2)} · Abend ${MOOD_WORD(note.moodEvening * 2)}` : MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])] : []), morningText].filter(Boolean).join(' · ') : 'Antippen zum Eintragen'}
+        summary={moodScore || morningText ? [...(moodScore ? [...moodSummary(note), ...(note?.moodNote ? [note.moodNote] : [])] : []), morningText].filter(Boolean).join(' · ') : 'Antippen zum Eintragen'}
       >
         <MoodPanel day={day} morning={morningText.replace(/^morgens /, '')} />
       </DayCard>,

@@ -19,7 +19,7 @@ import {
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { MoodFeelings } from '../today/MoodFeelings';
 import { ENERGY_LEVELS } from '../today/DayCards';
-import { momentMood, momentMoodPatch } from '../../core/diary/mood';
+import { momentFeelings, momentMood, momentMoodPatch } from '../../core/diary/mood';
 
 import { MOODS, dayRhythm, entryFeedback, levelText, type ValueChange } from '../../core/diary/feedback';
 import { isFoodField } from '../../core/analysis/foodGroups';
@@ -708,7 +708,7 @@ export function DayMoodControl({ day }: { day: string }) {
         <label>Wie war dein Tag insgesamt?</label>
       </div>
       <LevelButtons label="Wie war der Tag?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'evening', v) })} />
-      {mood !== undefined && <MoodFeelings day={day} compact />}
+      {(mood !== undefined || momentFeelings(data.days?.[day], 'evening').length > 0) && <MoodFeelings day={day} moment="evening" compact />}
     </div>
   );
 }

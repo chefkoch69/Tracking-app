@@ -3,7 +3,7 @@ import { Doodle } from '../../components/Doodle';
 import { revealBelow, useKeepInView, visibleArea } from '../../app/keepInView';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
-import { momentMood, momentMoodPatch } from '../../core/diary/mood';
+import { momentFeelings, momentMood, momentMoodPatch } from '../../core/diary/mood';
 import { LevelButtons } from '../../components/LevelButtons';
 import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
@@ -247,7 +247,7 @@ export function QuickCheck({
         <span className="qc-label">Stimmung</span>
       </div>
       <LevelButtons label="Wie geht’s dir?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: today, patch: momentMoodPatch(data.days?.[today], 'midday', v) })} />
-      {mood !== undefined && <MoodFeelings day={today} compact />}
+      {(mood !== undefined || momentFeelings(data.days?.[today], 'midday').length > 0) && <MoodFeelings day={today} moment="midday" compact />}
     </>
   );
   const count = chosen.length + extraCount;
