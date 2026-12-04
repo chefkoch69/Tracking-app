@@ -181,7 +181,9 @@ body.typing .dv-fab { display: none; }
 /* HEUTE-5: die zwei Tasten stehen UNTER der Zusammenfassung (gleich breit) – links bleibt die ganze Breite für
    Titel und Beschwerden, nichts schiebt sich übereinander („Kopfschmer+2“) */
 .vl-dayline:has(> .vl-dayline-actions) { flex-direction: column; align-items: stretch; }
-.vl-dayline > .vl-dayline-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: stretch; flex: none; margin-top: 0.2rem; }
+/* zwei Knöpfe nebeneinander, wenn sie ganz hineinpassen – sonst untereinander (HEUTE-5, 375 px) */
+.vl-dayline > .vl-dayline-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: stretch; flex: none; margin-top: 0.2rem; }
+.vl-dayline-actions > .btn { flex: 1 1 auto; }
 .vl-dayline-actions .btn { min-height: 44px; white-space: nowrap; justify-content: center; text-align: center; }
 .my-day-24 { min-height: 44px; font-weight: 700; }
 .my-day .fold-head .my-day-24 { margin-left: auto; font-size: 0.9rem; }

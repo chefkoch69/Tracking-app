@@ -18,7 +18,7 @@ const ENDED_MS = 6000;
 export function RunningActivityBar({ tracker, now }: { tracker: Tracker; now: Date }) {
   const { data, dispatch } = useStore();
   const running = runningActivities(data.entries.filter((e) => e.trackerId === tracker.id), now);
-  const [ended, setEnded] = useState<{ before: Entry; text: string; until: number }[]>([]);
+  const [ended, setEnded] = useState<{ before: Entry; name: string; dur: string; until: number }[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const rootRef = useRef<HTMLElement>(null);
 
@@ -36,8 +36,9 @@ export function RunningActivityBar({ tracker, now }: { tracker: Tracker; now: Da
   const end = (e: Entry) => {
     const next = finishActivity(e, new Date());
     dispatch({ type: 'entry/save', entry: next });
-    const text = `${e.activity?.name ?? 'Aktivität'} beendet · ${durationText(next.activity?.minutes ?? 0)}`;
-    setEnded((xs) => [...xs.filter((x) => x.before.id !== e.id), { before: e, text, until: performance.now() + ENDED_MS }]);
+    const name = e.activity?.name ?? 'Aktivität';
+    const dur = durationText(next.activity?.minutes ?? 0);
+    setEnded((xs) => [...xs.filter((x) => x.before.id !== e.id), { before: e, name, dur, until: performance.now() + ENDED_MS }]);
   };
   const undo = (before: Entry) => {
     dispatch({ type: 'entry/save', entry: before });
@@ -60,7 +61,9 @@ export function RunningActivityBar({ tracker, now }: { tracker: Tracker; now: Da
               <span className="act-run-icon" aria-hidden>
                 <Doodle name="check" size={22} />
               </span>
-              <span className="act-run-text">{done.text}</span>
+              <span className="act-run-text">
+                {done.name} beendet · <span className="act-run-dur">{done.dur}</span>
+              </span>
               <button type="button" className="btn small act-run-end" onClick={() => undo(done.before)}>
                 Rückgängig
               </button>
