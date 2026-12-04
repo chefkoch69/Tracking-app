@@ -27,6 +27,8 @@
   --cell-empty: #efe6d6;
   --radius: 22px;
   --radius-sm: 14px;
+  /* Smooth (GLOBAL-11): eine Knopfform für alle Knöpfe (normal und primär) – Pille */
+  --radius-btn: 999px;
   --shadow: 0 1px 0 rgba(47, 53, 80, 0.05), 0 4px 14px rgba(120, 90, 40, 0.07);
   --shadow-lg: 0 12px 32px rgba(120, 90, 40, 0.16);
   --accent: var(--primary);

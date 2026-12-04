@@ -336,6 +336,22 @@ function LicensesCard() {
 /** Welche Fassung läuft hier – und gibt es eine neuere? „App neu laden“ holt sie sicher. */
 function VersionCard() {
   const [state, setState] = useState<'checking' | 'current' | 'newer' | 'unknown'>('checking');
+  // Smooth (GLOBAL-4): ohne Netz nicht neu laden – die App bliebe sonst als Fehlerseite stehen
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [offline, setOffline] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  useEffect(() => {
+    const on = () => {
+      setOnline(navigator.onLine !== false);
+      setOffline(false);
+    };
+    window.addEventListener('online', on);
+    window.addEventListener('offline', on);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', on);
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     void serverHasNewer().then((n) => alive && setState(n === null ? 'unknown' : n ? 'newer' : 'current'));
@@ -353,9 +369,25 @@ function VersionCard() {
           {state === 'checking' ? 'prüfe …' : state === 'current' ? '✓ neueste Fassung' : state === 'newer' ? 'Neue Fassung verfügbar' : 'Stand nicht prüfbar (offline?)'}
         </small>
       </div>
-      <button type="button" className={`btn ${state === 'newer' ? 'primary' : ''}`} onClick={() => void hardReload()}>
-        App neu laden
-      </button>
+      <div className="version-actions">
+        <button
+          type="button"
+          className={`btn ${state === 'newer' ? 'primary' : ''}`}
+          disabled={!online || reloading}
+          onClick={async () => {
+            setReloading(true);
+            setOffline((await hardReload()) === 'offline');
+            setReloading(false);
+          }}
+        >
+          {reloading ? 'Lädt …' : 'App neu laden'}
+        </button>
+        {(!online || offline) && (
+          <small className="muted" role="status">
+            Gerade ohne Verbindung – später nochmal.
+          </small>
+        )}
+      </div>
     </section>
   );
 }

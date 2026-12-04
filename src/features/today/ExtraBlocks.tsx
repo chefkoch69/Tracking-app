@@ -19,6 +19,7 @@ import type { FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { QuickField } from '../entry/EntryPage';
 import { FieldRows } from './FieldsCard';
 import { HelperPicker } from './HelperCard';
+import { scrollBehavior } from '../../app/motion';
 
 /**
  * „Speichern“ mit einem ungültigen Wert: nicht still nichts tun, sondern den ersten Hinweis ins Bild holen
@@ -29,7 +30,7 @@ export function revealFirstError(root: HTMLElement | null) {
   if (!el) return;
   // erst fokussieren, dann rollen – ein Fokuswechsel bricht sanftes Rollen sonst ab
   el.closest('.field')?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
-  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
 }
 
 const BLOCKS: Record<ExtraKey, { label: string; icon: string; color: string }> = {
@@ -88,7 +89,7 @@ export function ExtraBlocks({
   // Neu aufgeklappten Block ins Bild holen (über der festen Speichern-Leiste, siehe scroll-margin)
   useEffect(() => {
     if (!focus) return;
-    document.getElementById(`dz-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    document.getElementById(`dz-${focus}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
   }, [focus]);
 
   const has = (k: ExtraKey) => extraFilled(tracker, k, values, moment) || (k === 'toilet' && toilet);
@@ -98,7 +99,7 @@ export function ExtraBlocks({
   const toggle = (k: ExtraKey) => {
     if (bad(k)) {
       if (!open.includes(k)) setOpen([...open, k]);
-      document.getElementById(`dz-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      document.getElementById(`dz-${k}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
       return;
     }
     if (open.includes(k)) {

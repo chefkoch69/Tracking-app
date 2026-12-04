@@ -2,7 +2,7 @@
 /* ---------- Buttons ---------- */
 .btn {
   appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text);
-  padding: 0.6rem 1.05rem; border-radius: 999px; font: inherit; font-weight: 650; cursor: pointer;
+  padding: 0.6rem 1.05rem; border-radius: var(--radius-btn); font: inherit; font-weight: 650; cursor: pointer;
   transition: filter 0.15s, background 0.15s, transform 0.1s; white-space: nowrap;
 }
 .btn:hover:not(:disabled) { filter: brightness(0.97); }

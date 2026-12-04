@@ -1,4 +1,7 @@
-// Minimaler Service Worker: Offline-Cache (network-first) und Klick auf Benachrichtigungen.
+// Minimaler Service Worker: Offline-Cache und Klick auf Benachrichtigungen.
+// Smooth: Gebaute Dateien mit Hash im Namen kommen sofort aus dem Zwischenspeicher (cache-first, sie
+// ändern sich nie); die Startseite network-first mit Zeitlimit – bei schwachem Netz startet die App
+// aus dem Speicher, statt sekundenlang weiß zu bleiben. Neue Fassungen erkennt autoUpdate.ts.
 // v5: einmal alles neu – ältere Fassungen konnten Fehlerseiten oder die Anmeldeseite unter
 // Asset-Adressen enthalten.
 const CACHE = 'byot-v5';
@@ -65,36 +68,90 @@ async function pruneAssets(html) {
   prunedFor = main;
 }
 
+/** Name einer gebauten Datei mit Hash, z. B. „index-AbC12345.js“ (unveränderlich). */
+const HASHED_NAME = /^[\w.-]+-[\w-]{8}\.(?:js|css|glb|woff2?|ttf|png|jpe?g|svg|webp|wasm)$/;
+/** So lange wartet die Startseite aufs Netz, bevor die gespeicherte Fassung kommt. */
+const NAV_TIMEOUT = 1500;
+
+/** Gültige Antwort im Hintergrund ablegen; bei einer Seite danach alte Dateien aufräumen. */
+function store(e, req, res) {
+  if (!cacheable(res)) return;
+  const copy = res.clone();
+  const page = isHtml(res) ? res.clone() : null;
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.put(req, copy))
+      .then(() => page && page.text().then(pruneAssets))
+      .catch(() => undefined),
+  );
+}
+
+/** Offline: aus dem Zwischenspeicher. Die Startseite als Ersatz nur für Seitenaufrufe – nie HTML für ein fehlendes Skript oder Bild. */
+const fromCache = (req) =>
+  caches
+    .match(req)
+    .then((r) => r || (req.mode === 'navigate' ? caches.match('./') : undefined));
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   // Daten und Anmeldung nie aus dem Zwischenspeicher – immer direkt vom Server.
   if (/^\/(api|login|logout)(\/|$|\?)/.test(url.pathname)) return;
-  e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (cacheable(res)) {
-          const copy = res.clone();
-          const page = isHtml(res) ? res.clone() : null;
-          e.waitUntil(
-            caches
-              .open(CACHE)
-              .then((c) => c.put(req, copy))
-              .then(() => page && page.text().then(pruneAssets))
-              .catch(() => undefined),
-          );
-        }
-        return res;
-      })
-      // Offline: aus dem Zwischenspeicher. Die Startseite als Ersatz nur für Seitenaufrufe –
-      // nie HTML für ein fehlendes Skript oder Bild.
-      .catch(() =>
-        caches
-          .match(req)
-          .then((r) => r || (req.mode === 'navigate' ? caches.match('./') : undefined))
-          .then((r) => r || Response.error()),
+  const base = assetsPath();
+  if (url.pathname.startsWith(base) && HASHED_NAME.test(url.pathname.slice(base.length))) {
+    // cache-first: der Name ändert sich mit dem Inhalt
+    e.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req)
+            .then((res) => {
+              store(e, req, res);
+              return res;
+            })
+            .catch(() => Response.error()),
       ),
+    );
+    return;
+  }
+  const network = fetch(req).then((res) => {
+    store(e, req, res);
+    return res;
+  });
+  const fallback = () => fromCache(req).then((r) => r || Response.error());
+  if (req.mode !== 'navigate') {
+    // „no-store“ (Versions-Prüfung, „App neu laden“) will wissen, ob der Server erreichbar ist –
+    // dann nie die gespeicherte Fassung unterschieben. (Chromium meldet sie im Worker als „reload“.)
+    const mustReachServer = req.cache === 'no-store' || req.cache === 'reload';
+    e.respondWith(mustReachServer ? network.catch(() => Response.error()) : network.catch(fallback));
+    return;
+  }
+  // Seitenaufruf: höchstens NAV_TIMEOUT aufs Netz warten, dann die gespeicherte Startseite.
+  // Das Netz läuft weiter und legt die frische Fassung für das nächste Öffnen ab.
+  e.waitUntil(network.catch(() => undefined));
+  e.respondWith(
+    new Promise((resolve) => {
+      let done = false;
+      const finish = (r) => {
+        if (!done && r) {
+          done = true;
+          resolve(r);
+        }
+      };
+      const timer = setTimeout(() => fromCache(req).then(finish), NAV_TIMEOUT);
+      network.then(
+        (res) => {
+          clearTimeout(timer);
+          finish(res);
+        },
+        () => {
+          clearTimeout(timer);
+          fallback().then(finish);
+        },
+      );
+    }),
   );
 });
 

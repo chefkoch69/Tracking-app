@@ -41,21 +41,51 @@ export async function serverHasNewer(): Promise<boolean | null> {
   }
 }
 
-/** Zwischenspeicher leeren, Service Worker aktualisieren und neu laden – holt sicher die neueste Fassung. */
-export async function hardReload(): Promise<void> {
+/**
+ * Neueste Fassung holen und neu laden. Smooth (GLOBAL-4): erst prüfen, ob der Server erreichbar ist –
+ * ohne Netz wird nichts gelöscht und nicht neu geladen (sonst bliebe eine leere Fehlerseite).
+ * Der Zwischenspeicher bleibt: Die Startseite holt der Service Worker zuerst vom Netz, gebaute Dateien
+ * haben neue Namen; Altes räumt der Service Worker selbst auf.
+ * Ergebnis „offline“: nicht neu geladen.
+ */
+export async function hardReload(): Promise<'offline' | 'reloading'> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
   try {
-    const keys = await caches.keys();
-    await Promise.all(keys.map((k) => caches.delete(k)));
+    // geht durch den Service Worker – der legt dabei die frische Startseite ab
+    const res = await fetch('./', { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
+    // Weiterleitung zur Anmeldung zählt als erreichbar
+    if (!res.ok && res.type !== 'opaqueredirect') return 'offline';
   } catch {
-    /* ohne Cache-Zugriff */
+    return 'offline';
   }
+  await updateWorker();
+  window.location.reload();
+  return 'reloading';
+}
+
+/** Service Worker auf den neuesten Stand bringen; kommt ein neuer, kurz auf die Übernahme warten. */
+async function updateWorker(): Promise<void> {
+  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+  if (!sw) return;
   try {
-    const regs = await navigator.serviceWorker?.getRegistrations();
-    await Promise.all((regs ?? []).map((r) => r.update().catch(() => undefined)));
+    const reg = await sw.getRegistration();
+    if (!reg) return;
+    await reg.update().catch(() => undefined);
+    if (!reg.installing && !reg.waiting) return;
+    await new Promise<void>((resolve) => {
+      const t = window.setTimeout(resolve, 3000);
+      sw.addEventListener(
+        'controllerchange',
+        () => {
+          window.clearTimeout(t);
+          resolve();
+        },
+        { once: true },
+      );
+    });
   } catch {
     /* ohne Service Worker */
   }
-  window.location.reload();
 }
 
 let last = 0;

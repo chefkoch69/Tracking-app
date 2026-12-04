@@ -233,7 +233,7 @@
 .qc-more { align-self: center; font-size: 0.9rem; }
 .qc-actions { display: flex; justify-content: center; }
 .qc-actions .btn { min-width: 70%; }
-.btn.big { min-height: 54px; font-size: 1.05rem; border-radius: 18px; }
+.btn.big { min-height: 54px; font-size: 1.05rem; border-radius: var(--radius-btn); }
 .qc-good { background: var(--good-bg); color: var(--good); border-color: transparent; font-weight: 750; }
 
 /* Ruhigere Grundformen */
@@ -271,7 +271,6 @@ body {
 .mc-icon { background: transparent; color: var(--text); }
 .dc-mood { display: inline-flex; color: var(--text); }
 .qc-thanks { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; color: var(--good); }
-.btn.primary { border-radius: 16px 13px 17px 14px; }
 .tab-icon svg { filter: url(#sketchy); }
 .mood-btn .doodle { color: var(--text); }
 .qc-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.45rem; }
