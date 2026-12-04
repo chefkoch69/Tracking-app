@@ -26,7 +26,7 @@ test('Mittag + Kopfschmerz + Essen „Brot“ + Medizin: ein Eintrag mit allen W
   await expect(row.getByRole('button', { name: /Essen & Trinken/ })).toContainText('✓');
   await shot(page, 'dazu-mittag-offen');
 
-  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.locator('.qc-actions').getByRole('button', { name: /^Speichern/ }).click();
   await expect(l.getByRole('status')).toContainText('Gespeichert · 13:00');
   const all = await stored(page);
   expect(all).toHaveLength(1);
@@ -53,7 +53,7 @@ test('Mittag + Kopfschmerz + Essen „Brot“ + Medizin: ein Eintrag mit allen W
 
   // Essen entfernen → „gegessen“ fällt weg, Medikament bleibt; weiterhin ein Eintrag
   await block(page, 'Essen & Trinken').getByRole('button', { name: 'Entfernen' }).click();
-  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.locator('.qc-actions').getByRole('button', { name: /^Speichern/ }).click();
   await expect(l.getByRole('status')).toContainText('Gespeichert');
   const after = await stored(page);
   expect(after).toHaveLength(1);
@@ -156,7 +156,7 @@ test('Mittag: ungültiger Messwert verhindert das Speichern sichtbar', async ({ 
   await row.getByRole('button', { name: /Messen/ }).click();
   await expect(block(page, 'Messen')).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.locator('.qc-actions').getByRole('button', { name: /^Speichern/ }).click();
   await expect(block(page, 'Messen').locator('.error')).toBeInViewport();
   expect(await stored(page)).toEqual([]);
 });
@@ -178,7 +178,7 @@ test('„Hat es geholfen?“ ohne Maßnahme wird nicht gespeichert', async ({ pa
   await expect(row.getByRole('button', { name: /Medizin & was hilft/ })).not.toContainText('✓');
   await row.getByRole('button', { name: 'Essen & Trinken' }).click();
   await block(page, 'Essen & Trinken').getByLabel('Was hast du gegessen?').fill('Brot');
-  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.locator('.qc-actions').getByRole('button', { name: /^Speichern/ }).click();
   await expect(l.getByRole('status')).toContainText('Gespeichert');
   const [e] = await stored(page);
   expect(e.values).toEqual({ 'Was ist passiert?': ['Mittags-Check', 'gegessen'], 'Was gegessen?': 'Brot' });
@@ -238,7 +238,7 @@ test('Nachtragen: Mittag mit Essen verspricht keine Nachfrage (die gibt es nur h
   const row = l.getByRole('group', { name: 'Dazu eintragen' });
   await row.getByRole('button', { name: 'Essen & Trinken' }).click();
   await block(page, 'Essen & Trinken').getByLabel('Was hast du gegessen?').fill('Brot');
-  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.locator('.qc-actions').getByRole('button', { name: /^Speichern/ }).click();
   await expect(l.getByRole('status')).toContainText('Gespeichert');
   await expect(l).not.toContainText('frage ich nach');
   const [e] = await stored(page);
@@ -252,6 +252,6 @@ test('Heute: Mittag mit Essen kündigt die Nachfrage weiterhin an', async ({ pag
   const row = l.getByRole('group', { name: 'Dazu eintragen' });
   await row.getByRole('button', { name: 'Essen & Trinken' }).click();
   await block(page, 'Essen & Trinken').getByLabel('Was hast du gegessen?').fill('Brot');
-  await l.locator('.qc-actions').getByRole('button', { name: 'Speichern', exact: true }).click();
+  await l.locator('.qc-actions').getByRole('button', { name: /^Speichern/ }).click();
   await expect(l.getByRole('status')).toContainText('frage ich nach');
 });
