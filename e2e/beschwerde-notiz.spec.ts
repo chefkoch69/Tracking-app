@@ -126,6 +126,20 @@ for (const width of [390, 375]) {
       const k2b = (await stored(page)).entries.find((e: { id: string }) => e.id === 'k2');
       expect(k2b.symptomDetails[kopf].note).toBe('hinter den Augen, pochend');
       expect(await noSideScroll(page)).toBe(true);
+
+      // B2: ohne „Fertig“ – andere Zeile öffnen, dann das Blatt schließen: beide Texte bleiben
+      await vs.locator('.vl-moments li').first().getByRole('button', { name: /^Notiz ändern/ }).click();
+      await vs.getByLabel(/^Notiz zu Heute/).fill('pochend, links');
+      await vs.locator('.vl-moments li').nth(1).getByRole('button', { name: /^Notiz hinzufügen/ }).click();
+      await vs.getByLabel(/^Notiz zu Heute/).fill('morgens dumpf');
+      await vs.getByRole('button', { name: 'Schließen' }).click();
+      await expect(vs).toHaveCount(0);
+      const after = (await stored(page)).entries;
+      expect(after.find((e: { id: string }) => e.id === 'k2').symptomDetails[kopf].note).toBe('pochend, links');
+      expect(after.find((e: { id: string }) => e.id === 'k1').symptomDetails[kopf].note).toBe('morgens dumpf');
+      await page.getByRole('region', { name: 'Beschwerden' }).locator('.vl-strip', { hasText: 'Kopfschmerz' }).click();
+      await expect(vs.locator('.vl-moments li').first()).toContainText('„pochend, links“');
+      await expect(vs.locator('.vl-moments li').nth(1)).toContainText('„morgens dumpf“');
     });
 
     test('Beschwerde beim Ändern auf „keine“: ihre Notiz fällt weg', async ({ page }) => {

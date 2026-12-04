@@ -53,6 +53,41 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
   const [all, setAll] = useState(false);
   const [daysShown, setDaysShown] = useState(DAYS_STEP);
   const [added, setAdded] = useState<Entry | null>(null);
+  /**
+   * D-031: die eine offene Notiz-Zeile (über alle Listen des Blatts). Liegt hier oben, damit ein
+   * angefangener Text beim Schließen, beim Öffnen einer anderen Zeile, bei „›“ und beim Umschalten
+   * der Liste gespeichert wird – wie in den anderen Notiz-Fenstern (nichts geht verloren).
+   */
+  const [note, setNote] = useState<{ key: string; moment: ComplaintMoment; draft: string } | null>(null);
+  const noteRef = useRef(note);
+  noteRef.current = note;
+  const flushNote = () => {
+    const n = noteRef.current;
+    noteRef.current = null;
+    setNote(null);
+    if (!n) return;
+    const m = n.moment;
+    const entry = m.target && data.entries.find((e) => e.id === m.entryId);
+    if (entry && m.target && (m.note ?? '') !== n.draft.trim()) dispatch({ type: 'entry/save', entry: withComplaintNote(entry, m.target, n.draft) });
+  };
+  const close = () => {
+    flushNote();
+    onClose();
+  };
+  const openDay = (day: string, entryId?: string) => {
+    flushNote();
+    onOpenDay(day, entryId);
+  };
+  const notes: NoteState = {
+    open: note?.key ?? null,
+    draft: note?.draft ?? '',
+    start: (key, moment) => {
+      flushNote();
+      setNote({ key, moment, draft: moment.note ?? '' });
+    },
+    change: (draft) => setNote((n) => (n ? { ...n, draft } : n)),
+    done: flushNote,
+  };
   // Nach „Alle Einträge“: die Liste beginnt oben im Blatt (Überschrift „Letzte Einträge“) – man sieht die
   // drei bekannten Einträge und darunter die neuen, statt mitten in einer langen Liste zu stehen.
   const listHead = useRef<HTMLHeadingElement>(null);
@@ -95,7 +130,7 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
     setAdded(null);
   };
   return (
-    <Sheet title={title} onClose={onClose} hideFoot>
+    <Sheet title={title} onClose={close} hideFoot>
       <div className="vl-detail">
         <p className="vl-detail-facts">{facts.join(' · ')}</p>
         <StripCells cells={cells} label={`${title}, letzte ${span}`} />
@@ -128,9 +163,9 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
         )}
         <h3 className="vl-detail-h" ref={listHead}>Letzte Einträge</h3>
         {all ? (
-          <AllMoments inPeriod={inPeriod} older={older} daysShown={daysShown} onMore={() => setDaysShown((n) => n + DAYS_STEP)} onOpenDay={onOpenDay} />
+          <AllMoments inPeriod={inPeriod} older={older} daysShown={daysShown} onMore={() => setDaysShown((n) => n + DAYS_STEP)} onOpenDay={openDay} notes={notes} />
         ) : (
-          <MomentList moments={d.moments.slice(0, 3)} onOpenDay={onOpenDay} />
+          <MomentList moments={d.moments.slice(0, 3)} onOpenDay={openDay} notes={notes} />
         )}
         {added && (
           <p className="vl-added" role="status">
@@ -148,6 +183,7 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
               className="btn"
               aria-expanded={all}
               onClick={() => {
+                flushNote();
                 setAll(!all);
                 setDaysShown(DAYS_STEP);
               }}
@@ -155,7 +191,7 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
               {all ? 'Nur die letzten drei' : `Alle ${d.moments.length} Einträge`}
             </button>
           ) : (
-            <button type="button" className="btn" onClick={onClose}>
+            <button type="button" className="btn" onClick={close}>
               Fertig
             </button>
           )}
@@ -174,12 +210,13 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
  * „Alle Einträge“: erst der Zeitraum, dann „Ältere (vor dem Zeitraum)“ – nach Monat und Tag gruppiert,
  * je Zeile mit Uhrzeit (gleiche Tage sind sonst nicht zu unterscheiden). Höchstens `daysShown` Tage.
  */
-function AllMoments({ inPeriod, older, daysShown, onMore, onOpenDay }: {
+function AllMoments({ inPeriod, older, daysShown, onMore, onOpenDay, notes }: {
   inPeriod: ComplaintMoment[];
   older: ComplaintMoment[];
   daysShown: number;
   onMore: () => void;
   onOpenDay: (day: string, entryId?: string) => void;
+  notes: NoteState;
 }) {
   const period = momentsByDay(inPeriod, daysShown);
   const old = momentsByDay(older, daysShown - period.days.length);
@@ -189,7 +226,7 @@ function AllMoments({ inPeriod, older, daysShown, onMore, onOpenDay }: {
       <div key={k} className="vl-month-group">
         <h4 className="vl-month">{monthTitle(`${k}-01`)}</h4>
         {list.map(([day, ms]) => (
-          <MomentList key={day} dayHead={day} moments={ms} onOpenDay={onOpenDay} />
+          <MomentList key={day} dayHead={day} moments={ms} onOpenDay={onOpenDay} notes={notes} />
         ))}
       </div>
     ));
@@ -211,17 +248,17 @@ function AllMoments({ inPeriod, older, daysShown, onMore, onOpenDay }: {
   );
 }
 
-function MomentList({ dayHead, moments, onOpenDay }: { dayHead?: string; moments: ComplaintMoment[]; onOpenDay: (day: string, entryId?: string) => void }) {
-  const { data, dispatch } = useStore();
-  /** D-031: Notiz direkt hier ergänzen – nur eine Zeile ist offen */
-  const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
+/** Die offene Notiz-Zeile des Blatts (D-031) – Zustand in ComplaintSheet. */
+interface NoteState {
+  open: string | null;
+  draft: string;
+  start: (key: string, moment: ComplaintMoment) => void;
+  change: (draft: string) => void;
+  done: () => void;
+}
+
+function MomentList({ dayHead, moments, onOpenDay, notes }: { dayHead?: string; moments: ComplaintMoment[]; onOpenDay: (day: string, entryId?: string) => void; notes: NoteState }) {
   const anchor = useKeepInView();
-  const save = (m: ComplaintMoment, text: string) => {
-    const entry = m.target && data.entries.find((e) => e.id === m.entryId);
-    if (entry && m.target && (m.note ?? '') !== text.trim()) dispatch({ type: 'entry/save', entry: withComplaintNote(entry, m.target, text) });
-    setEditing(null);
-  };
   return (
     <>
       {dayHead && <h5 className="vl-dayhead">{dayTitle(dayHead)}</h5>}
@@ -229,7 +266,7 @@ function MomentList({ dayHead, moments, onOpenDay }: { dayHead?: string; moments
         {moments.map((m) => {
           const k = `${m.entryId}-${m.timestamp}`;
           return (
-            <li key={k} className={editing === k ? 'editing' : ''}>
+            <li key={k} className={notes.open === k ? 'editing' : ''}>
               <div className="vl-moment-row">
                 <button type="button" className="vl-moment-main" onClick={() => onOpenDay(m.day, m.entryId)}>
                   <span>
@@ -242,13 +279,13 @@ function MomentList({ dayHead, moments, onOpenDay }: { dayHead?: string; moments
                   <button
                     type="button"
                     className="vl-moment-note"
-                    aria-expanded={editing === k}
+                    aria-expanded={notes.open === k}
                     aria-label={`Notiz ${m.note ? 'ändern' : 'hinzufügen'}: ${dayTitle(m.day)}, ${m.text}`}
                     onClick={(e) => {
                       anchor(e.currentTarget);
-                      if (editing === k) return setEditing(null);
-                      setDraft(m.note ?? '');
-                      setEditing(k);
+                      // zuklappen speichert, eine andere Zeile öffnen speichert die offene zuerst
+                      if (notes.open === k) notes.done();
+                      else notes.start(k, m);
                     }}
                   >
                     <span aria-hidden>✎</span>
@@ -256,8 +293,8 @@ function MomentList({ dayHead, moments, onOpenDay }: { dayHead?: string; moments
                   </button>
                 )}
               </div>
-              {editing === k && (
-                <NoteLine id={`vl-note-${k}`} label={`Notiz zu ${dayTitle(m.day)}`} value={draft} onChange={setDraft} startOpen onDone={(v) => save(m, v)} />
+              {notes.open === k && (
+                <NoteLine id={`vl-note-${k}`} label={`Notiz zu ${dayTitle(m.day)}`} value={notes.draft} onChange={notes.change} startOpen onDone={notes.done} />
               )}
             </li>
           );
