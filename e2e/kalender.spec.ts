@@ -775,5 +775,50 @@ for (const [width, height] of [
       await expect(page.getByRole('dialog', { name: 'Was war um 13:00?' })).toBeVisible();
       await expect(page.locator('.qa-now')).toHaveCount(0);
     });
+
+    test.describe('Zeitumstellung (Wien)', () => {
+      test.use({ timezoneId: 'Europe/Vienna' });
+
+      test('27 (#76 §3-5): 02:30 gibt es am 29.03. nicht und am 25.10. zweimal – mit Hinweis', async ({ page }) => {
+        await startDiary(page);
+        await editData(page, (data, { tracker, fieldId }) => {
+          // 29.03. 01:15 (Winterzeit) und 25.10. 01:15 (Sommerzeit), je am Tagebuch-Tag davor
+          data.entries.push({ id: 'kz-maerz', trackerId: tracker.id, timestamp: '2026-03-29T00:15:00.000Z', values: { [fieldId('Kopfschmerz')]: 2 } });
+          data.entries.push({ id: 'kz-okt', trackerId: tracker.id, timestamp: '2026-10-24T23:15:00.000Z', values: { [fieldId('Kopfschmerz')]: 2 } });
+        });
+        await page.reload();
+        await page.goto('/#/verlauf/tag?d=2026-03-28');
+        await expect(lanes(page)).toBeVisible();
+        // der einzige Eintrag liegt ganz unten: die Seite versucht beim Öffnen dorthin zu rollen (bei fester Uhr
+        // ohne Ende) – wie mit dem Finger anhalten
+        await page.evaluate(() => window.dispatchEvent(new WheelEvent('wheel')));
+        // Entwurf: getippte Uhrzeit im Fenster
+        await scrollTo(page, 19);
+        const p = await at(page, 20, 0);
+        await page.mouse.click(p.x, p.y + 6);
+        await page.getByRole('dialog', { name: 'Was war um 20:00?' }).getByLabel('Uhrzeit').fill('02:30');
+        await expect(page.getByRole('dialog', { name: 'Was war um 03:30?' })).toBeVisible();
+        await expect(page.locator('.qa-dst')).toHaveText('02:30 gibt es am 29.03. nicht (Zeitumstellung) – es gilt 03:30.');
+        await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
+
+        // Eintrag: Uhrzeit im Fenster
+        await item(page, 'Kopfschmerz').getByRole('button').first().click();
+        const sheet = page.getByRole('dialog', { name: /Kopfschmerz/ });
+        await expect(sheet.getByLabel('Uhrzeit')).toHaveValue('01:15');
+        await sheet.getByLabel('Uhrzeit').fill('02:30');
+        await sheet.getByLabel('Uhrzeit').blur();
+        await expect(sheet.locator('.tl-time-note')).toHaveText('02:30 gibt es am 29.03. nicht (Zeitumstellung) – es gilt 03:30.');
+        await expect.poll(async () => (await entryById(page, 'kz-maerz')).timestamp).toBe('2026-03-29T01:30:00.000Z');
+        await sheet.getByRole('button', { name: 'Schließen' }).click();
+
+        // 25.10.: die erste 02:30 (Sommerzeit)
+        await page.goto('/#/verlauf/tag?d=2026-10-24');
+        await item(page, 'Kopfschmerz').getByRole('button').first().click();
+        await sheet.getByLabel('Uhrzeit').fill('02:30');
+        await sheet.getByLabel('Uhrzeit').blur();
+        await expect(sheet.locator('.tl-time-note')).toHaveText('02:30 gibt es am 25.10. zweimal – es gilt die erste (Sommerzeit).');
+        await expect.poll(async () => (await entryById(page, 'kz-okt')).timestamp).toBe('2026-10-25T00:30:00.000Z');
+      });
+    });
   });
 }

@@ -10,6 +10,7 @@ import {
   draftMove,
   draftResize,
   dragLabel,
+  dstNote,
   edgeScroll,
   edgeZone,
   entryBounds,
@@ -219,6 +220,47 @@ describe('Umstellungstage', () => {
     const r = ok(moveEntry(e, 2 * 3600e3, LATER));
     expect(r.start - new Date(e.timestamp).getTime()).toBe(2 * 3600e3);
     expect(dragLabel(r.start)).toBe('02:30');
+  });
+});
+
+describe('#76 §3-5: getippte Uhrzeit an Umstellungstagen (Wien)', () => {
+  beforeAll(() => {
+    process.env.TZ = 'Europe/Vienna';
+  });
+  afterAll(() => {
+    process.env.TZ = 'Europe/Berlin';
+  });
+  const GAP = '02:30 gibt es am 29.03. nicht (Zeitumstellung) – es gilt 03:30.';
+  const TWICE = '02:30 gibt es am 25.10. zweimal – es gilt die erste (Sommerzeit).';
+  it('29.03.2026: 02:30 gibt es nicht – es gilt 03:30, mit Hinweis (Uhrzeit, „bis“)', () => {
+    // 29.03. 01:15 Winterzeit, Tagebuch-Tag 28.03.
+    const k = point('k', '2026-03-29T00:15:00.000Z');
+    const r = ok(retimeEntry(k, '02:30', LATER));
+    expect(r.entry.timestamp).toBe('2026-03-29T01:30:00.000Z');
+    expect(r.clamp).toBeUndefined();
+    expect(r.dst).toBe(GAP);
+    expect(ok(retimeEntry(k, '01:45', LATER)).dst).toBeUndefined();
+    expect(ok(retimeEntry(k, '03:30', LATER)).dst).toBeUndefined();
+    // Aktivität ab 01:00 „bis 02:30“: echte 90 Minuten bis 03:30
+    const a = act('a', '2026-03-29T00:00:00.000Z', { minutes: 30 });
+    const e = ok(setActivityEnd(a, '02:30', LATER) as DragResult | null);
+    expect(e.entry.activity?.minutes).toBe(90);
+    expect(e.dst).toBe(GAP);
+    expect(dstNote('02:30', new Date('2026-03-29T01:30:00.000Z').getTime())).toBe(GAP);
+  });
+  it('25.10.2026: 02:30 gibt es zweimal – es gilt die erste (Sommerzeit), mit Hinweis', () => {
+    // 25.10. 01:15 Sommerzeit, Tagebuch-Tag 24.10.
+    const k = point('k', '2026-10-24T23:15:00.000Z');
+    const r = ok(retimeEntry(k, '02:30', LATER));
+    expect(r.entry.timestamp).toBe('2026-10-25T00:30:00.000Z');
+    expect(r.dst).toBe(TWICE);
+    expect(ok(retimeEntry(k, '03:30', LATER)).dst).toBeUndefined();
+    const a = act('a', '2026-10-24T23:00:00.000Z', { minutes: 30 });
+    const e = ok(setActivityEnd(a, '02:30', LATER) as DragResult | null);
+    expect(e.entry.activity?.minutes).toBe(90);
+    expect(e.dst).toBe(TWICE);
+    // an gewöhnlichen Tagen nie
+    expect(dstNote('02:30', new Date(2026, 11, 2, 2, 30).getTime())).toBeUndefined();
   });
 });
 

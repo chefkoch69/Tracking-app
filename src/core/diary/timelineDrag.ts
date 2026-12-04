@@ -46,6 +46,8 @@ export interface DragResult {
   start: number;
   end?: number;
   clamp?: Clamp;
+  /** #76 §3-5: getippte Uhrzeit gibt es an diesem Tag nicht bzw. zweimal (Zeitumstellung) – Hinweis dazu */
+  dst?: string;
 }
 
 /** Pixel auf der Achse → Zeitpunkt (linear in echten ms, also auch an Umstellungstagen richtig), auf die Achse begrenzt. */
@@ -121,9 +123,25 @@ export function shiftEntry(e: Entry, minutes: number, now: Date): DragResult | n
 export function retimeEntry(e: Entry, clock: string, now: Date): DragResult | null {
   if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(clock)) return null;
   const orig = startOf(e);
-  const c = clampStart(e, clockOnDiaryDay(entryDay(e.timestamp), clock).getTime(), now);
+  const t = clockOnDiaryDay(entryDay(e.timestamp), clock).getTime();
+  const c = clampStart(e, t, now);
   if (Math.round(c.start / MIN) === Math.round(orig / MIN)) return null;
-  return resultOf(e, c.start, now, c.clamp);
+  const dst = dstNote(clock, t);
+  return { ...resultOf(e, c.start, now, c.clamp), ...(dst ? { dst } : {}) };
+}
+
+/**
+ * #76 §3-5: getippte Uhrzeit „HH:MM“ an einem Umstellungstag, umgerechnet zu `t`. Gibt es sie nicht (Ende
+ * März, die Uhr springt vor), gilt die Uhrzeit eine Stunde später; gibt es sie zweimal (Ende Oktober), gilt
+ * die erste (Sommerzeit) – beides nie still, sondern mit diesem Hinweis. Sonst undefined.
+ */
+export function dstNote(typed: string, t: number): string | undefined {
+  const d = new Date(t);
+  const date = `${two(d.getDate())}.${two(d.getMonth() + 1)}.`;
+  if (clockText(t) !== typed) return `${typed} gibt es am ${date} nicht (Zeitumstellung) – es gilt ${clockText(t)}.`;
+  if (clockText(t + HOUR) === typed) return `${typed} gibt es am ${date} zweimal – es gilt die erste (Sommerzeit).`;
+  if (clockText(t - HOUR) === typed) return `${typed} gibt es am ${date} zweimal – es gilt die zweite (Winterzeit).`;
+  return undefined;
 }
 
 /**
@@ -260,7 +278,8 @@ export function setActivityEnd(e: Entry, clock: string, now: Date): DragResult |
   }
   const m = Math.max(1, Math.round((end - start) / MIN));
   if (!e.activity.ongoing && e.activity.minutes === m) return null;
-  return { entry: withMinutes(e, start, m), start, end: start + m * MIN, ...(clamp ? { clamp } : {}) };
+  const dst = dstNote(clock, start + minutes * MIN);
+  return { entry: withMinutes(e, start, m), start, end: start + m * MIN, ...(clamp ? { clamp } : {}), ...(dst ? { dst } : {}) };
 }
 
 // ---------------------------------------------------------------------------

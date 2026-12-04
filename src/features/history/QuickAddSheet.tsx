@@ -5,7 +5,7 @@ import { EntryDayProvider, type EntryDraft } from '../../components/entryContext
 import { navigate } from '../../app/router';
 import { ACTIVITY_COLOR, durationText } from '../../core/diary/activities';
 import { clockText } from '../../core/diary/dayTimeline';
-import { draftDayNote } from '../../core/diary/timelineDrag';
+import { draftDayNote, dstNote } from '../../core/diary/timelineDrag';
 import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { toLocalInput } from '../../core/model/dates';
 import type { Entry, Tracker } from '../../core/model/types';
@@ -78,11 +78,15 @@ export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow 
     // nach Mitternacht (vor 04:00) gehören auch 23:00 usw. zum Tag – dann keine Grenze im Feld
     return notAfterNow && c >= '04:00' ? c : undefined;
   })();
+  /** #76 §3-5: getippte Uhrzeit gibt es (Zeitumstellung) nicht bzw. zweimal – Hinweis, solange der Entwurf dort steht */
+  const [dst, setDst] = useState<{ text: string; at: number } | null>(null);
   const setTime = (v: string) => {
     setClock(v);
     if (!CLOCK.test(v)) return;
     const t = clockOnDiaryDay(day, v).getTime();
     if (notAfterNow && t > Date.now()) return;
+    const text = dstNote(v, t);
+    setDst(text ? { text, at: t } : null);
     shown.current = v;
     onDraft({ start: t });
   };
@@ -123,6 +127,11 @@ export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow 
       {!activity && tappedLater && draft.atNow && (
         <small className="qa-future qa-now" role="status">
           Später als jetzt geht nicht – eingetragen wird jetzt ({valid}).
+        </small>
+      )}
+      {!activity && dst && dst.at === draft.start && (
+        <small className="qa-future qa-dst" role="status">
+          {dst.text}
         </small>
       )}
       {!activity && future && (

@@ -103,7 +103,8 @@ export function TimelineItemSheet({ item, onClose, onEdit, onDeleted }: {
       short: 'Mindestens 15 Min.',
       long: 'Höchstens 16 Std.',
     };
-    setTimeNote(r.clamp ? { text: hints[r.clamp] } : null);
+    // #76 §3-5: getippte Uhrzeit gibt es (Zeitumstellung) nicht bzw. zweimal – sagen, welche gilt
+    setTimeNote(r.clamp ? { text: hints[r.clamp] } : r.dst ? { text: r.dst } : null);
     const next = extra ? extra(r.entry) : r.entry;
     dispatch({ type: 'entry/save', entry: next });
     // #76 §2-4: nur zurück, solange der Eintrag noch so ist wie nach dieser Änderung (`next`)
