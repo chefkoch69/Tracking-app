@@ -1,0 +1,64 @@
+import { useState } from 'react';
+import { Doodle } from '../../components/Doodle';
+import { Sheet } from '../../components/Sheet';
+import { EntryDayProvider } from '../../components/entryContext';
+import { navigate } from '../../app/router';
+import { ACTIVITY_COLOR } from '../../core/diary/activities';
+import { clockOnDiaryDay } from '../../core/diary/entryTime';
+import { toLocalInput } from '../../core/model/dates';
+import type { Tracker } from '../../core/model/types';
+import { ComposerBody, type ComposerExtra } from '../today/ComposerBody';
+
+const KINDS: { key: ComposerExtra; icon: string; label: string; color: string }[] = [
+  { key: 'activity', icon: 'walk', label: 'Aktivität', color: ACTIVITY_COLOR },
+  { key: 'symptom', icon: 'head', label: 'Beschwerde', color: '#E06A78' },
+  { key: 'meal', icon: 'plate', label: 'Essen', color: '#E8835F' },
+  { key: 'med', icon: 'pill', label: 'Medizin', color: '#5E9FD8' },
+  { key: 'help', icon: 'sprout', label: 'Was hilft', color: '#4FAF92' },
+  { key: 'toilet', icon: 'toilet', label: 'Toilette', color: '#B98D6A' },
+  { key: 'measure', icon: 'heart', label: 'Messen', color: '#C95A66' },
+];
+const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/**
+ * D-032: „Was war um 14:15?“ – nach dem Antippen einer Uhrzeit in der 24-Stunden-Ansicht.
+ * Dieselben Eingaben wie auf „Heute“ (ComposerBody), nur mit fester Uhrzeit am gewählten Tag.
+ * „Erzählen“ fehlt hier, weil es immer „jetzt“ speichert.
+ */
+export function QuickAddSheet({ tracker, day, clock: initial, onClose, onSaved }: { tracker: Tracker; day: string; clock: string; onClose: () => void; onSaved: (entryId: string) => void }) {
+  const [clock, setClock] = useState(initial);
+  const [kind, setKind] = useState<ComposerExtra | null>(null);
+  const valid = CLOCK.test(clock) ? clock : initial;
+  const chosen = KINDS.find((k) => k.key === kind);
+  return (
+    <Sheet title={chosen ? `${chosen.label} um ${valid}` : `Was war um ${valid}?`} icon={chosen?.icon ?? 'calendar'} color={chosen?.color} onClose={onClose} hideFoot className="qa-sheet">
+      <label className="qa-time">
+        <span>Uhrzeit</span>
+        <input type="time" aria-label="Uhrzeit" value={clock} onChange={(e) => setClock(e.target.value)} />
+      </label>
+      {chosen ? (
+        <>
+          <button type="button" className="linkish qa-back" onClick={() => setKind(null)}>
+            ‹ Etwas anderes eintragen
+          </button>
+          <EntryDayProvider day={day} clock={valid}>
+            <ComposerBody key={`${kind}-${valid}`} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry.id)} onCancel={() => setKind(null)} />
+          </EntryDayProvider>
+        </>
+      ) : (
+        <div className="qa-kinds" role="group" aria-label="Was eintragen?">
+          {KINDS.map((k) => (
+            <button key={k.key} type="button" className={`qa-kind ${k.key === 'activity' ? 'wide' : ''}`} style={{ '--cat': k.color } as React.CSSProperties} onClick={() => setKind(k.key)}>
+              <Doodle name={k.icon} size={k.key === 'activity' ? 28 : 22} />
+              <span>{k.label}</span>
+            </button>
+          ))}
+          <button type="button" className="qa-kind all" onClick={() => navigate(`/now?m=all&at=${toLocalInput(clockOnDiaryDay(day, valid))}`)}>
+            <Doodle name="note" size={22} />
+            <span>Alle Felder</span>
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}

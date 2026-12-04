@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { navigate } from '../../app/router';
+import { dayViewPath, navigate } from '../../app/router';
 import { healthWithManual } from '../../core/analysis/manualHealth';
 import { entriesByDay, recentDays } from '../../core/analysis/verlauf';
 import { daySummary, type DaySummary } from '../../core/diary/feedback';
@@ -16,8 +16,8 @@ const KEY = 'verlauf:tage';
 const NONE: Entry[] = [];
 
 /**
- * Verlauf › Alle Tage: Tag für Tag, neueste zuerst, mit Monatsüberschriften; ein Tag öffnet „Heute“
- * an diesem Tag. Ältere Tage laden von selbst, wenn das Ende der Liste ins Bild kommt.
+ * Verlauf › Alle Tage: Tag für Tag, neueste zuerst, mit Monatsüberschriften; ein Tag öffnet seine
+ * 24-Stunden-Ansicht (D-032). Ältere Tage laden von selbst, wenn das Ende der Liste ins Bild kommt.
  */
 export function AllDaysPage() {
   const { data } = useStore();
@@ -67,9 +67,10 @@ export function AllDaysPage() {
   const open = useCallback(
     (k: string) => {
       writeMemory(KEY, { days: countRef.current, scrollY: window.scrollY });
-      navigate(k === today ? '/' : `/?d=${k}`);
+      // D-032: ein Tag öffnet die 24-Stunden-Ansicht
+      navigate(dayViewPath(k));
     },
-    [today],
+    [],
   );
 
   if (!summaries.length)

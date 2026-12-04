@@ -1,0 +1,178 @@
+/* =========================================================
+   D-032 24-Stunden-Ansicht (Verlauf › Tag): Kopf mit Tag und Tageswerten (klebt oben),
+   Raster mit Stunden links, Bänder hinten, Karten in Spalten davor, ＋ unten rechts.
+   Farben nur über Variablen (hell D-022, dunkel über dieselben Namen); Kategorie als --cat.
+   ========================================================= */
+
+/* Übersicht | Tag (auch im Kopf des Verlaufs) */
+.dv-mode, .vl-mode { align-self: flex-start; }
+.dv-mode button, .vl-mode button { min-height: 44px; min-width: 6.5rem; font-size: 0.95rem; }
+
+/* Kopf: Tag wechseln und Tageswerte – klebt unter der Zurück-Leiste */
+.dv-head {
+  position: sticky;
+  top: var(--backbar-h, 52px);
+  z-index: 6;
+  margin: 0 -1rem;
+  padding: 0.35rem 1rem 0.5rem;
+  background: color-mix(in srgb, var(--soft-card, var(--surface)) 94%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--border);
+  touch-action: pan-y;
+}
+.dv-nav { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.dv-nav h1 { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 1.25rem; line-height: 1.15; text-align: center; }
+.dv-nav h1 small { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.dv-nav .dn-btn {
+  width: 44px; height: 44px; flex: none;
+  border: 1px solid var(--border); border-radius: 50%;
+  background: var(--surface); color: var(--text);
+  font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.dv-nav .dn-btn:disabled { opacity: 0.4; cursor: default; }
+.dv-today {
+  flex: none; min-height: 44px; padding: 0 0.8rem;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--primary); font: inherit; font-weight: 700; font-size: 0.88rem; cursor: pointer;
+}
+
+.dv-allday { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; }
+.dv-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  min-height: 34px; padding: 0 0.65rem;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+  font: inherit; font-size: 0.86rem; font-weight: 650; white-space: nowrap;
+}
+.dv-chip.tap { min-height: 44px; background: var(--surface); cursor: pointer; }
+.dv-chip.sleep { border-color: color-mix(in srgb, #8c9be0 55%, var(--border)); }
+.dv-chip .doodle { color: var(--muted); }
+
+/* Raster */
+.dv-grid { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); margin-top: 0.3rem; }
+.dv-gutter { position: relative; }
+.dv-hour-label { position: absolute; left: 0; transform: translateY(-50%); font-size: 0.74rem; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dv-lanes { position: relative; cursor: copy; -webkit-tap-highlight-color: transparent; }
+.dv-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--border); pointer-events: none; }
+.dv-line.half { border-top-style: dashed; opacity: 0.55; }
+.dv-line.day-start { border-top: 2px solid color-mix(in srgb, var(--primary) 35%, var(--border)); }
+
+/* Bänder hinter den Karten */
+.dv-band { position: absolute; left: 0; right: 0; pointer-events: none; border-radius: 10px; }
+.dv-band.sleep, .dv-band.nextSleep { background: color-mix(in srgb, #8c9be0 20%, transparent); border-left: 3px solid #8c9be0; }
+.dv-band.approx { background: repeating-linear-gradient(135deg, color-mix(in srgb, #8c9be0 16%, transparent) 0 8px, color-mix(in srgb, #8c9be0 8%, transparent) 8px 16px); }
+.dv-band.lieIn { background: color-mix(in srgb, #f0b43c 18%, transparent); border-left: 3px solid #f0b43c; }
+.dv-band-label {
+  position: absolute; right: 4px; top: 4px; max-width: calc(100% - 8px);
+  pointer-events: auto;
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 0.6rem;
+  border: 1px solid color-mix(in srgb, #8c9be0 45%, var(--border)); border-radius: 999px;
+  background: var(--surface); color: var(--text);
+  font: inherit; font-size: 0.76rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+button.dv-band-label { min-height: 36px; cursor: pointer; }
+.dv-band.lieIn .dv-band-label { top: auto; bottom: 2px; min-height: 0; padding: 0.05rem 0.5rem; pointer-events: none; border-color: color-mix(in srgb, #f0b43c 50%, var(--border)); }
+.dv-mark { position: absolute; left: 0; right: 0; border-top: 1.5px dotted var(--muted); pointer-events: none; }
+.dv-mark small { position: absolute; right: 4px; top: 1px; font-size: 0.72rem; font-weight: 650; color: var(--muted); background: color-mix(in srgb, var(--soft-card, var(--surface)) 85%, transparent); padding: 0 0.3rem; border-radius: 6px; }
+
+/* Karten */
+.dv-item { position: absolute; padding: 1px 0 1px 2px; z-index: 2; }
+.dv-card {
+  width: 100%; height: 100%; min-height: 44px;
+  display: flex; flex-direction: column; justify-content: flex-start; gap: 0.05rem;
+  padding: 0.2rem 0.4rem 0.2rem 0.5rem; text-align: left; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cat, #8a8fa8) 40%, var(--border)); border-left: 4px solid var(--cat, #8a8fa8);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cat, #8a8fa8) 12%, var(--soft-card, var(--surface)));
+  color: var(--text); font: inherit; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(31, 43, 77, 0.08);
+  -webkit-tap-highlight-color: transparent;
+}
+.dv-item.long .dv-card { background: color-mix(in srgb, var(--cat, #8a8fa8) 22%, var(--soft-card, var(--surface))); }
+.dv-item.ongoing .dv-card { background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--cat) 14%, transparent) 10px 20px); }
+.dv-card-top { display: flex; align-items: center; gap: 0.25rem; min-width: 0; font-size: 0.8rem; line-height: 1.25; }
+.dv-time { flex: none; font-size: 0.74rem; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dv-card-top .doodle { flex: none; color: var(--cat); }
+.dv-title { flex: 1; min-width: 0; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.dv-sub {
+  font-size: 0.74rem; line-height: 1.25; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.dv-item:not(.long) .dv-sub { -webkit-line-clamp: 1; }
+.dv-sub.has-note { font-style: italic; color: var(--text); }
+.dv-item.long .dv-sub { -webkit-line-clamp: 6; }
+.dv-flag { font-size: 0.68rem; font-weight: 700; color: var(--muted); }
+.dv-flag.end { margin-top: auto; }
+.dv-item.hl .dv-card { outline: 3px solid var(--primary); outline-offset: 1px; animation: dvPulse 0.9s ease-out 2; }
+@keyframes dvPulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
+.dv-more .dv-card { align-items: center; justify-content: center; font-weight: 800; font-size: 0.95rem; background: var(--surface-2); border-left-width: 1px; }
+
+/* Jetzt, angetippte Uhrzeit, leerer Tag */
+.dv-now { position: absolute; left: -6px; right: 0; height: 0; border-top: 2px solid var(--accent-2, #e07a5f); z-index: 3; pointer-events: none; }
+.dv-now i { position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-2, #e07a5f); }
+.dv-ghost {
+  position: absolute; left: 2px; right: 2px; height: 44px; z-index: 3; pointer-events: none;
+  display: flex; align-items: center; padding: 0 0.6rem;
+  border: 2px dashed var(--primary); border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); font-weight: 800; font-size: 0.86rem;
+}
+.dv-empty {
+  position: sticky; top: 45%; margin: 6rem auto 0; max-width: 18rem; padding: 0.8rem 1rem;
+  text-align: center; font-size: 0.92rem; border-radius: 14px; background: var(--surface); border: 1px dashed var(--border);
+  pointer-events: none;
+}
+
+/* ＋ unten rechts, über der Tab-Leiste */
+.dv-fab {
+  position: fixed; z-index: 15;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nav-space, 70px) + 16px);
+  width: 56px; height: 56px; border-radius: 50%; border: 0;
+  background: var(--primary); color: #fff; font: inherit; font-size: 1.8rem; line-height: 1; cursor: pointer;
+  box-shadow: var(--shadow-lg);
+}
+body.typing .dv-fab { display: none; }
+.dv-page { padding-bottom: 5rem; }
+
+/* „+N“-Liste */
+.dv-more-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.dv-more-row {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border); border-left: 4px solid var(--cat); border-radius: 12px;
+  background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.dv-more-row span:not([aria-hidden]) { flex: 1; min-width: 0; }
+
+/* Eintrag im Fenster */
+.tl-entry { margin: 0; padding: 0; }
+.tl-notes h3 { margin: 0 0 0.4rem; font-size: 0.98rem; }
+.tl-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+.tl-actions .btn { min-height: 44px; }
+.tl-actions .danger { color: var(--bad); margin-right: auto; }
+
+/* „Was war um 14:15?“ */
+.qa-time { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; font-weight: 700; }
+.qa-time input { min-height: 44px; font-size: 1rem; min-width: 7.2rem; }
+.qa-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.qa-kind {
+  min-height: 56px; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.8rem;
+  border: 1.5px solid color-mix(in srgb, var(--cat, var(--muted)) 45%, var(--border)); border-radius: 16px;
+  background: color-mix(in srgb, var(--cat, var(--muted)) 10%, var(--surface)); color: var(--text);
+  font: inherit; font-weight: 750; font-size: 1rem; text-align: left; cursor: pointer;
+}
+.qa-kind .doodle { color: var(--cat, var(--muted)); flex: none; }
+.qa-kind.wide { grid-column: 1 / -1; min-height: 64px; font-size: 1.1rem; }
+.qa-kind.all { --cat: var(--muted); }
+.qa-back { align-self: flex-start; min-height: 44px; }
+.qa-sheet .mc-save { bottom: 0; margin: 0 -1.1rem -1rem; padding: 0.6rem 1.1rem; }
+.mc-at { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.7rem; border-radius: 999px; background: var(--surface-2); font-weight: 750; white-space: nowrap; }
+
+/* Verlauf: „Tag ansehen“ beim angetippten Tag, Link in „Mein Tag“ */
+.vl-dayline-actions { display: flex; flex-direction: column; gap: 0.35rem; align-items: stretch; flex: none; }
+.vl-dayline-actions .btn { min-height: 44px; white-space: nowrap; }
+.my-day-24 { min-height: 44px; font-weight: 700; }
+.my-day .fold-head .my-day-24 { margin-left: auto; font-size: 0.9rem; }
+/* lange Blöcke: Titel darf umbrechen */
+.dv-item.long .dv-card-top { align-items: flex-start; }
+.dv-item.long .dv-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

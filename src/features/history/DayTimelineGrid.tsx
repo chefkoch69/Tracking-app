@@ -1,0 +1,133 @@
+import { memo, type CSSProperties, type MouseEvent } from 'react';
+import { Doodle } from '../../components/Doodle';
+import { severityColor } from '../../components/fieldInputs';
+import { HOUR_PX, POINT_PX, clockText, slotAt, timelineY, type DayTimeline, type PlacedItem, type TimelineItem, type TimelineOverflow } from '../../core/diary/dayTimeline';
+
+/** Breite und Lage einer Karte in ihrer Spalte (wie bei Google Calendar). */
+const laneStyle = (x: { top: number; height: number; lane: number; lanes: number }, color?: string): CSSProperties =>
+  ({
+    top: x.top,
+    height: x.height,
+    left: `calc(${x.lane} * 100% / ${x.lanes})`,
+    width: `calc(100% / ${x.lanes} - 4px)`,
+    ...(color ? { '--cat': color } : {}),
+  }) as CSSProperties;
+
+/** Unterzeile einer Karte: Notiz zur Beschwerde zuerst, dann Beschwerden, Angaben, eigene Worte. */
+function subLines(it: TimelineItem): string[] {
+  const out: string[] = [];
+  const notes = it.complaints.filter((c) => c.note).map((c) => `„${c.note}“`);
+  if (it.kind !== 'complaint' && it.kind !== 'body' && it.complaints.length) out.push(it.complaints.map((c) => `${c.label} ${c.word}`).join(', '));
+  out.push(...notes);
+  if (it.facts.length) out.push(it.facts.join(' · '));
+  if (it.note) out.push(`„${it.note}“`);
+  return out;
+}
+
+const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; highlight: boolean; onOpen: (it: TimelineItem) => void }) {
+  const lines = subLines(it);
+  return (
+    <div role="listitem" className={`dv-item k-${it.kind} ${it.long ? 'long' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''}`} style={laneStyle(it, it.color)} data-entry={it.id}>
+      <button type="button" className="dv-card" aria-label={it.aria} onClick={() => onOpen(it)}>
+        {it.fromBefore && <small className="dv-flag">↑ seit gestern</small>}
+        <span className="dv-card-top">
+          <b className="dv-time">{clockText(it.at)}</b>
+          <Doodle name={it.mood ? `face${it.mood}` : it.icon} size={16} />
+          <span className="dv-title">{it.headline}</span>
+          {it.strength !== undefined && <i className="dv-dot" style={{ background: severityColor(it.strength) }} aria-hidden />}
+        </span>
+        {lines.length > 0 && <span className={`dv-sub ${it.complaints.some((c) => c.note) ? 'has-note' : ''}`}>{lines.join(' · ')}</span>}
+        {(it.ongoing || it.continues) && <small className="dv-flag end">{it.ongoing ? 'läuft noch' : '↓ geht weiter'}</small>}
+      </button>
+    </div>
+  );
+});
+
+/**
+ * Das Raster der 24-Stunden-Ansicht: Stunden links, Bänder (Schlaf, liegen geblieben) hinten,
+ * Karten in Spalten davor. Eine freie Stelle antippen = dort etwas eintragen.
+ */
+export function DayTimelineGrid({
+  tl,
+  highlight,
+  ghost,
+  onOpen,
+  onOverflow,
+  onSlot,
+  onSleep,
+}: {
+  tl: DayTimeline;
+  highlight?: string | null;
+  ghost?: { top: number; clock: string } | null;
+  onOpen: (it: TimelineItem) => void;
+  onOverflow: (o: TimelineOverflow) => void;
+  onSlot: (slot: { clock: string; day: string; top: number }) => void;
+  onSleep: () => void;
+}) {
+  const tap = (e: MouseEvent<HTMLDivElement>) => {
+    // nur freie Stellen (Hintergrund, Linien, Bänder) – Karten haben eigene Knöpfe
+    if ((e.target as Element).closest('button, a')) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const s = slotAt(tl, e.clientY - box.top);
+    onSlot({ clock: s.clock, day: s.day, top: timelineY(tl, s.at) });
+  };
+  const half = tl.hours.slice(0, -1).map((h) => h.top + HOUR_PX / 2);
+  return (
+    <div className="dv-grid" style={{ height: tl.height + POINT_PX }}>
+      <div className="dv-gutter" aria-hidden>
+        {tl.hours.map((h, i) => (
+          <span key={`${h.at}-${i}`} className="dv-hour-label" style={{ top: h.top }}>
+            {h.label}
+          </span>
+        ))}
+      </div>
+      <div className="dv-lanes" onClick={tap} role="list" aria-label="Der Tag nach Uhrzeit – freie Stelle antippen zum Eintragen">
+        {tl.hours.map((h, i) => (
+          <i key={`l-${h.at}-${i}`} className={`dv-line ${h.label === '04:00' ? 'day-start' : ''}`} style={{ top: h.top }} aria-hidden />
+        ))}
+        {half.map((top) => (
+          <i key={`h-${top}`} className="dv-line half" style={{ top }} aria-hidden />
+        ))}
+        {tl.bands.map((b) => (
+          <div key={b.key} className={`dv-band ${b.key} ${b.approx ? 'approx' : ''}`} style={{ top: b.top, height: b.height }} aria-hidden={b.key === 'lieIn' ? true : undefined}>
+            {b.key === 'lieIn' ? (
+              <small className="dv-band-label">{b.label}</small>
+            ) : (
+              <button type="button" className="dv-band-label" onClick={onSleep} aria-label={`${b.label} – Schlaf ansehen`}>
+                ☾ {b.label}
+                {b.fromBefore ? ' · ↑' : ''}
+                {b.continues ? ' · ↓ geht weiter' : ''}
+              </button>
+            )}
+          </div>
+        ))}
+        {tl.marks.map((m) => (
+          <div key={m.key} className={`dv-mark ${m.key}`} style={{ top: m.top }} aria-hidden>
+            <small>{m.label}</small>
+          </div>
+        ))}
+        {tl.items.map((it) => (
+          <Card key={it.id} it={it} highlight={highlight === it.id} onOpen={onOpen} />
+        ))}
+        {tl.overflow.map((o) => (
+          <div key={o.key} role="listitem" className="dv-item dv-more" style={laneStyle(o)}>
+            <button type="button" className="dv-card" aria-label={`${o.items.length} weitere Einträge um ${clockText(o.start)}`} onClick={() => onOverflow(o)}>
+              +{o.items.length}
+            </button>
+          </div>
+        ))}
+        {tl.nowAt !== undefined && (
+          <div className="dv-now" style={{ top: timelineY(tl, tl.nowAt) }} aria-label={`Jetzt ${clockText(tl.nowAt)}`} role="presentation">
+            <i />
+          </div>
+        )}
+        {ghost && (
+          <div className="dv-ghost" style={{ top: ghost.top }} aria-hidden>
+            {ghost.clock}
+          </div>
+        )}
+        {tl.empty && <p className="dv-empty muted">Noch nichts an diesem Tag – auf eine Uhrzeit tippen, um etwas einzutragen</p>}
+      </div>
+    </div>
+  );
+}

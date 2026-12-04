@@ -43,7 +43,7 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
   index: VerlaufIndex;
   cells: (number | null)[];
   onClose: () => void;
-  onOpenDay: (day: string) => void;
+  onOpenDay: (day: string, entryId?: string) => void;
 }) {
   const { data, dispatch } = useStore();
   const d = useMemo(() => complaintDetail(data, complaintKey, end, length, index), [data, complaintKey, end, length, index]);
@@ -154,7 +154,7 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
   );
 }
 
-function MomentList({ title, moments, onOpenDay }: { title?: string; moments: ComplaintMoment[]; onOpenDay: (day: string) => void }) {
+function MomentList({ title, moments, onOpenDay }: { title?: string; moments: ComplaintMoment[]; onOpenDay: (day: string, entryId?: string) => void }) {
   const { data, dispatch } = useStore();
   /** D-031: Notiz direkt hier ergänzen – nur eine Zeile ist offen */
   const [editing, setEditing] = useState<string | null>(null);
@@ -174,7 +174,7 @@ function MomentList({ title, moments, onOpenDay }: { title?: string; moments: Co
           return (
             <li key={k} className={editing === k ? 'editing' : ''}>
               <div className="vl-moment-row">
-                <button type="button" className="vl-moment-main" onClick={() => onOpenDay(m.day)}>
+                <button type="button" className="vl-moment-main" onClick={() => onOpenDay(m.day, m.entryId)}>
                   <span>
                     <b>{dayTitle(m.day)}</b> · {m.text}
                     {m.note && <span className="muted"> · „{m.note}“</span>}

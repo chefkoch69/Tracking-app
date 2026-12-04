@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { navigate } from '../../app/router';
+import { dayViewPath, navigate } from '../../app/router';
 import { moodColor } from '../../components/Curve';
 import { healthWithManual } from '../../core/analysis/manualHealth';
 import {
@@ -35,8 +35,8 @@ interface Memory {
 const validMemory = (s: Memory) => s.range in VERLAUF_RANGES;
 
 /**
- * Verlauf (D-028 Schritt 3): Zeitraum 4 Wochen | 3 Monate, Kalender nach Befinden (Tag antippen →
- * Tag darunter mit „Öffnen“), Beschwerden als Streifen (antippen → Einzelheiten), „Am Körper“ mit
+ * Verlauf (D-028 Schritt 3): Übersicht | Tag (D-032), Zeitraum 4 Wochen | 3 Monate im Kalender, Kalender nach Befinden
+ * (Tag antippen → Tag darunter mit „Tag ansehen“ und „In Heute bearbeiten“), Beschwerden als Streifen (antippen → Einzelheiten), „Am Körper“ mit
  * 3D-Vorschau und „3D-Ansicht öffnen“ (Schritt 4), die letzten drei Tage und „Alle Tage“. Keine Sätze oben, nur gezählt. Tabelle & Export: Mehr › Daten & Sicherung.
  */
 export function HistoryPage() {
@@ -65,20 +65,24 @@ export function HistoryPage() {
     writeMemory(KEY, { range, ...(day ? { day } : {}), scrollY: window.scrollY });
     navigate(path);
   };
-  /** Tag öffnen → „Heute“ an diesem Tag (Mein Tag), dort auch nachtragen. */
-  const openDay = (k: string) => leave(k === today ? '/' : `/?d=${k}`);
+  /** Tag in „Heute“ öffnen (Mein Tag), dort auch nachtragen. */
+  const editDay = (k: string) => leave(k === today ? '/' : `/?d=${k}`);
+  /** D-032: Tag als 24-Stunden-Ansicht öffnen (optional mit einem Eintrag, der hervorgehoben wird). */
+  const viewDay = (k: string, entryId?: string) => leave(dayViewPath(k, entryId));
 
   const empty = !recent.length;
   return (
     <div className="page history vl2">
       <header className="page-head vl-head">
         <h1>Verlauf</h1>
-        <div className="seg small" role="tablist" aria-label="Zeitraum">
-          {(Object.keys(VERLAUF_RANGES) as VerlaufRange[]).map((r) => (
-            <button key={r} role="tab" aria-selected={range === r} className={range === r ? 'active' : ''} onClick={() => setRange(r)}>
-              {RANGE_LABEL[r]}
-            </button>
-          ))}
+        {/* D-032: Übersicht | Tag (24-Stunden-Ansicht) */}
+        <div className="seg vl-mode" role="tablist" aria-label="Verlauf-Ansicht">
+          <button type="button" role="tab" aria-selected className="active">
+            Übersicht
+          </button>
+          <button type="button" role="tab" aria-selected={false} onClick={() => viewDay(day && day <= today ? day : today)}>
+            Tag
+          </button>
         </div>
       </header>
 
@@ -90,14 +94,32 @@ export function HistoryPage() {
         </div>
       ) : (
         <>
-          <CalendarCard weeks={weeks} index={index} today={today} length={length} day={day} setDay={setDay} onOpen={openDay} />
+          <CalendarCard
+            weeks={weeks}
+            index={index}
+            today={today}
+            length={length}
+            day={day}
+            setDay={setDay}
+            onView={viewDay}
+            onEdit={editDay}
+            rangeSwitch={
+              <div className="seg small" role="tablist" aria-label="Zeitraum">
+                {(Object.keys(VERLAUF_RANGES) as VerlaufRange[]).map((r) => (
+                  <button key={r} role="tab" aria-selected={range === r} className={range === r ? 'active' : ''} onClick={() => setRange(r)}>
+                    {RANGE_LABEL[r]}
+                  </button>
+                ))}
+              </div>
+            }
+          />
           <StripsCard key={range} strips={strips} length={length} onOpen={setOpen} />
           <BodyCard end={today} length={length} range={range} onOpen={leave} />
           <section className="card vl-recent" aria-label="Letzte Tage">
             <div className="section-head">
               <h2>Letzte Tage</h2>
             </div>
-            <RecentDays keys={recent} onOpen={openDay} />
+            <RecentDays keys={recent} onOpen={viewDay} />
             <button type="button" className="btn ghost vl-all-link" onClick={() => leave('/data/tage')}>
               Alle Tage ›
             </button>
@@ -117,9 +139,9 @@ export function HistoryPage() {
           index={index}
           cells={strips.find((s) => s.key === open)?.cells ?? []}
           onClose={() => setOpen(null)}
-          onOpenDay={(k) => {
+          onOpenDay={(k, entryId) => {
             setOpen(null);
-            openDay(k);
+            viewDay(k, entryId);
           }}
         />
       )}
@@ -131,14 +153,16 @@ const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const MONTH_SHORT = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { month: 'short' }).replace('.', '');
 
 /** Kalender: Farbe = Befinden (rot schlecht → grün gut), gestreift = kein Befinden eingetragen. */
-function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
+function CalendarCard({ weeks, index, today, length, day, setDay, onView, onEdit, rangeSwitch }: {
   weeks: CalendarCell[][];
   index: VerlaufIndex;
   today: string;
   length: number;
   day?: string;
   setDay: (d: string | undefined) => void;
-  onOpen: (d: string) => void;
+  onView: (d: string) => void;
+  onEdit: (d: string) => void;
+  rangeSwitch: React.ReactNode;
 }) {
   const counts = moodCounts(index, today, length);
   const sel = day && weeks.some((w) => w.some((c) => c.date === day && c.inRange)) ? day : undefined;
@@ -153,10 +177,11 @@ function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
   }, [sel]);
   return (
     <section className="card vl-cal-card" aria-label="Wie es mir ging">
-      <div className="section-head">
+      <div className="section-head vl-cal-head">
         <h2>Wie es mir ging</h2>
-        <small className="muted">Tag antippen</small>
+        {rangeSwitch}
       </div>
+      <small className="muted vl-cal-hint">Tag antippen</small>
       <div className={`vl-cal ${length > 40 ? 'long' : ''}`} role="grid" aria-label="Kalender">
         <div className="vl-cal-row vl-cal-wd" role="row">
           {WEEKDAYS.map((d) => (
@@ -199,7 +224,7 @@ function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
         <span><i style={swatch(2, 1)} />{counts.bad} schlecht</span>
         <span><i className="none" />{counts.none} ohne</span>
       </p>
-      {sel && <SelectedDay ref={lineRef} day={sel} onOpen={onOpen} />}
+      {sel && <SelectedDay ref={lineRef} day={sel} onView={onView} onEdit={onEdit} />}
     </section>
   );
 }
@@ -207,8 +232,8 @@ function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
 /** Farbfeld der Legende: eine oder zwei Befinden-Farben nebeneinander, genau wie die Kalendertage. */
 const swatch = (a: number, b = a): CSSProperties => ({ background: `linear-gradient(90deg, ${moodColor(a)} 50%, ${moodColor(b)} 50%)` });
 
-/** Der angetippte Tag direkt unter dem Kalender – mit „Öffnen“. */
-function SelectedDay({ day, onOpen, ref }: { day: string; onOpen: (d: string) => void; ref?: React.Ref<HTMLDivElement> }) {
+/** Der angetippte Tag direkt unter dem Kalender – „Tag ansehen“ (24 Std, D-032) und „In Heute bearbeiten“. */
+function SelectedDay({ day, onView, onEdit, ref }: { day: string; onView: (d: string) => void; onEdit: (d: string) => void; ref?: React.Ref<HTMLDivElement> }) {
   const { data } = useStore();
   const s = useMemo(() => {
     const trackers = data.trackers.filter((t) => !t.archived);
@@ -229,9 +254,14 @@ function SelectedDay({ day, onOpen, ref }: { day: string; onOpen: (d: string) =>
         {s.note && <small className="muted">„{s.note}“</small>}
         {!s.entries && !s.mood && !s.note && <small className="muted">Nichts eingetragen</small>}
       </span>
-      <button type="button" className="btn small" onClick={() => onOpen(day)}>
-        Öffnen ›
-      </button>
+      <span className="vl-dayline-actions">
+        <button type="button" className="btn small primary" onClick={() => onView(day)}>
+          Tag ansehen ›
+        </button>
+        <button type="button" className="btn small ghost" onClick={() => onEdit(day)}>
+          In Heute bearbeiten
+        </button>
+      </span>
     </div>
   );
 }

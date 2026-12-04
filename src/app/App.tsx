@@ -13,6 +13,7 @@ import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SETTINGS_TITLES } from '../features/settings/titles';
 import { HistoryPage } from '../features/history/HistoryPage';
 import { AllDaysPage } from '../features/history/AllDaysPage';
+import { DayViewPage } from '../features/history/DayViewPage';
 import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
@@ -114,8 +115,9 @@ export function App() {
         page = <ImpactsPage />;
         break;
       case 'data':
-        // D-028: „Alle Tage“ ist eine Unterseite des Verlaufs
-        page = route.sub === 'tage' ? <AllDaysPage /> : <HistoryPage />;
+        // D-028: „Alle Tage“ ist eine Unterseite des Verlaufs; D-032: die 24-Stunden-Ansicht eines Tages ebenso
+        page =
+          route.sub === 'tage' ? <AllDaysPage /> : route.sub === 'tag' ? <DayViewPage key={route.day ?? 'heute'} day={route.day} entryId={route.entry} /> : <HistoryPage />;
         break;
       case 'health':
         page = <HealthImportPage payload={route.payload} />;
@@ -171,6 +173,7 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'entry':
       return { title: route.entryId ? 'Eintrag bearbeiten' : 'Neuer Eintrag', backLabel: 'Zurück', fallback: '/' };
     case 'data':
+      if (route.sub === 'tag') return { title: 'Tag', backLabel: 'Zurück', fallback: '/data' };
       return route.sub === 'tage' ? { title: 'Alle Tage', backLabel: 'Zurück', fallback: '/data' } : null;
     case 'body':
       // D-028: 3D-Ansicht aus Verlauf › Am Körper, kein eigener Reiter mehr
