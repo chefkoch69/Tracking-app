@@ -1,0 +1,48 @@
+/*
+ * Smooth: Heute (HEUTE-1 … HEUTE-14). Nur Regeln für „Heute“, ganz am Ende geladen.
+ * Globale Größen (Tokens) stehen nicht hier.
+ */
+
+/* HEUTE-2: Mittag/Beschwerde speichern über dieselbe klebende Leiste wie Morgen, Abend, Essen */
+.qc-actions.mc-save { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.4rem; }
+.qc-actions.mc-save .btn { min-width: 0; width: auto; }
+.qc-actions.mc-save .btn.primary { min-height: 44px; padding: 0 1.1rem; font-size: 1rem; flex-shrink: 0; }
+.qc-actions.mc-save .qc-good { min-height: 44px; padding: 0 0.9rem; font-size: 0.95rem; }
+.qc-actions.mc-save .mc-when { margin-right: auto; }
+.qc-actions.mc-save.mood-only { justify-content: space-between; }
+
+/* HEUTE-3: „Stimmung dazu“ unter den Beschwerden, zugeklappt */
+.qc-mood-fold { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.7rem 0.8rem; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.qc-mood-fold .qc-details-sum { color: var(--muted); }
+
+/* HEUTE-4: Kopf an jedem Tag gleich hoch – Name in einer Zeile, Datum klein darunter */
+:root .page.today > .today-head { position: relative; }
+:root .page.today > .today-head .day-nav h1 {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  min-width: 0; line-height: 1.15; text-wrap: nowrap;
+}
+:root .page.today > .today-head .day-nav h1 small {
+  display: block; font-size: 0.95rem; font-weight: 650; font-family: var(--font); opacity: 0.92;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+:root .page.today > .today-head .day-nav h1 small::before { content: none; }
+:root .page.today > .today-head .dn-today {
+  position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); z-index: 3;
+  min-height: 30px; padding: 0 0.9rem; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--band-1, var(--primary)); font: 700 0.85rem var(--font);
+  box-shadow: 0 4px 12px rgba(31, 43, 77, 0.14); white-space: nowrap; cursor: pointer;
+}
+/* größere Tippfläche, ohne die Höhe zu ändern */
+:root .page.today > .today-head .dn-today::after { content: ''; position: absolute; inset: -8px -4px; }
+
+/* HEUTE-7: Fenster scrollen, statt ihren Inhalt zu quetschen (Knopftext lief aus dem Rahmen) */
+.sheet-body > * { flex-shrink: 0; }
+
+/* HEUTE-8: Einrichtung ohne Tab-Leiste; „Weiter“ klebt unten und bleibt sichtbar */
+body:has(.page.onboarding) nav.tabbar { display: none; }
+.page.onboarding .ob-actions {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 0 -1rem -1rem; padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+  background: var(--surface); border-top: 1px solid var(--border); border-radius: 0 0 inherit inherit;
+}
+.page.onboarding > .ob-actions { margin: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 16px rgba(31, 43, 77, 0.08); }
