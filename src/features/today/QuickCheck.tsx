@@ -110,6 +110,23 @@ export function QuickCheck({
     const r = el.getBoundingClientRect();
     return r.top + Math.min(r.height, 96) > visibleArea().bottom;
   };
+  /**
+   * HEUTE-1: Der Hinweis-Knopf schwebt über der Leiste (≈ 52 px hoch, rechts). Liegt dort eine Kachel, die man als
+   * Nächstes antippen könnte, erscheint er nicht – sonst trifft der Tipp den Knopf, und die Seite rollt doch.
+   */
+  const peekOverTile = () => {
+    const root = rootRef.current;
+    const bar = root?.querySelector('.qc-actions');
+    if (!root || !bar) return false;
+    const b = bar.getBoundingClientRect();
+    const zone = { top: b.top - 60, bottom: b.top, left: b.right - 260, right: b.right };
+    return [...root.querySelectorAll('.qc-tile, .qc-search, .qc-none')].some((t) => {
+      const r = t.getBoundingClientRect();
+      return r.bottom > zone.top && r.top < zone.bottom && r.right > zone.left && r.left < zone.right;
+    });
+  };
+  /** Zeit des letzten Kachel-Tipps: ein Tipp auf den Hinweis kurz danach zählt nicht (war für die Kachel gemeint) */
+  const lastTap = useRef(0);
   useEffect(() => {
     if (!peek) return;
     const check = () => {
@@ -196,8 +213,9 @@ export function QuickCheck({
     revealTimer.current = window.setTimeout(() => {
       revealTimer.current = 0;
       const id = revealFor.current;
-      setPeek(rowHidden(id) ? id : null);
+      setPeek(rowHidden(id) && !peekOverTile() ? id : null);
     }, 900);
+    lastTap.current = Date.now();
     setPeek(null);
     setLevels((s) => {
       const n = next(s[f.id]);
@@ -357,6 +375,7 @@ export function QuickCheck({
               type="button"
               className="qc-peek"
               onClick={() => {
+                if (Date.now() - lastTap.current < 600) return;
                 const row = document.getElementById(`qc-det-${peekField.id}`);
                 setPeek(null);
                 revealBelow(null, row, { show: 120 });

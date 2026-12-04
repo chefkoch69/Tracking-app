@@ -37,8 +37,12 @@ export function useFold(id: string, initial = true): [boolean, () => void, (open
   return [open, toggle, set];
 }
 
-/** Pfeil-Knopf neben einer Überschrift. Er bleibt beim Auf- und Zuklappen unter dem Finger (D-033). */
-export function FoldToggle({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
+/**
+ * Pfeil-Knopf neben einer Überschrift. Er bleibt beim Auf- und Zuklappen unter dem Finger (D-033). Beim Aufklappen
+ * wird der Anfang des Inhalts gezeigt, falls er unter der Tab-Leiste läge (HEUTE-4, D-033 Regel 2): `reveal`, sonst
+ * das Element nach der Kopfzeile, in der der Knopf steht.
+ */
+export function FoldToggle({ open, onToggle, label, reveal }: { open: boolean; onToggle: () => void; label: string; reveal?: (btn: HTMLElement) => Element | null | undefined }) {
   const keep = useKeepInView();
   return (
     <button
@@ -47,7 +51,8 @@ export function FoldToggle({ open, onToggle, label }: { open: boolean; onToggle:
       aria-expanded={open}
       aria-label={`${label} ${open ? 'einklappen' : 'ausklappen'}`}
       onClick={(e) => {
-        keep(e.currentTarget);
+        const btn = e.currentTarget;
+        keep(btn, open ? undefined : { reveal: () => (reveal ? reveal(btn) : btn.parentElement?.nextElementSibling) });
         onToggle();
       }}
     >

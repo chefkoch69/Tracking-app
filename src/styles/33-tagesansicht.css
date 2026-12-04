@@ -178,8 +178,11 @@ body.typing .dv-fab { display: none; }
 .mc-at { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.7rem; border-radius: 999px; background: var(--surface-2); font-weight: 750; white-space: nowrap; }
 
 /* Verlauf: „Tag ansehen“ beim angetippten Tag, Link in „Mein Tag“ */
-.vl-dayline-actions { display: flex; flex-direction: column; gap: 0.35rem; align-items: stretch; flex: none; }
-.vl-dayline-actions .btn { min-height: 44px; white-space: nowrap; }
+/* HEUTE-5: die zwei Tasten stehen UNTER der Zusammenfassung (gleich breit) – links bleibt die ganze Breite für
+   Titel und Beschwerden, nichts schiebt sich übereinander („Kopfschmer+2“) */
+.vl-dayline:has(> .vl-dayline-actions) { flex-direction: column; align-items: stretch; }
+.vl-dayline > .vl-dayline-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: stretch; flex: none; margin-top: 0.2rem; }
+.vl-dayline-actions .btn { min-height: 44px; white-space: nowrap; justify-content: center; text-align: center; }
 .my-day-24 { min-height: 44px; font-weight: 700; }
 .my-day .fold-head .my-day-24 { margin-left: auto; font-size: 0.9rem; }
 /* lange Blöcke: Titel darf umbrechen */

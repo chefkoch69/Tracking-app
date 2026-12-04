@@ -99,8 +99,20 @@ let settling = false;
 /** Ziel für die nächste Seite: gemerkte Position beim Zurückgehen, sonst oben. */
 let target: { y: number; back: boolean } = { y: 0, back: false };
 
+/**
+ * HEUTE-3: zuletzt gesehene Position je Reiter-Startseite (Heute, Mehr) – auch wenn man sie über eine Unterseite
+ * und einen anderen Reiter verlässt, führt ihr Reiter wieder dorthin. Verlauf merkt sich seine Stelle selbst
+ * (viewMemory), ein anderer Tag (?d=) zählt nicht.
+ */
+const ROOTS: Record<string, string> = { '': '', settings: 'settings', mehr: 'settings' };
+const rootOf = (h: string): string | undefined => (h.includes('?') ? undefined : ROOTS[h]);
+const rootY: Record<string, number> = {};
+
 function remember() {
-  if (!settling && typeof window !== 'undefined') positions[positions.length - 1] = window.scrollY;
+  if (settling || typeof window === 'undefined') return;
+  positions[positions.length - 1] = window.scrollY;
+  const root = rootOf(visited[visited.length - 1]);
+  if (root !== undefined) rootY[root] = window.scrollY;
 }
 
 function track(hash: string): 'back' | 'forward' | 'same' {
@@ -156,9 +168,16 @@ export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
     const on = () => {
+      const wasReplace = replacing;
       const move = track(window.location.hash);
       if (move !== 'same') {
-        target = move === 'back' ? { y: positions[positions.length - 1] ?? 0, back: true } : { y: 0, back: false };
+        const root = rootOf(visited[visited.length - 1]);
+        target =
+          move === 'back'
+            ? { y: positions[positions.length - 1] ?? 0, back: true }
+            : !wasReplace && root !== undefined && rootY[root]
+              ? { y: rootY[root], back: true }
+              : { y: 0, back: false };
         settling = true;
       }
       // Smooth (MEHR-2): als Übergang – die bisherige Seite bleibt stehen, bis eine nachgeladene Seite
