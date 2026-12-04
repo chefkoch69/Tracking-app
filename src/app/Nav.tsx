@@ -3,7 +3,8 @@ import type { Route } from './router';
 
 /**
  * Hauptnavigation: oben als Leiste (breite Bildschirme), unten als Tab-Leiste (Handy).
- * N1 – feste Ziele: Heute · Verlauf · Körper · Mehr. D-028: der Arzttermin liegt unter „Mehr“.
+ * D-028: drei feste Ziele – Heute · Verlauf · Mehr. Der Arzttermin liegt unter „Mehr“, der Körper
+ * (3D-Ansicht) im Verlauf.
  * Eingetragen wird direkt auf „Heute“; Unterseiten haben oben einen Zurück-Knopf.
  */
 
@@ -28,23 +29,12 @@ const TABS: Tab[] = [
     key: 'data',
     href: '#/data',
     label: 'Verlauf',
-    match: ['data'],
+    // die 3D-Ansicht (#/body) gehört zum Verlauf
+    match: ['data', 'body'],
     icon: (
       <svg viewBox="0 0 24 24" {...stroke}>
         <path d="M4 19.5h16" />
         <path d="M5.5 15.5l4-4.5 3.5 3 5.5-6.5" />
-      </svg>
-    ),
-  },
-  {
-    key: 'body',
-    href: '#/body',
-    label: 'Körper',
-    match: ['body'],
-    icon: (
-      <svg viewBox="0 0 24 24" {...stroke}>
-        <circle cx="12" cy="4.6" r="2.3" />
-        <path d="M7 8.6h10M12 8.6v6.2M12 14.8l-3 6.4M12 14.8l3 6.4M7 8.6l-1.6 5.6M17 8.6l1.6 5.6" />
       </svg>
     ),
   },

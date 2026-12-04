@@ -273,7 +273,6 @@ h1, h2, h3, .btn, .qc-tname, .set-text strong, .er-title, .tabbar a, .chip, .seg
 .body-filters::-webkit-scrollbar { display: none; }
 .body-filters .chip { flex-shrink: 0; }
 .body-note { margin: 0; text-align: center; }
-.body-top { display: flex; flex-direction: column; gap: 0.3rem; }
 .body-favs { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .cp-chip.fav { color: var(--text); border-color: var(--calm-line); background: var(--surface); }
 .region-panel { display: flex; flex-direction: column; gap: 0.6rem; }

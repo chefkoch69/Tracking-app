@@ -25,7 +25,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'data') return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : parts[1] === 'tage' ? { name: 'data', sub: 'tage' } : { name: 'data' };
   if (parts[0] === 'now') return { name: 'now', talk: parts[1] === 'talk', moment: params.get('m') ?? undefined, at: params.get('at') ?? undefined };
   if (parts[0] === 'try') return { name: 'try' };
-  // D-028: die Vorgeschichte ist ausgeblendet – alte Links (#/body?v=vorgeschichte) öffnen einfach „Körper“.
+  // D-028: 3D-Ansicht (aus Verlauf › Am Körper); alte Links (#/body?v=vorgeschichte) öffnen sie einfach.
   if (parts[0] === 'body') return { name: 'body', region: params.get('r') ?? undefined, feature: params.get('f') ?? undefined };
   // D-028: der Arzttermin liegt unter „Mehr“ (#/mehr/arzt); alte Links #/arzt und #/doctor führen dorthin.
   if (parts[0] === 'arzt' || parts[0] === 'doctor') return doctorRoute(parts[1]);

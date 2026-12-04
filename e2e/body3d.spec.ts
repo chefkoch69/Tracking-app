@@ -56,7 +56,7 @@ test('Fuß-Nahaufnahme vergrößert die Zehen und speichert eine genaue Stelle',
   const start = page.getByRole('button', { name: 'Tagebuch starten' });
   for (let i = 0; i < 8 && !(await start.isVisible()); i++) await page.getByRole('button', { name: 'Weiter' }).click();
   await start.click();
-  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  await page.goto('/#/body');
   await expect(page.locator('.body3d')).toHaveAttribute('data-model', 'aligned');
 
   await page.getByRole('button', { name: 'Beine', exact: true }).click();
@@ -138,16 +138,13 @@ test('Körpereintrag speichert eigene Umstände und mehrere Begleitbeschwerden',
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   await expect(flow).toContainText('mittlerer Rücken rechts');
   await flow.getByRole('button', { name: '6', exact: true }).click();
-  await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
-
+  // D-028: alles Weitere unter „＋ Mehr Angaben“ auf demselben Blatt
+  await flow.locator('.bfl-more-toggle').click();
+  await flow.locator('.bfl-sec summary', { hasText: 'Seit wann?' }).click();
   await flow.getByRole('textbox', { name: 'Anderer Anlass' }).fill('  im Sitzen bei Büroarbeit  ');
-  await flow.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await flow.getByRole('button', { name: 'Hinzufügen', exact: true }).first().click();
   await expect(flow.getByRole('button', { name: 'im Sitzen bei Büroarbeit', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
-  // B2: Verlauf und schlimmer/besser überspringen
-  await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
-  await flow.getByRole('button', { name: 'Überspringen', exact: true }).click();
+  await flow.locator('.bfl-sec summary', { hasText: 'Strahlt es aus?' }).click();
 
   // „Kalte Hände/Füße“ gibt es nicht mehr (Kälte erfasst das Tagebuch)
   await expect(flow.getByRole('button', { name: 'Kalte Hände', exact: true })).toHaveCount(0);
@@ -254,7 +251,8 @@ test('Muskelansicht lädt separat und bleibt beim Wechsel im Speicher', async ({
   expect(muscleRequests).toBe(0);
   await page.getByRole('button', { name: 'Muskeln', exact: true }).click();
   await expect(figure).toHaveAttribute('data-layer', 'muscles');
-  await expect(page.getByRole('link', { name: '3D-Modelle · Lizenzen', exact: true })).toBeVisible();
+  // D-028: der Lizenz-Link steht jetzt unter Mehr › Lizenzen
+  await expect(page.getByRole('link', { name: '3D-Modelle · Lizenzen', exact: true })).toHaveCount(0);
   expect(muscleRequests).toBe(1);
   const canvas = figure.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
@@ -348,12 +346,16 @@ test('Ein liegen gebliebener Finger dreht die Figur nach dem Zoom nicht', async 
 test('B1: Bauch über die Körperkarte fragt das Lokalisationsschema 1–6 ab', async ({ page }) => {
   await page.goto('/#/body?r=oberbauch&f=schmerz');
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
-  await expect(flow.getByRole('heading', { name: 'Wo im Bauch?' })).toBeVisible();
+  await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
+  await flow.getByRole('button', { name: '5', exact: true }).click();
+  // D-028: das Lokalisationsschema steht unter „＋ Mehr Angaben“ (am Bauch als erster Abschnitt)
+  await flow.locator('.bfl-more-toggle').click();
+  await expect(flow.locator('.bfl-sec summary').first()).toContainText('Wo im Bauch?');
+  await flow.locator('.bfl-sec summary').first().click();
   await flow.getByRole('button', { name: 'Oberbauch rechts' }).click();
   await flow.getByRole('button', { name: 'Nabelregion' }).click();
   await expect(flow.getByRole('button', { name: 'Oberbauch rechts' })).toHaveAttribute('aria-pressed', 'true');
-  await flow.getByRole('button', { name: 'Weiter', exact: true }).click();
-  await flow.getByRole('button', { name: '5', exact: true }).click();
+  await expect(flow.locator('.bfl-sec summary').first()).toContainText('Feld 2, 6');
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText(/Gespeichert um/)).toBeVisible();
   const observation = (await stored(page)).entries.at(-1).body[0];
@@ -400,7 +402,8 @@ function areaAround(point: [number, number, number], aspect: number, size = 0.16
 }
 
 test('Eingetragene Stellen leuchten auch in den Ebenen Knochen und Muskeln', async ({ page }) => {
-  await withBodyEntries(page, [{ region: 'knie-r', score: 9, daysAgo: 2 }]);
+  // vor 40 Tagen: in „3 Monate“, nicht in „4 Wochen“
+  await withBodyEntries(page, [{ region: 'knie-r', score: 9, daysAgo: 40 }]);
   await page.goto('/#/body');
   await page.reload();
   const figure = page.locator('.body3d');
@@ -412,12 +415,11 @@ test('Eingetragene Stellen leuchten auch in den Ebenen Knochen und Muskeln', asy
   for (const layer of ['Knochen & Gelenke', 'Muskeln'] as const) {
     await page.getByRole('button', { name: layer, exact: true }).click();
     await expect(figure).toHaveAttribute('data-layer', layer === 'Muskeln' ? 'muscles' : 'skeleton');
-    await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '30 T' }).click();
-    await expect(page.locator('.body-lit')).toContainText('Knie rechts');
+    await page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '3 Monate' }).click();
     await expect(figure).toHaveAttribute('data-marked', 'knie-r');
     const lit = await shot();
-    // „Heute“: nichts eingetragen – der Leuchtfleck am Knie muss verschwinden
-    await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: 'Heute' }).click();
+    // „4 Wochen“: nichts eingetragen – der Leuchtfleck am Knie muss verschwinden
+    await page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '4 Wochen' }).click();
     await expect(figure).toHaveAttribute('data-marked', '');
     await expect.poll(async () => pixelDifference(page, lit, await shot(), knee)).toBeGreaterThan(3);
   }
@@ -428,9 +430,6 @@ test('Flache Figur färbt feine Fußstellen an der übergeordneten Stelle', asyn
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
   await page.goto('/#/body');
   await page.reload();
-  await page.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: '7 T' }).click();
-  await expect(page.locator('.body-lit')).toContainText('Großer Zeh rechts');
-  await expect(page.locator('.body-lit')).toContainText('Achillessehne links');
   const flat = page.locator('.body-figure');
   const fill = (name: string) => flat.getByRole('button', { name, exact: true }).first().evaluate((e) => (e as SVGElement).style.getPropertyValue('--bf'));
   expect(await fill('Zehen rechts')).not.toBe('');
@@ -464,7 +463,7 @@ test('Knochen-Markierung verschwindet, wenn die Stelle geschlossen wird', async 
   await expect(page.locator('.body-selection')).toHaveText('Knie links');
   await expect.poll(async () => pixelDifference(page, before, await shot(), area)).toBeGreaterThan(3);
   await page.getByRole('button', { name: 'Schließen', exact: true }).click();
-  await expect(page.locator('.body-selection')).toHaveText('Stelle antippen');
+  await expect(page.locator('.body-selection')).toHaveText('Stelle, Muskel oder Knochen antippen');
   await expect(figure).toHaveAttribute('data-selected', '');
   await expect.poll(async () => pixelDifference(page, before, await shot(), area)).toBeLessThan(0.5);
 });

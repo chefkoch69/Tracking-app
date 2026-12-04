@@ -35,13 +35,14 @@ test('Unterseiten: überall „Zurück“, keine Vorgeschichte unter „Mehr“,
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: /Vorgeschichte/ })).toHaveCount(0);
 
-  // „Körper“ direkt bleibt eine Hauptseite ohne Zurück-Leiste
-  await page.locator('.tabbar').getByRole('link', { name: 'Körper' }).click();
-  await expect(page.locator('.backbar')).toHaveCount(0);
-  await expect(page.locator('.tabbar a.active')).toHaveText('Körper');
+  // D-028: „Körper“ ist kein Reiter mehr – die 3D-Ansicht hat „Zurück“ und gehört zum Verlauf
+  await expect(page.locator('.tabbar').getByRole('link', { name: 'Körper' })).toHaveCount(0);
+  await page.goto('/#/body');
+  await expect(page.locator('.backbar .back-btn')).toHaveText('Zurück');
+  await expect(page.locator('.tabbar a.active')).toHaveText('Verlauf');
 
   // c) dieselbe Beschriftung auf allen Unterseiten
-  for (const p of ['/#/mehr/arzt', '/#/mehr/arzt/blatt', '/#/befunde', '/#/try', '/#/wirkungen', '/#/settings/health', '/#/settings/data', '/#/settings/reminders']) {
+  for (const p of ['/#/mehr/arzt', '/#/mehr/arzt/blatt', '/#/settings/lizenzen', '/#/befunde', '/#/try', '/#/wirkungen', '/#/settings/health', '/#/settings/data', '/#/settings/reminders']) {
     await page.goto(p);
     await expect(page.locator('.backbar .back-btn'), p).toHaveText('Zurück');
   }

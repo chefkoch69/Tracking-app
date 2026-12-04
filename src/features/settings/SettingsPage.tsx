@@ -84,6 +84,13 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </div>
     );
 
+  if (sub === 'lizenzen')
+    return (
+      <div className="page">
+        <LicensesCard />
+      </div>
+    );
+
   if (sub === 'tracker')
     return (
       <div className="page">
@@ -233,6 +240,10 @@ export function SettingsPage({ sub }: { sub?: string }) {
         {IS_WORKER && <Row icon="↩︎" title="Abmelden" text="Auf diesem Gerät abmelden" link="/logout" />}
       </SettingsGroup>
 
+      <SettingsGroup title="Über die App">
+        <Row icon="body" title="Lizenzen" text="Herkunft der 3D-Modelle und der Körperkarte" href="/settings/lizenzen" />
+      </SettingsGroup>
+
       <VersionCard />
     </div>
   );
@@ -297,6 +308,26 @@ function LocalStorageNotes() {
           </div>
         </div>
       ))}
+    </section>
+  );
+}
+
+/**
+ * D-028: Herkunft und Lizenzen der Anatomiemodelle (CC BY-SA 4.0 / CC BY 4.0) und der flachen Karte
+ * (Apache-2.0). Stand früher als Link unter der 3D-Figur; die vollständige Seite bleibt erhalten.
+ */
+function LicensesCard() {
+  return (
+    <section className="card licenses-card">
+      <h2>3D-Modelle und Körperkarte</h2>
+      <p className="muted">
+        Die 3D-Figur mit Muskeln und Knochen ist adaptiert aus „Écorché“ von Charleeh (CC BY-SA 4.0), mit Teilen aus BodyParts3D
+        (© The Database Center for Life Science, CC BY 4.0) und Z-Anatomy von Gauthier Kervyn (CC BY-SA 4.0). Die Umrisse der flachen
+        Karte stammen aus „body-muscles“ von Ivan Vulović (Apache License 2.0).
+      </p>
+      <a className="btn" href="./muscles-attribution.html" target="_blank" rel="noreferrer">
+        3D-Modelle · Lizenzen
+      </a>
     </section>
   );
 }

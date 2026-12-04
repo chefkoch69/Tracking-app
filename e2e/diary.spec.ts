@@ -49,7 +49,9 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
     });
   });
   await page.reload();
-  await page.getByRole('link', { name: 'Körper', exact: true }).click();
+  // D-028: 3D-Ansicht aus Verlauf › Am Körper
+  await page.locator('.tabbar').getByRole('link', { name: 'Verlauf' }).click();
+  await page.getByRole('region', { name: 'Am Körper' }).getByRole('button', { name: '3D-Ansicht öffnen', exact: true }).click();
   // flache Figur (3D ist im Test-Browser ohne Grafik nicht zuverlässig)
   const flat = page.getByRole('tab', { name: 'Flach' });
   await flat.click({ timeout: 3000 }).catch(() => undefined);
@@ -280,7 +282,7 @@ test('Alle Zwischendurch-Tasten speichern einen Eintrag unter „Mein Tag“ (Fu
 test('Tab-Leiste ohne Trends; alter Trends-Link führt zum Verlauf (Rückmeldung 01.12.)', async ({ page }) => {
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
-  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Mehr']);
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Mehr']);
   await page.goto('/#/trends');
   await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
 });

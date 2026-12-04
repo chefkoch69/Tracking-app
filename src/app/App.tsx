@@ -19,7 +19,7 @@ import { useHealthInbox } from '../platform/healthInbox';
 import { useWeatherSync } from '../platform/useWeatherSync';
 import { useAppBadge } from '../platform/pushReminders';
 
-// Selten genutzte Seiten erst bei Bedarf laden (V-40); Heute, Eintragen, Verlauf und Körper bleiben direkt da.
+// Selten genutzte Seiten erst bei Bedarf laden (V-40); Heute, Eintragen, Verlauf und die 3D-Ansicht bleiben direkt da.
 const load = {
   builder: () => import('../features/builder/TrackerBuilder'),
   detail: () => import('../features/builder/TrackerDetail'),
@@ -169,6 +169,9 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
       return { title: route.entryId ? 'Eintrag bearbeiten' : 'Neuer Eintrag', backLabel: 'Zurück', fallback: '/' };
     case 'data':
       return route.sub === 'tage' ? { title: 'Alle Tage', backLabel: 'Zurück', fallback: '/data' } : null;
+    case 'body':
+      // D-028: 3D-Ansicht aus Verlauf › Am Körper, kein eigener Reiter mehr
+      return { title: 'Körper · 3D', backLabel: 'Zurück', fallback: '/data' };
     case 'tracker':
       return { title: trackerName ?? 'Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'edit':

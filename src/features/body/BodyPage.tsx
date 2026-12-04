@@ -3,40 +3,35 @@ import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { askConfirm } from '../../components/confirm';
 import { allFeatures, featureLabel, levelName } from '../../core/body/features';
-import { observationsOf, ownTrackers, periodFrom, regionStats, topRegions, weekWindow, wholeBodyCold, type Observation } from '../../core/body/observations';
+import { observationsOf, ownTrackers, periodFrom, regionStats, wholeBodyCold, type Observation } from '../../core/body/observations';
 import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyFlow } from './BodyFlow';
 import { observationDetails } from '../../core/body/anamnesis';
-import { diaryDay, formatClock, parseDayKey } from '../../core/model/dates';
+import { VERLAUF_RANGES, type VerlaufRange } from '../../core/analysis/verlauf';
+import { diaryDay, formatClock } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
 import { severityColor } from '../../components/fieldInputs';
 
-const RANGES = [
-  { key: 'heute', label: 'Heute', days: 0 },
-  { key: '7', label: '7 T', days: 7 },
-  { key: '30', label: '30 T', days: 30 },
-  { key: '180', label: '6 Mon.', days: 180 },
-  { key: 'alle', label: 'Alles', days: -1 },
-];
-const WEEKS = 12;
+const RANGE_LABEL: Record<VerlaufRange, string> = { '4w': '4 Wochen', '3m': '3 Monate' };
 
 /** Stelle und Zeitraum stehen in der Adresse – „Zurück“ aus einem Eintrag landet wieder hier. */
 const hashParam = (k: string) => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k);
-const shortDate = (day: string) => parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+/** Zeitraum wie im Verlauf; ältere Adressen (z=30, z=alle …) beginnen mit 4 Wochen. */
+const rangeOf = (z: string | null): VerlaufRange => (z && z in VERLAUF_RANGES ? (z as VerlaufRange) : '4w');
 
 /**
- * K1a – Körper. Die Vorgeschichte ist ausgeblendet (D-028, Daten bleiben gespeichert).
- * Figur von vorne/hinten. Farbige Stellen = dort wurde im gewählten Zeitraum etwas
- * dokumentiert (Farbe = stärkste Stufe). Antippen öffnet die Stelle: neu eintragen, Favoriten,
- * Verlauf. Enthält auch, was im Tagebuch steht (kalte Zehen, Kopf, Bauch).
+ * D-028 Schritt 4 – 3D-Ansicht (aus Verlauf › Am Körper, kein eigener Reiter mehr).
+ * Ebenen Körper/Muskeln/Knochen/Beides, Ansichten, Zoom und Fuß-Nahaufnahmen bleiben. Ein Tipp
+ * auf eine Stelle, einen Muskel oder Knochen wählt die Stelle: dort eintragen (Wo · Was · Wie
+ * stark), Favoriten, Verlauf hier. Farbige Stellen = im Zeitraum eingetragen (Farbe = stärkste Stufe).
  */
 export function BodyPage({ region: initialRegion, feature: initialFeature }: { region?: string; feature?: string }) {
   const { data } = useStore();
   const [view, setView] = useState<BodyView>(() => (initialRegion ? viewsOf(initialRegion)[0] : 'front'));
   const [filter, setFilter] = useState<string | undefined>();
-  const [range, setRange] = useState(() => RANGES.find((x) => x.key === hashParam('z'))?.key ?? '30');
+  const [range, setRange] = useState<VerlaufRange>(() => rangeOf(hashParam('z')));
   const [region, setRegion] = useState<string | undefined>(initialRegion && !initialFeature ? initialRegion : undefined);
   const pickRegion = (id: string) => {
     setRegion(id);
@@ -46,44 +41,25 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const features = allFeatures(data.bodyFeatures);
   const obs = useMemo(() => observationsOf(ownTrackers(data.trackers), data.entries), [data.trackers, data.entries]);
-  const r = RANGES.find((x) => x.key === range)!;
-  // Zeiträume zählen Tagebuch-Tage (ab 4 Uhr) wie „Heute“ und der Verlauf: „7 T“ = heute und die 6 Tage davor
+  // Zeiträume zählen Tagebuch-Tage (ab 4 Uhr) wie der Verlauf
   const today = diaryDay(new Date());
-  // Zeitraffer: Woche für Woche über die letzten 12 Wochen, die letzte endet heute
-  const [play, setPlay] = useState<number | null>(null);
-  useEffect(() => {
-    if (play === null) return;
-    const t = window.setTimeout(() => setPlay((p) => (p === null || p >= WEEKS - 1 ? null : p + 1)), 1100);
-    return () => window.clearTimeout(t);
-  }, [play]);
-  const week = play !== null ? weekWindow(today, play, WEEKS) : null;
-  const periodLabel = week ? `Woche ab ${shortDate(week.from)}` : r.label;
-  const period = week ?? { from: r.days < 0 ? undefined : periodFrom(today, r.days) };
+  const period = { from: periodFrom(today, VERLAUF_RANGES[range]), to: today };
   const stats = regionStats(obs, { feature: filter, ...period });
   // „Wo kalt? → ganzer Körper“ hat keine Stelle auf der Figur – darum als Hinweis darunter
   const coldAll = !filter || filter === 'kaelte' ? wholeBodyCold(ownTrackers(data.trackers), data.entries, period) : 0;
-  // Farbe immer = Stärke (wie in der Legende); der Filter „Art“ bestimmt nur, welche Stellen leuchten
+  // Farbe immer = Stärke; der Filter „Art“ bestimmt nur, welche Stellen leuchten
   const fills = Object.fromEntries(Object.entries(stats).map(([id, s]) => [id, { color: severityColor(s.max / 3), opacity: 0.35 + 0.6 * Math.min(1, s.max / 3) }]));
-  const ranked = topRegions(stats);
-  const top = ranked.slice(0, 5);
-  const favs = data.bodyFavorites ?? [];
   useEffect(() => {
     if (flow) return;
     const q = new URLSearchParams();
     if (region) q.set('r', region);
-    if (range !== '30') q.set('z', range);
+    if (range !== '4w') q.set('z', range);
     const next = `#/body${q.toString() ? `?${q}` : ''}`;
     if (window.location.hash !== next) window.history.replaceState(null, '', next);
   }, [flow, region, range]);
 
-  const total = Object.values(stats).reduce((n, s) => n + s.count, 0);
-
   return (
     <div className="page body-page">
-      <header className="page-head body-head">
-        <h1>Körper</h1>
-      </header>
-
       {flow ? (
         <BodyFlow
           regions={flow.regions}
@@ -99,18 +75,24 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
       ) : (
         <>
           <section className="card body-card">
+            <div className="body-tools">
+              <div className="seg small" role="tablist" aria-label="Zeitraum">
+                {(Object.keys(VERLAUF_RANGES) as VerlaufRange[]).map((r) => (
+                  <button key={r} type="button" role="tab" aria-selected={range === r} className={range === r ? 'active' : ''} onClick={() => setRange(r)}>
+                    {RANGE_LABEL[r]}
+                  </button>
+                ))}
+              </div>
+              <label className="body-filter">
+                <select aria-label="Art" value={filter ?? ''} onChange={(e) => setFilter(e.target.value || undefined)}>
+                  <option value="">Alle Arten</option>
+                  {features.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="body-stage">
               <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} onViewChange={setView} />
-              <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Stelle antippen'}</p>
-              <p className="body-lit" aria-live="polite">
-                <b>Leuchtet ({periodLabel}):</b>{' '}
-                {Object.keys(stats).length
-                  ? Object.entries(stats)
-                      .sort((a, b) => b[1].max - a[1].max || b[1].count - a[1].count)
-                      .map(([id]) => regionName(id))
-                      .join(', ')
-                  : 'nichts – in diesem Zeitraum ist keine Körperstelle eingetragen'}
-              </p>
+              <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Stelle, Muskel oder Knochen antippen'}</p>
               {coldAll > 0 && <p className="body-cold-all">Dazu: ganzer Körper kalt ({coldAll}×, aus dem Tagebuch)</p>}
               {savedAt && (
                 <p className="info small body-saved" role="status">
@@ -123,85 +105,10 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
                 </button>
               )}
             </div>
-            <div className="chips body-range" role="group" aria-label="Zeitraum">
-              {RANGES.map((x) => (
-                <button key={x.key} type="button" className={`chip small ${play === null && range === x.key ? 'active' : ''}`} aria-pressed={play === null && range === x.key} onClick={() => { setPlay(null); setRange(x.key); }}>
-                  {x.label}
-                </button>
-              ))}
-            </div>
-            <div className="body-tools">
-              <label className="body-filter">
-                <span>Art</span>
-                <select value={filter ?? ''} onChange={(e) => setFilter(e.target.value || undefined)}>
-                  <option value="">Alle Beschwerden</option>
-                  {features.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                </select>
-              </label>
-              <div className="body-play">
-                {play !== null ? (
-                  <>
-                    <div className="bp-track" aria-hidden>
-                      <i style={{ width: `${((play + 1) / WEEKS) * 100}%` }} />
-                    </div>
-                    <small>{periodLabel}</small>
-                    <button type="button" className="btn ghost small" onClick={() => setPlay(null)}>■ Stopp</button>
-                  </>
-                ) : (
-                  <button type="button" className="btn ghost small" onClick={() => setPlay(0)}>▶ Zeitraffer 12 Wochen</button>
-                )}
-              </div>
-            </div>
+            <p className="muted small body-note">Farbe = stärkste eingetragene Stufe in den letzten {range === '4w' ? '4 Wochen' : '3 Monaten'}.</p>
           </section>
 
           {region && <RegionPanel key={region} region={region} onChange={pickRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
-
-          {/* mit gewählter Stelle trägt man über „Beschwerde hier eintragen“ oder das Stellen-Fenster ein */}
-          {!region && (
-            <button type="button" className="btn primary big body-add" onClick={() => setFlow({ regions: [] })}>
-              ＋ Beschwerde eintragen
-            </button>
-          )}
-
-          {favs.length > 0 && (
-            <section className="body-favs" aria-label="Favoriten">
-              {favs.map((f) => (
-                <button
-                  key={`${f.region}|${f.feature}`}
-                  type="button"
-                  className="cp-chip fav"
-                  onClick={() => {
-                    setFlow({ regions: [f.region], feature: f.feature });
-                    setView(viewsOf(f.region).includes(view) ? view : viewsOf(f.region)[0]);
-                  }}
-                >
-                  ★ {regionName(f.region)} · {featureLabel(f.feature, data.bodyFeatures)}
-                </button>
-              ))}
-            </section>
-          )}
-
-          <section className="card body-top" aria-label="Häufigste Stellen">
-            <h2>Häufigste Stellen <small className="muted">· {periodLabel}</small></h2>
-            {top.length ? (
-              <ol className="body-top-list">
-                {top.map(([id, s]) => (
-                  <li key={id}>
-                    <button type="button" className="body-top-row" onClick={() => pickRegion(id)}>
-                      <i style={{ background: severityColor(s.max / 3) }} aria-hidden />
-                      <span>{regionName(id)}</span>
-                      <b>{s.count}×</b>
-                      <span className="bar" aria-hidden><span style={{ width: `${Math.round((s.count / Math.max(1, top[0][1].count)) * 100)}%` }} /></span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="muted">Im Zeitraum „{periodLabel}“ ist keine Körperstelle eingetragen. Tippe auf eine Stelle oder auf „Beschwerde eintragen“.</p>
-            )}
-            {ranked.length > top.length && <p className="muted small body-more">und {ranked.length - top.length} weitere – alle stehen unter der Figur bei „Leuchtet“.</p>}
-            {total > 0 && <p className="muted small body-note">Farbe = stärkste eingetragene Stufe an der Stelle.</p>}
-          </section>
         </>
       )}
     </div>

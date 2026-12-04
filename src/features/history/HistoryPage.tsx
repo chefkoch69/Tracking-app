@@ -19,6 +19,7 @@ import { daySummary, MOODS } from '../../core/diary/feedback';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { addDays, dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
 import { useStore } from '../../state/store';
+import { BodyCard } from './BodyCard';
 import { CHANGE_TEXT, ComplaintSheet } from './ComplaintSheet';
 import { DayRow } from './DayRow';
 import { StripCells } from './StripCells';
@@ -37,8 +38,8 @@ const validMemory = (s: Memory) => s.range in VERLAUF_RANGES;
 
 /**
  * Verlauf (D-028 Schritt 3): Zeitraum 4 Wochen | 3 Monate, Kalender nach Befinden (Tag antippen →
- * Tag darunter mit „Öffnen“), Beschwerden als Streifen (antippen → Einzelheiten), die letzten
- * drei Tage und „Alle Tage“. Keine Sätze oben, nur gezählt. Tabelle & Export: Mehr › Daten & Sicherung.
+ * Tag darunter mit „Öffnen“), Beschwerden als Streifen (antippen → Einzelheiten), „Am Körper“ mit
+ * 3D-Vorschau und „3D-Ansicht öffnen“ (Schritt 4), die letzten drei Tage und „Alle Tage“. Keine Sätze oben, nur gezählt. Tabelle & Export: Mehr › Daten & Sicherung.
  */
 export function HistoryPage() {
   const { data } = useStore();
@@ -91,6 +92,7 @@ export function HistoryPage() {
         <>
           <CalendarCard weeks={weeks} index={index} today={today} length={length} day={day} setDay={setDay} onOpen={openDay} />
           <StripsCard key={range} strips={strips} length={length} onOpen={setOpen} />
+          <BodyCard end={today} length={length} range={range} />
           <section className="card vl-recent" aria-label="Letzte Tage">
             <div className="section-head">
               <h2>Letzte Tage</h2>

@@ -10,7 +10,7 @@ import { editData, shot, startDiary, stored } from './helpers';
 test('Mehr › Arzttermin: erste Zeile, kein eigener Reiter, alte Links führen hin', async ({ page }) => {
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
-  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Mehr']);
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Mehr']);
 
   await bar.getByRole('link', { name: 'Mehr' }).click();
   const rows = page.locator('.set-row');

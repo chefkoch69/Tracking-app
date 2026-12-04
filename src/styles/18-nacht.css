@@ -224,19 +224,10 @@
 /* ---------- K1a: Körper ---------- */
 .body-page > .page-head.body-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-direction: row; flex-wrap: wrap; padding-bottom: 0.9rem; text-align: left; }
 .body-page > .page-head.body-head h1 { margin: 0; text-align: left; }
-.body-range { justify-content: center; margin-top: 0.5rem; }
-.body-range .chip { min-height: 38px; }
 .body-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.6rem; }
 .body-tools .body-filter { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 0.5rem; margin: 0; flex: 1 1 auto; }
 .body-tools .body-filter > span { color: var(--muted); font-weight: 700; }
 .body-tools .body-filter select { min-height: 38px; border-radius: 10px; border: 1px solid var(--n-line); background: var(--surface-2); color: var(--text); font: inherit; padding: 0 0.5rem; }
-.body-top h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
-.body-top-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
-.body-top-row { width: 100%; display: grid; grid-template-columns: 12px 1fr auto; grid-template-rows: auto 4px; column-gap: 0.6rem; row-gap: 0.25rem; align-items: center; min-height: 48px; padding: 0.35rem 0.25rem; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
-.body-top-row:hover { background: var(--surface-2); }
-.body-top-row > i { width: 12px; height: 12px; border-radius: 50%; grid-row: 1; }
-.body-top-row .bar { grid-column: 2 / 4; grid-row: 2; height: 4px; border-radius: 2px; background: var(--n-line-soft); overflow: hidden; }
-.body-top-row .bar > span { display: block; height: 100%; background: var(--n-teal); border-radius: 2px; }
 
 
 /* Bestätigungen erscheinen auch über einem offenen Fenster von unten (z. B. „Ereignis löschen“). */
@@ -364,7 +355,6 @@
 .body3d-hint { position: absolute; top: 0.55rem; left: 0; right: 0; pointer-events: none; color: var(--muted) !important; font-size: 0.78rem !important; animation: b3hint 6s ease forwards; }
 @keyframes b3hint { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .body3d-hint { animation: none; } }
-.body3d-license { position: absolute; left: 0.6rem; bottom: 0.45rem; font-size: 0.68rem; color: var(--muted); opacity: 0.75; }
 .body3d-areas .body3d-control { min-height: 38px; border-radius: 999px; font-size: 0.85rem; padding: 0.3rem 0.8rem; }
 
 /* ---------- K3 Schritt 2: Knöpfe im Bild, Namensschild ---------- */
@@ -374,7 +364,6 @@
 .body3d-mode { position: absolute; left: 0.5rem; bottom: 0.5rem; display: flex; gap: 0.1rem; padding: 0.2rem; border-radius: 999px; background: rgba(6, 20, 33, 0.72); border: 1px solid rgba(46, 230, 214, 0.22); z-index: 2; }
 .body3d-zoom { bottom: 0.5rem !important; z-index: 2; }
 .body3d-hint { top: 3.3rem !important; bottom: auto; }
-.body3d-license { position: static !important; display: block; text-align: right; margin-top: -0.3rem; }
 .body3d-label { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; white-space: nowrap; font-size: 0.82rem; font-weight: 800; color: #eaf6f9; background: rgba(6, 20, 33, 0.85); border: 1px solid var(--n-teal); border-radius: 999px; padding: 0.2rem 0.6rem; margin: -2.4rem 0 0 0; translate: -50% 0; box-shadow: 0 0 12px rgba(46, 230, 214, 0.35); }
 .body3d-label[hidden] { display: none; }
 
@@ -428,5 +417,3 @@
 .mc-body { padding-bottom: 0.2rem; }
 /* „hidden“ machte die Karte zum Scroll-Behälter – die Leiste haftete dann nicht am Bildschirmrand. „clip“ schneidet nur die Ecken. */
 .composer, .page.today .composer { overflow: clip !important; }
-.body-lit { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); text-align: center; line-height: 1.35; }
-.body-lit b { color: var(--text); }
