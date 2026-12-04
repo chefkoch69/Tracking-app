@@ -42,6 +42,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
   const byDay = useMemo(() => entriesByDay(data.entries), [data.entries]);
   const own = byDay.get(day) ?? NONE;
   const before = byDay.get(prev) ?? NONE;
+  const hp = data.health?.[prev];
+  const dp = data.days?.[prev];
   const h0 = data.health?.[day];
   const h1 = data.health?.[next];
   const d0 = data.days?.[day];
@@ -56,8 +58,9 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         {
           trackers,
           entries: before.length ? [...before, ...own] : own,
-          health: { [day]: h0, [next]: h1 },
-          days: { [day]: d0, [next]: d1 },
+          // der Vortag für Einträge vom Abend davor (oberer Teil der Achse): ihr Befinden, ihre Aufwachzeit
+          health: { [prev]: hp, [day]: h0, [next]: h1 },
+          days: { [prev]: dp, [day]: d0, [next]: d1 },
           weather: { [day]: w0 },
           profile,
           bodyFeatures: features,
@@ -65,7 +68,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         day,
         minute ? new Date(minute * 60000) : new Date(),
       ),
-    [trackers, own, before, h0, h1, d0, d1, w0, profile, features, day, next, minute],
+    [trackers, own, before, hp, dp, h0, h1, d0, d1, w0, profile, features, day, prev, next, minute],
   );
   const main = useMemo(() => mainTracker(trackers) ?? trackers[0], [trackers]);
 

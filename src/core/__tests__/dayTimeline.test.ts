@@ -175,6 +175,18 @@ describe('Karten: Art, Text, Aktivitäten', () => {
     const old = entry('o', ts(30, 10, 0, 11), {}, { activity: { name: 'Arbeit', minutes: 60 } });
     expect(buildDayTimeline(input([old]), DAY, NOW).items).toEqual([]);
   });
+  it('Abend-Check-in vom Vortag oben auf der Achse zeigt das Befinden des Vortags (B3)', () => {
+    const D2 = '2026-12-02';
+    const evening = entry('ev', ts(1, 22, 10), { 'Was ist passiert?': ['schlafen gegangen'] });
+    const health = { [D2]: { date: D2, wake: '06:40', sleepStart: '22:40', source: 'health' as const } };
+    const days = { [DAY]: { moodEvening: 5 }, [D2]: { moodEvening: 1 } };
+    const it = buildDayTimeline(input([evening], { health, days }), D2, NOW).items.find((x) => x.id === 'ev')!;
+    expect(it).toMatchObject({ kind: 'evening', mood: 5 });
+    expect(it.aria).toContain('Befinden sehr gut');
+    // ohne Vortag in den Daten: kein Gesicht (nicht das Befinden des angesehenen Tages)
+    const bare = buildDayTimeline(input([evening], { health, days: { [D2]: { moodEvening: 1 } } }), D2, NOW).items.find((x) => x.id === 'ev')!;
+    expect(bare.mood).toBeUndefined();
+  });
   it('Tageswerte-Einträge stehen nicht auf der Achse, nur als Leiste oben', () => {
     const daily = entry('d', ts(1, 12), { Kopfschmerz: 1 }, { daily: true });
     const tl = buildDayTimeline(input([daily]), DAY, NOW);

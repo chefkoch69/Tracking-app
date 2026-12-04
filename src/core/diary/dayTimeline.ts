@@ -516,7 +516,9 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
   }
 
   // --- Karten: Einträge des Tages und Aktivitäten von gestern, die noch hineinreichen
+  // Befinden und Aufwachzeit immer vom eigenen Tagebuch-Tag des Eintrags (der Abend davor zeigt den Vortag)
   const ctx = { trackers: input.trackers, wake: wakeClock, day: note, bodyFeatures: input.bodyFeatures, now };
+  const ctxPrev = { ...ctx, wake: health[prevDay]?.wake, day: days[prevDay] };
   const raw: TimelineItem[] = [];
   for (const e of input.entries) {
     if (e.daily) continue;
@@ -526,7 +528,7 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
     const t = trackerOf(e);
     if (!t) continue;
     if (k !== day && !e.activity && new Date(e.timestamp).getTime() < from) continue;
-    const it = itemOfEntry(t, e, ctx);
+    const it = itemOfEntry(t, e, k === day ? ctx : ctxPrev);
     if (k !== day && it.realEnd <= from && it.at < from) continue;
     const c = clip(it.at, it.long ? it.realEnd : it.at);
     const { realEnd: _r, ...rest } = it;
