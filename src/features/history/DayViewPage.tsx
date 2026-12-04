@@ -23,9 +23,11 @@ import {
   dragLabel,
   moveEntry,
   resizeActivity,
+  retimeDraft,
   snap,
   undoFields,
   yToTime,
+  type Clamp,
   type DragResult,
 } from '../../core/diary/timelineDrag';
 import { addDays, dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
@@ -171,10 +173,10 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     dragRef.current = v;
     setDrag(v);
   };
-  const patchDraft = (start: number, end: number | undefined, sized = false) => {
+  const patchDraft = (start: number, end: number | undefined, sized = false, clamp?: Clamp) => {
     const d = draftRef.current;
     if (!d || (d.start === start && d.end === end && (!sized || d.sized))) return;
-    const next = { ...d, start, end, day: diaryDay(new Date(start)), ...(sized ? { sized: true } : {}) };
+    const next = retimeDraft(d, { start, end, day: diaryDay(new Date(start)), ...(sized ? { sized: true } : {}) }, clamp);
     draftRef.current = next;
     setDraft(next);
   };
@@ -291,7 +293,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
       }
       if (s.kind === 'draft-move') {
         const r = draftMove(s.base, msOfPx(y - s.y0), tlx, now, isToday);
-        patchDraft(r.start, r.end);
+        patchDraft(r.start, r.end, false, r.clamp);
         showDrag({ start: r.start, end: r.end, edgeAt: r.start, label: dragLabel(r.start, r.end, r.clamp) });
         return;
       }
@@ -436,7 +438,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     const d = draftRef.current;
     if (d) {
       const r = draftMove(d, snap(yToTime(tl, s.y), 'floor') - d.start, tl, now, isToday);
-      setDraft({ ...d, start: r.start, end: r.end, day: diaryDay(new Date(r.start)) });
+      setDraft(retimeDraft(d, { start: r.start, end: r.end, day: diaryDay(new Date(r.start)) }, r.clamp));
       revealDraft.current = true;
       return;
     }
@@ -671,7 +673,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
               if (!d) return d;
               const len = d.end !== undefined ? d.end - d.start : undefined;
               const nextEnd = end === null ? undefined : end !== undefined ? end : len !== undefined ? start + len : undefined;
-              return { ...d, start, end: nextEnd, day: diaryDay(new Date(start)) };
+              // KALENDER C2: neue Uhrzeit → nicht mehr „jetzt“ (sonst nähme die Aktivität die aktuelle Zeit)
+              return retimeDraft(d, { start, end: nextEnd, day: diaryDay(new Date(start)) });
             })
           }
         />

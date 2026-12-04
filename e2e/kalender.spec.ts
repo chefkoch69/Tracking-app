@@ -570,6 +570,46 @@ for (const [width, height] of [
       await expect.poll(async () => local((await entryById(page, 'kz-kopf')).timestamp)).toBe('11:00');
     });
 
+    test('21 (C2): heute über ＋ eine frühere Uhrzeit gewählt – Aktivität beginnt dann, nicht jetzt', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-02');
+      await expect(lanes(page)).toBeVisible();
+      const fab = page.getByRole('button', { name: 'Eintragen', exact: true });
+      await fab.click();
+      const draft = page.locator('.dv-draft');
+      await expect(draft).toContainText('Neu · 15:00');
+      await page.getByRole('dialog').getByLabel('Uhrzeit').fill('13:00');
+      await expect(draft).toContainText('Neu · 13:00');
+      await page.getByRole('dialog').getByRole('button', { name: 'Aktivität', exact: true }).click();
+      const f = page.getByRole('form', { name: 'Aktivität eintragen' });
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('13:00');
+      await expect(page.getByRole('dialog', { name: 'Aktivität um 13:00' })).toBeVisible();
+
+      // ebenso: den Punkt-Entwurf von ＋ im Raster an eine frühere Stelle versetzen
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await fab.click();
+      await expect(draft).toContainText('Neu · 15:00');
+      await scrollTo(page, 11);
+      const p = await at(page, 12, 0);
+      await page.mouse.click(p.x, p.y + 6);
+      await expect(draft).toContainText('Neu · 12:00');
+      await page.getByRole('dialog').getByRole('button', { name: 'Aktivität', exact: true }).click();
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('12:00');
+
+      // ebenso: den Entwurf von ＋ im Raster gedrückt halten und eine Stunde nach oben ziehen
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await fab.click();
+      await expect(draft).toContainText('Neu · 15:00');
+      await scrollTo(page, 13);
+      const d0 = await center(draft);
+      await drag(page, d0, { x: d0.x, y: d0.y - HOUR });
+      await expect(draft).toContainText('Neu · 14:00');
+      await page.getByRole('dialog').getByRole('button', { name: 'Aktivität', exact: true }).click();
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('14:00');
+    });
+
     test('13+14: leerer Tag heute – Hinweis nicht auf der Jetzt-Linie; Bild in hell', async ({ page }) => {
       await startDiary(page);
       await page.goto('/#/verlauf/tag?d=2026-12-02');

@@ -15,6 +15,7 @@ import {
   moveEntry,
   resizeActivity,
   resizeBy,
+  retimeDraft,
   retimeEntry,
   sameTimes,
   setActivityEnd,
@@ -232,6 +233,13 @@ describe('Entwurf', () => {
     expect(draftFromTap(tl, y(15, 10), now, true)).toEqual({ start: ms(1, 15, 0), end: ms(1, 15, 15) });
     expect(draftFromTap(tl, y(15, 10), new Date(2026, 11, 1, 15, 12), true)).toEqual({ start: ms(1, 15, 0) });
     expect(draftFromTap(tl, y(18, 0), now, true)).toEqual({ start: ms(1, 15, 20), atNow: true });
+  });
+  it('KALENDER C2: ein Entwurf „jetzt“ mit neuem Beginn hat eine feste Uhrzeit (außer bei „jetzt“)', () => {
+    const d: { start: number; end?: number; atNow?: boolean; kind: string } = { start: ms(1, 15, 0), atNow: true, kind: 'activity' };
+    expect(retimeDraft(d, { start: ms(1, 13, 0) })).toEqual({ start: ms(1, 13, 0), kind: 'activity' });
+    expect(retimeDraft(d, { start: ms(1, 15, 0), end: undefined })).toEqual({ ...d, end: undefined });
+    expect(retimeDraft(d, { start: ms(1, 15, 3) }, 'now')).toEqual({ ...d, start: ms(1, 15, 3) });
+    expect(retimeDraft({ start: ms(1, 10), end: ms(1, 11) }, { start: ms(1, 9), end: ms(1, 10) })).toEqual({ start: ms(1, 9), end: ms(1, 10) });
   });
   it('Zeichnen: nach unten das Ende, nach oben folgt der Beginn', () => {
     expect(draftFromDraw(tl, y(10, 5), y(13, 0), LATER, false)).toEqual({ start: ms(1, 10), end: ms(1, 13) });

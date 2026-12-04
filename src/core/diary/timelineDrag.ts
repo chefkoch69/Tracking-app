@@ -312,6 +312,16 @@ export interface DraftSpan {
 }
 
 /**
+ * KALENDER C2: Entwurf auf einen neuen Beginn bzw. ein neues Ende setzen. Ein Entwurf „jetzt“ (＋ heute,
+ * in der Zukunft angetippt) hat danach eine feste Uhrzeit – außer der Beginn bleibt oder rastet an „jetzt“ ein.
+ */
+export function retimeDraft<T extends DraftSpan>(d: T, patch: Partial<T> & { start: number }, clamp?: Clamp): T {
+  const next: T = { ...d, ...patch };
+  if (d.atNow && patch.start !== d.start && clamp !== 'now') delete next.atNow;
+  return next;
+}
+
+/**
  * Freie Stelle antippen: Beginn auf 15 Min abgerundet, 1 Std lang (Google Calendar). Heute endet der
  * Entwurf spätestens jetzt (mindestens 15 Min, sonst ein Zeitpunkt); in der Zukunft = „jetzt“ (TAG-4).
  */
