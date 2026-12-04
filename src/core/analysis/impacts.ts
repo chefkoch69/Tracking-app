@@ -5,18 +5,31 @@ import { entriesOf, trackedDays, withQuietDays } from './analytics';
 import { foodGroupsOf, foodGroupsOfList, isFoodField } from './foodGroups';
 import { normLabel } from '../fields/labels';
 import { FIRST_FACTOR_PREFIX, FIRST_LABEL, lieByDay } from '../diary/getUp';
+import { HELP_LABEL, HELPED_LABEL, TOILET_EVENT, TOILET_LABELS } from '../diary/extras';
 
 /**
  * „Wirkungen“: Wie geht es dir an Tagen MIT einem Faktor im Vergleich zu Tagen OHNE ihn –
  * am selben Tag oder am nächsten Tag. Ergebnis in Prozent der Skala, mit Anzahl der Tage.
  * Das ist ein Zusammenhang, kein Beweis – die Oberfläche sagt das auch so.
+ *
+ * D-036: Behandlungen sind kein Einfluss. Medikamente und Maßnahmen („Was hilft“) nimmt man wegen einer
+ * Beschwerde – sie stünden sonst als „geht mit mehr Bauchweh einher“ oben. Toilette und Stuhl gehören bei
+ * Bauch-Zielen zur Beschwerde selbst. Beschwerden desselben Tages (Skalen) sind schon kein Faktor.
  */
+
+/** Stempel auf jeder Karte (D-036). */
+export const IMPACT_STAMP = 'Hinweis, kein Beweis';
+
+/** „30 % schlechter“ / „12 % besser“ – das Wort sagt die Richtung, nicht das Vorzeichen. */
+export const impactText = (i: Pick<Impact, 'pct'>) => `${Math.abs(i.pct)}\u00a0% ${i.pct > 0 ? 'besser' : 'schlechter'}`;
 
 export interface Outcome {
   id: string;
   label: string;
   /** true: höher = besser (Stimmung); false: höher = schlechter (Beschwerden) */
   higherBetter: boolean;
+  /** Bauch-Beschwerde (Gruppe „Bauch & Verdauung“ oder Name) – dann zählen Toilette und Stuhl nicht als Faktor (D-036). */
+  belly?: boolean;
   /** Spannweite der Skala, für Prozent */
   range: number;
   byDay: Map<string, number>;
@@ -27,6 +40,8 @@ export interface Factor {
   label: string;
   group: string;
   days: Set<string>;
+  /** Toilette/Stuhl: bei Bauch-Zielen kein Faktor (D-036). */
+  bowel?: boolean;
 }
 
 export interface Impact {
@@ -54,6 +69,13 @@ export interface WeatherDayLike {
 /** Check-in-Markierungen sind keine Einflüsse. */
 const META_EVENTS = new Set(['aufgestanden', 'mittags-check', 'schlafen gegangen']);
 
+/** Bauch-Ziele (Gruppe oder Name der Beschwerde). */
+const BELLY = /bauch|verdau|darm|durchfall|verstopf|bläh|stuhl/i;
+/** Medikamente (Feldname oder Ereignis „Medikament genommen“) – nie ein Einfluss (D-036). */
+const MEDICATION = /medik/i;
+/** Toilette und Stuhl: Feldnamen (Bristol, Auffälligkeiten) und das Ereignis „Toilette“. */
+const isBowelField = (f: FieldDef) => TOILET_LABELS.some((l) => normLabel(l) === normLabel(f.label)) || /stuhl|bristol/i.test(f.label);
+
 /** Tagesweise Ergebnisse: Stimmung + jede Beschwerde (Tageshöchstwert). */
 export function outcomesOf(trackers: Tracker[], entries: Entry[], days: Record<string, DayNote> = {}): Outcome[] {
   const out: Outcome[] = [];
@@ -78,13 +100,17 @@ export function outcomesOf(trackers: Tracker[], entries: Entry[], days: Record<s
       const range = (f.config.max ?? 3) - (f.config.min ?? 0) || 3;
       // Beschwerden: an eingetragenen Tagen ohne Wert = keine Beschwerde (0), sonst fehlen die guten Tage in der Statistik.
       const filled = pol === 'higher-worse' ? withQuietDays(byDay, tracked, f.config.min ?? 0) : byDay;
-      out.push({ id: `${t.id}:${f.id}`, label: f.label, higherBetter: pol !== 'higher-worse', range, byDay: filled });
+      const belly = BELLY.test(f.group ?? '') || BELLY.test(f.label);
+      out.push({ id: `${t.id}:${f.id}`, label: f.label, higherBetter: pol !== 'higher-worse', range, byDay: filled, ...(belly ? { belly } : {}) });
     }
   }
   return out;
 }
 
-/** Tagesweise Faktoren: Ereignisse, Essen (+ Gruppen), Medikamente, Auswahlfelder, Gesundheit, Wetter. */
+/**
+ * Tagesweise Faktoren: Ereignisse, Essen (+ Gruppen), Auswahlfelder, Gesundheit, Wetter.
+ * Ohne Medikamente und Maßnahmen (D-036); Toilette/Stuhl tragen `bowel` und fallen bei Bauch-Zielen weg.
+ */
 export function factorsOf(
   trackers: Tracker[],
   entries: Entry[],
@@ -94,8 +120,8 @@ export function factorsOf(
   const map = new Map<string, Factor>();
   // Gruppe → Faktoren der einzelnen Lebensmittel darin (für das Zusammenlegen am Ende)
   const members = new Map<string, Set<string>>();
-  const add = (id: string, label: string, group: string, day: string) => {
-    const f = map.get(id) ?? { id, label, group, days: new Set<string>() };
+  const add = (id: string, label: string, group: string, day: string, bowel = false) => {
+    const f = map.get(id) ?? { id, label, group, days: new Set<string>(), ...(bowel ? { bowel } : {}) };
     f.days.add(day);
     map.set(id, f);
   };
@@ -108,21 +134,25 @@ export function factorsOf(
       f.type !== 'bodymap' &&
       !(f.type === 'text' && !f.config.splitList) &&
       !((f.type === 'multiselect' || f.type === 'checkbox') && f.group && symptomGroups.has(f.group));
-    const fields = t.fields.filter((f) => usable(f) && f.label !== 'Hat es geholfen?');
+    const treatment = (f: FieldDef) => MEDICATION.test(f.label) || [HELP_LABEL, HELPED_LABEL].some((l) => normLabel(l) === normLabel(f.label));
+    const fields = t.fields.filter((f) => usable(f) && !treatment(f));
     for (const e of entriesOf(t, entries)) {
       const k = entryDay(e.timestamp);
       for (const f of fields) {
         const cats = [...new Set(fieldSpec(f).categories(f, e.values[f.id] ?? null).map((c) => c.trim()).filter(Boolean))].filter((c) => !(f.type === 'checkbox' && c === 'Nein'));
         if (!cats.length) continue;
         const food = isFoodField(f);
-        const groupName = food ? 'Essen & Trinken' : /medik/i.test(f.label) ? 'Medikamente' : f.label.replace(/\?$/, '');
+        const groupName = food ? 'Essen & Trinken' : f.label.replace(/\?$/, '');
+        const bowelField = isBowelField(f);
         // D-026: „Als Erstes gemacht“ teilt Auswahlen mit „Was ist passiert?“ (Toilette, Medikament genommen) –
         // ohne Vorsilbe stünden zwei gleichnamige Faktoren in der Liste
         const first = normLabel(f.label) === normLabel(FIRST_LABEL);
         for (const c of cats) {
           if (META_EVENTS.has(normLabel(c))) continue;
+          // „Medikament genommen“ (Ereignis bzw. „Als Erstes gemacht“) ist eine Behandlung (D-036)
+          if (MEDICATION.test(c)) continue;
           const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : first ? `${FIRST_FACTOR_PREFIX}${c}` : c;
-          add(`${f.id}=${normLabel(c)}`, label, groupName, k);
+          add(`${f.id}=${normLabel(c)}`, label, groupName, k, bowelField || normLabel(c) === normLabel(TOILET_EVENT));
         }
         if (food) {
           for (const g of foodGroupsOfList(cats)) add(`food:${g.key}`, g.label, 'Essen & Trinken', k);
@@ -178,6 +208,8 @@ export function impacts(factors: Factor[], outcome: Outcome, lag: 0 | 1 = 0, min
   const tracked = new Set(outcome.byDay.keys());
   const res: Impact[] = [];
   for (const f of factors) {
+    // D-036: bei Bauch-Zielen sind Toilette und Stuhl Teil der Beschwerde, kein Einfluss
+    if (outcome.belly && f.bowel) continue;
     const withDays = new Set([...f.days].map(shift).filter((k) => tracked.has(k)));
     if (withDays.size < minDays) continue;
     const ys = (keys: Iterable<string>) => [...keys].map((k) => outcome.byDay.get(k)!);

@@ -1,6 +1,6 @@
 import { healthWithManual } from '../../core/analysis/manualHealth';
 import { useMemo, useState } from 'react';
-import { factorsOf, impacts, outcomesOf, type Impact } from '../../core/analysis/impacts';
+import { IMPACT_STAMP, factorsOf, impactText, impacts, outcomesOf, type Impact } from '../../core/analysis/impacts';
 import { useStore } from '../../state/store';
 
 const LAGS = [
@@ -11,13 +11,15 @@ const LAGS = [
 /**
  * Wirkungen: Was geht mit besseren oder schlechteren Tagen einher?
  * Liste (ein Ergebnis, alle Faktoren) oder Raster (Faktoren × Ergebnisse).
+ * D-035: „besser“ wächst nach links (grün), „schlechter“ nach rechts (rot).
+ * D-036: Medikamente, Maßnahmen und (bei Bauch-Zielen) Toilette/Stuhl zählen nicht als Einfluss; jede Karte trägt „Hinweis, kein Beweis“.
  */
 export function ImpactsPage() {
   const { data } = useStore();
   const outcomes = useMemo(() => outcomesOf(data.trackers, data.entries, data.days), [data.trackers, data.entries, data.days]);
   const factors = useMemo(
     () => factorsOf(data.trackers, data.entries, healthWithManual(data.health, data.days), data.weather).filter((f) => f.days.size >= 2),
-    [data.trackers, data.entries, data.health, data.weather],
+    [data.trackers, data.entries, data.health, data.days, data.weather],
   );
   const [mode, setMode] = useState<'list' | 'grid'>('list');
   const [outcomeId, setOutcomeId] = useState<string | undefined>();
@@ -47,19 +49,20 @@ export function ImpactsPage() {
       ) : mode === 'list' ? (
         <>
           <section className="card imp-question">
-            <span>Wie wirkt</span>
+            <span>Was hängt</span>
             <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Welche Faktoren">
               <option value="alle">alles</option>
               {groups.map((g) => (
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
-            <span>auf</span>
+            <span>mit</span>
             <select value={outcome?.id} onChange={(e) => setOutcomeId(e.target.value)} aria-label="Worauf">
               {outcomes.map((o) => (
                 <option key={o.id} value={o.id}>{o.label}</option>
               ))}
             </select>
+            <span>zusammen,</span>
             {/* das Fragezeichen hängt am letzten Feld, damit es nicht allein in eine Zeile rutscht */}
             <span className="imp-last">
               <select value={lag} onChange={(e) => setLag(Number(e.target.value) as 0 | 1)} aria-label="Wann">
@@ -81,7 +84,7 @@ export function ImpactsPage() {
             <p className="muted small">Für diese Auswahl gibt es noch zu wenige Tage zum Vergleichen.</p>
           )}
           <p className="muted small imp-note">
-            Grün = an diesen Tagen ging es {outcome?.label === 'Stimmung' ? 'besser' : `dir mit „${outcome?.label}“ besser`}, Rot = schlechter. Verglichen werden nur Tage, an denen du etwas eingetragen hast ({trackedDays} Tage). Das zeigt einen Zusammenhang, keinen Beweis.
+            Balken nach links, grün = an diesen Tagen ging es {outcome?.label === 'Stimmung' ? 'besser' : `dir mit „${outcome?.label}“ besser`}; nach rechts, rot = schlechter. Verglichen werden nur Tage, an denen du etwas eingetragen hast ({trackedDays} Tage). Medikamente und Maßnahmen zählen hier nicht mit – man nimmt sie bei Beschwerden. Das zeigt einen Zusammenhang, keinen Beweis.
           </p>
         </>
       ) : (
@@ -91,8 +94,6 @@ export function ImpactsPage() {
   );
 }
 
-/** „30 % schlechter“ / „12 % besser“ – das Wort sagt die Richtung, nicht das Vorzeichen. */
-const impactText = (i: Impact) => `${Math.abs(i.pct)}\u00a0% ${i.pct > 0 ? 'besser' : 'schlechter'}`;
 
 function ImpactRow({ i }: { i: Impact }) {
   const w = Math.min(50, Math.abs(i.pct) / 2);
@@ -108,11 +109,13 @@ function ImpactRow({ i }: { i: Impact }) {
         <b className={good ? 'imp-good' : 'imp-bad'}>{impactText(i)}</b>
       </div>
       <div className="imp-bar" aria-hidden>
-        <i className={good ? 'good' : 'bad'} style={good ? { left: '50%', width: `${w}%` } : { right: '50%', width: `${w}%` }} />
+        {/* D-035: besser nach links (grün), schlechter nach rechts (rot) */}
+        <i className={good ? 'good' : 'bad'} style={good ? { right: '50%', width: `${w}%` } : { left: '50%', width: `${w}%` }} />
       </div>
       <small className="muted">
         {i.withDays} Tage mit · {i.withoutDays} ohne{i.outcome.higherBetter ? '' : ` · ${good ? 'weniger' : 'mehr'} ${i.outcome.label}`}
       </small>
+      <small className="imp-stamp">{IMPACT_STAMP}</small>
     </li>
   );
 }
@@ -161,7 +164,7 @@ function ImpactGrid({ factors, outcomes, lag, setLag }: { factors: ReturnType<ty
           </tbody>
         </table>
       </section>
-      <p className="muted small imp-note">Zahlen = Unterschied in % der Skala: grün = besser, rot = schlechter. „?“ = noch zu wenige Tage. Zum Seitwärts-Schieben wischen.</p>
+      <p className="muted small imp-note">Zahlen = Unterschied in % der Skala: grün = besser, rot = schlechter. „?“ = noch zu wenige Tage. Zum Seitwärts-Schieben wischen. {IMPACT_STAMP}.</p>
     </>
   );
 }

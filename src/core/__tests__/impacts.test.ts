@@ -42,6 +42,56 @@ describe('Wirkungen', () => {
     expect(o2.byDay.get('2026-11-06')).toBe(0);
   });
 
+  it('D-036: ein Bedarfsmittel nur an Bauchtagen erscheint nie als Faktor, Maßnahmen auch nicht', () => {
+    const meds = t.fields.find((f) => f.label === 'Medikamente')!;
+    const help = t.fields.find((f) => f.label === 'Maßnahmen')!;
+    const events = t.fields.find((f) => f.label === 'Was ist passiert?')!;
+    const es: Entry[] = [];
+    for (let d = 1; d <= 14; d++) {
+      const bad = d % 2 === 0;
+      es.push({
+        id: `m${d}`,
+        trackerId: t.id,
+        timestamp: new Date(2026, 10, d, 12).toISOString(),
+        values: bad
+          ? { [belly.id]: 3, [meds.id]: 'Mittel X', [help.id]: 'Wärmflasche', [events.id]: ['Medikament genommen'] }
+          : { [belly.id]: 0, [food.id]: 'Brot' },
+      });
+    }
+    const factors = factorsOf([t], es);
+    const labels = factors.map((f) => f.label);
+    expect(labels).not.toContain('Mittel X');
+    expect(labels).not.toContain('Wärmflasche');
+    expect(labels.some((l) => /medik/i.test(l))).toBe(false);
+    expect(factors.some((f) => f.group === 'Medikamente')).toBe(false);
+    const outcome = outcomesOf([t], es).find((o) => o.label === 'Bauchschmerz')!;
+    expect(impacts(factors, outcome, 0).map((i) => i.factor.label)).not.toContain('Mittel X');
+  });
+
+  it('D-036: Toilette und Stuhl zählen bei Bauch-Zielen nicht, bei anderen Zielen schon', () => {
+    const bristol = t.fields.find((f) => f.label === 'Stuhl – Form (Bristol)')!;
+    const events = t.fields.find((f) => f.label === 'Was ist passiert?')!;
+    const head = t.fields.find((f) => f.label === 'Kopfschmerz')!;
+    const es: Entry[] = [];
+    for (let d = 1; d <= 14; d++) {
+      const bad = d % 2 === 0;
+      es.push({
+        id: `w${d}`,
+        trackerId: t.id,
+        timestamp: new Date(2026, 10, d, 12).toISOString(),
+        values: bad ? { [belly.id]: 3, [head.id]: 2, [bristol.id]: '6 – breiig', [events.id]: ['Toilette'] } : { [belly.id]: 0, [head.id]: 0 },
+      });
+    }
+    const factors = factorsOf([t], es);
+    expect(factors.filter((f) => f.bowel).length).toBeGreaterThanOrEqual(2);
+    const bellyO = outcomesOf([t], es).find((o) => o.label === 'Bauchschmerz')!;
+    expect(bellyO.belly).toBe(true);
+    expect(impacts(factors, bellyO, 0).filter((i) => i.factor.bowel)).toEqual([]);
+    const headO = outcomesOf([t], es).find((o) => o.label === 'Kopfschmerz')!;
+    expect(headO.belly).toBeUndefined();
+    expect(impacts(factors, headO, 0).some((i) => i.factor.bowel)).toBe(true);
+  });
+
   it('Wetter- und Schlaf-Faktoren werden erkannt', () => {
     const f = factorsOf([t], [], { '2026-11-02': { date: '2026-11-02', sleepHours: 5, source: 'health' } }, { '2026-11-02': { pressureDelta: -6 } });
     expect(f.map((x) => x.id).sort()).toEqual(['h:sleep<6', 'w:pdrop']);
