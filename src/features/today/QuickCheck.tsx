@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
-import { useKeepInView } from '../../app/keepInView';
+import { revealBelow, useKeepInView } from '../../app/keepInView';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
 import { momentMood, momentMoodPatch } from '../../core/diary/mood';
@@ -95,6 +95,9 @@ export function QuickCheck({
   const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey ?? 'symptom', minutesAgo);
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
+  const revealTimer = useRef(0);
+  const revealFor = useRef<string | null>(null);
+  useEffect(() => () => window.clearTimeout(revealTimer.current), []);
   // D-033: angetippter Kopf bleibt stehen, auch wenn ein anderer Bereich darüber zuklappt (Akkordeon)
   const stay = useKeepInView();
   const toggleDetails = (id: string, head: HTMLElement) => {
@@ -165,9 +168,18 @@ export function QuickCheck({
   };
   const allGood = () => save(Object.fromEntries(sf.main.filter((f) => TILE[f.label]).map((f) => [f.id, 0])));
   const tap = (f: FieldDef, tile: HTMLElement) => {
-    // neu gewählt: die Zeile „… – genauer“ samt „＋ Notiz“ ins Bild holen (über der Speichern-Leiste),
-    // die Kachel bleibt dabei sichtbar
-    if (levels[f.id] === undefined) stay(tile, { reveal: () => document.getElementById(`qc-det-${f.id}`) });
+    // Neu gewählt: die Zeile „… – genauer“ samt „＋ Notiz“ erst zeigen, wenn man aufgehört hat zu tippen
+    // (1–4 schnelle Tipps auf dieselbe Kachel) – vorher bewegt sich nichts unter dem Finger.
+    const fresh = levels[f.id] === undefined;
+    if (fresh || revealTimer.current) {
+      const id = fresh ? f.id : revealFor.current;
+      window.clearTimeout(revealTimer.current);
+      revealFor.current = id;
+      revealTimer.current = window.setTimeout(() => {
+        revealTimer.current = 0;
+        revealBelow(tile, document.getElementById(`qc-det-${id}`));
+      }, 900);
+    }
     setLevels((s) => {
       const n = next(s[f.id]);
       const copy = { ...s };
