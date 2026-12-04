@@ -10,11 +10,11 @@ test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) =
   await expect(page.getByText(/Gespeichert/)).toBeVisible();
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
 
-  // E2: Verlauf → Tag antippen öffnet „Mein Tag“ dieses Tages
+  // E2 + D-032: Verlauf → Tag antippen öffnet die 24-Stunden-Ansicht; der Eintrag dort → „Bearbeiten“
   await page.getByRole('link', { name: 'Verlauf' }).click();
   await page.getByRole('region', { name: 'Letzte Tage' }).getByRole('button', { name: /Heute/ }).click();
-  const myDay = page.locator('section.my-day');
-  await myDay.getByRole('button', { name: /Stress – bearbeiten/ }).click();
+  await page.locator('.dv-item').filter({ hasText: 'Stress' }).getByRole('button').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten', exact: true }).click();
   const stress = page.getByRole('checkbox', { name: 'Stress erlebt' });
   await expect(stress).toBeChecked();
   const events = page.getByRole('button', { name: /Ereignisse & Essen/ });
@@ -82,13 +82,14 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
 test('Stimmung mit Gefühl: die Karte öffnet ihr eigenes Fenster wie Energie (FB-02, HEUTE-6)', async ({ page }) => {
   await startDiary(page);
   await page.locator('#dc-mood').scrollIntoViewIfNeeded();
-  const y = await page.evaluate(() => scrollY);
+  const y = (await page.locator('#dc-mood').boundingBox())!.y;
   await page.locator('#dc-mood .dc-head').click();
-  // kein Flug nach oben zu „Eintragen“: ein Fenster an Ort und Stelle
+  // kein Flug nach oben zu „Eintragen“: ein Fenster an Ort und Stelle; die Karte bleibt, wo sie war
+  // (D-033 – auch wenn „Eintragen“ darüber durch die Gefühle beim Mittag länger wird)
   const sheet = page.getByRole('dialog', { name: 'Stimmung' });
   await sheet.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
   await sheet.getByRole('button', { name: 'müde', exact: true }).click();
-  expect(await page.evaluate(() => scrollY)).toBe(y);
+  expect(Math.abs((await page.locator('#dc-mood').boundingBox())!.y - y)).toBeLessThanOrEqual(4);
   await page.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(page.locator('#dc-mood')).toContainText('gut · müde');
   // derselbe Wert wie bei „Mittag“ unter „Eintragen“
@@ -342,7 +343,7 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
   await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toHaveCount(0);
 });
 
-test('E2/D-028: Verlauf zeigt einen früheren Tag im Kalender und in „Letzte Tage“ und öffnet ihn auf „Heute“', async ({ page }) => {
+test('E2/D-028/D-032: Verlauf zeigt einen früheren Tag im Kalender und in „Letzte Tage“, öffnet ihn als Tag und auf „Heute“', async ({ page }) => {
   await startDiary(page);
   // synthetisch: vor drei Tagen Stimmung „schlecht“ und eine Beschwerde
   await editData(page, (data) => {
@@ -366,6 +367,11 @@ test('E2/D-028: Verlauf zeigt einen früheren Tag im Kalender und in „Letzte T
   await expect(row).not.toContainText('sehr schlecht');
   await expect(row.locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(3);
   await row.click();
+  // D-032: die Tageszeile öffnet die 24-Stunden-Ansicht; Mein Tag dort führt auf „Heute“ an diesem Tag
+  await expect(page).toHaveURL(/#\/verlauf\/tag\?d=2026-11-29$/);
+  await expect(page.locator('.dv-item').filter({ hasText: 'Bauchschmerz mittel' })).toBeVisible();
+  await expect(page.locator('.dv-allday')).toContainText('schlecht');
+  await page.goto('/#/?d=2026-11-29');
   // „Heute“ an diesem Tag: Nachtragen statt Eintragen
   await expect(page.getByRole('region', { name: 'Eintragen mit Uhrzeit' }).getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
   await expect(page.locator('#dc-mood')).toContainText('schlecht');

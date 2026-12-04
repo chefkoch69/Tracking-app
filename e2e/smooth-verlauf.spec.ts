@@ -164,10 +164,10 @@ test('375 px: Streifen-Namen brechen nicht mitten im Wort, Legende in einer Zeil
   expect(goodChip).toContain('linear-gradient');
   expect(veryGood.length).toBeGreaterThan(0);
 
-  // 3 Monate: Tag antippen → der Tag mit „Öffnen ›“ kommt ins Bild (über der Reiter-Leiste)
+  // 3 Monate: Tag antippen → der Tag mit „Tag ansehen“ und „In Heute bearbeiten“ kommt ins Bild (über der Reiter-Leiste)
   await page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '3 Monate' }).click();
   await cal.getByRole('gridcell', { name: /^So\., 18\.10\./ }).click();
-  const open = cal.locator('.vl-dayline').getByRole('button', { name: 'Öffnen ›' });
+  const open = cal.locator('.vl-dayline').getByRole('button', { name: 'In Heute bearbeiten' });
   await expect(open).toBeInViewport();
   const tabTop = (await page.locator('.tabbar').boundingBox())!.y;
   await expect.poll(async () => (await open.boundingBox())!.y + (await open.boundingBox())!.height).toBeLessThanOrEqual(tabTop);

@@ -123,7 +123,7 @@ test('Zurück vom Tag: Zeitraum, angetippter Tag und Scrollposition bleiben', as
   await page.getByRole('tab', { name: '3 Monate' }).click();
   const cal = page.getByRole('region', { name: 'Wie es mir ging' });
   await cal.getByRole('gridcell', { name: /^Mo\., 23\.11\./ }).click();
-  const open = cal.locator('.vl-dayline').getByRole('button', { name: 'Öffnen ›' });
+  const open = cal.locator('.vl-dayline').getByRole('button', { name: 'In Heute bearbeiten' });
   // mittig, damit die Tab-Leiste den Knopf nicht verdeckt (sonst scrollt der Klick selbst noch)
   await open.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const y = await page.evaluate(() => window.scrollY);
