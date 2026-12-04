@@ -213,3 +213,40 @@ for (const width of [390, 375]) {
     });
   });
 }
+
+for (const width of [390, 375]) {
+  test.describe(`NACHBESSERN Runde 2 (${width} px)`, () => {
+    test.use({ viewport: { width, height: 844 } });
+
+    test('R2-1: schmale Karte – die Notiz steht nie unter der falschen Beschwerde', async ({ page }) => {
+      await startDiary(page);
+      await editData(page, (data, { tracker, fieldId }) => {
+        const at = (h: number, m = 0) => new Date(2026, 11, 1, h, m).toISOString();
+        const ev = fieldId('Was ist passiert?');
+        const meal = fieldId('Was gegessen?');
+        data.entries.push(
+          { id: 'r2-mittag', trackerId: tracker.id, timestamp: at(13), values: { [ev]: ['Mittags-Check'], [fieldId('Müdigkeit')]: 2, [fieldId('Kopfschmerz')]: 1 }, symptomDetails: { [fieldId('Kopfschmerz')]: { note: 'Stirn synthetisch' } } },
+          { id: 'r2-suppe', trackerId: tracker.id, timestamp: at(13, 5), values: { [ev]: ['gegessen'], [meal]: 'Suppe' } },
+          { id: 'r2-drei', trackerId: tracker.id, timestamp: at(20), values: { [fieldId('Müdigkeit')]: 3, [fieldId('Bauchschmerz')]: 2, [fieldId('Kopfschmerz')]: 1 }, symptomDetails: { [fieldId('Kopfschmerz')]: { note: 'leicht hinter den Augen' } } },
+          { id: 'r2-brot', trackerId: tracker.id, timestamp: at(20, 5), values: { [ev]: ['gegessen'], [meal]: 'Brot' } },
+        );
+      });
+      await page.reload();
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await expect(page.locator('.dv-lanes')).toBeVisible();
+      const drei = page.locator('[data-entry="r2-drei"]');
+      await expect(drei).toHaveClass(/narrow/);
+      await expect(drei.locator('.dv-title')).toHaveText('Müdigkeit');
+      // die Notiz gehört zu Kopfschmerz – unter „Müdigkeit“ steht sie nicht
+      await expect(drei).not.toContainText('hinter den Augen');
+      // Moment-Karte „Mittag“: eine Notiz nur mit dem Namen der Beschwerde davor
+      const mittag = page.locator('[data-entry="r2-mittag"]');
+      await expect(mittag).toHaveClass(/narrow/);
+      const nn = mittag.locator('.dv-nnote');
+      await expect(nn).toHaveText(/^Kopfschmerz: „Stirn synthetisch“$/);
+      // ganz lesbar im Fenster
+      await drei.getByRole('button').click();
+      await expect(page.getByRole('dialog')).toContainText('leicht hinter den Augen');
+    });
+  });
+}

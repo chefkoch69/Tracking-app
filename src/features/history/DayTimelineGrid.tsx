@@ -64,10 +64,13 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
     );
   }
   if (narrow) {
-    // R-3: Name ganz (zwei Zeilen, richtig getrennt), „+N“ und Punkt rechts daneben; darunter nur die erste
-    // Notiz ohne Vorsatz – passt der Name nicht in eine Zeile, hat er Vorrang (die Notiz steht im Fenster)
+    // R-3: Name ganz (zwei Zeilen, richtig getrennt), „+N“ und Punkt rechts daneben; darunter eine Notiz – passt
+    // der Name nicht in eine Zeile, hat er Vorrang (die Notiz steht im Fenster).
+    // R2-1: nie unter der falschen Beschwerde (D-031): ohne Vorsatz nur die Notiz der Beschwerde im Titel;
+    // auf anderen Karten (Mittag, Abend …) mit dem Namen der Beschwerde davor
     const many = (it.kind === 'complaint' || it.kind === 'body') && it.complaints.length > 1;
-    const note = it.complaints.find((c) => c.note)?.note;
+    const noted = it.complaints.find((c) => c.note);
+    const note = it.kind === 'complaint' || it.kind === 'body' ? it.complaints[0]?.note : noted && `${noted.label}: „${noted.note}“`;
     return (
       <div role="listitem" className={cls} style={laneStyle(it, it.color)} data-entry={it.id}>
         <button type="button" className="dv-card" aria-label={it.aria} onClick={() => onOpen(it)}>
@@ -76,7 +79,7 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
             {icon && <Doodle name={it.mood ? `face${it.mood}` : it.icon} size={16} />}
             <span className="dv-ntext">
               <span className="dv-title">{many ? it.complaints[0].label : narrowTitle(it)}</span>
-              {note && !low && <span className="dv-nnote">{`„${note}“`}</span>}
+              {note && !low && <span className="dv-nnote">{it.kind === 'complaint' || it.kind === 'body' ? `„${note}“` : note}</span>}
             </span>
             {(it.strength !== undefined || many) && (
               <span className="dv-side" aria-hidden>
