@@ -205,6 +205,12 @@ function TimeInput({ field, value, onChange, id }: InputProps) {
   return (
     <div className="time-input">
       <input id={id} type="time" value={v} onPointerDown={begin} onFocus={begin} onChange={(e) => onChange(e.target.value)} />
+      {/* ✕ direkt neben der Uhrzeit: ein angetippter Startwert ist sofort wieder entfernbar */}
+      {v && (
+        <button type="button" className="chip small" onClick={() => onChange('')} aria-label="Uhrzeit entfernen">
+          ✕
+        </button>
+      )}
       {showNow && (
         <button type="button" className="chip small" onClick={() => onChange(clockOf(new Date()))}>jetzt</button>
       )}
@@ -213,11 +219,6 @@ function TimeInput({ field, value, onChange, id }: InputProps) {
           {c} wie zuletzt
         </button>
       ))}
-      {v && (
-        <button type="button" className="chip small" onClick={() => onChange('')} aria-label="Uhrzeit entfernen">
-          ✕
-        </button>
-      )}
     </div>
   );
 }
