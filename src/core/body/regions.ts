@@ -71,11 +71,13 @@ export const REGIONS: Region[] = [
 
 export const regionById = (id: string) => REGIONS.find((r) => r.id === id);
 export const regionName = (id: string) => regionById(id)?.label ?? id;
+/** Name ohne Seite („Großer Zeh links“ → „Großer Zeh“) – z. B. unter der Überschrift „Linker Fuß“. */
+export const regionBaseName = (id: string) => regionName(id).replace(/ (rechts|links)$/, '');
 /** Gegenstück auf der anderen Seite (Knie rechts ↔ Knie links). */
 export const mirrorRegion = (id: string) => (id.endsWith('-r') ? `${id.slice(0, -2)}-l` : id.endsWith('-l') ? `${id.slice(0, -2)}-r` : id);
 
 /** Regionen, die in der Seitenansicht (rechts/links) antippbar sind. */
-const SIDE_BASES = ['schulter', 'brust', 'bauchseite', 'ruecken-oben', 'ruecken-mitte', 'ruecken-unten', 'oberarm', 'ellenbogen', 'unterarm', 'handgelenk', 'hand', 'huefte', 'gesaess', 'oberschenkel', 'knie', 'kniekehle', 'schienbein', 'wade', 'knoechel', 'fuss', 'ferse', 'zehen'];
+const SIDE_BASES = ['schulter', 'brust', 'bauchseite', 'ruecken-oben', 'ruecken-mitte', 'ruecken-unten', 'oberarm', 'ellenbogen', 'unterarm', 'handgelenk', 'hand', 'finger', 'huefte', 'gesaess', 'oberschenkel', 'knie', 'kniekehle', 'schienbein', 'wade', 'knoechel', 'fuss', 'ferse', 'zehen'];
 /** In welchen Ansichten ist die Region zu sehen? (inkl. Seitenansichten) */
 export function viewsOf(id: string): BodyView[] {
   const r = regionById(id);

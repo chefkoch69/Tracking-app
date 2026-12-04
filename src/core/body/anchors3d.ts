@@ -2,6 +2,13 @@ import { FOOT_DETAILS } from './regions';
 
 export type V3 = [number, number, number];
 
+/**
+ * Kamera der 3D-Figur in der Ausgangslage (Blick von vorne, ganze Figur). Etwas tiefer und weiter
+ * weg als früher, damit der Kopf auch bei 375 × 667 unter der Leiste „Vorne · Hinten …“ frei bleibt.
+ * Die Browser-Tests rechnen mit denselben Werten.
+ */
+export const CAMERA_3D = { fov: 30, centerY: 0.84, far: 4.45, near: 0.39, lift: 0.05 } as const;
+
 /** Ankerpunkte je Körperstelle – Tippen wählt den nächstgelegenen. */
 export const ANCHORS: Record<string, V3> = (() => {
   const a: Record<string, V3> = {

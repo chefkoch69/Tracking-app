@@ -1,6 +1,6 @@
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { BodyObservation, Entry, FieldValue, Tracker } from '../model/types';
-import { LEVELS } from './features';
+import { KIND_ORDER, LEVELS, kindColor } from './features';
 import { levelFromScore } from './regions';
 
 /**
@@ -88,8 +88,13 @@ export function observationsOf(trackers: Tracker[], entries: Entry[]): Observati
  * (Tagebuch-Tage `from`/`to` einschließlich) – für einen Hinweis unter der Figur.
  */
 export function wholeBodyCold(trackers: Tracker[], entries: Entry[], opts: { from?: string; to?: string } = {}): number {
+  return wholeBodyColdDays(trackers, entries, opts).length;
+}
+
+/** Wie {@link wholeBodyCold}, aber der Tagebuch-Tag je Eintrag (ein Tag kann mehrfach vorkommen). */
+export function wholeBodyColdDays(trackers: Tracker[], entries: Entry[], opts: { from?: string; to?: string } = {}): string[] {
   const byId = new Map(trackers.map((t) => [t.id, t]));
-  let n = 0;
+  const out: string[] = [];
   for (const e of entries) {
     const t = byId.get(e.trackerId);
     if (!t || t.archived) continue;
@@ -99,9 +104,9 @@ export function wholeBodyCold(trackers: Tracker[], entries: Entry[], opts: { fro
     if (!level || level <= 0 || !where || !list(e.values[where.id]).includes('ganzer Körper')) continue;
     const day = entryDay(e.timestamp);
     if ((opts.from && day < opts.from) || (opts.to && day > opts.to)) continue;
-    n++;
+    out.push(day);
   }
-  return n;
+  return out;
 }
 
 /**
@@ -204,4 +209,108 @@ export function regionDays(obs: Observation[], from: string, to: string): Region
       onlyDerived: !a.direct,
     }))
     .sort((a, b) => b.days - a.days || b.max - a.max || a.region.localeCompare(b.region));
+}
+
+export interface KindSummary {
+  /** Merkmal, z. B. „schmerz“, „kaelte“ */
+  feature: string;
+  /** verschiedene Tagebuch-Tage mit dieser Art im Zeitraum (bei Kälte mit „ganzer Körper“) */
+  days: number;
+  /** Stellen mit dieser Art, meiste Tage zuerst */
+  regions: string[];
+  /** Einträge „Wo kalt? → ganzer Körper“ (nur bei Kälte, sonst 0) */
+  wholeBody: number;
+}
+
+const kindRank = (feature: string) => {
+  const i = KIND_ORDER.indexOf(feature);
+  return i < 0 ? KIND_ORDER.length : i;
+};
+
+/**
+ * Smooth (3D-Ansicht, Wunsch „unterteile zwischen Beschwerden, Kälte …“): je Art die Zahl der Tage
+ * und die Stellen im Zeitraum (Tagebuch-Tage `from`/`to` einschließlich). „Ganzer Körper kalt“
+ * (`wholeBodyColdDays`, siehe {@link wholeBodyColdDays}) zählt zur Kälte. Stärke 0 zählt nicht.
+ * Reihenfolge: meiste Tage, dann die feste Reihenfolge Schmerz · Kälte · Kribbeln …
+ */
+export function kindSummary(obs: Observation[], range: { from: string; to: string }, wholeBodyColdDays: string[] = []): KindSummary[] {
+  const acc = new Map<string, { days: Set<string>; regions: Map<string, Set<string>>; wholeBody: number }>();
+  const get = (feature: string) => {
+    let a = acc.get(feature);
+    if (!a) acc.set(feature, (a = { days: new Set(), regions: new Map(), wholeBody: 0 }));
+    return a;
+  };
+  for (const o of obs) {
+    if (observationLevel(o) === undefined) continue;
+    const day = entryDay(o.timestamp);
+    if (day < range.from || day > range.to) continue;
+    const a = get(o.feature);
+    a.days.add(day);
+    let r = a.regions.get(o.region);
+    if (!r) a.regions.set(o.region, (r = new Set()));
+    r.add(day);
+  }
+  for (const day of wholeBodyColdDays) {
+    if (day < range.from || day > range.to) continue;
+    const a = get('kaelte');
+    a.days.add(day);
+    a.wholeBody++;
+  }
+  return [...acc.entries()]
+    .map(([feature, a]) => ({
+      feature,
+      days: a.days.size,
+      regions: [...a.regions.entries()].sort((x, y) => y[1].size - x[1].size || x[0].localeCompare(y[0])).map(([id]) => id),
+      wholeBody: a.wholeBody,
+    }))
+    .sort((a, b) => b.days - a.days || kindRank(a.feature) - kindRank(b.feature) || a.feature.localeCompare(b.feature));
+}
+
+export interface RegionKind {
+  feature: string;
+  /** stärkste Stufe (0,5 … 3) dieser Art an dieser Stelle */
+  max: number;
+  days: number;
+}
+
+/**
+ * Je Stelle die Arten mit stärkster Stufe und Tagen im Zeitraum – nur die gewählten Arten
+ * (`kinds` leer oder fehlend = alle). Stärkste Art zuerst.
+ */
+export function regionKinds(obs: Observation[], range: { from: string; to: string }, kinds?: string[]): Record<string, RegionKind[]> {
+  const acc = new Map<string, Map<string, { max: number; days: Set<string> }>>();
+  for (const o of obs) {
+    if (kinds?.length && !kinds.includes(o.feature)) continue;
+    const level = observationLevel(o);
+    if (level === undefined) continue;
+    const day = entryDay(o.timestamp);
+    if (day < range.from || day > range.to) continue;
+    let r = acc.get(o.region);
+    if (!r) acc.set(o.region, (r = new Map()));
+    let k = r.get(o.feature);
+    if (!k) r.set(o.feature, (k = { max: 0, days: new Set() }));
+    k.max = Math.max(k.max, level);
+    k.days.add(day);
+  }
+  return Object.fromEntries(
+    [...acc.entries()].map(([region, r]) => [
+      region,
+      [...r.entries()]
+        .map(([feature, k]) => ({ feature, max: k.max, days: k.days.size }))
+        .sort((a, b) => b.max - a.max || kindRank(a.feature) - kindRank(b.feature)),
+    ]),
+  );
+}
+
+/** Leuchtfleck einer Art: Farbe = Art, Deckkraft/Größe (0,35 … 0,95) = stärkste Stufe. */
+export interface KindFill {
+  color: string;
+  opacity: number;
+}
+
+export const strengthOpacity = (max: number) => 0.35 + 0.6 * Math.min(1, max / 3);
+
+/** Füllungen für die Figur: je Stelle ein Fleck je Art in der Farbe der Art (D-029). */
+export function kindFills(kinds: Record<string, RegionKind[]>): Record<string, KindFill[]> {
+  return Object.fromEntries(Object.entries(kinds).map(([region, list]) => [region, list.map((k) => ({ color: kindColor(k.feature), opacity: strengthOpacity(k.max) }))]));
 }
