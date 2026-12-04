@@ -156,6 +156,8 @@ body.typing .dv-fab { display: none; }
 /* Eintrag im Fenster */
 .tl-entry { margin: 0; padding: 0; }
 .tl-notes h3 { margin: 0 0 0.4rem; font-size: 0.98rem; }
+/* R-5: „✓ … beendet · Rückgängig“ im Fenster, wie die Läuft-Leiste auf „Heute“ */
+.tl-ended { margin: 0 0 0.7rem; }
 .tl-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
 .tl-actions .btn { min-height: 44px; }
 .tl-actions .danger { color: var(--bad); margin-right: auto; }

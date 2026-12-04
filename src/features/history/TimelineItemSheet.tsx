@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { askConfirm } from '../../components/confirm';
 import { severityColor } from '../../components/fieldInputs';
 import { complaintWord } from '../../core/analysis/curveSummary';
-import { finishActivity } from '../../core/diary/activities';
+import { ACTIVITY_COLOR, durationText, finishActivity } from '../../core/diary/activities';
 import { complaintsInEntry, withComplaintNote, type EntryComplaint, type NoteTarget } from '../../core/diary/complaintNotes';
 import { symptomWord } from '../../core/diary/feedback';
 import type { TimelineItem } from '../../core/diary/dayTimeline';
@@ -47,16 +47,24 @@ export function TimelineItemSheet({ item, onClose, onEdit }: { item: TimelineIte
     }
     return complaintWord(c.level);
   };
-  /** Notizen speichern; mehrere im selben Eintrag nacheinander anwenden */
-  const saveNotes = (only?: string) => {
-    if (!entry) return;
-    let next = entry;
+  /** R-5: „✓ … beendet · Rückgängig“ nach „Beenden“ – wie die Läuft-Leiste auf „Heute“ (HEUTE-6) */
+  const [ended, setEnded] = useState<{ name: string; dur: string; activity: NonNullable<Entry['activity']> } | null>(null);
+
+  /** Eintrag mit den getippten Notizen (mehrere im selben Eintrag nacheinander angewendet) */
+  const withNotes = (e: Entry, only?: string): Entry => {
+    let next = e;
     for (const c of complaints) {
       const k = keyOf(c.target);
       const d = draftsRef.current[k];
       if (d === undefined || (only && only !== k) || (c.note ?? '') === d.trim()) continue;
       next = withComplaintNote(next, c.target, d);
     }
+    return next;
+  };
+  /** Notizen speichern */
+  const saveNotes = (only?: string) => {
+    if (!entry) return;
+    const next = withNotes(entry, only);
     if (next !== entry) dispatch({ type: 'entry/save', entry: next });
   };
   const close = () => {
@@ -105,6 +113,24 @@ export function TimelineItemSheet({ item, onClose, onEdit }: { item: TimelineIte
           </ul>
         </section>
       )}
+      {ended && !entry.activity?.ongoing && (
+        <div className="act-run done tl-ended" role="status" style={{ '--cat': ACTIVITY_COLOR } as React.CSSProperties}>
+          <span className="act-run-text">
+            ✓ {ended.name} beendet · <span className="act-run-dur">{ended.dur}</span>
+          </span>
+          <button
+            type="button"
+            className="btn small act-run-end"
+            onClick={() => {
+              // nur das Ende zurücknehmen – Notizen, die inzwischen dazukamen, bleiben
+              dispatch({ type: 'entry/save', entry: { ...entry, activity: ended.activity } });
+              setEnded(null);
+            }}
+          >
+            Rückgängig
+          </button>
+        </div>
+      )}
       <div className="tl-actions">
         <button type="button" className="btn ghost danger" onClick={remove}>
           Löschen
@@ -121,13 +147,16 @@ export function TimelineItemSheet({ item, onClose, onEdit }: { item: TimelineIte
           Bearbeiten
         </button>
         {entry.activity?.ongoing ? (
-          // TAG-2/D-030: eine laufende Aktivität lässt sich auch hier beenden (Dauer bis jetzt)
+          // TAG-2/D-030: eine laufende Aktivität lässt sich auch hier beenden (Dauer bis jetzt). R-5: getippte
+          // Notizen gehen mit, das Fenster bleibt offen und zeigt „✓ beendet · Rückgängig“ (wie HEUTE-6)
           <button
             type="button"
             className="btn primary"
             onClick={() => {
-              dispatch({ type: 'entry/save', entry: finishActivity(entry, new Date()) });
-              onClose();
+              const noted = withNotes(entry);
+              const next = finishActivity(noted, new Date());
+              dispatch({ type: 'entry/save', entry: next });
+              setEnded({ name: entry.activity?.name ?? 'Aktivität', dur: durationText(next.activity?.minutes ?? 0), activity: noted.activity! });
             }}
           >
             Beenden

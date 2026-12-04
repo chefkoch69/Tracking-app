@@ -178,5 +178,38 @@ for (const width of [390, 375]) {
       await page.waitForTimeout(200);
       expect(Math.abs((await tile.boundingBox())!.y - t0)).toBeLessThanOrEqual(2);
     });
+
+    test('R-5: „Beenden“ in der Tagesansicht zeigt „✓ beendet · Rückgängig“ und behält eine neue Notiz', async ({ page }) => {
+      await startDiary(page);
+      await editData(page, (data, { tracker, fieldId }) => {
+        data.entries.push({
+          id: 'nb-walk',
+          trackerId: tracker.id,
+          timestamp: new Date(2026, 11, 2, 14, 30).toISOString(),
+          values: { [fieldId('Was ist passiert?')]: ['Bewegung'], [fieldId('Kopfschmerz')]: 1 },
+          activity: { name: 'Spazieren', ongoing: true },
+        });
+      });
+      await page.reload();
+      await page.goto('/#/verlauf/tag?d=2026-12-02');
+      await page.locator('.dv-item').filter({ hasText: 'Spazieren' }).getByRole('button').first().click();
+      const sheet = page.getByRole('dialog');
+      await sheet.getByRole('button', { name: 'Notiz zu Kopfschmerz hinzufügen' }).click();
+      await sheet.getByLabel('Notiz zu Kopfschmerz').fill('synthetisch: Stirn');
+      await sheet.getByRole('button', { name: 'Beenden', exact: true }).click();
+      // Rückmeldung an derselben Stelle, das Fenster bleibt offen
+      await expect(sheet.getByRole('status')).toContainText('Spazieren beendet · 30 Min');
+      const walk = async () => (await stored(page)).entries.find((e: { id: string }) => e.id === 'nb-walk');
+      expect((await walk()).activity).toEqual({ name: 'Spazieren', minutes: 30 });
+      expect(JSON.stringify((await walk()).symptomDetails)).toContain('synthetisch: Stirn');
+      await sheet.getByRole('button', { name: 'Rückgängig' }).click();
+      await expect(sheet.getByRole('button', { name: 'Beenden', exact: true })).toBeVisible();
+      expect((await walk()).activity).toEqual({ name: 'Spazieren', ongoing: true });
+      expect(JSON.stringify((await walk()).symptomDetails)).toContain('synthetisch: Stirn');
+      await sheet.getByRole('button', { name: 'Beenden', exact: true }).click();
+      await sheet.getByRole('button', { name: 'Fertig' }).click();
+      await expect(sheet).toHaveCount(0);
+      expect((await walk()).activity).toEqual({ name: 'Spazieren', minutes: 30 });
+    });
   });
 }
