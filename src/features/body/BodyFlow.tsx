@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { keepOnNextFrame, useKeepInView } from '../../app/keepInView';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { askConfirm } from '../../components/confirm';
@@ -73,7 +74,13 @@ function ObservationOptions({ options, selected, onToggle, draft, setDraft, add,
 function MoreSection({ title, value, children }: { title: string; value?: string; children: React.ReactNode }) {
   return (
     <details className="bfl-sec">
-      <summary>
+      {/* AUSKLAPPEN-12 (D-033): der Abschnittskopf bleibt beim Auf- und Zuklappen unter dem Finger */}
+      <summary
+        onClick={(e) => {
+          const sum = e.currentTarget;
+          keepOnNextFrame(sum, () => (sum.parentElement instanceof HTMLDetailsElement && sum.parentElement.open ? sum.nextElementSibling : null));
+        }}
+      >
         <span>{title}</span>
         <small className="muted">{value || 'antippen'}</small>
       </summary>
@@ -139,6 +146,7 @@ export function BodyFlow({
   const [flare, setFlare] = useState(false);
   const [zones, setZones] = useState<string[]>([]);
   const [more, setMore] = useState(false);
+  const keep = useKeepInView();
   const belly = regions.some(isBelly);
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
   const f = features.find((x) => x.id === feature);
@@ -345,7 +353,16 @@ export function BodyFlow({
       )}
 
       {last && canSave && (
-        <button type="button" className="bfl-more-toggle" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        <button
+          type="button"
+          className="bfl-more-toggle"
+          aria-expanded={more}
+          onClick={(e) => {
+            const btn = e.currentTarget;
+            keep(btn, more ? undefined : { reveal: () => btn.nextElementSibling });
+            setMore((m) => !m);
+          }}
+        >
           <span>
             {more ? '− Weniger Angaben' : '＋ Mehr Angaben'}
             {!more && <small className="muted"> (seit wann, Gefühl, schlimmer/besser …)</small>}

@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { complaintWord } from '../../core/analysis/curveSummary';
 import { firstDayText } from '../../core/analysis/onePage';
-import { againEntry, complaintDetail, dayKeysBack, hasToday, type Change, type ComplaintMoment, type VerlaufIndex } from '../../core/analysis/verlauf';
-import { diaryDay, parseDayKey } from '../../core/model/dates';
+import { againEntry, complaintDetail, dayKeysBack, hasToday, momentsByDay, type Change, type ComplaintMoment, type VerlaufIndex } from '../../core/analysis/verlauf';
+import { diaryDay, formatClock, parseDayKey } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { NoteLine } from '../../components/NoteLine';
-import { useAnchoredToggle } from '../../app/motion';
+import { useKeepInView } from '../../app/keepInView';
 import { withComplaintNote } from '../../core/diary/complaintNotes';
 import { dayTitle, monthTitle } from './DayRow';
 import { StripCells } from './StripCells';
@@ -19,17 +19,20 @@ export const CHANGE_TEXT: Record<Change, string> = { more: '▲ mehr als davor',
 /** Smooth: kurze Form für den Streifen (der ganze Text steht in der Beschriftung für Vorlese-Programme). */
 export const CHANGE_SHORT: Record<Change, string> = { more: '▲ mehr', less: '▼ weniger', same: '≈ gleich' };
 
-/** Einträge nach Monat gruppiert (neueste zuerst), mit Überschrift „November 2026“. */
-function byMonth(moments: ComplaintMoment[]): [string, ComplaintMoment[]][] {
-  const out: [string, ComplaintMoment[]][] = [];
-  for (const m of moments) {
-    const k = m.day.slice(0, 7);
+/** Tage nach Monat gruppiert (neueste zuerst), mit Überschrift „November 2026“. */
+function byMonth(days: [string, ComplaintMoment[]][]): [string, [string, ComplaintMoment[]][]][] {
+  const out: [string, [string, ComplaintMoment[]][]][] = [];
+  for (const d of days) {
+    const k = d[0].slice(0, 7);
     const last = out[out.length - 1];
-    if (last && last[0] === k) last[1].push(m);
-    else out.push([k, [m]]);
+    if (last && last[0] === k) last[1].push(d);
+    else out.push([k, [d]]);
   }
   return out;
 }
+
+/** AUSKLAPPEN-10: so viele Tage zeigt „Alle Einträge“ zuerst, dann „Ältere Tage zeigen“. */
+const DAYS_STEP = 30;
 
 /**
  * Einzelheiten einer Beschwerde aus dem Streifen: seit wann, an wie vielen Tagen, meist wie stark,
@@ -48,7 +51,23 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
   const { data, dispatch } = useStore();
   const d = useMemo(() => complaintDetail(data, complaintKey, end, length, index), [data, complaintKey, end, length, index]);
   const [all, setAll] = useState(false);
+  const [daysShown, setDaysShown] = useState(DAYS_STEP);
   const [added, setAdded] = useState<Entry | null>(null);
+  // Nach „Alle Einträge“: die Liste beginnt oben im Blatt (Überschrift „Letzte Einträge“) – man sieht die
+  // drei bekannten Einträge und darunter die neuen, statt mitten in einer langen Liste zu stehen.
+  const listHead = useRef<HTMLHeadingElement>(null);
+  const scrolled = useRef(false);
+  useLayoutEffect(() => {
+    if (!all) {
+      scrolled.current = false;
+      return;
+    }
+    if (scrolled.current) return;
+    scrolled.current = true;
+    const h = listHead.current;
+    const body = h?.closest('.sheet-body');
+    if (h && body) body.scrollTop += h.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+  }, [all]);
   if (!d) return null;
   const today = diaryDay(new Date());
   const title = d.info.tag ? `${d.info.label} · ${d.info.tag}` : d.info.label;
@@ -107,21 +126,9 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
             )}
           </dl>
         )}
-        <h3 className="vl-detail-h">Letzte Einträge</h3>
+        <h3 className="vl-detail-h" ref={listHead}>Letzte Einträge</h3>
         {all ? (
-          <>
-            {byMonth(inPeriod).map(([k, list]) => (
-              <MomentList key={k} title={monthTitle(`${k}-01`)} moments={list} onOpenDay={onOpenDay} />
-            ))}
-            {older.length > 0 && (
-              <>
-                <h3 className="vl-detail-h vl-older">Ältere (vor dem Zeitraum)</h3>
-                {byMonth(older).map(([k, list]) => (
-                  <MomentList key={k} title={monthTitle(`${k}-01`)} moments={list} onOpenDay={onOpenDay} />
-                ))}
-              </>
-            )}
-          </>
+          <AllMoments inPeriod={inPeriod} older={older} daysShown={daysShown} onMore={() => setDaysShown((n) => n + DAYS_STEP)} onOpenDay={onOpenDay} />
         ) : (
           <MomentList moments={d.moments.slice(0, 3)} onOpenDay={onOpenDay} />
         )}
@@ -133,10 +140,19 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
             </button>
           </p>
         )}
+        {/* AUSKLAPPEN-10: die Fußleiste klebt unten im Blatt – „Nur die letzten drei“ bleibt immer erreichbar */}
         <div className="vl-detail-foot">
-          {d.moments.length > 3 && !all ? (
-            <button type="button" className="btn" onClick={() => setAll(true)}>
-              Alle {d.moments.length} Einträge
+          {d.moments.length > 3 ? (
+            <button
+              type="button"
+              className="btn"
+              aria-expanded={all}
+              onClick={() => {
+                setAll(!all);
+                setDaysShown(DAYS_STEP);
+              }}
+            >
+              {all ? 'Nur die letzten drei' : `Alle ${d.moments.length} Einträge`}
             </button>
           ) : (
             <button type="button" className="btn" onClick={onClose}>
@@ -154,12 +170,53 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
   );
 }
 
-function MomentList({ title, moments, onOpenDay }: { title?: string; moments: ComplaintMoment[]; onOpenDay: (day: string, entryId?: string) => void }) {
+/**
+ * „Alle Einträge“: erst der Zeitraum, dann „Ältere (vor dem Zeitraum)“ – nach Monat und Tag gruppiert,
+ * je Zeile mit Uhrzeit (gleiche Tage sind sonst nicht zu unterscheiden). Höchstens `daysShown` Tage.
+ */
+function AllMoments({ inPeriod, older, daysShown, onMore, onOpenDay }: {
+  inPeriod: ComplaintMoment[];
+  older: ComplaintMoment[];
+  daysShown: number;
+  onMore: () => void;
+  onOpenDay: (day: string, entryId?: string) => void;
+}) {
+  const period = momentsByDay(inPeriod, daysShown);
+  const old = momentsByDay(older, daysShown - period.days.length);
+  const rest = period.moreDays + old.moreDays;
+  const months = (days: [string, ComplaintMoment[]][]) =>
+    byMonth(days).map(([k, list]) => (
+      <div key={k} className="vl-month-group">
+        <h4 className="vl-month">{monthTitle(`${k}-01`)}</h4>
+        {list.map(([day, ms]) => (
+          <MomentList key={day} dayHead={day} moments={ms} onOpenDay={onOpenDay} />
+        ))}
+      </div>
+    ));
+  return (
+    <>
+      {months(period.days)}
+      {old.days.length > 0 && (
+        <>
+          <h3 className="vl-detail-h vl-older">Ältere (vor dem Zeitraum)</h3>
+          {months(old.days)}
+        </>
+      )}
+      {rest > 0 && (
+        <button type="button" className="btn ghost small vl-more-days" onClick={onMore}>
+          Ältere Tage zeigen (noch {rest})
+        </button>
+      )}
+    </>
+  );
+}
+
+function MomentList({ dayHead, moments, onOpenDay }: { dayHead?: string; moments: ComplaintMoment[]; onOpenDay: (day: string, entryId?: string) => void }) {
   const { data, dispatch } = useStore();
   /** D-031: Notiz direkt hier ergänzen – nur eine Zeile ist offen */
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const anchor = useAnchoredToggle();
+  const anchor = useKeepInView();
   const save = (m: ComplaintMoment, text: string) => {
     const entry = m.target && data.entries.find((e) => e.id === m.entryId);
     if (entry && m.target && (m.note ?? '') !== text.trim()) dispatch({ type: 'entry/save', entry: withComplaintNote(entry, m.target, text) });
@@ -167,7 +224,7 @@ function MomentList({ title, moments, onOpenDay }: { title?: string; moments: Co
   };
   return (
     <>
-      {title && <h4 className="vl-month">{title}</h4>}
+      {dayHead && <h5 className="vl-dayhead">{dayTitle(dayHead)}</h5>}
       <ul className="vl-moments">
         {moments.map((m) => {
           const k = `${m.entryId}-${m.timestamp}`;
@@ -176,7 +233,7 @@ function MomentList({ title, moments, onOpenDay }: { title?: string; moments: Co
               <div className="vl-moment-row">
                 <button type="button" className="vl-moment-main" onClick={() => onOpenDay(m.day, m.entryId)}>
                   <span>
-                    <b>{dayTitle(m.day)}</b> · {m.text}
+                    <b>{dayHead ? formatClock(new Date(m.timestamp)) : dayTitle(m.day)}</b> · {m.text}
                     {m.note && <span className="muted"> · „{m.note}“</span>}
                   </span>
                   <span aria-hidden>›</span>

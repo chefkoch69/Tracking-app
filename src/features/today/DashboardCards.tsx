@@ -1,5 +1,6 @@
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { navigate } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { diaryDay, entryDay, formatClock } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { EntryRow } from '../../components/EntryRow';
@@ -15,6 +16,8 @@ export function DashboardCards({ cards, primaryTrackerId, day }: {
   const { data } = useStore();
   const [layout, setLayout] = useState(readLayout);
   const [editing, setEditing] = useState(false);
+  const keep = useKeepInView();
+  const editorRef = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState('');
   const [storageError, setStorageError] = useState(false);
   const dateQuery = day === diaryDay(new Date()) ? '' : `?d=${day}`;
@@ -61,8 +64,25 @@ export function DashboardCards({ cards, primaryTrackerId, day }: {
   return (
     <section className="dashboard-cards" aria-label="Tageskarten">
       {storageError && <p role="status">Die Anordnung konnte auf diesem Gerät nicht gespeichert werden.</p>}
+      <div className="day-cards">
+        {shown.map((id) => <div key={id}>{items.get(id)?.content}</div>)}
+        {!shown.length && <p className="muted small">Unter „Karten anpassen“ kannst du Karten einblenden oder Tracker hinzufügen.</p>}
+      </div>
+      {/* AUSKLAPPEN-8 (D-033): der Editor öffnet sich unter dem Knopf, nicht über den Karten – der Knopf
+          („Fertig mit Anpassen“) bleibt, wo man getippt hat */}
+      <button
+        type="button"
+        className="linkish dashboard-edit"
+        aria-expanded={editing}
+        onClick={(e) => {
+          keep(e.currentTarget, editing ? undefined : { reveal: () => editorRef.current });
+          setEditing(!editing);
+        }}
+      >
+        {editing ? 'Fertig mit Anpassen' : 'Karten anpassen'}
+      </button>
       {editing && (
-        <section className="card dashboard-editor" aria-label="Tageskarten anpassen">
+        <section ref={editorRef} className="card dashboard-editor" aria-label="Tageskarten anpassen">
           <ul>
             {order.map((id, index) => {
               const item = items.get(id)!;
@@ -104,13 +124,6 @@ export function DashboardCards({ cards, primaryTrackerId, day }: {
           <button type="button" className="btn ghost small" onClick={() => navigate('/new')}>Neuen Tracker erstellen</button>
         </section>
       )}
-      <div className="day-cards">
-        {shown.map((id) => <div key={id}>{items.get(id)?.content}</div>)}
-        {!shown.length && <p className="muted small">Unter „Karten anpassen“ kannst du Karten einblenden oder Tracker hinzufügen.</p>}
-      </div>
-      <button type="button" className="linkish dashboard-edit" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-        {editing ? 'Fertig mit Anpassen' : 'Karten anpassen'}
-      </button>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
+import { useKeepInView } from '../../app/keepInView';
 import { entriesOf } from '../../core/analysis/analytics';
 import { dayKey, formatClock } from '../../core/model/dates';
 import { conditionMet, FIELD_TYPES, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
@@ -77,6 +78,8 @@ export function MomentCard({
   // B3: genaue Angaben je Beschwerde (seit wann, Verlauf, schlimmer/besser …)
   const [sym, setSym] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
   const [moreFor, setMoreFor] = useState<string | null>(null);
+  // D-033: Auf- und Zuklappen ohne Springen (auch wenn darüber eine andere Beschwerde zuklappt)
+  const keep = useKeepInView();
   // D-025: Morgen und Abend nehmen Beschwerden, Essen, Medizin, Toilette und Messwerte gleich mit
   const withExtras = momentKey === 'morning' || momentKey === 'evening';
   const [toilet, setToilet] = useState(() => !!editing && wasToilet(tracker, editing.values));
@@ -166,7 +169,16 @@ export function MomentCard({
           <div className="cs-more">
             {/* D-031: eigene Worte direkt unter der Beschwerde */}
             <NoteLine id={`mc-note-${f.id}`} label={`Notiz zu ${f.label}`} value={sym[f.id]?.note} onChange={(v) => setSym((x) => ({ ...x, [f.id]: { ...(x[f.id] ?? {}), note: v } }))} />
-            <button type="button" className="linkish add-more" aria-expanded={moreFor === f.id} onClick={() => setMoreFor(moreFor === f.id ? null : f.id)}>
+            <button
+              type="button"
+              className="linkish add-more"
+              aria-expanded={moreFor === f.id}
+              onClick={(e) => {
+                const btn = e.currentTarget;
+                keep(btn, moreFor === f.id ? undefined : { reveal: () => btn.nextElementSibling });
+                setMoreFor(moreFor === f.id ? null : f.id);
+              }}
+            >
               {moreFor === f.id ? '▾ ' : '＋ '}
               {detailParts({ ...sym[f.id], note: undefined }, refDate).join(' · ') || `${f.label} genauer: seit wann, Verlauf, was hilft`}
             </button>

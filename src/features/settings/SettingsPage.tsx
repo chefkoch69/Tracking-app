@@ -16,6 +16,7 @@ import { hardReload, serverHasNewer } from '../../platform/autoUpdate';
 import { emptyData, exportJson, normalize } from '../../core/model/storage';
 import { useStore } from '../../state/store';
 import { DOCTOR_PATH, navigate } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { labReports, labSeries } from '../../core/labs/labs';
 import { mainTracker } from '../../core/diary/mainTracker';
 import { DataTable } from '../history/DataTable';
@@ -39,6 +40,8 @@ export function SettingsPage({ sub }: { sub?: string }) {
 
   const [restore, setRestore] = useState<RestorePoint | null>(null);
   const [table, setTable] = useState(false);
+  const tableBtn = useRef<HTMLButtonElement>(null);
+  const keep = useKeepInView();
   useEffect(() => {
     if (sub === 'data') setRestore(loadRestorePoint());
   }, [sub]);
@@ -168,10 +171,35 @@ export function SettingsPage({ sub }: { sub?: string }) {
         <h2>Alle Einträge</h2>
         <p className="muted">Als Tabelle ansehen, durchsuchen und als Tabelle (CSV) exportieren – auch Körperkarte und Tageswerte.</p>
         <div className="actions start">
-          <button className="btn" aria-expanded={table} onClick={() => setTable((v) => !v)}>{table ? 'Tabelle ausblenden' : 'Alle Einträge als Tabelle & Export'}</button>
+          <button
+            ref={tableBtn}
+            className="btn"
+            aria-expanded={table}
+            onClick={(e) => {
+              keep(e.currentTarget);
+              setTable((v) => !v);
+            }}
+          >
+            {table ? 'Tabelle ausblenden' : 'Alle Einträge als Tabelle & Export'}
+          </button>
         </div>
       </section>
       {table && <DataTable />}
+      {/* AUSKLAPPEN-11: auch am Ende der langen Tabelle ausblenden – danach steht man wieder beim Knopf oben */}
+      {table && (
+        <div className="dt-hide-end">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              keep(tableBtn.current);
+              setTable(false);
+            }}
+          >
+            Tabelle ausblenden ↑
+          </button>
+        </div>
+      )}
       {/* D-028: Name und Geburtsdatum stehen nicht mehr im Blatt für den Arzt. Alte Angaben bleiben lesbar und änderbar. */}
       {(data.profile?.name || data.profile?.birthdate) && (
       <section className="card profile-card">

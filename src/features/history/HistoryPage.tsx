@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { dayViewPath, navigate } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { moodColor } from '../../components/Curve';
 import { healthWithManual } from '../../core/analysis/manualHealth';
 import {
@@ -269,6 +270,8 @@ function SelectedDay({ day, onView, onEdit, ref }: { day: string; onView: (d: st
 /** Beschwerden als Streifen: häufigste zuerst, ▲▼ erst ab 3 Tagen Unterschied zum Zeitraum davor. */
 function StripsCard({ strips, length, onOpen }: { strips: ComplaintStrip[]; length: number; onOpen: (key: string) => void }) {
   const [all, setAll] = useState(false);
+  // AUSKLAPPEN-3 (D-033): beim Zuklappen bleibt der Knopf unter dem Finger (sonst steht man in „Am Körper“)
+  const keep = useKeepInView();
   const shown = all ? strips : strips.slice(0, STRIPS_SHOWN);
   const span = length === 28 ? '4 Wochen' : '3 Monaten';
   return (
@@ -297,7 +300,15 @@ function StripsCard({ strips, length, onOpen }: { strips: ComplaintStrip[]; leng
             </button>
           ))}
           {strips.length > STRIPS_SHOWN && (
-            <button type="button" className="btn ghost small vl-strips-more" onClick={() => setAll((a) => !a)}>
+            <button
+              type="button"
+              className="btn ghost small vl-strips-more"
+              aria-expanded={all}
+              onClick={(e) => {
+                if (all) keep(e.currentTarget);
+                setAll((a) => !a);
+              }}
+            >
               {all ? 'Weniger zeigen' : `Alle ${strips.length} Beschwerden zeigen`}
             </button>
           )}

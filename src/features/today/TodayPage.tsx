@@ -23,7 +23,7 @@ import { featureLabel } from '../../core/body/features';
 import { dayCheckins, defaultCheckin, type CheckinKey } from '../../core/diary/moments';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
-import { DOCTOR_PATH, dayViewPath, navigate } from '../../app/router';
+import { DOCTOR_PATH, canGoBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
 import { EntryDayProvider } from '../../components/entryContext';
@@ -48,7 +48,7 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
   const goDay = (next: string) => {
     if (next > today || next === day) return;
     setDay(next);
-    window.location.replace(next === today ? '#/' : `#/?d=${next}`);
+    replacePath(next === today ? '/' : `/?d=${next}`);
   };
   const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
   const swipe = useDaySwipe(shift);
@@ -78,6 +78,12 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
           {!isToday && (
             <button type="button" className="dn-today" aria-label="Zurück zu heute" onClick={() => goDay(today)}>
               Zurück zu heute <span aria-hidden>›</span>
+            </button>
+          )}
+          {/* AUSKLAPPEN-4: aus dem Verlauf (oder einer anderen Seite) geöffnet – zurück an genau die Stelle dort */}
+          {!isToday && canGoBack() && (
+            <button type="button" className="dn-back" onClick={() => goBack('/data')}>
+              <span aria-hidden>‹</span> Zurück
             </button>
           )}
         </header>

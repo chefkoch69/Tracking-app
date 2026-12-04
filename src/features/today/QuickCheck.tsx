@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
+import { useKeepInView } from '../../app/keepInView';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
 import { momentMood, momentMoodPatch } from '../../core/diary/mood';
@@ -94,6 +95,13 @@ export function QuickCheck({
   const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey ?? 'symptom', minutesAgo);
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
+  // D-033: angetippter Kopf bleibt stehen, auch wenn ein anderer Bereich darüber zuklappt (Akkordeon)
+  const stay = useKeepInView();
+  const toggleDetails = (id: string, head: HTMLElement) => {
+    const opening = openId !== id;
+    stay(head, opening ? { reveal: () => head.closest('.qc-details') } : undefined);
+    setOpenId(opening ? id : null);
+  };
   const chosen = tiles.filter((f) => levels[f.id] !== undefined);
 
   // D-025: Mittag nimmt Essen, Medizin, Toilette und Messwerte gleich mit („Dazu eintragen“)
@@ -156,8 +164,10 @@ export function QuickCheck({
     save(vals, sd);
   };
   const allGood = () => save(Object.fromEntries(sf.main.filter((f) => TILE[f.label]).map((f) => [f.id, 0])));
-  const tap = (f: FieldDef) => {
-    const was = levels[f.id];
+  const tap = (f: FieldDef, tile: HTMLElement) => {
+    // neu gewählt: die Zeile „… – genauer“ samt „＋ Notiz“ ins Bild holen (über der Speichern-Leiste),
+    // die Kachel bleibt dabei sichtbar
+    if (levels[f.id] === undefined) stay(tile, { reveal: () => document.getElementById(`qc-det-${f.id}`) });
     setLevels((s) => {
       const n = next(s[f.id]);
       const copy = { ...s };
@@ -165,8 +175,8 @@ export function QuickCheck({
       else copy[f.id] = n;
       return copy;
     });
-    // Neu gewählte Beschwerde: ihre Details öffnen, die anderen klappen zu
-    if (was === undefined) setOpenId(f.id);
+    // AUSKLAPPEN-6 (D-033): „… – genauer“ öffnet sich NICHT mehr von selbst (sonst stand ein langer Fragebogen
+    // unsichtbar unter der Speichern-Leiste). Die Zeile darunter zeigt „antippen zum Ausfüllen“ und die Notiz.
   };
 
   const moodBlock = (
@@ -199,7 +209,7 @@ export function QuickCheck({
               className={`qc-tile ${v !== undefined ? 'on' : ''}`}
               style={{ '--cat': t.color, ...(v !== undefined ? { '--sev': severityColor(v / 3) } : {}) } as React.CSSProperties}
               aria-label={`${f.label}${v !== undefined ? `: ${STEP_NAME[v] ?? fmtLevel(v)}` : ''}`}
-              onClick={() => tap(f)}
+              onClick={(e) => tap(f, e.currentTarget)}
             >
               <Doodle className="qc-ticon" name={t.icon} size={34} />
               <span className="qc-tname">{t.name}</span>
@@ -231,8 +241,8 @@ export function QuickCheck({
           ...detailParts({ ...more[f.id], note: undefined }, refDate),
         ].join(' · ');
         return (
-          <div key={f.id} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
-            <button type="button" className="qc-details-head" aria-expanded={open} onClick={() => setOpenId(open ? null : f.id)}>
+          <div key={f.id} id={`qc-det-${f.id}`} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
+            <button type="button" className="qc-details-head" aria-expanded={open} onClick={(e) => toggleDetails(f.id, e.currentTarget)}>
               <span className="qc-details-title">{tileOf(f).name} – genauer</span>
               {!open && <small className="qc-details-sum">{summary || 'antippen zum Ausfüllen'}</small>}
               <span className={`mc-chev ${open ? 'open' : ''}`} aria-hidden>›</span>
@@ -254,7 +264,15 @@ export function QuickCheck({
                   prev={lastSymptomOnset(data.entries, f.id, refDate)}
                   onChange={(v) => setMore((m) => ({ ...m, [f.id]: v }))}
                 />
-                <button type="button" className="btn small qc-details-done" onClick={() => setOpenId(null)}>
+                <button
+                  type="button"
+                  className="btn small qc-details-done"
+                  onClick={(e) => {
+                    // zuklappen: der Kopf „… – genauer“ kommt dorthin zurück, wo man ihn sieht
+                    stay(e.currentTarget.closest('.qc-details')?.querySelector('.qc-details-head'));
+                    setOpenId(null);
+                  }}
+                >
                   Fertig ✓
                 </button>
               </>
@@ -265,7 +283,16 @@ export function QuickCheck({
 
       {!moodFirst && (
         <div className={`qc-mood-fold ${moodOpen ? 'open' : ''}`}>
-          <button type="button" className="qc-details-head" aria-expanded={moodOpen} onClick={() => setMoodOpen((o) => !o)}>
+          <button
+            type="button"
+            className="qc-details-head"
+            aria-expanded={moodOpen}
+            onClick={(e) => {
+              const head = e.currentTarget;
+              stay(head, moodOpen ? undefined : { reveal: () => head.parentElement });
+              setMoodOpen((o) => !o);
+            }}
+          >
             <span className="qc-details-title">Stimmung dazu</span>
             {!moodOpen && <small className="qc-details-sum qc-mood-sum">{mood !== undefined ? MOODS.find((m) => m.value === mood)?.label : 'freiwillig'}</small>}
             <span className={`mc-chev ${moodOpen ? 'open' : ''}`} aria-hidden>›</span>

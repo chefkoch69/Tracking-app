@@ -3,6 +3,7 @@ import { FoldToggle, useFold } from '../../components/Fold';
 import { Doodle } from '../../components/Doodle';
 import { severityColor } from '../../components/fieldInputs';
 import { navigate } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { dayOverview, streakText, type ComplaintLine } from '../../core/diary/overview';
 import { coldPlaces, complaintKind, groupComplaints } from '../../core/diary/complaintGroups';
@@ -72,6 +73,8 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
   const [sheet, setSheet] = useState<'sleep' | 'energy' | null>(null);
   /** Liste zeigt erst fünf Beschwerden; der Rest lässt sich aufklappen, damit Zahl und Liste zusammenpassen */
   const [showAll, setShowAll] = useState(false);
+  // AUSKLAPPEN-5 (D-033): beim Zuklappen bleibt „Weniger zeigen“ unter dem Finger – auch ohne Browser-Ausgleich
+  const keep = useKeepInView();
   // D-031: Notizen des Tages je Beschwerde; Antippen einer Zeile öffnet sie zum Ergänzen
   const notes = useMemo(() => (part === 'symptoms' ? dayComplaintNotes(data.entries, data.trackers.filter((t) => !t.archived), day) : new Map<string, DayComplaintMoment[]>()), [part, data.entries, data.trackers, day]);
   const [noteFor, setNoteFor] = useState<ComplaintLine | null>(null);
@@ -157,7 +160,14 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
             })()}
             {rowCount > 5 && (
               <li className="tw-more">
-                <button type="button" onClick={() => setShowAll((x) => !x)} aria-expanded={showAll}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    if (showAll) keep(e.currentTarget);
+                    setShowAll((x) => !x);
+                  }}
+                  aria-expanded={showAll}
+                >
                   {showAll ? 'Weniger zeigen' : `+${rowCount - 5} weitere zeigen`}
                 </button>
               </li>

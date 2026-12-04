@@ -440,3 +440,17 @@ export function againEntry(data: AppData, detail: ComplaintDetail, now: Date): E
 
 /** Ist die Beschwerde heute schon eingetragen? Dann gibt es kein „Heute wieder“. */
 export const hasToday = (detail: ComplaintDetail, today: string) => detail.moments.some((m) => m.day === today);
+
+/**
+ * AUSKLAPPEN-10: Einträge einer Beschwerde nach Tag gruppiert (Reihenfolge bleibt: neueste zuerst),
+ * höchstens `maxDays` Tage – `moreDays` sagt, wie viele Tage danach noch kommen („Ältere zeigen“).
+ */
+export function momentsByDay(moments: ComplaintMoment[], maxDays = Infinity): { days: [string, ComplaintMoment[]][]; moreDays: number } {
+  const days: [string, ComplaintMoment[]][] = [];
+  for (const m of moments) {
+    const last = days[days.length - 1];
+    if (last && last[0] === m.day) last[1].push(m);
+    else days.push([m.day, [m]]);
+  }
+  return { days: days.slice(0, Math.max(0, maxDays)), moreDays: Math.max(0, days.length - Math.max(0, maxDays)) };
+}
