@@ -1,7 +1,32 @@
-import { memo, type CSSProperties, type MouseEvent } from 'react';
+import { memo, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { severityColor } from '../../components/fieldInputs';
+import { durationText } from '../../core/diary/activities';
 import { FREE_PX, HOUR_PX, POINT_PX, STRIP_PX, clockText, slotAt, timelineY, type DayTimeline, type PlacedItem, type TimelineItem, type TimelineOverflow } from '../../core/diary/dayTimeline';
+
+/** D-034: was gerade gezogen wird – Blase mit Uhrzeit, Linie im Raster, Eintrag als schwebende Kopie. */
+export interface DragView {
+  /** gezogener Eintrag (das Original bleibt blass stehen); fehlt beim Entwurf */
+  id?: string;
+  start: number;
+  end?: number;
+  /** Uhrzeit der gezogenen Kante (Linie, fette Stunde links) */
+  edgeAt: number;
+  label: string;
+}
+
+/** D-034: Entwurf eines neuen Eintrags (nur Oberfläche). */
+export interface DraftView {
+  start: number;
+  end?: number;
+  /** Farbe der gewählten Art */
+  color?: string;
+  /** Punkt unten zum Ziehen der Länge */
+  handle: boolean;
+}
+
+/** Darf die Dauer am Beginn bzw. Ende gezogen werden? (nur Aktivitäten mit Dauer, nicht über die Achse hinaus) */
+export const canResize = (it: TimelineItem, edge: 'start' | 'end') => it.kind === 'activity' && it.long && (edge === 'start' ? !it.fromBefore : !it.continues);
 
 /**
  * Breite und Lage einer Karte (wie bei Google Calendar): rechts bleibt immer ein freier Rand zum
@@ -36,7 +61,25 @@ function subLines(it: TimelineItem): string[] {
  */
 const narrowTitle = (it: TimelineItem) => it.short ?? it.headline;
 
-const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; highlight: boolean; onOpen: (it: TimelineItem) => void }) {
+/** Griffe oben und unten an einem ausgewählten Block (sichtbar 12 px, Tippfläche 44 px). */
+function Handles({ it }: { it: PlacedItem }) {
+  return (
+    <>
+      {canResize(it, 'start') && (
+        <span className="dv-handle top" data-handle="start" data-entry={it.id} aria-hidden>
+          <i />
+        </span>
+      )}
+      {canResize(it, 'end') && (
+        <span className="dv-handle bottom" data-handle="end" data-entry={it.id} aria-hidden>
+          <i />
+        </span>
+      )}
+    </>
+  );
+}
+
+const Card = memo(function Card({ it, highlight, selected, lifted, onOpen }: { it: PlacedItem; highlight: boolean; selected: boolean; lifted: boolean; onOpen: (it: TimelineItem) => void }) {
   const lines = subLines(it);
   // TAG-2: kurzer Block (unter ~1 Std hoch) – Titel in einer Zeile, ohne Unterzeile (sonst ragt Text heraus)
   const low = it.long && it.height < HOUR_PX;
@@ -45,7 +88,7 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
   const narrow = (!it.long || low) && (it.lanes > 1 || !!it.inset);
   // TAG-9: schmale Beschwerde-Karte ohne Gesicht – der farbige Punkt zeigt die Stärke, der Name bekommt den Platz
   const icon = !(narrow && it.strength !== undefined);
-  const cls = `dv-item k-${it.kind} ${it.long ? 'long' : ''} ${low ? 'low' : ''} ${it.strip ? 'strip' : ''} ${narrow ? 'narrow' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''}`;
+  const cls = `dv-item k-${it.kind} ${it.long ? 'long' : ''} ${low ? 'low' : ''} ${it.strip ? 'strip' : ''} ${narrow ? 'narrow' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''} ${selected ? 'sel' : ''} ${lifted ? 'lifted' : ''}`;
   if (it.strip) {
     // T2: Block mit Karten darüber – Hintergrund über die ganze Breite, antippbar nur der Streifen links
     const [name, ...rest] = it.headline.split(' · ');
@@ -60,6 +103,7 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
           </span>
           {it.ongoing && <small className="dv-strip-run">läuft</small>}
         </button>
+        {selected && <Handles it={it} />}
       </div>
     );
   }
@@ -90,6 +134,7 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
           </span>
           {(it.ongoing || it.continues) && !low && <small className="dv-flag end">{it.ongoing ? 'läuft noch' : '↓ geht weiter'}</small>}
         </button>
+        {selected && <Handles it={it} />}
       </div>
     );
   }
@@ -106,9 +151,13 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
         {lines.length > 0 && !low && <span className={`dv-sub ${it.complaints.some((c) => c.note) ? 'has-note' : ''}`}>{lines.join(' · ')}</span>}
         {(it.ongoing || it.continues) && !low && <small className="dv-flag end">{it.ongoing ? 'läuft noch' : '↓ geht weiter'}</small>}
       </button>
+      {selected && <Handles it={it} />}
     </div>
   );
 });
+
+/** Neuer Eintrag 15:30 – 16:30 (Text des Entwurfs) */
+const draftText = (d: DraftView) => (d.end !== undefined ? `${clockText(d.start)} – ${clockText(d.end)}` : clockText(d.start));
 
 /**
  * Das Raster der 24-Stunden-Ansicht: Stunden links, Bänder (Schlaf, liegen geblieben) hinten,
@@ -117,7 +166,11 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
 export function DayTimelineGrid({
   tl,
   highlight,
-  ghost,
+  draft,
+  drag,
+  selected,
+  emptyAt,
+  lanesRef,
   onOpen,
   onOverflow,
   onSlot,
@@ -125,31 +178,44 @@ export function DayTimelineGrid({
 }: {
   tl: DayTimeline;
   highlight?: string | null;
-  ghost?: { top: number; clock: string } | null;
+  /** D-034: Entwurf eines neuen Eintrags (ersetzt den früheren Platzhalter) */
+  draft?: DraftView | null;
+  /** D-034: was gerade gezogen wird */
+  drag?: DragView | null;
+  /** D-034: ausgewählter Eintrag (Griffe sichtbar) */
+  selected?: string | null;
+  /** leerer Tag: so weit oben steht der Hinweis (Pixel) */
+  emptyAt?: number;
+  lanesRef?: RefObject<HTMLDivElement | null>;
   onOpen: (it: TimelineItem) => void;
   onOverflow: (o: TimelineOverflow) => void;
-  onSlot: (slot: { clock: string; day: string; top: number }) => void;
+  /** Pixel ab dem oberen Rand des Rasters (die Seite rechnet Uhrzeit und Entwurf daraus) */
+  onSlot: (slot: { clock: string; day: string; top: number; y: number }) => void;
   /** Tagebuch-Tag der angetippten Nacht (letzte oder nächste Nacht) */
   onSleep: (day: string) => void;
 }) {
   const tap = (e: MouseEvent<HTMLDivElement>) => {
-    // nur freie Stellen (Hintergrund, Linien, Bänder) – Karten haben eigene Knöpfe
-    if ((e.target as Element).closest('button, a')) return;
+    // nur freie Stellen (Hintergrund, Linien, Bänder) – Karten haben eigene Knöpfe; der Entwurf selbst nicht
+    if ((e.target as Element).closest('button, a, .dv-draft, .dv-handle')) return;
     const box = e.currentTarget.getBoundingClientRect();
-    const s = slotAt(tl, e.clientY - box.top);
-    onSlot({ clock: s.clock, day: s.day, top: timelineY(tl, s.at) });
+    const y = e.clientY - box.top;
+    const s = slotAt(tl, y);
+    onSlot({ clock: s.clock, day: s.day, top: timelineY(tl, s.at), y });
   };
   const half = tl.hours.slice(0, -1).map((h) => h.top + HOUR_PX / 2);
+  const dragged = drag?.id ? tl.items.find((x) => x.id === drag.id) : undefined;
+  const y = (t: number) => timelineY(tl, t);
+  const boldHour = drag ? tl.hours.findIndex((h, i) => drag.edgeAt >= h.at && (i === tl.hours.length - 1 || drag.edgeAt < tl.hours[i + 1].at)) : -1;
   return (
     <div className="dv-grid" style={{ height: tl.height + POINT_PX }}>
       <div className="dv-gutter" aria-hidden>
         {tl.hours.map((h, i) => (
-          <span key={`${h.at}-${i}`} className="dv-hour-label" style={{ top: h.top }}>
+          <span key={`${h.at}-${i}`} className={`dv-hour-label ${i === boldHour ? 'on' : ''}`} style={{ top: h.top }}>
             {h.label}
           </span>
         ))}
       </div>
-      <div className="dv-lanes" onClick={tap} role="list" aria-label="Der Tag nach Uhrzeit – freie Stelle antippen zum Eintragen">
+      <div ref={lanesRef} className={`dv-lanes ${drag ? 'dragging' : ''}`} onClick={tap} role="list" aria-label="Der Tag nach Uhrzeit – freie Stelle antippen zum Eintragen, gedrückt halten und ziehen zum Verschieben">
         {tl.hours.map((h, i) => (
           <i key={`l-${h.at}-${i}`} className={`dv-line ${h.label === '04:00' ? 'day-start' : ''}`} style={{ top: h.top }} aria-hidden />
         ))}
@@ -176,7 +242,7 @@ export function DayTimelineGrid({
           </div>
         ))}
         {tl.items.map((it) => (
-          <Card key={it.id} it={it} highlight={highlight === it.id} onOpen={onOpen} />
+          <Card key={it.id} it={it} highlight={highlight === it.id} selected={selected === it.id} lifted={drag?.id === it.id} onOpen={onOpen} />
         ))}
         {tl.overflow.map((o) => (
           // „+N“ im freien Rand rechts – die Karten behalten ihre Breite
@@ -191,12 +257,50 @@ export function DayTimelineGrid({
             <i />
           </div>
         )}
-        {ghost && (
-          <div className="dv-ghost" style={{ top: ghost.top }} aria-hidden>
-            {ghost.clock}
+        {draft && (
+          <div
+            className={`dv-draft ${draft.end === undefined ? 'point' : ''} ${draft.color ? 'kind' : ''}`}
+            style={{ top: y(draft.start), height: draft.end !== undefined ? Math.max(POINT_PX / 2, y(draft.end) - y(draft.start)) : POINT_PX, ...(draft.color ? { '--cat': draft.color } : {}) } as CSSProperties}
+            aria-hidden
+          >
+            <span className="dv-draft-label">
+              Neu · {draftText(draft)}
+            </span>
+            {draft.handle && draft.end !== undefined && (
+              <span className="dv-handle bottom" data-handle="draft-end">
+                <i />
+              </span>
+            )}
           </div>
         )}
-        {tl.empty && <p className="dv-empty muted">Noch nichts an diesem Tag – auf eine Uhrzeit tippen, um etwas einzutragen</p>}
+        <span className="sr-only" aria-live="polite">
+          {draft ? `Neuer Eintrag ${draft.end !== undefined ? `${clockText(draft.start)} bis ${clockText(draft.end)}` : clockText(draft.start)}` : ''}
+        </span>
+        {drag && dragged && (
+          <div className={`dv-item dv-lift k-${dragged.kind} ${dragged.long ? 'long' : ''}`} style={{ top: y(drag.start), height: drag.end !== undefined ? Math.max(POINT_PX, y(drag.end) - y(drag.start)) : POINT_PX, '--cat': dragged.color } as CSSProperties} aria-hidden>
+            <div className="dv-card">
+              <span className="dv-card-top">
+                <b className="dv-time">{clockText(drag.start)}</b>
+                <Doodle name={dragged.mood ? `face${dragged.mood}` : dragged.icon} size={16} />
+                <span className="dv-title">{dragged.kind === 'activity' ? dragged.headline.split(' · ')[0] : dragged.short ?? dragged.headline}</span>
+              </span>
+              {drag.end !== undefined && dragged.kind === 'activity' && <span className="dv-sub">{durationText((drag.end - drag.start) / 60000)}</span>}
+            </div>
+          </div>
+        )}
+        {drag && (
+          <>
+            <i className="dv-tick" style={{ top: y(drag.edgeAt) }} aria-hidden />
+            <div className={`dv-bubble ${drag.end !== undefined && drag.edgeAt === drag.end ? 'below' : ''}`} style={{ top: y(drag.edgeAt) }} aria-hidden>
+              {drag.label}
+            </div>
+          </>
+        )}
+        {tl.empty && (
+          <p className="dv-empty muted" style={emptyAt !== undefined ? { top: emptyAt } : undefined}>
+            Noch nichts an diesem Tag – auf eine Uhrzeit tippen, um etwas einzutragen
+          </p>
+        )}
       </div>
     </div>
   );

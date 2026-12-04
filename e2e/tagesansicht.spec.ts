@@ -94,7 +94,8 @@ for (const width of [390, 375]) {
       await lanes(page).click({ position: { x: box.width - 12, y: y10 + 6 } });
       const sheet = page.getByRole('dialog', { name: 'Was war um 10:00?' });
       await expect(sheet).toBeVisible();
-      await expect(page.locator('.dv-ghost')).toHaveText('10:00');
+      // D-034: Entwurf statt Platzhalter – 1 Std lang, über dem kleinen Fenster
+      await expect(page.locator('.dv-draft')).toContainText('10:00 – 11:00');
       await sheet.getByRole('button', { name: 'Aktivität' }).click();
       const f = page.getByRole('form', { name: 'Aktivität eintragen' });
       await expect(f.getByLabel('Wann ging es los?')).toHaveValue('10:00');
