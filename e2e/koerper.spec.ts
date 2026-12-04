@@ -97,11 +97,15 @@ test('N1: drei Reiter (D-028: Arzttermin unter Mehr, Körper im Verlauf), jede H
   await expect(version).toContainText('✓ neueste Fassung');
   await expect(version.getByRole('button', { name: 'App neu laden' })).toBeVisible();
   await shot(page, 'mehr');
+  // D-028 Schritt 5: Reihenfolge – Gesundheitsdaten, dann Einstellungen (Lizenzen dabei, keine eigene Gruppe)
+  await expect(page.locator('.set-group-title')).toHaveText(['Gesundheitsdaten', 'Einstellungen']);
+  await expect(page.locator('.set-group').first().locator('.set-row strong')).toHaveText(['Arzttermin', 'Befunde', 'Wirkungen', 'Ausprobieren', 'Armband & Schlaf']);
+  await expect(page.locator('.set-group').nth(1).locator('.set-row strong')).toHaveText(['Felder anpassen', 'Erinnerungen', 'Daten & Sicherung', 'Lizenzen']);
   for (const [row, heading] of [
     ['Befunde', 'Befunde'],
-    ['Armband & Schlaf', null],
     ['Wirkungen', 'Wirkungen'],
     ['Ausprobieren', 'Ausprobieren'],
+    ['Armband & Schlaf', null],
     ['Erinnerungen', null],
     ['Daten & Sicherung', 'Wo deine Daten liegen'],
   ] as const) {
