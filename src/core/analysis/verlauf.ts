@@ -4,6 +4,7 @@ import { observationsOf } from '../body/observations';
 import { regionName } from '../body/regions';
 import { symptomWord } from '../diary/feedback';
 import { isActivityOnly } from '../diary/activities';
+import type { NoteTarget } from '../diary/complaintNotes';
 import { mainTracker } from '../diary/mainTracker';
 import { moodFromScore } from '../diary/mood';
 import { polarityOf } from '../fields/fieldTypes';
@@ -285,6 +286,8 @@ export interface ComplaintMoment {
   /** „mittel“ bzw. „stark · 7/10 · stechend“ */
   text: string;
   note?: string;
+  /** D-031: wo die Notiz steht (Feld bzw. Stelle im Eintrag) – zum späteren Ergänzen */
+  target?: NoteTarget;
 }
 
 export interface ComplaintDetail {
@@ -354,7 +357,7 @@ export function complaintDetail(data: AppData, key: string, end: string, length:
         const det = e.symptomDetails?.[f.id];
         // D-031: eigene Worte zur Beschwerde, wie bei Stellen am Körper
         const note = det?.note?.trim();
-        moments.push({ entryId: e.id, day: entryDay(e.timestamp), timestamp: e.timestamp, level: v, text: symptomWord(f, v), ...(note ? { note } : {}) });
+        moments.push({ entryId: e.id, day: entryDay(e.timestamp), timestamp: e.timestamp, level: v, text: symptomWord(f, v), ...(note ? { note } : {}), target: { entryId: e.id, kind: 'field', fieldId: f.id } });
         worse.push(det?.worse);
         better.push(det?.better);
       }
@@ -366,7 +369,11 @@ export function complaintDetail(data: AppData, key: string, end: string, length:
       if (level === undefined) continue;
       info ??= { key, label: regionName(region), tag: featureLabel(feature, data.bodyFeatures), region, feature };
       const { note, ...rest } = o;
-      moments.push({ entryId: o.entryId, day: entryDay(o.timestamp), timestamp: o.timestamp, level, text: observationText(rest), ...(note?.trim() ? { note: note.trim() } : {}) });
+      const { index: at, ...shown } = rest;
+      moments.push({
+        entryId: o.entryId, day: entryDay(o.timestamp), timestamp: o.timestamp, level, text: observationText(shown), ...(note?.trim() ? { note: note.trim() } : {}),
+        ...(at !== undefined ? { target: { entryId: o.entryId, kind: 'body' as const, index: at } } : {}),
+      });
       qualities.push(o.quality);
       worse.push(o.worse);
       better.push(o.better);

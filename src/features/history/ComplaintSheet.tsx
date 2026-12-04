@@ -6,6 +6,9 @@ import { againEntry, complaintDetail, dayKeysBack, hasToday, type Change, type C
 import { diaryDay, parseDayKey } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
+import { NoteLine } from '../../components/NoteLine';
+import { useAnchoredToggle } from '../../app/motion';
+import { withComplaintNote } from '../../core/diary/complaintNotes';
 import { dayTitle, monthTitle } from './DayRow';
 import { StripCells } from './StripCells';
 
@@ -152,21 +155,56 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
 }
 
 function MomentList({ title, moments, onOpenDay }: { title?: string; moments: ComplaintMoment[]; onOpenDay: (day: string) => void }) {
+  const { data, dispatch } = useStore();
+  /** D-031: Notiz direkt hier ergänzen – nur eine Zeile ist offen */
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const anchor = useAnchoredToggle();
+  const save = (m: ComplaintMoment, text: string) => {
+    const entry = m.target && data.entries.find((e) => e.id === m.entryId);
+    if (entry && m.target && (m.note ?? '') !== text.trim()) dispatch({ type: 'entry/save', entry: withComplaintNote(entry, m.target, text) });
+    setEditing(null);
+  };
   return (
     <>
       {title && <h4 className="vl-month">{title}</h4>}
       <ul className="vl-moments">
-        {moments.map((m) => (
-          <li key={`${m.entryId}-${m.timestamp}`}>
-            <button type="button" onClick={() => onOpenDay(m.day)}>
-              <span>
-                <b>{dayTitle(m.day)}</b> · {m.text}
-                {m.note && <span className="muted"> · „{m.note}“</span>}
-              </span>
-              <span aria-hidden>›</span>
-            </button>
-          </li>
-        ))}
+        {moments.map((m) => {
+          const k = `${m.entryId}-${m.timestamp}`;
+          return (
+            <li key={k} className={editing === k ? 'editing' : ''}>
+              <div className="vl-moment-row">
+                <button type="button" className="vl-moment-main" onClick={() => onOpenDay(m.day)}>
+                  <span>
+                    <b>{dayTitle(m.day)}</b> · {m.text}
+                    {m.note && <span className="muted"> · „{m.note}“</span>}
+                  </span>
+                  <span aria-hidden>›</span>
+                </button>
+                {m.target && (
+                  <button
+                    type="button"
+                    className="vl-moment-note"
+                    aria-expanded={editing === k}
+                    aria-label={`Notiz ${m.note ? 'ändern' : 'hinzufügen'}: ${dayTitle(m.day)}, ${m.text}`}
+                    onClick={(e) => {
+                      anchor(e.currentTarget);
+                      if (editing === k) return setEditing(null);
+                      setDraft(m.note ?? '');
+                      setEditing(k);
+                    }}
+                  >
+                    <span aria-hidden>✎</span>
+                    <small>Notiz</small>
+                  </button>
+                )}
+              </div>
+              {editing === k && (
+                <NoteLine id={`vl-note-${k}`} label={`Notiz zu ${dayTitle(m.day)}`} value={draft} onChange={setDraft} startOpen onDone={(v) => save(m, v)} />
+              )}
+            </li>
+          );
+        })}
       </ul>
     </>
   );

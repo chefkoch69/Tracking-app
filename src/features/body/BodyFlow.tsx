@@ -17,6 +17,7 @@ import type { BodyObservation, Entry, Onset } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { severityColor } from '../../components/fieldInputs';
 import { mainTracker } from '../../core/diary/mainTracker';
+import { NoteLine } from '../../components/NoteLine';
 
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
 /**
@@ -85,7 +86,8 @@ function MoreSection({ title, value, children }: { title: string; value?: string
  * D-028 Schritt 4: Eine Beschwerde am Körper in 3 Schritten – Wo (Tipp in der 3D-Figur, auch
  * Knochen oder Muskel) · Was · Wie stark (10 … 0, schlecht links, D-021) – dann „Speichern“.
  * Alles Weitere (Bauchfelder, Gefühl, seit wann, Verlauf, schlimmer/besser, Ausstrahlung,
- * Begleitbeschwerden, Notiz, Schub) steht unter „＋ Mehr Angaben“ auf demselben Blatt.
+ * Begleitbeschwerden, Schub) steht unter „＋ Mehr Angaben“ auf demselben Blatt. Die Notiz (D-031)
+ * steht gleich unter der Stärke.
  * Gespeichert werden dieselben Felder wie im früheren Ablauf mit 8–9 Schritten.
  */
 export function BodyFlow({
@@ -153,7 +155,8 @@ export function BodyFlow({
     score, quality, context: withCustom(why, whyDraft), onset, pattern, episode, daytime, worse, better, radiates,
     with: withCustom(withs, withDraft), note, zones,
   };
-  const extras = extraCount(draft, flare);
+  // die Notiz steht nicht unter „Mehr Angaben“ (D-031) und zählt dort nicht mit
+  const extras = extraCount({ ...draft, note: '' }, flare);
 
   // Hat die Person schon etwas eingegeben (mehr als die mitgegebene Stelle/Art)? Dann fragt „Abbrechen“ nach.
   const touched =
@@ -336,6 +339,11 @@ export function BodyFlow({
         </div>
       )}
 
+      {/* D-031: eigene Worte gleich beim Wie stark – nicht erst unter „Mehr Angaben“ */}
+      {last && canSave && (
+        <NoteLine id="bfl-note" label={`Notiz zu ${regions.map(regionName).join(', ')}${f ? ` · ${f.label}` : ''}`} value={note} onChange={setNote} placeholder="In eigenen Worten, z. B. „beim Treppensteigen schlimmer“" />
+      )}
+
       {last && canSave && (
         <button type="button" className="bfl-more-toggle" aria-expanded={more} onClick={() => setMore((m) => !m)}>
           <span>
@@ -490,8 +498,7 @@ export function BodyFlow({
           />
           </MoreSection>
 
-          <MoreSection title="Notiz und Schub" value={[note.trim() ? `„${note.trim()}“` : '', flare ? 'Schub' : ''].filter(Boolean).join(' · ')}>
-          <textarea className="bfl-note" rows={3} value={note} placeholder="Optional, z. B. „beim Treppensteigen schlimmer“" onChange={(e) => setNote(e.target.value)} aria-label="Notiz" />
+          <MoreSection title="Schub" value={flare ? 'als Schub markiert' : ''}>
           <label className="bfl-flare">
             <span>
               <b>Als Schub markieren</b>

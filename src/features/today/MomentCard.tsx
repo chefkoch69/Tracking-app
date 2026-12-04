@@ -8,6 +8,7 @@ import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type Mo
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
 import { AnamnesisEditor } from '../../components/AnamnesisEditor';
+import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
@@ -163,9 +164,11 @@ export function MomentCard({
         )}
         {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && (
           <div className="cs-more">
+            {/* D-031: eigene Worte direkt unter der Beschwerde */}
+            <NoteLine id={`mc-note-${f.id}`} label={`Notiz zu ${f.label}`} value={sym[f.id]?.note} onChange={(v) => setSym((x) => ({ ...x, [f.id]: { ...(x[f.id] ?? {}), note: v } }))} />
             <button type="button" className="linkish add-more" aria-expanded={moreFor === f.id} onClick={() => setMoreFor(moreFor === f.id ? null : f.id)}>
               {moreFor === f.id ? '▾ ' : '＋ '}
-              {detailParts(sym[f.id], refDate).join(' · ') || `${f.label} genauer: seit wann, Verlauf, was hilft`}
+              {detailParts({ ...sym[f.id], note: undefined }, refDate).join(' · ') || `${f.label} genauer: seit wann, Verlauf, was hilft`}
             </button>
             {moreFor === f.id && (
               <AnamnesisEditor idPrefix={`mc-${f.id}`} value={sym[f.id] ?? {}} refDate={refDate} prev={lastSymptomOnset(data.entries, f.id, refDate)} onChange={(v) => setSym((x) => ({ ...x, [f.id]: v }))} />

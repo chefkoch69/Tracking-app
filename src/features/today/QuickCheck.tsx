@@ -8,6 +8,7 @@ import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type Mom
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
 import { AnamnesisEditor } from '../../components/AnamnesisEditor';
+import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
@@ -227,7 +228,7 @@ export function QuickCheck({
         const open = openId === f.id;
         const summary = [
           ...ds.filter((d) => !isEmptyValue(details[d.id]) && details[d.id] !== false).map((d) => formatValue(d, details[d.id])),
-          ...detailParts(more[f.id], refDate),
+          ...detailParts({ ...more[f.id], note: undefined }, refDate),
         ].join(' · ');
         return (
           <div key={f.id} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
@@ -236,6 +237,8 @@ export function QuickCheck({
               {!open && <small className="qc-details-sum">{summary || 'antippen zum Ausfüllen'}</small>}
               <span className={`mc-chev ${open ? 'open' : ''}`} aria-hidden>›</span>
             </button>
+            {/* D-031: Notiz auch bei zugeklappten Angaben – direkt unter der Beschwerde */}
+            <NoteLine id={`qc-note-${f.id}`} label={`Notiz zu ${f.label}`} value={more[f.id]?.note} onChange={(v) => setMore((m) => ({ ...m, [f.id]: { ...(m[f.id] ?? {}), note: v } }))} />
             {open && (
               <>
                 {ds.map((d) => (

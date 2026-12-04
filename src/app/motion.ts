@@ -1,3 +1,5 @@
+import { useCallback, useLayoutEffect, useRef } from 'react';
+
 /**
  * Smooth (GLOBAL-12): „Bewegung reduzieren“ gilt auch für Scrollen per JavaScript.
  * Die CSS-Regel (keine Übergänge/Animationen) greift bei scrollIntoView({ behavior: 'smooth' }) nicht.
@@ -42,4 +44,23 @@ export function installCalmScrolling() {
   Element.prototype.scrollTo = function (this: Element, ...a: unknown[]) {
     return elTo.apply(this, a.length === 1 ? [calmScrollOptions(a[0])] : a);
   } as typeof Element.prototype.scrollTo;
+}
+
+/**
+ * D-033 „Ausklappen bleibt an Ort“: vor dem Auf- oder Zuklappen merkt `anchor(el)` die Lage des
+ * angetippten Elements; nach dem nächsten Rendern (vor dem Zeichnen) wird die Seite so verschoben,
+ * dass es wieder genau dort steht. Sofort, ohne Animation – auch ohne „Bewegung reduzieren“.
+ */
+export function useAnchoredToggle(): (el: Element | null | undefined) => void {
+  const pending = useRef<{ el: Element; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const p = pending.current;
+    pending.current = null;
+    if (!p || !p.el.isConnected || typeof window === 'undefined') return;
+    const diff = p.el.getBoundingClientRect().top - p.top;
+    if (Math.abs(diff) > 1) window.scrollBy({ top: diff, behavior: 'instant' as ScrollBehavior });
+  });
+  return useCallback((el: Element | null | undefined) => {
+    if (el) pending.current = { el, top: el.getBoundingClientRect().top };
+  }, []);
 }

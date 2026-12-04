@@ -42,7 +42,9 @@ import { lastValueBefore } from '../../core/diary/quickEntry';
 import { useNow } from '../../platform/reminders';
 import { uid } from '../../core/model/id';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
-import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
+import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
+import { NoteLine } from '../../components/NoteLine';
+import { cleanDetail } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { GetUpControl } from '../today/GetUpControl';
 import { mayEstimateWake } from '../../core/diary/getUp';
@@ -194,6 +196,8 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
   const [showOptional, setShowOptional] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  // D-031: eigene Worte je Beschwerde (nur die Notiz – genaue Angaben gibt es auf „Heute“)
+  const [sym, setSym] = useState<Record<string, SymptomDetail>>({});
 
   const timeFor = (ref: Date): Date => {
     if (timeKey === 'custom') {
@@ -220,9 +224,9 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
   const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
   const errors = validateValues(filled, values);
 
-  const store = (vals: Record<string, FieldValue>) => {
+  const store = (vals: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {
     const ts = timeFor(new Date());
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values: vals };
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values: vals, ...(symptomDetails && Object.keys(symptomDetails).length ? { symptomDetails } : {}) };
     dispatch({ type: 'entry/save', entry });
     const key = dayKey(ts);
     const woke = Object.values(vals).some((v) => Array.isArray(v) && v.some((x) => x.toLowerCase() === 'aufgestanden'));
@@ -243,8 +247,15 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
   const save = () => {
     if (!filled.length || Object.keys(errors).length) return;
     const vals = Object.fromEntries(filled.map((f) => [f.id, values[f.id]]));
-    store(m ? withEvent(tracker, m, vals) : vals);
+    // Notizen nur für Beschwerden, die (noch) eingetragen sind
+    const sd: Record<string, SymptomDetail> = {};
+    for (const [id, d] of Object.entries(sym)) {
+      const c = typeof vals[id] === 'number' && (vals[id] as number) > 0 ? cleanDetail(d) : undefined;
+      if (c) sd[id] = c;
+    }
+    store(m ? withEvent(tracker, m, vals) : vals, sd);
     setValues(empty());
+    setSym({});
     setMoment(null);
     setShowMore(false);
     setShowOptional(false);
@@ -265,6 +276,11 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
         {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && detailsOf(tracker, f).length > 0 && (
           <div className="cs-details">
             {detailsOf(tracker, f).filter((d) => conditionMet(d, tracker.fields, values)).map((d) => field(d))}
+          </div>
+        )}
+        {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && (
+          <div className="cs-more">
+            <NoteLine id={`me-note-${f.id}`} label={`Notiz zu ${f.label}`} value={sym[f.id]?.note} onChange={(v) => setSym((x) => ({ ...x, [f.id]: { ...(x[f.id] ?? {}), note: v } }))} />
           </div>
         )}
       </div>
