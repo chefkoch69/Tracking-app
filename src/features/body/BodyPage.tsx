@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { askConfirm } from '../../components/confirm';
 import { allFeatures, featureLabel, levelName } from '../../core/body/features';
-import { observationsOf, ownTrackers, periodFrom, regionStats, wholeBodyCold, type Observation } from '../../core/body/observations';
+import { observationsOf, ownTrackers, periodFrom, wholeBodyCold, type Observation } from '../../core/body/observations';
 import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyFlow } from './BodyFlow';
 import { observationDetails } from '../../core/body/anamnesis';
@@ -12,13 +12,19 @@ import { diaryDay, formatClock } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { navigate } from '../../app/router';
-import { severityColor } from '../../components/fieldInputs';
+import { KIND_GROUPS, kindFillsOf, regionKindDays } from '../../core/body/kindGroups';
 
 const RANGE_LABEL: Record<VerlaufRange, string> = { '4w': '4 Wochen', '3m': '3 Monate' };
 
 /** Stelle und Zeitraum stehen in der Adresse – „Zurück“ aus einem Eintrag landet wieder hier. */
 const hashParam = (k: string) => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k);
 /** Zeitraum wie im Verlauf; ältere Adressen (z=30, z=alle …) beginnen mit 4 Wochen. */
+/** Gleiche Adresse mit „flow=1“ – der Schritt „Eintragen“ im Browser-Verlauf. */
+const flowHash = () => {
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  q.set('flow', '1');
+  return `#/body?${q}`;
+};
 const rangeOf = (z: string | null): VerlaufRange => (z && z in VERLAUF_RANGES ? (z as VerlaufRange) : '4w');
 
 /**
@@ -30,7 +36,8 @@ const rangeOf = (z: string | null): VerlaufRange => (z && z in VERLAUF_RANGES ? 
 export function BodyPage({ region: initialRegion, feature: initialFeature }: { region?: string; feature?: string }) {
   const { data } = useStore();
   const [view, setView] = useState<BodyView>(() => (initialRegion ? viewsOf(initialRegion)[0] : 'front'));
-  const [filter, setFilter] = useState<string | undefined>();
+  // Smooth: Art aus Verlauf › Am Körper (?a=kaelte, ?a=beschwerden …) – Merkmal oder Gruppe
+  const [filter, setFilter] = useState<string | undefined>(() => hashParam('a') ?? undefined);
   const [range, setRange] = useState<VerlaufRange>(() => rangeOf(hashParam('z')));
   const [region, setRegion] = useState<string | undefined>(initialRegion && !initialFeature ? initialRegion : undefined);
   const pickRegion = (id: string) => {
@@ -38,25 +45,61 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
     setView((current) => viewsOf(id).includes(current) ? current : viewsOf(id)[0]);
   };
   const [flow, setFlow] = useState<{ regions: string[]; feature?: string } | null>(initialRegion && initialFeature ? { regions: [initialRegion], feature: initialFeature } : null);
+  // Smooth: Das Eintragen bekommt einen eigenen Schritt im Browser-Verlauf (…&flow=1). „Zurück“ oben
+  // und die Wisch-Geste schließen dann nur das Eintragen (mit Nachfrage bei Eingaben), nicht die Seite.
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
+  const ignorePop = useRef(false);
+  const openFlow = (f: { regions: string[]; feature?: string }) => {
+    setFlow(f);
+    if (hashParam('flow') !== '1') window.history.pushState(null, '', flowHash());
+  };
+  const closeFlow = () => {
+    setFlow(null);
+    if (hashParam('flow') === '1') {
+      ignorePop.current = true;
+      window.history.back();
+    }
+  };
+  useEffect(() => {
+    const onPop = () => {
+      if (ignorePop.current) {
+        ignorePop.current = false;
+        return;
+      }
+      if (!flowRef.current || hashParam('flow') === '1') return;
+      if (document.querySelector('.body-flow[data-touched="true"]')) {
+        // erst nachfragen: der Schritt kommt zurück, bis die Person „Verwerfen“ wählt
+        window.history.pushState(null, '', flowHash());
+        void askConfirm('Eintrag verwerfen?', { okLabel: 'Verwerfen', danger: true }).then((ok) => ok && closeFlow());
+        return;
+      }
+      setFlow(null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // closeFlow liest nur Refs und die Adresse
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const features = allFeatures(data.bodyFeatures);
   const obs = useMemo(() => observationsOf(ownTrackers(data.trackers), data.entries), [data.trackers, data.entries]);
   // Zeiträume zählen Tagebuch-Tage (ab 4 Uhr) wie der Verlauf
   const today = diaryDay(new Date());
   const period = { from: periodFrom(today, VERLAUF_RANGES[range]), to: today };
-  const stats = regionStats(obs, { feature: filter, ...period });
   // „Wo kalt? → ganzer Körper“ hat keine Stelle auf der Figur – darum als Hinweis darunter
   const coldAll = !filter || filter === 'kaelte' ? wholeBodyCold(ownTrackers(data.trackers), data.entries, period) : 0;
-  // Farbe immer = Stärke; der Filter „Art“ bestimmt nur, welche Stellen leuchten
-  const fills = Object.fromEntries(Object.entries(stats).map(([id, s]) => [id, { color: severityColor(s.max / 3), opacity: 0.35 + 0.6 * Math.min(1, s.max / 3) }]));
+  // Smooth: Farbe = Art (Kälte türkis, Schmerz rosa – wie beim Eintragen), Deckkraft = stärkste Stufe
+  const fills = kindFillsOf(regionKindDays(obs, period.from, period.to, filter), data.bodyFeatures);
   useEffect(() => {
     if (flow) return;
     const q = new URLSearchParams();
     if (region) q.set('r', region);
     if (range !== '4w') q.set('z', range);
+    if (filter) q.set('a', filter);
     const next = `#/body${q.toString() ? `?${q}` : ''}`;
     if (window.location.hash !== next) window.history.replaceState(null, '', next);
-  }, [flow, region, range]);
+  }, [flow, region, range, filter]);
 
   return (
     <div className="page body-page">
@@ -64,7 +107,7 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
         <BodyFlow
           regions={flow.regions}
           feature={flow.feature}
-          onClose={() => setFlow(null)}
+          onClose={closeFlow}
           onSaved={(e) => {
             setSavedAt(formatClock(new Date(e.timestamp)));
             const r0 = e.body?.[0]?.region;
@@ -86,7 +129,10 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
               <label className="body-filter">
                 <select aria-label="Art" value={filter ?? ''} onChange={(e) => setFilter(e.target.value || undefined)}>
                   <option value="">Alle Arten</option>
-                  {features.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                  {KIND_GROUPS.map((g) => <option key={g.id} value={g.id}>{g.id === 'beschwerden' ? 'Alle Beschwerden' : g.label}</option>)}
+                  <optgroup label="Einzeln">
+                    {features.filter((f) => f.id !== 'kaelte').map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                  </optgroup>
                 </select>
               </label>
             </div>
@@ -100,15 +146,15 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
                 </p>
               )}
               {region && (
-                <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>
+                <button type="button" className="btn primary body-region-add" onClick={() => openFlow({ regions: [region] })}>
                   Beschwerde hier eintragen
                 </button>
               )}
             </div>
-            <p className="muted small body-note">Farbe = stärkste eingetragene Stufe in den letzten {range === '4w' ? '4 Wochen' : '3 Monaten'}.</p>
+            <p className="muted small body-note">Farbe = Art (Kälte türkis), kräftiger = stärker · letzte {range === '4w' ? '4 Wochen' : '3 Monate'}.</p>
           </section>
 
-          {region && <RegionPanel key={region} region={region} onChange={pickRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
+          {region && <RegionPanel key={region} region={region} onChange={pickRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => openFlow({ regions: [region], feature })} />}
         </>
       )}
     </div>

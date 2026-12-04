@@ -42,6 +42,8 @@ test('D-028: Verlauf › Am Körper (Tage je Stelle, 3D-Vorschau) → Stelle in 
   await page.getByRole('tablist', { name: 'Zeitraum' }).getByRole('tab', { name: '4 Wochen' }).click();
   await shot(page, 'verlauf-am-koerper');
 
+  // nur Beschwerden (keine Kälte): keine Auswahl der Art, die Adresse bleibt ohne Art
+  await expect(card.getByRole('tablist', { name: 'Art' })).toHaveCount(0);
   await rows.first().getByRole('button').click();
   await expect(page).toHaveURL(/#\/body\?r=knie-r$/);
   await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
@@ -363,7 +365,7 @@ test('Durchsicht: Heute zeigt Beschwerden am Körper wie die Figur', async ({ pa
   await expect(list).not.toContainText('Hand');
 });
 
-test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Farbe wie in 3D, ein Knopf', async ({ page }) => {
+test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Arten getrennt, Farbe wie in 3D, ein Knopf', async ({ page }) => {
   await startDiary(page);
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
   await seedBody(page);
@@ -371,16 +373,20 @@ test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Far
   const card = page.getByRole('region', { name: 'Am Körper' });
   const rows = card.getByRole('listitem');
 
-  // 4 Wochen: sechs Stellen an je einem Tag – die stärkste (Schulter 8/10) oben, der Rest „und 1 weitere“.
+  // 4 Wochen: sechs Stellen an je einem Tag. Smooth: Arten getrennt – Beschwerden (je 3) und Kälte, der Rest „und 1 weitere“.
   // Die Wade (0/10) und der Beispiel-Tracker (Hände) zählen nicht; die Füße kommen aus dem Tagebuch (kurz vor 4 Uhr = gestern).
+  await expect(card.getByRole('tablist', { name: 'Art' }).getByRole('tab')).toHaveText(['Alle', 'Beschwerden', 'Kälte']);
   await expect(rows).toHaveCount(5);
-  await expect(rows.first()).toContainText('Schulter rechts');
-  // gleich viele Tage und gleich stark (mittel): nach Name – Fuß rechts vor Knie rechts
-  await expect(rows.nth(1)).toContainText('Fuß rechts');
-  await expect(rows.nth(2)).toContainText('Knie rechts');
+  const besch = card.getByRole('list', { name: 'Beschwerden' }).getByRole('listitem');
+  await expect(besch).toHaveCount(3);
+  await expect(besch.first()).toContainText('Schulter rechts');
+  await expect(besch.nth(1)).toContainText('Knie rechts');
+  const kalt = card.getByRole('list', { name: 'Kälte' }).getByRole('listitem');
+  await expect(kalt).toHaveCount(2);
+  await expect(kalt.first()).toContainText('Fuß rechts');
   await expect(card).toContainText('und 1 weitere in der 3D-Ansicht');
-  await expect(card.locator('.vl-body-list')).not.toContainText('Wade');
-  await expect(card.locator('.vl-body-list')).not.toContainText('Hand');
+  await expect(rows.filter({ hasText: 'Wade' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Hand' })).toHaveCount(0);
   await expect(rows.filter({ hasText: 'Fuß rechts' })).toContainText('aus „Heute“');
   // flache Figur zeigt vorne und hinten zugleich: kein Umschalter
   await expect(card.getByRole('tablist', { name: 'Seite' })).toBeHidden();
@@ -391,12 +397,12 @@ test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Far
   // „ganzer Körper“ kalt hat keine Stelle – steht als Hinweis unter der Figur
   await expect(page.locator('.body-cold-all')).toHaveText('Dazu: ganzer Körper kalt (1×, aus dem Tagebuch)');
 
-  // Filter „Art“: Farbe bleibt die Stärke-Farbe (wie der Punkt im Verlauf), nicht die Merkmalsfarbe
+  // Smooth: Farbe = Art (Kälte türkis wie beim Eintragen und wie der Punkt im Verlauf), Stärke = Deckkraft
   await page.getByRole('combobox', { name: 'Art' }).selectOption('kaelte');
   const foot = page.locator('.bf-region.has[aria-label="Fuß rechts"]');
   await expect(foot).toBeVisible();
   const footColor = await foot.evaluate((el) => (el as HTMLElement).style.getPropertyValue('--bf'));
-  expect(footColor.toLowerCase()).not.toBe('#4fb3c4');
+  expect(footColor.toLowerCase()).toBe('#4fb3c4');
   expect(await foot.evaluate((el, c) => { const s = document.createElement('i'); s.style.background = c; return s.style.background; }, footColor)).toBe(dot);
   await page.getByRole('combobox', { name: 'Art' }).selectOption('');
 
@@ -441,7 +447,7 @@ test('Durchsicht: „Verlauf hier“ – Körper-Angabe bleibt im Körper, Zurü
   expect(ids).toContain('wade');
 });
 
-test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, gleiche Farbe wie die Figur, Abbrechen fragt nach', async ({ page }) => {
+test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, Figur in der Farbe der Art, Abbrechen fragt nach', async ({ page }) => {
   await startDiary(page);
   // flache Figur: dort lässt sich die Farbe der Stelle direkt ablesen
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
@@ -459,8 +465,6 @@ test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, gleiche Far
   await expect(flow.locator('.bfl-score-head span')).toHaveText('bitte wählen');
   await flow.getByRole('button', { name: '5', exact: true }).click();
   await expect(flow.locator('.bfl-score-head span')).toHaveText('mittel');
-  // helles Design: die Stärke-Farbe ist die Fläche hinter der dunklen Zahl (Lesbarkeit, Anzeige-Durchsicht)
-  const flowColor = await flow.locator('.bfl-score-head b').evaluate((e) => getComputedStyle(e).backgroundColor);
 
   // Abbrechen mit Eingaben fragt nach – „Abbrechen“ im Dialog lässt alles stehen
   await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
@@ -471,10 +475,10 @@ test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, gleiche Far
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText(/Gespeichert um/)).toBeVisible();
 
-  // gleiche Stärke = gleiche Farbe im Ablauf und auf der Figur
+  // Smooth: auf der Figur ist die Farbe die Art (Schmerz rosa), die Stärke zeigt die Deckkraft
   const knee = page.locator('.body-figure').getByRole('button', { name: 'Knie rechts', exact: true });
   const figureColor = await knee.evaluate((e) => (e as SVGElement).style.getPropertyValue('--bf'));
-  expect(figureColor).toBe(flowColor);
+  expect(figureColor.toLowerCase()).toBe('#e06a78');
 
   // ohne eigene Eingaben schließt Abbrechen sofort
   await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();

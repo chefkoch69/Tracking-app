@@ -186,7 +186,7 @@ export function BodyFlow({
   const TITLE: Record<MainStep, string> = { where: 'Wo genau?', what: 'Was ist dort?', strength: 'Wie stark?' };
 
   return (
-    <section className="card body-flow" data-dirty={regions.length || feature ? 'true' : undefined} aria-label="Beschwerde eintragen">
+    <section className="card body-flow" data-dirty={regions.length || feature ? 'true' : undefined} data-touched={touched ? 'true' : undefined} aria-label="Beschwerde eintragen">
       <div className="bfl-head">
         <button type="button" className="btn ghost small" onClick={() => void cancel()}>Abbrechen</button>
         <h2>{TITLE[step]}</h2>
@@ -239,17 +239,23 @@ export function BodyFlow({
             {/* Farbe über --c: im hellen Design als Fläche hinter dunkler Zahl (22-c-koerper.css) */}
             <b style={score ? ({ '--c': SCORE_COLOR(score) } as React.CSSProperties) : undefined}>{score ?? '–'}/10</b>
           </div>
-          {/* wie überall: schlecht (stark) links, gut (keine) rechts (D-021) */}
+          {/* wie überall: schlecht (stark) links, gut (keine) rechts (D-021). Smooth: die Worte stehen
+              in den Tasten „10“ und „0“ selbst – so passen sie bei jedem Umbruch zur richtigen Zahl. */}
           <div className="bfl-score-nums" role="group" aria-label="Stärke von 10 bis 0">
             {Array.from({ length: 11 }, (_, i) => 10 - i).map((n) => (
-              <button key={n} type="button" className={`sr-btn ${score === n ? 'on' : ''}`} style={{ '--c': SCORE_COLOR(n) } as React.CSSProperties} aria-pressed={score === n} onClick={() => setScore(n)}>
+              <button
+                key={n}
+                type="button"
+                className={`sr-btn ${score === n ? 'on' : ''} ${n === 10 || n === 0 ? 'has-cap' : ''}`}
+                style={{ '--c': SCORE_COLOR(n) } as React.CSSProperties}
+                aria-pressed={score === n}
+                aria-label={n === 10 ? '10 – sehr stark' : n === 0 ? '0 – keine' : undefined}
+                data-cap={n === 10 ? 'sehr stark' : n === 0 ? 'keine' : undefined}
+                onClick={() => setScore(n)}
+              >
                 {n}
               </button>
             ))}
-          </div>
-          <div className="bfl-score-scale muted small">
-            <span>sehr stark</span>
-            <span>keine</span>
           </div>
         </div>
       )}
@@ -423,7 +429,7 @@ export function BodyFlow({
 
       <div className="bfl-actions">
         {idx > 0 ? (
-          <button type="button" className="btn" onClick={() => go(-1)}>Zurück</button>
+          <button type="button" className="btn bfl-step-back" onClick={() => go(-1)}>‹ Schritt zurück</button>
         ) : (
           <span />
         )}
