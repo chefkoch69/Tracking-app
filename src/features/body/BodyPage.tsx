@@ -1,9 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
+import { Sheet } from '../../components/Sheet';
 import { askConfirm } from '../../components/confirm';
-import { allFeatures, featureLabel, levelName } from '../../core/body/features';
-import { observationsOf, ownTrackers, periodFrom, regionStats, wholeBodyCold, type Observation } from '../../core/body/observations';
+import { KIND_SHORT, featureLabel, kindColor, levelName } from '../../core/body/features';
+import {
+  kindFills,
+  kindSummary,
+  observationLevel,
+  observationsOf,
+  ownTrackers,
+  periodFrom,
+  regionKinds,
+  wholeBodyColdDays,
+  type Observation,
+} from '../../core/body/observations';
 import { mirrorRegion, regionById, regionName, viewsOf, type BodyView } from '../../core/body/regions';
 import { BodyFlow } from './BodyFlow';
 import { observationDetails } from '../../core/body/anamnesis';
@@ -15,40 +26,57 @@ import { navigate } from '../../app/router';
 import { severityColor } from '../../components/fieldInputs';
 
 const RANGE_LABEL: Record<VerlaufRange, string> = { '4w': '4 Wochen', '3m': '3 Monate' };
+/** Rand der Figur bei „ganzer Körper kalt“ (Art Kälte gewählt) */
+const COLD_RIM = '#8fe3ff';
+/** Arten mit weniger Tagen stehen gesammelt unter „Weitere“ */
+const MIN_DAYS = 2;
 
 /** Stelle und Zeitraum stehen in der Adresse – „Zurück“ aus einem Eintrag landet wieder hier. */
 const hashParam = (k: string) => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k);
 /** Zeitraum wie im Verlauf; ältere Adressen (z=30, z=alle …) beginnen mit 4 Wochen. */
 const rangeOf = (z: string | null): VerlaufRange => (z && z in VERLAUF_RANGES ? (z as VerlaufRange) : '4w');
 
+type KindFilter = 'all' | 'weitere' | string;
+const days = (n: number) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
+
 /**
- * D-028 Schritt 4 – 3D-Ansicht (aus Verlauf › Am Körper, kein eigener Reiter mehr).
- * Ebenen Körper/Muskeln/Knochen/Beides, Ansichten, Zoom und Fuß-Nahaufnahmen bleiben. Ein Tipp
- * auf eine Stelle, einen Muskel oder Knochen wählt die Stelle: dort eintragen (Wo · Was · Wie
- * stark), Favoriten, Verlauf hier. Farbige Stellen = im Zeitraum eingetragen (Farbe = stärkste Stufe).
+ * D-028 Schritt 4 – 3D-Ansicht (aus Verlauf › Am Körper). Smooth: oben die Arten (Alle · Schmerz ·
+ * Kälte …) – jede Art hat ihre eigene Farbe, die Stärke zeigt sich als Größe und Deckkraft des
+ * Flecks (D-029). Ein Tipp auf eine Stelle öffnet unten ein kleines Fenster: was dort war, die
+ * letzten Einträge und „Neu eintragen“; die Figur bleibt darüber sichtbar und bedienbar.
  */
 export function BodyPage({ region: initialRegion, feature: initialFeature }: { region?: string; feature?: string }) {
   const { data } = useStore();
   const [view, setView] = useState<BodyView>(() => (initialRegion ? viewsOf(initialRegion)[0] : 'front'));
-  const [filter, setFilter] = useState<string | undefined>();
+  const [kind, setKind] = useState<KindFilter>('all');
   const [range, setRange] = useState<VerlaufRange>(() => rangeOf(hashParam('z')));
   const [region, setRegion] = useState<string | undefined>(initialRegion && !initialFeature ? initialRegion : undefined);
-  const pickRegion = (id: string) => {
+  /** Stelle aus einer Liste oder einem Knopf: Figur dorthin drehen, falls die Stelle von hier nicht zu sehen ist */
+  const chooseRegion = (id: string) => {
     setRegion(id);
-    setView((current) => viewsOf(id).includes(current) ? current : viewsOf(id)[0]);
+    setView((current) => (viewsOf(id).includes(current) ? current : viewsOf(id)[0]));
   };
   const [flow, setFlow] = useState<{ regions: string[]; feature?: string } | null>(initialRegion && initialFeature ? { regions: [initialRegion], feature: initialFeature } : null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const features = allFeatures(data.bodyFeatures);
-  const obs = useMemo(() => observationsOf(ownTrackers(data.trackers), data.entries), [data.trackers, data.entries]);
+  const trackers = useMemo(() => ownTrackers(data.trackers), [data.trackers]);
+  const obs = useMemo(() => observationsOf(trackers, data.entries), [trackers, data.entries]);
   // Zeiträume zählen Tagebuch-Tage (ab 4 Uhr) wie der Verlauf
   const today = diaryDay(new Date());
-  const period = { from: periodFrom(today, VERLAUF_RANGES[range]), to: today };
-  const stats = regionStats(obs, { feature: filter, ...period });
-  // „Wo kalt? → ganzer Körper“ hat keine Stelle auf der Figur – darum als Hinweis darunter
-  const coldAll = !filter || filter === 'kaelte' ? wholeBodyCold(ownTrackers(data.trackers), data.entries, period) : 0;
-  // Farbe immer = Stärke; der Filter „Art“ bestimmt nur, welche Stellen leuchten
-  const fills = Object.fromEntries(Object.entries(stats).map(([id, s]) => [id, { color: severityColor(s.max / 3), opacity: 0.35 + 0.6 * Math.min(1, s.max / 3) }]));
+  const from = periodFrom(today, VERLAUF_RANGES[range]);
+  const period = useMemo(() => ({ from, to: today }), [from, today]);
+  // „Wo kalt? → ganzer Körper“ hat keine Stelle auf der Figur – zählt zur Art Kälte (Rand der Figur eisblau)
+  const coldDays = useMemo(() => wholeBodyColdDays(trackers, data.entries, period), [trackers, data.entries, period]);
+  const summary = useMemo(() => kindSummary(obs, period, coldDays), [obs, period, coldDays]);
+  const main = summary.filter((k) => k.days >= MIN_DAYS);
+  const rest = summary.filter((k) => k.days < MIN_DAYS);
+  // Eine Art ohne Daten im Zeitraum lässt sich nicht wählen; nach einem Zeitraum-Wechsel zurück auf „Alle“
+  const filter: KindFilter = kind === 'weitere' ? (rest.length ? kind : 'all') : main.some((k) => k.feature === kind) ? kind : 'all';
+  const shownKinds = filter === 'all' ? undefined : filter === 'weitere' ? rest.map((k) => k.feature) : [filter];
+  const fills = useMemo(() => kindFills(regionKinds(obs, period, shownKinds)), [obs, period, shownKinds?.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = filter === 'all' ? summary : filter === 'weitere' ? rest : summary.filter((k) => k.feature === filter);
+  const coldRim = filter === 'kaelte' && (summary.find((k) => k.feature === 'kaelte')?.wholeBody ?? 0) > 0 ? COLD_RIM : undefined;
+  const label = (feature: string) => KIND_SHORT[feature] ?? featureLabel(feature, data.bodyFeatures);
+  const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (flow) return;
     const q = new URLSearchParams();
@@ -58,8 +86,27 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
     if (window.location.hash !== next) window.history.replaceState(null, '', next);
   }, [flow, region, range]);
 
+  const legend = (
+    <p className="body-legend" aria-live="polite">
+      {chosen.length === 0 ? (
+        <span className="muted">Keine Stelle in den letzten {range === '4w' ? '4 Wochen' : '3 Monaten'}.</span>
+      ) : (
+        <>
+          {chosen.map((k) => (
+            <span key={k.feature} className="body-legend-item">
+              <i style={{ background: kindColor(k.feature) }} aria-hidden />
+              {label(k.feature)} {days(k.days)}
+              {k.wholeBody > 0 && <small> ({k.wholeBody}× ganzer Körper)</small>}
+            </span>
+          ))}
+          <span className="body-legend-size muted">größer = stärker</span>
+        </>
+      )}
+    </p>
+  );
+
   return (
-    <div className="page body-page">
+    <div className="page body-page" ref={pageRef}>
       {flow ? (
         <BodyFlow
           regions={flow.regions}
@@ -74,7 +121,21 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
         />
       ) : (
         <>
-          <section className="card body-card">
+          <section className="card body-card body3d-card">
+            {/* Wunsch: in der 3D-Ansicht zwischen Beschwerden, Kälte usw. unterscheiden */}
+            <div className="body-kinds" role="tablist" aria-label="Art">
+              <KindTab id="all" current={filter} onSelect={setKind}>Alle</KindTab>
+              {main.map((k) => (
+                <KindTab key={k.feature} id={k.feature} current={filter} onSelect={setKind} color={kindColor(k.feature)}>
+                  {label(k.feature)}
+                </KindTab>
+              ))}
+              {rest.length > 0 && (
+                <KindTab id="weitere" current={filter} onSelect={setKind} color={rest.length === 1 ? kindColor(rest[0].feature) : undefined}>
+                  Weitere
+                </KindTab>
+              )}
+            </div>
             <div className="body-tools">
               <div className="seg small" role="tablist" aria-label="Zeitraum">
                 {(Object.keys(VERLAUF_RANGES) as VerlaufRange[]).map((r) => (
@@ -83,45 +144,108 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
                   </button>
                 ))}
               </div>
-              <label className="body-filter">
-                <select aria-label="Art" value={filter ?? ''} onChange={(e) => setFilter(e.target.value || undefined)}>
-                  <option value="">Alle Arten</option>
-                  {features.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                </select>
-              </label>
             </div>
             <div className="body-stage">
-              <BodyViewer view={view} fills={fills} selected={region} onPick={pickRegion} onViewChange={setView} />
-              <p className="body-selection" aria-live="polite">{region ? regionName(region) : 'Stelle, Muskel oder Knochen antippen'}</p>
-              {coldAll > 0 && <p className="body-cold-all">Dazu: ganzer Körper kalt ({coldAll}×, aus dem Tagebuch)</p>}
+              <BodyViewer view={view} fills={fills} selected={region} onPick={setRegion} onViewChange={setView} rimTint={coldRim} legend={legend} />
               {savedAt && (
                 <p className="info small body-saved" role="status">
                   <Doodle name="check" size={18} /> Gespeichert um {savedAt}.
                 </p>
               )}
-              {region && (
-                <button type="button" className="btn primary body-region-add" onClick={() => setFlow({ regions: [region] })}>
-                  Beschwerde hier eintragen
-                </button>
-              )}
             </div>
-            <p className="muted small body-note">Farbe = stärkste eingetragene Stufe in den letzten {range === '4w' ? '4 Wochen' : '3 Monaten'}.</p>
           </section>
 
-          {region && <RegionPanel key={region} region={region} onChange={pickRegion} onClose={() => setRegion(undefined)} onAdd={(feature) => setFlow({ regions: [region], feature })} />}
+          {region && (
+            <RegionSheet
+              key={region}
+              region={region}
+              obs={obs}
+              period={period}
+              pageRef={pageRef}
+              onChange={chooseRegion}
+              onClose={() => setRegion(undefined)}
+              onAdd={() => setFlow({ regions: [region], feature: filter !== 'all' && filter !== 'weitere' ? filter : undefined })}
+            />
+          )}
         </>
       )}
     </div>
   );
 }
 
-function RegionPanel({ region, onChange, onClose, onAdd }: { region: string; onChange: (r: string) => void; onClose: () => void; onAdd: (feature?: string) => void }) {
+function KindTab({ id, current, onSelect, color, children }: { id: KindFilter; current: KindFilter; onSelect: (k: KindFilter) => void; color?: string; children: React.ReactNode }) {
+  const on = current === id;
+  return (
+    <button type="button" role="tab" aria-selected={on} className={on ? 'active' : ''} onClick={() => onSelect(id)}>
+      {color && <i style={{ background: color }} aria-hidden />}
+      {children}
+    </button>
+  );
+}
+
+/** Zeit einer Angabe: „3.12. 08:30“ */
+const when = (o: Observation) => `${new Date(o.timestamp).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })} ${formatClock(new Date(o.timestamp))}`;
+
+/** Eine Angabe am Körper: Datum · Art · Stärke · Einzelheiten. Tagebuch-Angaben öffnen den Eintrag, eigene lassen sich löschen. */
+function HistoryRow({ o, open, onToggle, onRemove }: { o: Observation; open: boolean; onToggle: () => void; onRemove: () => void }) {
+  const { data } = useStore();
+  const level = observationLevel(o);
+  const strength = o.score !== undefined ? `${o.score}/10` : o.level !== undefined ? levelName(o.level) : undefined;
+  const details = observationDetails(o, new Date(o.timestamp));
+  const text = (
+    <>
+      <span className="rs-when">{when(o)}</span>
+      <span className="rs-kind">
+        <i style={{ background: kindColor(o.feature) }} aria-hidden />
+        {featureLabel(o.feature, data.bodyFeatures)}
+      </span>
+      {strength && (
+        // Stärke-Farbe wie überall (D-021): rot = stark … grün = keine
+        <b className="rs-strength" style={{ '--c': level !== undefined ? severityColor(level / 3) : undefined } as React.CSSProperties}>{strength}</b>
+      )}
+      {details.length > 0 && <small className="rs-details">{details.join(' · ')}</small>}
+      {o.derived && <small className="rs-details muted">aus dem Tagebuch</small>}
+    </>
+  );
+  return (
+    <li>
+      {o.derived ? (
+        // steht im Tagebuch → dort ansehen und ändern
+        <button type="button" className="rs-row" onClick={() => navigate(`/t/${o.trackerId}/entry/${o.entryId}`)}>{text}</button>
+      ) : (
+        // am Körper eingetragen → hier bleiben (das Tagebuch-Formular zeigt Körperstellen nicht)
+        <>
+          <button type="button" className="rs-row" aria-expanded={open} onClick={onToggle}>{text}</button>
+          {open && (
+            <button type="button" className="btn ghost small danger" onClick={onRemove}>
+              Angabe löschen
+            </button>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Kleines Fenster unten nach einem Tipp auf eine Stelle (Smooth): die Figur bleibt darüber sichtbar
+ * und bedienbar. Arten mit Tagen im Zeitraum, die letzten drei Einträge, „Neu eintragen“ und
+ * hinter einem Link alle Einträge hier (dort auch „Angabe löschen“).
+ */
+function RegionSheet({ region, obs, period, pageRef, onChange, onClose, onAdd }: {
+  region: string;
+  obs: Observation[];
+  period: { from: string; to: string };
+  pageRef: React.RefObject<HTMLDivElement | null>;
+  onChange: (r: string) => void;
+  onClose: () => void;
+  onAdd: () => void;
+}) {
   const { data, dispatch } = useStore();
-  const features = allFeatures(data.bodyFeatures);
-  const [newFeature, setNewFeature] = useState('');
-  const history = observationsOf(ownTrackers(data.trackers), data.entries).filter((o) => o.region === region).slice(0, 12);
+  const history = useMemo(() => obs.filter((o) => o.region === region), [obs, region]);
+  const kinds = useMemo(() => regionKinds(history, period)[region] ?? [], [history, period, region]);
+  const [all, setAll] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
-  const when = (o: Observation) => `${new Date(o.timestamp).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })} ${formatClock(new Date(o.timestamp))}`;
   /** Eine Angabe am Körper löschen – nur diese Stelle; der Eintrag verschwindet, wenn nichts mehr darin steht. */
   const remove = async (o: Observation) => {
     const e = data.entries.find((x) => x.id === o.entryId);
@@ -136,100 +260,88 @@ function RegionPanel({ region, onChange, onClose, onAdd }: { region: string; onC
     }
     setOpenRow(null);
   };
-  const isFav = (f: string) => (data.bodyFavorites ?? []).some((x) => x.region === region && x.feature === f);
   const r = regionById(region);
   const other = mirrorRegion(region);
+  const rows = all ? history : history.slice(0, 3);
+  const key = (o: Observation) => `${o.entryId}-${o.feature}-${o.index ?? 'd'}`;
+
+  // Platz unter der Seite für das Fenster, und die Figur so weit hochschieben, dass die Stelle darüber sichtbar bleibt
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    const sheet = sheetRef.current?.closest('.sheet');
+    if (!page || !(sheet instanceof HTMLElement)) return;
+    const apply = () => page.style.setProperty('--region-sheet-h', `${sheet.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(sheet);
+    return () => {
+      ro.disconnect();
+      page.style.removeProperty('--region-sheet-h');
+    };
+  }, [pageRef]);
+  // Nur schieben, wenn die gewählte Stelle sonst unter dem Fenster läge – sonst bleibt die Figur ruhig stehen
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const sheet = sheetRef.current?.closest('.sheet');
+      const spot = pageRef.current?.querySelector('.body3d-label:not([hidden]), .body-figure .bf-region.on');
+      if (!(sheet instanceof HTMLElement) || !spot) return;
+      const limit = window.innerHeight - sheet.offsetHeight - 12;
+      const delta = spot.getBoundingClientRect().bottom + 40 - limit;
+      if (delta > 1) window.scrollBy({ top: delta, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [pageRef, region]);
 
   return (
-    <section className="card region-panel">
-      <div className="rp-head">
-        <h2>{regionName(region)}</h2>
-        <span className="inline">
-          {other !== region && (
-            <button type="button" className="btn ghost small" onClick={() => onChange(other)}>
-              ⇄ {r?.side === 'r' ? 'links' : 'rechts'}
+    <Sheet
+      title={regionName(region)}
+      onClose={onClose}
+      modal={false}
+      hideFoot
+      className="region-sheet"
+      head={other !== region ? (
+        <button type="button" className="btn ghost small rs-mirror" onClick={() => onChange(other)}>
+          ⇄ {r?.side === 'r' ? 'links' : 'rechts'}
+        </button>
+      ) : undefined}
+    >
+      <div ref={sheetRef} className="rs-body">
+        {(region === 'kopf' || region === 'oberbauch' || region === 'unterbauch') && (
+          <p className="muted small">
+            Genaue Stellen am {region === 'kopf' ? 'Kopf' : 'Bauch'} trägst du auf „Heute“ bei {region === 'kopf' ? '„Kopf“' : '„Bauch“'} ein – sie erscheinen hier automatisch.
+          </p>
+        )}
+        {kinds.length > 0 ? (
+          <ul className="rs-kinds" aria-label="Im Zeitraum">
+            {kinds.map((k) => (
+              <li key={k.feature}>
+                <i style={{ background: kindColor(k.feature) }} aria-hidden />
+                {KIND_SHORT[k.feature] ?? featureLabel(k.feature, data.bodyFeatures)} · {days(k.days)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small rs-empty">Im Zeitraum nichts eingetragen.</p>
+        )}
+        {rows.length > 0 ? (
+          <ul className={`rs-history ${all ? 'rp-history' : ''}`} aria-label={all ? 'Alle Einträge hier' : 'Letzte Einträge hier'}>
+            {rows.map((o) => (
+              <HistoryRow key={key(o)} o={o} open={openRow === key(o)} onToggle={() => setOpenRow(openRow === key(o) ? null : key(o))} onRemove={() => void remove(o)} />
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">Hier ist noch nichts eingetragen.</p>
+        )}
+        <div className="rs-actions">
+          <button type="button" className="btn primary rs-add" onClick={onAdd}>＋ Neu eintragen</button>
+          {history.length > 3 && (
+            <button type="button" className="linkish rs-all" aria-expanded={all} onClick={() => setAll((a) => !a)}>
+              {all ? 'Nur die letzten drei' : `Alle Einträge hier (${history.length})`}
             </button>
           )}
-          <button type="button" className="btn ghost small icon-btn" aria-label="Schließen" onClick={onClose}>✕</button>
-        </span>
+        </div>
       </div>
-      {(region === 'kopf' || region === 'oberbauch' || region === 'unterbauch') && (
-        <p className="muted small">
-          Genaue Stellen am {region === 'kopf' ? 'Kopf' : 'Bauch'} trägst du auf „Heute“ bei {region === 'kopf' ? '„Kopf“' : '„Bauch“'} ein – sie erscheinen hier automatisch.
-        </p>
-      )}
-
-      <h3 className="rp-sub">Eintragen</h3>
-      <div className="rp-features">
-        {features.map((f) => (
-          <div key={f.id} className="rp-feature" style={{ '--cat': f.color } as React.CSSProperties}>
-            <button type="button" className="rp-feature-btn" onClick={() => onAdd(f.id)}>
-              {f.label}
-            </button>
-            <button type="button" className={`rp-star ${isFav(f.id) ? 'on' : ''}`} aria-label={`${f.label} als Favorit`} onClick={() => dispatch({ type: 'bodyFavorite/toggle', region, feature: f.id })}>
-              {isFav(f.id) ? '★' : '☆'}
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="rp-new">
-        <input value={newFeature} placeholder="Eigenes, z. B. Knacken" onChange={(e) => setNewFeature(e.target.value)} aria-label="Eigenes Merkmal" />
-        <button
-          type="button"
-          className="btn small"
-          disabled={!newFeature.trim()}
-          onClick={() => {
-            const label = newFeature.trim();
-            const id = `eigen-${label.toLocaleLowerCase('de-DE').replace(/[^a-zäöüß0-9]+/g, '-')}`;
-            dispatch({ type: 'bodyFeature/add', id, label });
-            setNewFeature('');
-            onAdd(id);
-          }}
-        >
-          ＋ anlegen
-        </button>
-      </div>
-
-      <h3 className="rp-sub">Verlauf hier</h3>
-      {history.length ? (
-        <ul className="rp-history">
-          {history.map((o, i) => {
-            const key = `${o.entryId}-${o.feature}-${i}`;
-            const text = (
-              <>
-                <b>{when(o)}</b> · {featureLabel(o.feature, data.bodyFeatures)}
-                {o.score !== undefined ? ` · ${o.score}/10` : o.level !== undefined ? ` · ${levelName(o.level)}` : ''}
-                {observationDetails(o, new Date(o.timestamp)).map((x) => ` · ${x}`).join('')}
-              </>
-            );
-            return (
-              <li key={key}>
-                {o.derived ? (
-                  // steht im Tagebuch → dort ansehen und ändern
-                  <button type="button" className="linkish" onClick={() => navigate(`/t/${o.trackerId}/entry/${o.entryId}`)}>
-                    {text}
-                    <small className="muted"> (aus dem Tagebuch)</small>
-                  </button>
-                ) : (
-                  // am Körper eingetragen → hier bleiben (das Tagebuch-Formular zeigt Körperstellen nicht)
-                  <>
-                    <button type="button" className="linkish" aria-expanded={openRow === key} onClick={() => setOpenRow(openRow === key ? null : key)}>
-                      {text}
-                    </button>
-                    {openRow === key && (
-                      <button type="button" className="btn ghost small danger" onClick={() => void remove(o)}>
-                        Angabe löschen
-                      </button>
-                    )}
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="muted small">Hier ist noch nichts eingetragen.</p>
-      )}
-    </section>
+    </Sheet>
   );
 }

@@ -43,7 +43,7 @@ test('Beschwerde-Ablauf: Ziffern lesbar, Knöpfe passen, Leiste sitzt auf der Re
   await startDiary(page);
   await seed(page);
   await page.goto('/#/body?r=knie-r');
-  await page.getByRole('button', { name: /Beschwerde hier eintragen/ }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   await page.getByRole('button', { name: 'Schmerz', exact: true }).first().click();
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
@@ -72,15 +72,17 @@ test('Beschwerde-Ablauf: Ziffern lesbar, Knöpfe passen, Leiste sitzt auf der Re
   expect(Math.abs(bar!.y + bar!.height - tabs!.y)).toBeLessThanOrEqual(1);
 });
 
-test('3D-Ansicht: Zeitraum und Art in einer Reihe, Stern deutlich, Gesten-Hinweis nur beim ersten Mal', async ({ page }) => {
+test('3D-Ansicht: Arten und Zeitraum je in einer Reihe, Stern deutlich, Gesten-Hinweis nur beim ersten Mal', async ({ page }) => {
   await startDiary(page);
   await seed(page);
   await page.goto('/#/body');
-  const range = page.locator('.body-tools').locator('[role="tab"], select');
-  await expect(range).toHaveCount(3);
-  // eine Reihe: die Mitten liegen höchstens ein paar Pixel auseinander
-  const mids = await range.evaluateAll((list) => list.map((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; }));
-  expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(6);
+  // Smooth: Zeile 1 die Arten, Zeile 2 der Zeitraum – jede Zeile einreihig, Tippflächen ≥ 44 px
+  for (const row of [page.getByRole('tablist', { name: 'Art' }), page.getByRole('tablist', { name: 'Zeitraum' })]) {
+    const tabs = row.getByRole('tab');
+    const mids = await tabs.evaluateAll((list) => list.map((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; }));
+    expect(Math.max(...mids) - Math.min(...mids)).toBeLessThanOrEqual(6);
+    for (const t of await tabs.all()) expect((await t.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 
   // 3D-Hinweis: beim ersten Mal da, danach nicht mehr über dem Kopf der Figur
@@ -91,12 +93,14 @@ test('3D-Ansicht: Zeitraum und Art in einer Reihe, Stern deutlich, Gesten-Hinwei
     await expect(page.locator('.body3d-hint')).toHaveCount(0);
   }
 
+  // Favoriten und eigenes Merkmal stehen beim Eintragen unter „Was ist dort?“
   await page.goto('/#/body?r=knie-r');
-  const star = page.locator('.rp-star').first();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
+  const star = page.locator('.bfl-star').first();
   await star.click();
   await expect(star).toHaveClass(/on/);
-  // Stern auf der getönten Zeile seines Merkmals: mindestens 3:1 (Bedien-Symbol)
-  expect(await contrast(star, star.locator('xpath=..'))).toBeGreaterThanOrEqual(3);
+  // Stern auf der getönten Kachel seines Merkmals: mindestens 3:1 (Bedien-Symbol)
+  expect(await contrast(star, star.locator('xpath=preceding-sibling::button'))).toBeGreaterThanOrEqual(3);
   const input = page.getByRole('textbox', { name: 'Eigenes Merkmal' });
   expect(await input.evaluate((n: HTMLInputElement) => {
     const c = document.createElement('canvas').getContext('2d')!;

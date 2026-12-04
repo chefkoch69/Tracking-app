@@ -174,7 +174,7 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
       return route.sub === 'tage' ? { title: 'Alle Tage', backLabel: 'Zurück', fallback: '/data' } : null;
     case 'body':
       // D-028: 3D-Ansicht aus Verlauf › Am Körper, kein eigener Reiter mehr
-      return { title: 'Körper · 3D', backLabel: 'Zurück', fallback: '/data' };
+      return { title: 'Am Körper', backLabel: 'Zurück', fallback: '/data' };
     case 'tracker':
       return { title: trackerName ?? 'Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'edit':
