@@ -4,6 +4,7 @@ import { scrollBehavior } from '../../app/motion';
 import { cameBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
 import { Doodle } from '../../components/Doodle';
 import { askConfirm } from '../../components/confirm';
+import { LastNightProvider } from '../../components/entryContext';
 import { Sheet } from '../../components/Sheet';
 import { UndoBar, useUndo } from '../../components/UndoBar';
 import { useDaySwipe } from '../../components/useDaySwipe';
@@ -669,7 +670,10 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
       )}
       {sleep && (
         <Sheet title={sleep === day ? 'Schlaf (letzte Nacht)' : 'Schlaf (nächste Nacht)'} icon="moon" color="#8C9BE0" onClose={() => setSleep(null)}>
-          <SleepPanel tracker={main} day={sleep} />
+          {/* D-039: Handy/Wecker gehören zur Nacht vor `sleep` – „jetzt“ nur, wenn dieser Abend heute ist */}
+          <LastNightProvider day={sleep}>
+            <SleepPanel tracker={main} day={sleep} />
+          </LastNightProvider>
         </Sheet>
       )}
       {draft && main && !draft.drawing && (

@@ -11,6 +11,12 @@ import { FieldInput } from '../../components/fieldInputs';
 import { goBack } from '../../app/router';
 import { ActivityForm } from '../activity/ActivityForm';
 
+/** „Wann?“ (datetime-local) als ISO – leer oder ungültig: undefined (dann gilt wieder der Tag). */
+function whenIso(when: string): string | undefined {
+  const d = new Date(when);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
 /** Eintrag bearbeiten: Aktivitäten (D-030) im eigenen Formular, alles andere im generischen. */
 export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: Entry; date?: string }) {
   if (entry?.activity) {
@@ -132,7 +138,8 @@ function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: E
             </label>
           </section>
         )}
-        <EntryDayProvider day={diaryDay(new Date(when))}>
+        {/* D-039: „Wann?“ ist der Bezug für Startwerte und „jetzt“ (nicht die aktuelle Uhrzeit) */}
+        <EntryDayProvider day={diaryDay(new Date(when))} at={whenIso(when)}>
           {[...groups].map(([name, fields], index) => {
             const count = fields.filter(hasValue).length;
             const open = expanded[name] ?? (entry ? count > 0 : index === 0);

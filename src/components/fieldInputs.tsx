@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
 import { useEntryDay } from './entryContext';
 import { useEntryMoment, useRecentValues } from './entryPreset';
@@ -50,7 +50,7 @@ function NumberInput({ field, value, onChange, id }: InputProps) {
   const num = typeof value === 'number' ? value : null;
   // D-039: das erste +/− beginnt beim eigenen letzten Wert (vor dem Eintragszeitpunkt), sonst beim typischen Wert
   const preset = presetFor(field);
-  const at = useEntryMoment();
+  const at = useEntryMoment(preset);
   const recent = useRecentValues(preset ? field.id : undefined, at.ref);
   const last = recent.find((r) => typeof r.v === 'number');
   const start = preset ? startFor(preset, { isToday: at.isToday, now: at.now, recent: recent.map((r) => r.v), min, max }) : undefined;
@@ -183,31 +183,76 @@ function BodyMapInput({ field, value, onChange, id }: InputProps) {
 
 /**
  * Uhrzeit – z. B. „Handy weggelegt um“ oder „Wecker gestellt auf“ (D-039).
- * - Antippen des leeren Felds setzt den Startwert (Wecker 08:00, Handy abends jetzt, sonst der eigene
+ * - Ein **Tipp** auf das leere Feld setzt den Startwert (Wecker 08:00, Handy abends jetzt, sonst der eigene
  *   letzte Wert): iOS öffnet das Rad bei diesem Wert und setzt beim Öffnen ohnehin eine Uhrzeit. Der Wert
- *   ist danach sichtbar eingetragen und mit ✕ entfernbar. Ohne Antippen wird nichts gesetzt.
- * - „jetzt“ nur, wenn es stimmen kann: heute und zur passenden Tageszeit, nie beim Nachtragen, nie beim Wecker.
- * - Chips „06:30 wie zuletzt“ nur aus eigenen Werten.
+ *   ist danach sichtbar eingetragen und mit ✕ entfernbar. Ohne Tipp wird nichts gesetzt.
+ *   Gesetzt wird beim Loslassen (pointerup), nicht beim Aufsetzen: Beginnt mit dem Finger ein Wischen,
+ *   folgt nur pointercancel und das Feld bleibt leer. Auf iOS kommt pointerup vor dem Fokus, das Rad
+ *   öffnet also beim Startwert. Ohne Zeiger (Bildschirmleser, Tastatur-Enter) setzt `click`, mit der
+ *   Tastatur ↑/↓. Fokus allein setzt nichts – auch nicht, wenn die App ein Feld selbst fokussiert.
+ * - „jetzt“ nur, wenn es stimmen kann: heute und zur passenden Tageszeit, nie beim Nachtragen, nie beim
+ *   Wecker, nie in der Schlaf-Karte für die letzte Nacht.
+ * - Chips „06:30 wie zuletzt“ nur aus eigenen Werten, genau wie eingetragen.
  */
 function TimeInput({ field, value, onChange, id }: InputProps) {
   const v = typeof value === 'string' ? value : '';
   const preset = presetFor(field);
-  const at = useEntryMoment();
+  const at = useEntryMoment(preset);
   const { data } = useStore();
   const recent = useRecentValues(preset ? field.id : undefined, at.ref);
   const showNow = nowAllowed(preset, at);
   const chips = preset ? recentChips(preset, recent.map((r) => r.v)) : [];
+  /** Zeiger liegt auf dem Feld (pointerdown ohne pointercancel) */
+  const down = useRef(false);
+  /** Startwert schon gesetzt – click nach pointerup setzt nicht ein zweites Mal */
+  const began = useRef(false);
   const begin = () => {
-    if (v || !preset) return;
+    if (v || !preset || began.current) return false;
     const s = startFor(preset, { isToday: at.isToday, now: new Date(), recent: recent.map((r) => r.v), wake: data.health?.[at.day]?.wake });
-    if (typeof s === 'string') onChange(s);
+    if (typeof s !== 'string') return false;
+    began.current = true;
+    onChange(s);
+    return true;
   };
   return (
     <div className="time-input">
-      <input id={id} type="time" value={v} onPointerDown={begin} onFocus={begin} onChange={(e) => onChange(e.target.value)} />
+      <input
+        id={id}
+        type="time"
+        value={v}
+        onPointerDown={() => {
+          down.current = true;
+          began.current = false;
+        }}
+        onPointerCancel={() => {
+          down.current = false;
+        }}
+        onPointerUp={() => {
+          if (down.current) begin();
+          down.current = false;
+        }}
+        onClick={() => {
+          begin();
+        }}
+        onKeyDown={(e) => {
+          if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && begin()) e.preventDefault();
+        }}
+        onChange={(e) => {
+          if (!e.target.value) began.current = false;
+          onChange(e.target.value);
+        }}
+      />
       {/* ✕ direkt neben der Uhrzeit: ein angetippter Startwert ist sofort wieder entfernbar */}
       {v && (
-        <button type="button" className="chip small" onClick={() => onChange('')} aria-label="Uhrzeit entfernen">
+        <button
+          type="button"
+          className="chip small time-clear"
+          onClick={() => {
+            began.current = false;
+            onChange('');
+          }}
+          aria-label="Uhrzeit entfernen"
+        >
           ✕
         </button>
       )}
