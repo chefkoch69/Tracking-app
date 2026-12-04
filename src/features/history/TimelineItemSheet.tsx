@@ -82,14 +82,18 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
     const next = withNotes(entry, only);
     if (next !== entry) dispatch({ type: 'entry/save', entry: next });
   };
-  /** D-034: Uhrzeit bzw. Dauer geändert – speichern, Hinweis bei einer Grenze, „Rückgängig“ an Ort und Stelle */
-  const applyTime = (r: DragResult | { error: string } | null, at: 'start' | 'end') => {
+  /**
+   * D-034: Uhrzeit bzw. Dauer geändert – speichern, Hinweis bei einer Grenze, „Rückgängig“ an Ort und Stelle.
+   * `extra` legt weitere offene Änderungen (getippte Notizen) auf denselben Eintrag – EIN Speichern, sonst
+   * überschriebe ein zweites mit dem alten Eintrag die neue Uhrzeit (KALENDER C1). Gibt den gespeicherten Eintrag zurück.
+   */
+  const applyTime = (r: DragResult | { error: string } | null, at: 'start' | 'end', extra?: (e: Entry) => Entry): Entry | undefined => {
     if (!r) return;
     if ('error' in r) {
       setTimeNote({ text: r.error, error: true });
       return;
     }
-    const before = data.entries.find((e) => e.id === item.id);
+    const before = dataRef.current.entries.find((e) => e.id === item.id);
     if (!before) return;
     const shown = clockText(at === 'end' && r.end !== undefined ? r.end : r.start);
     const hints: Record<string, string> = {
@@ -100,30 +104,44 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
       long: 'Höchstens 16 Std.',
     };
     setTimeNote(r.clamp ? { text: hints[r.clamp] } : null);
-    dispatch({ type: 'entry/save', entry: r.entry });
+    const next = extra ? extra(r.entry) : r.entry;
+    dispatch({ type: 'entry/save', entry: next });
     undo.show(changeText(before, r.entry, shortTitle(item)), () => {
       const cur = dataRef.current.entries.find((e) => e.id === before.id);
       if (cur) dispatch({ type: 'entry/save', entry: undoFields(cur, before) });
       setTimeNote(null);
     });
+    return next;
   };
-  /** getippte Uhrzeiten übernehmen (beim Verlassen des Feldes und beim Schließen) */
-  const commitTimes = () => {
+  /** getippte Uhrzeiten übernehmen (beim Verlassen des Feldes und beim Schließen); gibt den gespeicherten Eintrag zurück */
+  const commitTimes = (extra?: (e: Entry) => Entry): Entry | undefined => {
     const cur = dataRef.current.entries.find((e) => e.id === item.id);
     if (!cur) return;
     if (startText !== null) {
       setStartText(null);
-      if (startText !== clockText(new Date(cur.timestamp).getTime())) applyTime(retimeEntry(cur, startText, new Date()), 'start');
+      if (startText !== clockText(new Date(cur.timestamp).getTime())) return applyTime(retimeEntry(cur, startText, new Date()), 'start', extra);
       return;
     }
     if (endText !== null) {
       setEndText(null);
-      applyTime(setActivityEnd(cur, endText, new Date()), 'end');
+      return applyTime(setActivityEnd(cur, endText, new Date()), 'end', extra);
     }
   };
+  /**
+   * Alles Offene speichern – getippte Uhrzeit und Notizen zusammen in EINEM Eintrag (KALENDER C1: Escape bzw.
+   * ein Knopf, während das Uhrzeit-Feld noch den Fokus hat). Gibt den aktuellen Eintrag zurück.
+   */
+  const flush = (): Entry | undefined => {
+    const timed = commitTimes((e) => withNotes(e));
+    if (timed) return timed;
+    const cur = dataRef.current.entries.find((e) => e.id === item.id);
+    if (!cur) return;
+    const next = withNotes(cur);
+    if (next !== cur) dispatch({ type: 'entry/save', entry: next });
+    return next;
+  };
   const close = () => {
-    commitTimes();
-    saveNotes();
+    flush();
     onClose();
   };
   if (!entry || !tracker) return null;
@@ -180,14 +198,14 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
             <div className="tl-time-row">
               <label>
                 <span>von</span>
-                <input type="time" aria-label="Beginn" value={startText ?? clockText(startMs)} onChange={(e) => setStartText(e.target.value)} onBlur={commitTimes} />
+                <input type="time" aria-label="Beginn" value={startText ?? clockText(startMs)} onChange={(e) => setStartText(e.target.value)} onBlur={() => commitTimes()} />
               </label>
               <label>
                 <span>bis</span>
                 {a.ongoing && !a.minutes ? (
                   <b className="tl-running">läuft noch</b>
                 ) : (
-                  <input type="time" aria-label="Ende" value={endText ?? (endMs !== undefined ? clockText(endMs) : '')} onChange={(e) => setEndText(e.target.value)} onBlur={commitTimes} />
+                  <input type="time" aria-label="Ende" value={endText ?? (endMs !== undefined ? clockText(endMs) : '')} onChange={(e) => setEndText(e.target.value)} onBlur={() => commitTimes()} />
                 )}
               </label>
               {a.minutes ? <span className="tl-dur">· {durationText(a.minutes)}</span> : null}
@@ -217,7 +235,7 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
           <>
             <label className="tl-time-row">
               <span>Uhrzeit</span>
-              <input type="time" aria-label="Uhrzeit" value={startText ?? clockText(startMs)} onChange={(e) => setStartText(e.target.value)} onBlur={commitTimes} />
+              <input type="time" aria-label="Uhrzeit" value={startText ?? clockText(startMs)} onChange={(e) => setStartText(e.target.value)} onBlur={() => commitTimes()} />
             </label>
             <div className="tl-steps" role="group" aria-label="Verschieben">
               <button type="button" className="btn small" aria-label="Um 15 Minuten früher" onClick={() => applyTime(shiftEntry(entry, -15, new Date()), 'start')}>
@@ -263,9 +281,9 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
           type="button"
           className="btn"
           onClick={() => {
-            saveNotes();
-            if (entry.activity) setActivity(true);
-            else onEdit(tracker, entry);
+            const cur = flush() ?? entry;
+            if (cur.activity) setActivity(true);
+            else onEdit(tracker, cur);
           }}
         >
           Bearbeiten
@@ -277,7 +295,8 @@ export function TimelineItemSheet({ item, onClose, onEdit, onUndoable }: {
             type="button"
             className="btn primary"
             onClick={() => {
-              const noted = withNotes(entry);
+              // auf den Eintrag mit getippter Uhrzeit und Notizen (nicht den dieses Renderns, KALENDER C1)
+              const noted = flush() ?? entry;
               const next = finishActivity(noted, new Date());
               dispatch({ type: 'entry/save', entry: next });
               setEnded({ name: entry.activity?.name ?? 'Aktivität', dur: durationText(next.activity?.minutes ?? 0), activity: noted.activity! });

@@ -539,6 +539,37 @@ for (const [width, height] of [
       await expect(page).toHaveURL(/d=2026-11-30$/);
     });
 
+    test('20 (C1): Notiz getippt, Uhrzeit geändert, mit Escape geschlossen – beides bleibt', async ({ page }) => {
+      await startDiary(page);
+      await seed(page, ['kopf', 'ski']);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await item(page, 'Kopfschmerz').getByRole('button').first().click();
+      const sheet = page.getByRole('dialog', { name: /Kopfschmerz/ });
+      await sheet.getByRole('button', { name: 'Notiz zu Kopfschmerz hinzufügen' }).click();
+      await sheet.getByLabel('Notiz zu Kopfschmerz').fill('synthetisch: Stirn');
+      // Uhrzeit tippen, das Feld behält den Fokus – Escape schließt
+      await sheet.getByLabel('Uhrzeit').fill('12:00');
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      await expect.poll(async () => local((await entryById(page, 'kz-kopf')).timestamp)).toBe('12:00');
+      expect(JSON.stringify((await entryById(page, 'kz-kopf')).symptomDetails)).toContain('synthetisch: Stirn');
+
+      // Aktivität: Ende tippen und mit Escape schließen – Beginn und Dauer passen zusammen
+      await item(page, 'Skifahren').getByRole('button').first().click();
+      const s2 = page.getByRole('dialog', { name: /Skifahren/ });
+      await s2.getByLabel('Ende').fill('14:00');
+      await page.keyboard.press('Escape');
+      await expect(s2).toHaveCount(0);
+      await expect.poll(async () => (await entryById(page, 'kz-ski')).activity.minutes).toBe(240);
+
+      // „Bearbeiten“, ohne dass das Uhrzeit-Feld den Fokus verliert (wie auf dem iPhone): die Uhrzeit geht mit
+      await item(page, 'Kopfschmerz').getByRole('button').first().click();
+      await sheet.getByLabel('Uhrzeit').fill('11:00');
+      await sheet.getByRole('button', { name: 'Bearbeiten', exact: true }).dispatchEvent('click');
+      await expect(page).toHaveURL(/entry\/kz-kopf/);
+      await expect.poll(async () => local((await entryById(page, 'kz-kopf')).timestamp)).toBe('11:00');
+    });
+
     test('13+14: leerer Tag heute – Hinweis nicht auf der Jetzt-Linie; Bild in hell', async ({ page }) => {
       await startDiary(page);
       await page.goto('/#/verlauf/tag?d=2026-12-02');
