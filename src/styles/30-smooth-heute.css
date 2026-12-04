@@ -7,9 +7,13 @@
 .qc-actions.mc-save { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.4rem; }
 .qc-actions.mc-save .btn { min-width: 0; width: auto; }
 .qc-actions.mc-save .btn.primary { min-height: 44px; padding: 0 1.1rem; font-size: 1rem; flex-shrink: 0; }
-.qc-actions.mc-save .qc-good { min-height: 44px; padding: 0 0.9rem; font-size: 0.95rem; }
+.qc-actions.mc-save .btn.primary { white-space: nowrap; }
+/* schmale Zeitwahl, damit Zeitpunkt und „Keine Beschwerden“ in eine Zeile passen */
+.qc-actions.mc-save .mc-when select { width: auto; min-width: 0; max-width: 8.5rem; }
 .qc-actions.mc-save .mc-when { margin-right: auto; }
-.qc-actions.mc-save.mood-only { justify-content: space-between; }
+.qc-actions.mc-save > .btn.primary { flex: 1 1 auto; max-width: 16rem; }
+.qc-actions.mc-save.mood-only > .btn.primary { max-width: none; }
+.qc .qc-none { align-self: stretch; }
 
 /* HEUTE-3: „Stimmung dazu“ unter den Beschwerden, zugeklappt */
 .qc-mood-fold { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.7rem 0.8rem; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }

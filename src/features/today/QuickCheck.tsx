@@ -215,6 +215,13 @@ export function QuickCheck({
 
       <SymptomSearch tracker={tracker} taken={tiles.map((f) => f.label)} onAdded={addSymptom} />
 
+      {/* „Keine Beschwerden“ bleibt eine eigene Wahl – direkt unter den Kacheln, ein Tipp speichert */}
+      {!editing && chosen.length === 0 && (
+        <button type="button" className="btn big qc-good qc-none" onClick={allGood}>
+          ✓ Keine Beschwerden
+        </button>
+      )}
+
       {chosen.map((f) => {
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
         const open = openId === f.id;
@@ -279,53 +286,44 @@ export function QuickCheck({
         />
       )}
 
-      {/* Gleiche Leiste wie bei Morgen, Abend, Essen …: klebt unten über der Tab-Leiste */}
-      <div className={`mc-save qc-actions ${moodOnly ? 'mood-only' : ''}`}>
-        {!editing && !moodOnly && (
-          <label className="mc-when">
-            <span className="sr-only">Zeitpunkt</span>
-            <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
-              {TIME_CHOICES.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {editing ? (
-          <>
-            {onCancel && (
-              <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>
-                Abbrechen
-              </button>
-            )}
+      {/* Gleiche Leiste wie bei Morgen, Abend, Essen …: klebt unten über der Tab-Leiste,
+          sobald es etwas zu speichern gibt */}
+      {(editing || count > 0 || moodOnly) && (
+        <div className={`mc-save qc-actions ${moodOnly ? 'mood-only' : ''}`}>
+          {!editing && !moodOnly && (
+            <label className="mc-when">
+              <span className="sr-only">Zeitpunkt</span>
+              <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
+                {TIME_CHOICES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {editing && onCancel && (
+            <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>
+              Abbrechen
+            </button>
+          )}
+          {editing ? (
             <button type="button" className="btn primary" onClick={saveChosen}>
               Speichern
             </button>
-          </>
-        ) : chosen.length > 0 ? (
-          <button type="button" className="btn primary" onClick={saveChosen}>
-            Speichern ({count})
-          </button>
-        ) : (
-          <>
-            {/* „Keine Beschwerden“ bleibt eine eigene Wahl; Mittag ist auch mit der Stimmung allein erledigt */}
-            <button type="button" className="btn qc-good" onClick={allGood}>
-              ✓ Keine Beschwerden
+          ) : count > 0 ? (
+            // nur „Dazu eingetragen“ (z. B. Essen): speichern ohne Beschwerde
+            <button type="button" className="btn primary" onClick={chosen.length ? saveChosen : () => save({})}>
+              Speichern ({count})
             </button>
-            {extraCount > 0 ? (
-              <button type="button" className="btn primary" onClick={() => save({})}>
-                Speichern ({count})
-              </button>
-            ) : moodOnly ? (
-              <button type="button" className="btn primary" onClick={() => save({})}>
-                Nur Stimmung speichern
-              </button>
-            ) : null}
-          </>
-        )}
-      </div>
+          ) : (
+            // Mittag ist auch mit der Stimmung allein erledigt
+            <button type="button" className="btn primary" onClick={() => save({})}>
+              Nur Stimmung speichern
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -59,14 +59,21 @@ test.describe('375 × 667', () => {
     // Speichern ist sofort im Bild (klebt über der Tab-Leiste) und zählt mit
     const save = l.locator('.qc-actions').getByRole('button', { name: 'Speichern (1)' });
     await expect(save).toBeInViewport();
-    // Wie bei langem Formular: ganz nach unten scrollen, dann speichern
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    // Wie bei langem Formular: bis ans Ende des Formulars scrollen (dort lag früher „Speichern“), dann speichern
+    await page.evaluate(() => {
+      const qc = document.querySelector('.composer .qc')!.getBoundingClientRect();
+      window.scrollTo({ top: window.scrollY + qc.bottom - window.innerHeight + 70, behavior: 'instant' });
+    });
+    await page.waitForTimeout(100);
+    // mit dem Finger auf die klebende Leiste tippen (locator.click würde vorher selbst scrollen)
+    const box = (await save.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(667);
     await recordScroll(page, 900);
-    await save.click();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(950);
     const ys = await recorded(page);
     // kein Bild unten am Seitenende und kein langer Flug: höchstens zwei verschiedene Werte (vorher, nachher)
-    expect(new Set(ys).size).toBeLessThanOrEqual(2);
+    expect(new Set(ys).size, JSON.stringify([...new Set(ys)])).toBeLessThanOrEqual(2);
     await expect(l.getByRole('status')).toBeInViewport();
     // Stimmung lässt sich trotzdem dazu eintragen
     await l.getByRole('button', { name: 'Fertig', exact: true }).click();
