@@ -329,15 +329,22 @@ function RegionSheet({ region, obs, period, pageRef, onChange, onClose, onAdd }:
   }, [pageRef]);
   // Nur schieben, wenn die gewählte Stelle sonst unter dem Fenster läge – sonst bleibt die Figur ruhig stehen
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
+    const reveal = (behavior: ScrollBehavior) => {
       const sheet = sheetRef.current?.closest('.sheet');
       const spot = pageRef.current?.querySelector('.body3d-label:not([hidden]), .body-figure .bf-region.on');
       if (!(sheet instanceof HTMLElement) || !spot) return;
       const limit = window.innerHeight - sheet.offsetHeight - 12;
       const delta = spot.getBoundingClientRect().bottom + 40 - limit;
-      if (delta > 1) window.scrollBy({ top: delta, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    });
-    return () => cancelAnimationFrame(id);
+      if (delta > 1) window.scrollBy({ top: delta, behavior });
+    };
+    const id = requestAnimationFrame(() => reveal(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'));
+    // auf langsamen Geräten steht das Fenster (Einblenden, Platz unter der Seite) erst später fest:
+    // dann noch einmal nachsehen und den Rest ohne Animation schieben
+    const late = window.setTimeout(() => reveal('auto'), 700);
+    return () => {
+      cancelAnimationFrame(id);
+      window.clearTimeout(late);
+    };
   }, [pageRef, region]);
 
   return (
