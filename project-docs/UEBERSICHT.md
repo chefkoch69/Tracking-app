@@ -17,7 +17,7 @@ Ein Tagebuch für chronische Beschwerden hat genau eine Aufgabe: **Wie ging es m
 | 3 | **Ereignisse mit Uhrzeit**: Beschwerde, Essen, Medizin, Toilette, Messwert | Zusammenhänge entstehen aus der zeitlichen Reihenfolge. | Zwischendurch ✅ |
 | 4 | **Die Tagebuchseite**: alles vom Tag, in Reihenfolge | Erinnern und Korrigieren. | Heute → Mein Tag |
 | 5 | **Zurückblättern**: Tage als Liste oder Kalender, auf einen Blick farbig | „Wie war die letzte Woche?“ | Verlauf (E2) |
-| 6 | **Wenige klare Kurven**: Befinden, Beschwerden, Schlaf | Entwicklung über Wochen sehen. | im Verlauf (E2); der Reiter „Trends“ ist entfernt |
+| 6 | **Entwicklung auf einen Blick**: Befinden und jede Beschwerde | Entwicklung über Wochen sehen. | im Verlauf als Kalender und Streifen (D-028; die Kurven aus E2/V2 sind ersetzt) |
 | 7 | **Für den Arzt**: kurzer Bericht, Befunde | Der Termin dauert 10 Minuten. | Mehr › Arzttermin (C1, A2, D-028); Befunde unter Mehr (L1) |
 
 Dazu kommt das Unsichtbare: **Daten sind sicher** (Sync, Sicherung, Wiederherstellung) – das ist fertig und geprüft.
@@ -33,7 +33,7 @@ Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](.
 | Tab | Was drauf ist |
 |---|---|
 | **Heute** | Kopfband mit Datum und runden Pfeilen · Kacheln Schlaf · Energie · Beschwerden · „Eintragen“ (Morgen · Mittag · Abend · Zwischendurch, Nachtragen für frühere Tage) · Beschwerden des Tages · „Mein Tag“ |
-| **Verlauf** | Zeitraum 7/30/90 Tage · Kurven (uPlot) · Tage als Zeilen · Monat · „Was auffällt“ · Wirkungen · Wochenrückblick montags |
+| **Verlauf** (D-028) | Zeitraum 4 Wochen / 3 Monate · Kalender nach Befinden (Tag antippen → Tag darunter, „Öffnen“) · Beschwerden als Streifen mit Einzelheiten und „Heute wieder“ · Letzte Tage · „Alle Tage“ · Link zu Wirkungen |
 | **Körper** | 3D-Figur und flache Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde-Ablauf (Vorgeschichte seit D-028 ausgeblendet, Daten bleiben gespeichert) |
 | **Arzttermin** (unter Mehr, D-028) | Termin mit „bei wem“ und „Termin war ✓“, „Das sage ich“ (höchstens 4 Zeilen), Fragen zum Abhaken, Knopf „Blatt für den Arzt“ (14/30/90 Tage, Drucken/PDF, Teilen) |
 | **Mehr** | Befunde (mit Vergleich), Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung (mit „Alle Einträge als Tabelle & Export“) |
