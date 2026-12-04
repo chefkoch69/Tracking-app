@@ -200,6 +200,42 @@ export function strengthText(typical: number, max: number): string {
   return a === b ? `meist ${a}` : `meist ${a}, bis ${b}`;
 }
 
+/** Eine Zeile unter „Das sage ich“ (Seite Arzttermin): fett gesetzter Name, dann die Zählung. */
+export interface TalkPoint {
+  label: string;
+  text: string;
+}
+
+/**
+ * D-028 – „Das sage ich“: höchstens 4 kurze, vorlesbare Zeilen aus dem Bericht auf einer Seite.
+ * Reihenfolge: die zwei häufigsten Beschwerden, die häufigste Körperstelle, dann weitere;
+ * das häufigste Medikament als letzte Zeile. Nur Zählungen, keine Deutung (D-009).
+ */
+export function talkPoints(p: Pick<OnePage, 'complaints' | 'spots' | 'meds'>, custom: { id: string; label: string }[] = [], max = 4): TalkPoint[] {
+  const complaints: TalkPoint[] = p.complaints.map((c) => ({
+    label: c.label,
+    text: `an ${c.daysWith} von ${c.daysTracked} Tagen, ${strengthText(c.typical, c.max)}${c.trend === 'worse' ? ' – mehr als davor' : c.trend === 'better' ? ' – weniger als davor' : ''}`,
+  }));
+  const spots: TalkPoint[] = p.spots
+    .filter((s) => !s.derived)
+    .map((s) => ({
+      label: `${regionName(s.region)} · ${featureLabel(s.feature, custom)}`,
+      text: [`an ${s.days} ${s.days === 1 ? 'Tag' : 'Tagen'}`, s.since, ...s.details.slice(0, 2)].filter(Boolean).join(' · '),
+    }));
+  const order: TalkPoint[] = [];
+  for (let i = 0; i < Math.max(complaints.length, spots.length); i++) {
+    // je Runde zwei Beschwerden, dann eine Stelle – die häufigsten zuerst
+    if (complaints[2 * i]) order.push(complaints[2 * i]);
+    if (complaints[2 * i + 1]) order.push(complaints[2 * i + 1]);
+    if (spots[i]) order.push(spots[i]);
+  }
+  const med = p.meds[0];
+  const room = med ? max - 1 : max;
+  const out = order.slice(0, Math.max(0, room));
+  if (med && max > 0) out.push({ label: med.name, text: `an ${med.days} ${med.days === 1 ? 'Tag' : 'Tagen'} genommen` });
+  return out;
+}
+
 /** Datum im Bericht: „3.11.26“ (überall gleich, ohne führende Nullen). */
 export const reportDate = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', year: '2-digit' });
 
@@ -228,7 +264,8 @@ export interface OnePageTextOptions {
  */
 export function onePageText(data: AppData, trackers: Tracker[], from: string, to: string, opts: OnePageTextOptions = {}): string {
   const p = onePage(data, trackers, from, to);
-  const lines = reportHeadLines(from, to, data.profile);
+  // D-028: Name und Geburtsdatum stehen nicht mehr im Blatt für den Arzt (bleiben gespeichert)
+  const lines = reportHeadLines(from, to, data.profile ? { ...data.profile, name: undefined, birthdate: undefined } : undefined);
   const section = (title: string, rows: string[]) => {
     if (!rows.length) return;
     lines.push(title, ...rows.map((r) => `- ${r}`), '');

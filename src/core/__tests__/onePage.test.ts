@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onePage, onePageText, reportDate, strengthText } from '../analysis/onePage';
+import { onePage, onePageText, reportDate, strengthText, talkPoints } from '../analysis/onePage';
 import { reportText } from '../analysis/report';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
 import type { AppData, Entry } from '../model/types';
@@ -158,6 +158,10 @@ describe('Arzt: Textfassung wie die Vorschau', () => {
     expect(txt).not.toContain('CRP');
     expect(txt).toContain('VORGESCHICHTE\n- Juni 2009: Mandeln entfernt');
     expect(txt).toContain('keine Diagnose');
+    // D-028: kein Name und kein Geburtsdatum im Blatt für den Arzt (die Angaben bleiben gespeichert)
+    expect(txt).not.toContain('Test Person');
+    expect(txt).not.toContain('Name:');
+    expect(data.profile?.name).toBe('Test Person');
     // ohne Anhang keine Tagesliste und keine Gesundheitsdaten
     expect(txt).not.toMatch(/Dienstag|Mittwoch|Gesundheit:|ANHANG/);
   });
@@ -182,5 +186,39 @@ describe('Arzt: Textfassung wie die Vorschau', () => {
     expect(strengthText(1, 1.2)).toBe('meist leicht');
     expect(strengthText(1, 3)).toBe('meist leicht, bis stark');
     expect(reportDate('2026-11-03')).toBe('3.11.26');
+  });
+});
+
+describe('D-028: „Das sage ich“ auf der Seite Arzttermin', () => {
+  const c = (label: string, daysWith: number, trend: 'better' | 'worse' | 'same' | null = null) => ({ label, daysWith, daysTracked: 30, typical: 2, max: 3, trend });
+  const s = (region: string, days: number, derived = false) => ({ region, feature: 'schmerz', days, since: 'seit 10.11.', details: ['stechend', 'schlimmer: Treppe', 'dritte Angabe'], derived });
+
+  it('zwei Beschwerden, eine Stelle, das häufigste Medikament – höchstens 4 Zeilen', () => {
+    const lines = talkPoints({
+      complaints: [c('Bauchschmerz', 11, 'worse'), c('Kopfschmerz', 8), c('Übelkeit', 3, 'better')],
+      spots: [s('kopf', 9, true), s('knie-r', 6)],
+      meds: [{ name: 'Ibuprofen 400', days: 6 }, { name: 'Tee', days: 2 }],
+    });
+    expect(lines).toEqual([
+      { label: 'Bauchschmerz', text: 'an 11 von 30 Tagen, meist mittel, bis stark – mehr als davor' },
+      { label: 'Kopfschmerz', text: 'an 8 von 30 Tagen, meist mittel, bis stark' },
+      { label: 'Knie rechts · Schmerz', text: 'an 6 Tagen · seit 10.11. · stechend · schlimmer: Treppe' },
+      { label: 'Ibuprofen 400', text: 'an 6 Tagen genommen' },
+    ]);
+  });
+
+  it('ohne Medikament und ohne Stelle: bis zu 4 Beschwerden; nichts eingetragen: leer', () => {
+    const lines = talkPoints({ complaints: [c('A', 5), c('B', 4), c('C', 3, 'better'), c('D', 2), c('E', 1)], spots: [], meds: [] });
+    expect(lines.map((l) => l.label)).toEqual(['A', 'B', 'C', 'D']);
+    expect(lines[2].text).toContain('weniger als davor');
+    expect(talkPoints({ complaints: [], spots: [], meds: [] })).toEqual([]);
+    expect(talkPoints({ complaints: [], spots: [], meds: [{ name: 'Tee', days: 1 }] })).toEqual([{ label: 'Tee', text: 'an 1 Tag genommen' }]);
+  });
+
+  it('zählt nur, nennt keine Ursache (D-009)', () => {
+    const txt = talkPoints({ complaints: [c('Bauchschmerz', 11, 'worse')], spots: [s('knie-r', 6)], meds: [{ name: 'Ibuprofen 400', days: 6 }] })
+      .map((l) => `${l.label} ${l.text}`)
+      .join(' ');
+    expect(txt).not.toMatch(/wegen|weil|verursach|durch|liegt an|Diagnose/i);
   });
 });
