@@ -208,6 +208,48 @@ for (const width of [390, 375]) {
       await expect(last).toContainText('vom Armband');
     });
 
+    test('REVIEW C4-P2: Uhrzeit ändern behält das Angefangene (Beschwerde, Essen) und speichert zur neuen Zeit', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      const box = (await lanes(page).boundingBox())!;
+      // leerer Tag: Achse ab 04:00
+      await lanes(page).click({ position: { x: box.width - 12, y: (14 - 4) * HOUR + 6 } });
+      const sheet = page.getByRole('dialog', { name: 'Was war um 14:00?' });
+      await sheet.getByRole('button', { name: 'Beschwerde', exact: true }).click();
+      const qa = page.locator('.qa-sheet');
+      const tile = qa.getByRole('button', { name: /^Kopfschmerz/ }).first();
+      await tile.click();
+      await tile.click();
+      const name = await tile.getAttribute('aria-label');
+      expect(name).toMatch(/^Kopfschmerz: /);
+      await expect(qa.locator('.qc-tile.on')).toHaveCount(1);
+      await qa.getByLabel('Uhrzeit').fill('14:30');
+      await expect(page.getByRole('dialog', { name: 'Beschwerde um 14:30' })).toBeVisible();
+      await expect(qa.locator('.qc-tile.on')).toHaveCount(1);
+      await expect(tile).toHaveAccessibleName(name!);
+      await qa.getByRole('button', { name: /^Speichern/ }).first().click();
+      await expect.poll(async () => (await stored(page)).entries.length).toBe(1);
+      const e1 = (await stored(page)).entries.at(-1);
+      expect(new Date(e1.timestamp).toISOString()).toBe(new Date('2026-12-01T14:30:00+01:00').toISOString());
+      await page.keyboard.press('Escape');
+      if (await page.getByRole('dialog').count()) await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).first().click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      // Essen: Text bleibt nach Ändern der Uhrzeit stehen
+      await lanes(page).click({ position: { x: box.width - 12, y: (18 - 4) * HOUR + 6 } });
+      await page.getByRole('dialog', { name: 'Was war um 18:00?' }).getByRole('button', { name: 'Essen', exact: true }).click();
+      const meal = page.locator('.qa-sheet');
+      await meal.getByLabel('Was hast du gegessen?').fill('Apfel');
+      await meal.getByLabel('Uhrzeit').fill('18:45');
+      await expect(page.getByRole('dialog', { name: 'Essen um 18:45' })).toBeVisible();
+      await expect(meal.getByLabel('Was hast du gegessen?')).toHaveValue('Apfel');
+      await meal.getByRole('button', { name: /^Speichern/ }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      const e2 = (await stored(page)).entries.at(-1);
+      expect(new Date(e2.timestamp).toISOString()).toBe(new Date('2026-12-01T18:45:00+01:00').toISOString());
+      await expect(item(page, 'Gegessen: Apfel')).toBeVisible();
+    });
+
     test('Zurück (Übersicht) führt an dieselbe Stelle im Verlauf; Tage wechseln mit ‹ › und Wischen', async ({ page }) => {
       await startDiary(page);
       await seedDay(page);

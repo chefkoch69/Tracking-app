@@ -55,8 +55,10 @@ export function QuickAddSheet({ tracker, day, clock: initial, atNow = false, onC
           <button type="button" className="linkish qa-back" onClick={() => setKind(null)}>
             ‹ Etwas anderes eintragen
           </button>
+          {/* Die Uhrzeit steht bewusst nicht im key: Ändern der Uhrzeit behält das Angefangene; die
+              Formulare lesen die Zeit beim Speichern aus EntryDayProvider (useEntryTime). */}
           <EntryDayProvider day={day} clock={free ? undefined : valid}>
-            <ComposerBody key={`${kind}-${valid}`} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry.id)} onCancel={() => setKind(null)} />
+            <ComposerBody key={kind ?? ''} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry.id)} onCancel={() => setKind(null)} />
           </EntryDayProvider>
         </>
       ) : (
