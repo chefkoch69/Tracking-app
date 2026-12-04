@@ -27,7 +27,7 @@ import { dayCheckins, defaultCheckin, type CheckinKey, type MomentKey } from '..
 import { MEASURE_HINT, MEASURE_LABELS, TOILET_EVENT, TOILET_HINT, TOILET_LABELS } from '../../core/diary/extras';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
-import { navigate } from '../../app/router';
+import { DOCTOR_PATH, navigate } from '../../app/router';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
 import { EntryDayProvider, useEntryTime } from '../../components/entryContext';
@@ -509,11 +509,11 @@ function AppointmentHint({ now }: { now: Date }) {
   if (n < 0 || n > 21) return null;
   const q = questionList(data.profile?.questions).length;
   return (
-    <button className="card appt-hint" onClick={() => navigate('/arzt')}>
+    <button className="card appt-hint" onClick={() => navigate(DOCTOR_PATH)}>
       <span aria-hidden>🩺</span>
       <span>
         <strong>Arzttermin {appointmentLabel(date, now)}</strong>
-        <small className="muted">{q ? `${q} ${q === 1 ? 'Frage' : 'Fragen'} notiert · ` : ''}Bericht vorbereiten</small>
+        <small className="muted">{q ? `${q} ${q === 1 ? 'Frage' : 'Fragen'} notiert · ` : ''}Fragen und Blatt für den Arzt</small>
       </span>
       <span aria-hidden>›</span>
     </button>

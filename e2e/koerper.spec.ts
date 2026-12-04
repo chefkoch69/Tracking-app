@@ -38,18 +38,20 @@ test('Jetzt: häufigste Stelle → Stellen-Fenster → Beschwerde hier eintragen
   await expect(page.getByRole('button', { name: /Weiter|Überspringen/ }).first()).toBeVisible();
 });
 
-test('N1: fünf Reiter, jede Hauptseite in höchstens zwei Tipps', async ({ page }) => {
+test('N1: vier Reiter (D-028: Arzttermin unter Mehr), jede Hauptseite in höchstens zwei Tipps', async ({ page }) => {
   await startDiary(page);
   const bar = page.locator('nav.tabbar');
-  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Arzt', 'Mehr']);
-  // alle fünf gleich breit und über die ganze Breite (390 px)
+  await expect(bar.getByRole('link')).toHaveText(['Heute', 'Verlauf', 'Körper', 'Mehr']);
+  // alle gleich breit und über die ganze Breite (390 px)
   const widths = await bar.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
   expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
   expect(await bar.getByRole('link').last().evaluate((e) => e.getBoundingClientRect().right)).toBeGreaterThan(390 - 20);
 
-  await bar.getByRole('link', { name: 'Arzt' }).click();
-  await expect(page.getByRole('heading', { name: 'Arzt', level: 1 })).toBeVisible();
-  await expect(bar.getByRole('link', { name: 'Arzt' })).toHaveAttribute('aria-current', 'page');
+  // D-028: Arzttermin ist die erste Zeile unter „Mehr“ (zwei Tipps)
+  await bar.getByRole('link', { name: 'Mehr' }).click();
+  await page.locator('.set-row').filter({ hasText: 'Arzttermin' }).click();
+  await expect(page.getByRole('heading', { name: 'Arzttermin', level: 1 })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'Mehr' })).toHaveAttribute('aria-current', 'page');
 
   await bar.getByRole('link', { name: 'Mehr' }).click();
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
@@ -135,7 +137,7 @@ test('B2: Beschwerde genau beschreiben – Beginn, Verlauf, schlimmer/besser, Au
   await expect(page.getByRole('group', { name: 'Beginn' }).getByRole('button', { name: /wie zuletzt: seit gestern/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhaken, Vorgeschichte nicht im Bericht', async ({ page }) => {
+test('A2: Arzttermin – Termin, „Das sage ich“ mit seit wann, Fragen abhaken, Vorgeschichte nicht im Blatt', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     const t = data.trackers[0];
@@ -148,7 +150,8 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
     data.profile = { ...(data.profile ?? {}), questions: 'Kann das vom Nacken kommen?' };
   });
   await page.reload();
-  await page.locator('nav.tabbar').getByRole('link', { name: 'Arzt' }).click();
+  await page.locator('nav.tabbar').getByRole('link', { name: 'Mehr' }).click();
+  await page.locator('.set-row').filter({ hasText: 'Arzttermin' }).click();
 
   // Termin eintragen → Countdown
   const appt = page.getByRole('region', { name: 'Termin' });
@@ -157,28 +160,29 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await expect(appt).toContainText('in 10 Tagen');
   await appt.getByRole('textbox', { name: 'Bei wem' }).fill('Hausarzt');
 
-  const talk = page.getByRole('region', { name: 'Was ich sagen will' });
-  await expect(talk.getByRole('listitem').filter({ hasText: 'Kopfschmerz' })).toContainText('an 6 von 6 Tagen');
-  await expect(talk.locator('.doc-points li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('plötzlich');
-  await expect(talk.locator('.doc-points li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('schlimmer bei Bewegung');
+  const say = page.getByRole('region', { name: 'Das sage ich' });
+  await expect(say.getByRole('listitem').filter({ hasText: 'Kopfschmerz' })).toContainText('an 6 von 6 Tagen');
+  await expect(say.locator('.doc-say li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('plötzlich');
+  await expect(say.locator('.doc-say li').filter({ hasText: 'Nacken · Schmerz' })).toContainText('schlimmer bei Bewegung');
 
-  // Frage hinzufügen und abhaken → abgehakte Fragen stehen nicht im Bericht
-  await talk.getByRole('textbox', { name: 'Neue Frage' }).fill('Brauche ich Physiotherapie?');
-  await talk.getByRole('textbox', { name: 'Neue Frage' }).press('Enter');
+  // Frage hinzufügen und abhaken → abgehakte Fragen stehen nicht im Blatt
+  const questions = page.getByRole('region', { name: 'Meine Fragen' });
+  await questions.getByRole('textbox', { name: 'Neue Frage' }).fill('Brauche ich Physiotherapie?');
+  await questions.getByRole('textbox', { name: 'Neue Frage' }).press('Enter');
+  await questions.getByRole('checkbox', { name: 'Kann das vom Nacken kommen?' }).check();
+  await shot(page, 'arzt');
+  await page.getByRole('button', { name: 'Blatt für den Arzt' }).click();
   const report = page.locator('article.report');
-  await expect(report.locator('.report-questions li')).toHaveCount(2);
-  await talk.getByRole('checkbox', { name: 'Kann das vom Nacken kommen?' }).check();
   await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
 
-  // D-028: Vorgeschichte ausgeblendet – nicht im Bericht, kein Schalter; gespeichert bleibt sie
+  // D-028: Vorgeschichte ausgeblendet – nicht im Blatt, kein Schalter; gespeichert bleibt sie
   await expect(report.getByRole('heading', { name: 'Vorgeschichte' })).toHaveCount(0);
   await expect(report).not.toContainText('Testverletzung');
-  await shot(page, 'arzt');
-  await page.getByText('Inhalt anpassen').click();
   await expect(page.getByRole('checkbox', { name: 'Vorgeschichte' })).toHaveCount(0);
   expect((await stored(page)).history.map((h: { id: string }) => h.id)).toEqual(['h1']);
 
   // bleibt nach Neuladen
+  await page.goto('/#/mehr/arzt');
   await page.reload();
   await expect(page.getByRole('region', { name: 'Termin' })).toContainText('in 10 Tagen');
   await expect(page.getByRole('region', { name: 'Termin' }).getByRole('textbox', { name: 'Bei wem' })).toHaveValue('Hausarzt');
@@ -187,13 +191,14 @@ test('A2: Arzt – Termin, „Was ich sagen will“ mit seit wann, Fragen abhake
   await appt.locator('input[type="date"]').fill('');
   await expect(appt).toContainText('in 10 Tagen');
 
-  // „Termin war“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
-  await expect(appt).toContainText('Abgehakte Fragen fallen dabei weg');
-  await appt.getByRole('button', { name: 'Termin war / löschen' }).click();
-  await expect(talk.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
-  await expect(talk.getByRole('checkbox', { name: 'Brauche ich Physiotherapie?' })).not.toBeChecked();
-  await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
+  // „Termin war ✓“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  await expect(appt).toContainText('abgehakte Fragen weg');
+  await appt.getByRole('button', { name: 'Termin war ✓' }).click();
+  await expect(questions.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
+  await expect(questions.getByRole('checkbox', { name: 'Brauche ich Physiotherapie?' })).not.toBeChecked();
   await expect(appt.getByLabel('Termin')).toHaveValue('');
+  await page.getByRole('button', { name: 'Blatt für den Arzt' }).click();
+  await expect(report.locator('.report-questions li')).toHaveText(['Brauche ich Physiotherapie?']);
 });
 
 test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreiben', async ({ page }) => {

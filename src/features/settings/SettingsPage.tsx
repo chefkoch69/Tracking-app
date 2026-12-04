@@ -6,7 +6,8 @@ import { RemindersPanel } from './RemindersPanel';
 import { ZeppImport } from './ZeppImport';
 import { SessionsCard } from './SessionsCard';
 import { WeatherCard } from './WeatherCard';
-import { dayKey, parseDayKey } from '../../core/model/dates';
+import { dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
+import { questionList } from '../../core/diary/feedback';
 import { saveFile } from '../../platform/save';
 import { DATA_KEY, listUnreadable, loadRestorePoint, readRaw, removeUnreadable, saveRestorePoint, UNREADABLE_PREFIX, type RestorePoint } from '../../platform/localStore';
 import { askConfirm } from '../../components/confirm';
@@ -14,7 +15,7 @@ import { APP_VERSION, IS_WORKER } from '../../app/env';
 import { hardReload, serverHasNewer } from '../../platform/autoUpdate';
 import { emptyData, exportJson, normalize } from '../../core/model/storage';
 import { useStore } from '../../state/store';
-import { navigate } from '../../app/router';
+import { DOCTOR_PATH, navigate } from '../../app/router';
 import { labReports, labSeries } from '../../core/labs/labs';
 import { mainTracker } from '../../core/diary/mainTracker';
 import { DataTable } from '../history/DataTable';
@@ -160,9 +161,11 @@ export function SettingsPage({ sub }: { sub?: string }) {
         </div>
       </section>
       {table && <DataTable />}
-      <section className="card">
-        <h2>Für den Arztbericht</h2>
-        <p className="muted">Steht oben im Bericht. Wird mit deinen Einträgen gespeichert.</p>
+      {/* D-028: Name und Geburtsdatum stehen nicht mehr im Blatt für den Arzt. Alte Angaben bleiben lesbar und änderbar. */}
+      {(data.profile?.name || data.profile?.birthdate) && (
+      <section className="card profile-card">
+        <h2>Name und Geburtsdatum</h2>
+        <p className="muted">Steht nicht mehr im Blatt für den Arzt. Bleibt gespeichert, bis du es hier leerst.</p>
         <div className="cfg-grid">
           <label className="cfg-row">
             <span>Name</span>
@@ -174,6 +177,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
           </label>
         </div>
       </section>
+      )}
       <section className="card danger-zone">
         <h2>Alles löschen</h2>
         <p className="muted small">{ERASE_TEXT} Vorher sichert die App den jetzigen Stand als Datei.</p>
@@ -196,6 +200,17 @@ export function SettingsPage({ sub }: { sub?: string }) {
   // dieselben Zahlen wie oben auf der Seite „Befunde“: Befunde (Datum + Labor) und verschiedene Werte
   const labCount = labs.length ? `${plural(labReports(labs).length, 'Befund', 'Befunde')} · ${plural(labSeries(labs).length, 'Wert', 'Werte')}` : '';
   const tries = (data.experiments ?? []).filter((x) => x.status === 'running').length;
+  // D-028: Arzttermin als erste Zeile – Termin, bei wem, offene Fragen
+  const appt = data.profile?.appointment && data.profile.appointment >= diaryDay(new Date()) ? data.profile.appointment : undefined;
+  const asked = new Set(data.profile?.questionsDone ?? []);
+  const openQ = questionList(data.profile?.questions).filter((q) => !asked.has(q)).length;
+  const apptText = [
+    appt ? parseDayKey(appt).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }) : 'Termin eintragen, Fragen sammeln',
+    appt && data.profile?.appointmentWith?.trim(),
+    openQ ? `${plural(openQ, 'Frage', 'Fragen')} offen` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div className="page more-page">
@@ -204,6 +219,7 @@ export function SettingsPage({ sub }: { sub?: string }) {
       </header>
 
       <SettingsGroup title="Gesundheitsdaten">
+        <Row icon="🩺" title="Arzttermin" text={apptText} href={DOCTOR_PATH} />
         <Row icon="flask" title="Befunde" text={labCount ? `${labCount} · Vergleich und Verlauf` : 'Laborbefunde eintragen oder einlesen'} href="/befunde" />
         <Row icon="❤️" title="Armband & Schlaf" text={healthStatus} href="/settings/health" />
         <Row icon="chart" title="Wirkungen" text="Was mit deinem Befinden zusammen auftritt" href="/wirkungen" />

@@ -50,6 +50,11 @@ describe('parseRoute', () => {
     expect(parseRoute('#/new')).toEqual({ name: 'new' });
     expect(parseRoute('#/try')).toEqual({ name: 'try' });
     expect(parseRoute('#/arzt')).toEqual({ name: 'doctor' });
+    // D-028: Arzttermin unter „Mehr“, alte Links (#/arzt, #/doctor) führen dorthin
+    expect(parseRoute('#/mehr/arzt')).toEqual({ name: 'doctor' });
+    expect(parseRoute('#/doctor')).toEqual({ name: 'doctor' });
+    expect(parseRoute('#/mehr/arzt/blatt')).toEqual({ name: 'doctor', sheet: true });
+    expect(parseRoute('#/arzt/blatt')).toEqual({ name: 'doctor', sheet: true });
     expect(parseRoute('#/befunde')).toEqual({ name: 'labs' });
     expect(parseRoute('#/wirkungen')).toEqual({ name: 'impacts' });
   });

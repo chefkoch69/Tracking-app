@@ -1,0 +1,25 @@
+/* ---------- D-028: Mehr › Arzttermin – eine kurze Seite, Blatt für den Arzt eine Ebene tiefer ---------- */
+.appt-page .doc-appt-with { font-weight: 650; }
+.appt-page .doc-appt-edit { align-items: flex-end; }
+.doc-appt-change { display: grid; gap: 0.2rem; }
+.doc-appt-change > span { font-size: 0.85rem; font-weight: 750; color: var(--muted); }
+.appt-page .doc-appt-edit .btn { min-height: 44px; flex: 0 1 auto; }
+
+/* „Das sage ich“: nummerierte Zeilen zum Vorlesen */
+.doc-say { margin: 0 0 0.6rem; padding-left: 1.4rem; display: grid; gap: 0.45rem; font-size: 1.02rem; line-height: 1.4; }
+.doc-say li { overflow-wrap: anywhere; }
+.doc-say li::marker { font-weight: 800; color: var(--muted); }
+.doc-talk > small { display: block; }
+
+/* „Meine Fragen“ als eigene Karte */
+.doc-questions-card .doc-questions > .section-head { align-items: baseline; margin-bottom: 0.3rem; }
+.doc-questions-card .doc-questions > .section-head h2 { font-size: 1.15rem; margin: 0; }
+.doc-questions-card .doc-questions > small { display: block; }
+
+/* ein Knopf zum Blatt */
+.doc-sheet-open { display: grid; gap: 0.35rem; justify-items: center; margin: 0.4rem 0 1rem; text-align: center; }
+.doc-sheet-open .btn { width: 100%; min-height: 52px; }
+
+/* Blatt für den Arzt: Zeitraum und Drucken/Teilen oben */
+.doc-sheet-page .doc-report-card .chips { margin-bottom: 0.7rem; }
+.doc-sheet-page .doc-report-card > p { margin: 0.6rem 0 0; }

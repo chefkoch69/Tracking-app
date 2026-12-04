@@ -8,7 +8,7 @@ import { DoodleDefs } from '../components/Doodle';
 import { TodayPage } from '../features/today/TodayPage';
 import { EntryForm } from '../features/entry/EntryForm';
 import { useReminderEngine } from '../platform/reminders';
-import { goBack, navigate, useRoute, type Route } from './router';
+import { DOCTOR_PATH, goBack, navigate, useRoute, type Route } from './router';
 import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SETTINGS_TITLES } from '../features/settings/titles';
 import { HistoryPage } from '../features/history/HistoryPage';
@@ -101,7 +101,7 @@ export function App() {
         page = <BodyPage key={`${route.region ?? ''}|${route.feature ?? ''}`} region={route.region} feature={route.feature} />;
         break;
       case 'doctor':
-        page = <DoctorReport />;
+        page = <DoctorReport key={route.sheet ? 'blatt' : 'termin'} sheet={route.sheet} />;
         break;
       case 'labs':
         page = <LabsPage />;
@@ -157,7 +157,7 @@ export function App() {
 
 /**
  * Unterseiten bekommen oben eine Leiste mit „Zurück“ – Hauptseiten (Tabs) nicht.
- * Überall „Zurück“: der Knopf folgt dem Verlauf (z. B. Befunde aus „Arzt“ führt zurück zu „Arzt“).
+ * Überall „Zurück“: der Knopf folgt dem Verlauf (z. B. Befunde aus „Arzttermin“ führt zurück zum Arzttermin).
  */
 function subPage(route: Route, trackerName?: string): { title: string; backLabel: string; fallback: string } | null {
   switch (route.name) {
@@ -174,7 +174,8 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'new':
       return { title: 'Neuer Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'doctor':
-      return null;
+      // D-028: Arzttermin liegt unter „Mehr“, das Blatt für den Arzt darunter
+      return route.sheet ? { title: 'Blatt für den Arzt', backLabel: 'Zurück', fallback: DOCTOR_PATH } : { title: 'Arzttermin', backLabel: 'Zurück', fallback: '/mehr' };
     case 'labs':
       return { title: 'Befunde', backLabel: 'Zurück', fallback: '/mehr' };
     case 'impacts':

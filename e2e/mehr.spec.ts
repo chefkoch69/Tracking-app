@@ -23,7 +23,7 @@ test('Felder anpassen: Schritt-Leiste in einer Zeile, Speichern führt zurück z
   await expect(page.getByRole('heading', { name: 'Mehr', level: 1 })).toBeVisible();
 });
 
-test('Unterseiten: überall „Zurück“, keine Vorgeschichte unter „Mehr“, Befunde aus „Arzt“ zurück zu „Arzt“', async ({ page }) => {
+test('Unterseiten: überall „Zurück“, keine Vorgeschichte unter „Mehr“, Befunde aus „Arzttermin“ zurück zu „Arzttermin“', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     data.labs = [{ id: 'l1', date: '2026-11-20', lab: 'Testlabor', name: 'Ferritin', value: 18, unit: 'ng/ml', low: 30, high: 400 }];
@@ -41,17 +41,17 @@ test('Unterseiten: überall „Zurück“, keine Vorgeschichte unter „Mehr“,
   await expect(page.locator('.tabbar a.active')).toHaveText('Körper');
 
   // c) dieselbe Beschriftung auf allen Unterseiten
-  for (const p of ['/#/befunde', '/#/try', '/#/wirkungen', '/#/settings/health', '/#/settings/data', '/#/settings/reminders']) {
+  for (const p of ['/#/mehr/arzt', '/#/mehr/arzt/blatt', '/#/befunde', '/#/try', '/#/wirkungen', '/#/settings/health', '/#/settings/data', '/#/settings/reminders']) {
     await page.goto(p);
     await expect(page.locator('.backbar .back-btn'), p).toHaveText('Zurück');
   }
 
-  // b) Befunde aus „Arzt“: „Zurück“ führt zu „Arzt“
-  await page.goto('/#/arzt');
+  // b) Befunde aus „Arzttermin“: „Zurück“ führt zum Arzttermin
+  await page.goto('/#/mehr/arzt');
   await page.locator('.doc-labs').click();
   await expect(page).toHaveURL(/#\/befunde$/);
   await page.locator('.backbar .back-btn').click();
-  await expect(page).toHaveURL(/#\/arzt$/);
+  await expect(page).toHaveURL(/#\/mehr\/arzt$/);
 });
 
 test('Alle Daten löschen: Text nennt alles, vorher wird eine Sicherung gespeichert', async ({ page }) => {
