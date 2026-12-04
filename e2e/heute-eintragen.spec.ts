@@ -49,7 +49,7 @@ test('Nachtragen: „zuletzt …“ zeigt nur Werte vor dem Zeitpunkt, nicht von
   await page.getByRole('button', { name: 'Tag davor' }).click();
   await log(page).getByRole('tab', { name: /Morgen/ }).click();
   const body = log(page).locator('.cp-body');
-  await expect(body.locator('.cs-row', { hasText: 'Nase zu' })).toContainText('zuletzt 1 (07:00)');
+  await expect(body.locator('.cs-row', { hasText: 'Nase zu' })).toContainText('zuletzt: leicht · 07:00');
   await expect(body).not.toContainText('09:00');
   await expect(body).not.toContainText('13:00');
 });

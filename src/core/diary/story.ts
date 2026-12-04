@@ -2,6 +2,7 @@ import { detailParts, observationDetails } from '../body/anamnesis';
 import { formatValue, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText, symptomWord } from './feedback';
+import { valueWord } from './whenText';
 import { FEATURES, levelName } from '../body/features';
 import { regionName } from '../body/regions';
 import { fieldByLabel, normLabel } from '../fields/labels';
@@ -174,7 +175,10 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string 
   const facts = tracker.fields
     .filter((f: FieldDef) => !used.has(f.id) && !isEmptyValue(v[f.id]) && v[f.id] !== false)
     .flatMap((f) => {
-      const fact = `${SHORT[f.label] ?? f.label.replace(/\?$/, '')}: ${formatValue(f, v[f.id])}`;
+      // Skalen als Wort wie auf den Tasten („Schlaf: gut“) – nicht „4 (gut)“
+      const x = v[f.id];
+      const shown = f.type === 'scale' && typeof x === 'number' ? valueWord(f, x) : formatValue(f, x);
+      const fact = `${SHORT[f.label] ?? f.label.replace(/\?$/, '')}: ${shown}`;
       return f === up && lie !== null ? [fact, lieText(lie)] : [fact];
     });
 

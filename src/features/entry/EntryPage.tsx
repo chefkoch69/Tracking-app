@@ -46,7 +46,8 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { useStore } from '../../state/store';
 import { GetUpControl } from '../today/GetUpControl';
 import { mayEstimateWake } from '../../core/diary/getUp';
-import { EntryDayProvider } from '../../components/entryContext';
+import { EntryDayProvider, useEntryDay } from '../../components/entryContext';
+import { dayWord, valueWord, whenText } from '../../core/diary/whenText';
 import { FieldInput } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
 import { navigate } from '../../app/router';
@@ -503,13 +504,17 @@ export function QuickField({ field: f, label, value, prev, error, onChange }: { 
   const delta = typeof value === 'number' && prev && typeof prev.v === 'number' ? value - prev.v : null;
   const better = delta !== null && (delta < 0) === (f.config.polarity !== 'higher-better');
   const q = questionFor(f.label, f.description);
+  const refDay = useEntryDay();
   return (
     <div className="field quick-field">
       <div className="quick-label">
         <label htmlFor={`q-${f.id}`}>{label ?? q.ask}</label>
         {prev && (
           <small className="muted">
-            zuletzt {short(f, prev.v)} um {formatClock(prev.t)}
+            {/* „zuletzt 22:30 Uhr · gestern“ / „zuletzt: leicht · gestern 12:30“ – ohne doppelte Bezeichnung */}
+            {f.type === 'time'
+              ? `zuletzt ${formatValue(f, prev.v)} · ${dayWord(prev.t, refDay)}`
+              : `zuletzt: ${typeof prev.v === 'number' ? valueWord(f, prev.v) : short(f, prev.v)} · ${whenText(prev.t, refDay)}`}
             {delta !== null && delta !== 0 && polarityOf(f) !== 'neutral' && <b className={`delta ${better ? 'good' : 'bad'}`}>{better ? ' ▼ besser' : ' ▲ schlechter'}</b>}
           </small>
         )}
@@ -583,8 +588,8 @@ export function SavedCard({ saved, undone, today, onClose, onUndo, onEdit }: { s
                   <span className="sc-label">{c.field.label}</span>
                   <b>{levelText(c.field, c.value)}</b>
                   <small>
-                    {c.direction === 'better' ? '▼ besser als' : c.direction === 'worse' ? '▲ schlechter als' : '= gleich wie'} um {formatClock(c.prevAt)}
-                    {c.direction !== 'same' && ` (${fmtLevel(c.prev)})`}
+                    {c.direction === 'better' ? '▼ besser als' : c.direction === 'worse' ? '▲ schlechter als' : '= gleich wie'} {whenText(c.prevAt, today)}
+                    {c.direction !== 'same' && ` (${valueWord(c.field, c.prev)})`}
                   </small>
                 </li>
               ))}
@@ -612,11 +617,6 @@ export function short(f: FieldDef, v: FieldValue): string {
   return s;
 }
 
-/** ½ statt 0,5 – kurz genug für kleine Knöpfe. */
-function stepText(v: number): string {
-  return v === 0.5 ? '½' : fmtLevel(v);
-}
-
 /** Eine Beschwerde als kompakte Zeile: Name links, Stufen rechts. Nochmal tippen = abwählen. */
 export function CompactScale({ field, value, prev, onChange }: { field: FieldDef; value: FieldValue; prev: { v: FieldValue; t: Date } | null; onChange: (v: FieldValue) => void }) {
   const levels = scaleLevels(field.config);
@@ -624,12 +624,13 @@ export function CompactScale({ field, value, prev, onChange }: { field: FieldDef
   const label = cur !== null ? levels.find((l) => l.value === cur)?.label : null;
   const before = prev && typeof prev.v === 'number' ? prev.v : null;
   const diff = cur !== null && before !== null ? cur - before : null;
+  const refDay = useEntryDay();
   return (
     <div className="cs-row">
       <div className="cs-label">
         <span className="cs-name">{field.label}</span>
         <small className="muted">
-          {cur !== null ? label : before !== null ? `zuletzt ${stepText(before)} (${formatClock(prev!.t)})` : ' '}
+          {cur !== null ? label : before !== null ? `zuletzt: ${valueWord(field, before)} · ${whenText(prev!.t, refDay)}` : ' '}
           {diff !== null && diff !== 0 && <b className={`delta ${diff < 0 ? 'good' : 'bad'}`}>{diff < 0 ? ' ▼ besser' : ' ▲ schlechter'}</b>}
         </small>
       </div>
