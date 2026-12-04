@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
-import { bodyValues, dayValues, entrySearchText, exportLongCsv, exportTrackerCsv, localDateTime } from '../analysis/dataExport';
+import { activityValues, bodyValues, dayValues, entrySearchText, exportLongCsv, exportTrackerCsv, localDateTime, symptomNoteValues } from '../analysis/dataExport';
+import { activityEntry } from '../diary/activities';
+import { exportCsv } from '../model/storage';
 import type { Entry, Tracker } from '../model/types';
 
 // Nur synthetische Testdaten. Zeiten mit „Z“ = UTC; die Ausgabe muss Ortszeit sein.
@@ -64,5 +66,60 @@ describe('Tabelle & Export: Körperkarte und Tageswerte (Durchsicht 23)', () => 
     expect(csv).toContain('01.12.2026;;Tageswerte;Stimmung;gut (7/10)');
     // Semikolon im Text wird sauber in Anführungszeichen gesetzt
     expect(csv).toContain('01.12.2026;;Tageswerte;Notiz;"Spaziergang; „lang“"');
+  });
+});
+
+describe('Tabelle & Export: Aktivitäten und Notizen zu Beschwerden (REVIEW C2-P2, D-030/D-031)', () => {
+  const lang = activityEntry(t, { timestamp: '2026-12-03T09:00:00.000Z', activity: { name: 'Langlauf', minutes: 90, effort: 'hard', note: 'Loipe' } })!;
+  const ski = activityEntry(t, { timestamp: '2026-12-03T12:00:00.000Z', activity: { name: 'Skifahren', minutes: 180 } })!;
+  const noted: Entry = { ...head, id: 'n', symptomDetails: { [id('Kopfschmerz')]: { note: 'NOTIZTEXT' } } };
+  const quiet: Entry = { ...head, id: 'q', values: {}, symptomDetails: { [id('Kopfschmerz')]: { note: 'ALT' } } };
+
+  it('Aktivität mit eigenem Namen (ohne Feldwerte) ergibt eine Zeile mit Name und Dauer', () => {
+    expect(lang.values).toEqual({});
+    const csv = exportLongCsv([{ kind: 'entry', entry: lang, tracker: t }]);
+    expect(csv).toMatch(/;Aktivität;Langlauf · 1½ Std · anstrengend · „Loipe“/);
+  });
+
+  it('Vorschlag mit Bewegung: Aktivität und Bewegung', () => {
+    const csv = exportLongCsv([{ kind: 'entry', entry: ski, tracker: t }]);
+    expect(csv).toContain(';Aktivität;Skifahren · 3 Std');
+    expect(csv).toContain(';Was ist passiert?;Bewegung');
+  });
+
+  it('Notiz zu einer Beschwerde steht im Export, aber nicht ohne Wert', () => {
+    expect(exportLongCsv([{ kind: 'entry', entry: noted, tracker: t }])).toContain(';Kopfschmerz · Notiz;NOTIZTEXT');
+    expect(exportLongCsv([{ kind: 'entry', entry: quiet, tracker: t }])).not.toContain('ALT');
+  });
+
+  it('Ein-Tracker-CSV: Spalten Aktivität und Notizen nur, wenn es solche Angaben gibt', () => {
+    const old = exportTrackerCsv(t, [head]).split('\r\n')[0];
+    expect(old).not.toContain('Aktivität');
+    expect(old).not.toContain('Notizen');
+    const csv = exportTrackerCsv(t, [lang, noted]);
+    const [header, ...rows] = csv.split('\r\n');
+    expect(header.endsWith(';Aktivität;Notizen')).toBe(true);
+    expect(rows.join('\n')).toContain('Langlauf · 1½ Std');
+    expect(rows.join('\n')).toContain('Kopfschmerz: NOTIZTEXT');
+  });
+
+  it('Suche findet Aktivität und Notiz', () => {
+    expect(entrySearchText(t, lang)).toContain('langlauf');
+    expect(entrySearchText(t, lang)).toContain('loipe');
+    expect(entrySearchText(t, noted)).toContain('notiztext');
+  });
+
+  it('Tracker-Export (Einstellungen) enthält beides, alte Daten unverändert', () => {
+    const csv = exportCsv(t, [lang, noted]);
+    expect(csv).toContain('Langlauf');
+    expect(csv).toContain('NOTIZTEXT');
+    expect(exportCsv(t, [head]).split('\r\n')[0]).not.toMatch(/Aktivität|Notizen/);
+  });
+
+  it('alter Eintrag ohne Aktivität und Notizen: unveränderte Ausgabe', () => {
+    expect(activityValues(head)).toEqual([]);
+    expect(symptomNoteValues(t, head)).toEqual([]);
+    const csv = exportLongCsv([{ kind: 'entry', entry: head, tracker: t }]);
+    expect(csv.split('\r\n')).toHaveLength(2);
   });
 });

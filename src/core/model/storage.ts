@@ -2,6 +2,7 @@ import { cleanHistory } from '../body/history';
 import { cleanDocs } from '../docs/documents';
 import { formatValue } from '../fields/fieldTypes';
 import { defaultSchedule } from '../diary/schedule';
+import { extraColumns } from '../analysis/dataExport';
 import type { AppData, Entry, FieldDef, Tracker } from './types';
 
 export function emptyData(): AppData {
@@ -81,10 +82,11 @@ function csvCell(s: string): string {
 
 /** CSV (Semikolon-getrennt, Excel-freundlich für deutsche Locale). */
 export function exportCsv(tracker: Tracker, entries: Entry[]): string {
-  const header = ['Zeitstempel', ...tracker.fields.map((f) => (f.config.unit ? `${f.label} (${f.config.unit})` : f.label))];
-  const rows = entries
-    .filter((e) => e.trackerId === tracker.id)
-    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+  const es = entries.filter((e) => e.trackerId === tracker.id).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  // D-030/D-031: Aktivität und Notizen zu Beschwerden als eigene Spalten, nur wenn vorhanden
+  const extra = extraColumns(tracker, es);
+  const header = ['Zeitstempel', ...tracker.fields.map((f) => (f.config.unit ? `${f.label} (${f.config.unit})` : f.label)), ...extra.header];
+  const rows = es
     .map((e) => [
       e.timestamp,
       ...tracker.fields.map((f) => {
@@ -94,6 +96,7 @@ export function exportCsv(tracker: Tracker, entries: Entry[]): string {
         const text = formatValue(f, v);
         return text === '–' ? '' : text;
       }),
+      ...extra.cells(e),
     ]);
   return '﻿' + [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
 }

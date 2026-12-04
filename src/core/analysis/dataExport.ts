@@ -1,5 +1,6 @@
 import { observationLabel, observationText } from '../body/complaints';
 import { MOOD_WORD, moodScoreOf } from '../diary/mood';
+import { activityText } from '../diary/activities';
 import { fmtLevel, formatValue, isEmptyValue } from '../fields/fieldTypes';
 import type { DayNote, Entry, Tracker } from '../model/types';
 
@@ -55,9 +56,41 @@ export function fieldValues(t: Tracker, e: Entry): LabeledValue[] {
   return t.fields.filter((f) => !isEmptyValue(e.values[f.id])).map((f) => ({ field: f.label, value: formatValue(f, e.values[f.id]) }));
 }
 
-/** Text, in dem die Suche sucht: Tracker, Felder (wie bisher auch leere Feldnamen) und Körperkarte. */
+/** D-030: Aktivität eines Eintrags, z. B. „Aktivität“ → „Skifahren · 3 Std · draußen · „Notiz““. */
+export function activityValues(e: Entry): LabeledValue[] {
+  return e.activity?.name?.trim() ? [{ field: 'Aktivität', value: activityText(e.activity, { withNote: true }) }] : [];
+}
+
+/** D-031: Notizen zu Beschwerden („Kopfschmerz · Notiz“) – nur, solange die Beschwerde einen Wert hat. */
+export function symptomNoteValues(t: Tracker, e: Entry): LabeledValue[] {
+  const out: LabeledValue[] = [];
+  for (const f of t.fields) {
+    const note = e.symptomDetails?.[f.id]?.note?.trim();
+    if (note && !isEmptyValue(e.values[f.id])) out.push({ field: `${f.label} · Notiz`, value: note });
+  }
+  return out;
+}
+
+/** Zusätzliche Spalten der Ein-Tracker-CSV: „Aktivität“ und „Notizen“, nur wenn es solche Angaben gibt. */
+export function extraColumns(tracker: Tracker, es: Entry[]): { header: string[]; cells: (e: Entry) => string[] } {
+  const withActivity = es.some((e) => activityValues(e).length);
+  const withNotes = es.some((e) => symptomNoteValues(tracker, e).length);
+  return {
+    header: [...(withActivity ? ['Aktivität'] : []), ...(withNotes ? ['Notizen'] : [])],
+    cells: (e) => [
+      ...(withActivity ? [activityValues(e).map((v) => v.value).join('; ')] : []),
+      ...(withNotes ? [symptomNoteValues(tracker, e).map((v) => `${v.field.replace(/ · Notiz$/, '')}: ${v.value}`).join('; ')] : []),
+    ],
+  };
+}
+
+/** Text, in dem die Suche sucht: Tracker, Felder (wie bisher auch leere Feldnamen), Körperkarte, Aktivität und Notizen. */
 export function entrySearchText(t: Tracker, e: Entry, custom: CustomFeatures = []): string {
-  return [t.name, ...t.fields.map((f) => `${f.label} ${formatValue(f, e.values[f.id])}`), ...bodyValues(e, custom).map((b) => `${b.field} ${b.value}`)]
+  return [
+    t.name,
+    ...t.fields.map((f) => `${f.label} ${formatValue(f, e.values[f.id])}`),
+    ...[...bodyValues(e, custom), ...activityValues(e), ...symptomNoteValues(t, e)].map((b) => `${b.field} ${b.value}`),
+  ]
     .join(' ')
     .toLocaleLowerCase('de-DE');
 }
@@ -85,16 +118,18 @@ export function exportLongCsv(rows: ExportRow[], custom: CustomFeatures = []): s
       continue;
     }
     const { date, time } = localDateTime(r.entry.timestamp);
-    for (const v of [...bodyValues(r.entry, custom), ...fieldValues(r.tracker, r.entry)]) lines.push([date, time, r.tracker.name, v.field, v.value]);
+    const values = [...activityValues(r.entry), ...bodyValues(r.entry, custom), ...fieldValues(r.tracker, r.entry), ...symptomNoteValues(r.tracker, r.entry)];
+    for (const v of values) lines.push([date, time, r.tracker.name, v.field, v.value]);
   }
   return toCsv(lines);
 }
 
-/** Ein Tracker: eine Spalte je Feld (Zahlen mit Komma), dazu „Körper“, wenn es Angaben auf der Körperkarte gibt. */
+/** Ein Tracker: eine Spalte je Feld (Zahlen mit Komma), dazu „Körper“, „Aktivität“ und „Notizen“, wenn es solche Angaben gibt. */
 export function exportTrackerCsv(tracker: Tracker, entries: Entry[], custom: CustomFeatures = []): string {
   const es = entries.filter((e) => e.trackerId === tracker.id).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   const withBody = es.some((e) => e.body?.length);
-  const header = ['Datum', 'Uhrzeit', ...tracker.fields.map((f) => (f.config.unit ? `${f.label} (${f.config.unit})` : f.label)), ...(withBody ? ['Körper'] : [])];
+  const extra = extraColumns(tracker, es);
+  const header = ['Datum', 'Uhrzeit', ...tracker.fields.map((f) => (f.config.unit ? `${f.label} (${f.config.unit})` : f.label)), ...(withBody ? ['Körper'] : []), ...extra.header];
   const rows = es.map((e) => {
     const { date, time } = localDateTime(e.timestamp);
     const cells = tracker.fields.map((f) => {
@@ -105,7 +140,7 @@ export function exportTrackerCsv(tracker: Tracker, entries: Entry[], custom: Cus
       return text === '–' ? '' : text;
     });
     const body = withBody ? [bodyValues(e, custom).map((b) => `${b.field}: ${b.value}`).join('; ')] : [];
-    return [date, time, ...cells, ...body];
+    return [date, time, ...cells, ...body, ...extra.cells(e)];
   });
   return toCsv([header, ...rows]);
 }
