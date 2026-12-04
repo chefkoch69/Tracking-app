@@ -119,11 +119,11 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
     </div>
       <div className="inline">
         <button type="button" className={`chip small ${wake && v.from === wake ? 'active' : ''}`} onClick={useWake}>
-          ☀ seit dem Aufstehen{wake ? ` (${wake})` : ''}
+          ☀ seit dem Aufwachen{wake ? ` (${wake})` : ''}
         </button>
         {askWake && !wake && (
           <span className="inline wake-ask">
-            <label htmlFor={`${id}-wake`} className="muted small">Wann bist du aufgestanden?</label>
+            <label htmlFor={`${id}-wake`} className="muted small">Wann bist du aufgewacht?</label>
             <input id={`${id}-wake`} type="time" value={wakeDraft} onChange={(e) => setWakeDraft(e.target.value)} />
             <button
               type="button"
@@ -564,7 +564,7 @@ export const FIELD_UI: Record<
         <p className="muted">Ausgewertet wird die Dauer in Minuten.</p>
         <label className="switch">
           <input type="checkbox" checked={!!p.config.fromWake} onChange={(e) => p.onChange({ fromWake: e.target.checked })} />
-          <span>Beginn automatisch „seit dem Aufstehen“ (Aufstehzeit aus Apple Health oder „aufgestanden“)</span>
+          <span>Beginn automatisch „seit dem Aufwachen“ (Aufwachzeit aus Apple Health oder selbst eingetragen)</span>
         </label>
         <div className="cfg-grid">
           <Row label="Name in Auswertungen">

@@ -2,6 +2,7 @@ import { isEmptyValue } from '../fields/fieldTypes';
 import type { FieldDef, FieldValue, Tracker } from '../model/types';
 import { fieldByLabel, normLabel } from '../fields/labels';
 import { momentByKey, symptomFields, withEvent, type Moment } from './moments';
+import { DAY_LABELS } from './getUp';
 
 /**
  * „Dazu eintragen“ (D-025): In Morgen, Mittag und Abend lassen sich Beschwerden, Essen & Trinken,
@@ -10,10 +11,12 @@ import { momentByKey, symptomFields, withEvent, type Moment } from './moments';
  * („gegessen“, „Medikament genommen“, „Toilette“) kommen in „Was ist passiert?“.
  */
 
-export type ExtraKey = 'symptom' | 'meal' | 'med' | 'toilet' | 'measure';
+export type ExtraKey = 'day' | 'symptom' | 'meal' | 'med' | 'toilet' | 'measure';
 
 /** Alle Blöcke in Morgen und Abend; Mittag hat die Beschwerden schon als Kacheln. */
 export const CHECKIN_EXTRAS: ExtraKey[] = ['symptom', 'meal', 'med', 'toilet', 'measure'];
+/** Abends zusätzlich „Dein Tag“ (D-026): Art des Tages, draußen, Bewegung, Wasser – zu, bis man es öffnet. */
+export const EVENING_EXTRAS: ExtraKey[] = ['day', ...CHECKIN_EXTRAS];
 export const MIDDAY_EXTRAS: ExtraKey[] = ['meal', 'med', 'toilet', 'measure'];
 
 /** Felder von „Toilette“ und „Messen“ (dieselben wie unter „Zwischendurch“). */
@@ -35,6 +38,7 @@ const LABELS: Record<Exclude<ExtraKey, 'symptom'>, string[]> = {
   med: [...MED.fields.map((f) => f.label), HELPED_LABEL],
   toilet: TOILET_LABELS,
   measure: MEASURE_LABELS,
+  day: DAY_LABELS,
 };
 
 /** Ereignisse, die nur aus einem Zusatz-Block kommen – beim Ändern werden sie neu bestimmt. */

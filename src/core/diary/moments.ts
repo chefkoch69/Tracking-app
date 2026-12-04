@@ -19,6 +19,8 @@ export interface MomentField {
   ask?: string;
   /** Nur unter „Mehr Angaben“ – hält den Moment kurz (Funktionsinventar A1). */
   extra?: boolean;
+  /** Teil der Aufsteh-Fragen direkt unter der Aufwachzeit (D-026) – eigene Darstellung. */
+  getUp?: boolean;
 }
 
 export interface Moment {
@@ -49,6 +51,11 @@ export const QUESTIONS: Record<string, { ask: string; hint?: string }> = {
   Medikamente: { ask: 'Welches Medikament?', hint: 'Name und Dosis, z. B. Buscopan 10 mg' },
   Maßnahmen: { ask: 'Was hast du sonst dagegen gemacht?', hint: 'z. B. Wärmflasche, hingelegt, Spaziergang' },
   'Gleich aufgestanden?': { ask: 'Bist du gleich aufgestanden?' },
+  'Aufgestanden um': { ask: 'Wann bist du aufgestanden?' },
+  'Als Erstes gemacht': { ask: 'Was hast du als Erstes gemacht?', hint: 'mehrere möglich' },
+  'Art des Tages': { ask: 'Was für ein Tag war heute?' },
+  'Draußen / Tageslicht': { ask: 'Wie lange warst du draußen, bei Tageslicht?' },
+  'Wasser (Gläser)': { ask: 'Wie viele Gläser Wasser hast du getrunken?' },
   'Wecker gestellt auf': { ask: 'Worauf war der Wecker gestellt?' },
   Schlafqualität: { ask: 'Wie hast du geschlafen?' },
   'Befinden beim Aufstehen': { ask: 'Wie fühlst du dich nach dem Aufstehen?' },
@@ -103,6 +110,10 @@ export const MOMENTS: Moment[] = [
     label: 'Morgen',
     hint: 'Aufgestanden: wie hast du geschlafen?',
     fields: [
+      // D-026 (Rückmeldung 04.12.): gleich nach der Aufwachzeit – direkt, nicht mehr unter „Mehr Angaben“
+      { label: 'Gleich aufgestanden?', getUp: true },
+      { label: 'Aufgestanden um', getUp: true },
+      { label: 'Als Erstes gemacht', getUp: true },
       { label: 'Schlafqualität' },
       { label: 'Befinden beim Aufstehen' },
       { label: 'Gefühle beim Aufstehen' },
@@ -114,7 +125,6 @@ export const MOMENTS: Moment[] = [
       { label: 'Nachts aufgewacht', extra: true },
       { label: 'Nachts aufs Klo', extra: true },
       { label: 'Nasenpflaster', extra: true },
-      { label: 'Gleich aufgestanden?', extra: true },
       { label: 'Wecker gestellt auf', extra: true },
     ],
     // Rückmeldung 02.12.: morgens Kopfweh & Co. wieder direkt anwählbar (E1 hatte sie versteckt)

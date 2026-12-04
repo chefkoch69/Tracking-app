@@ -219,7 +219,7 @@ function TimeOfDay({ tracker }: { tracker: Tracker }) {
         <div className="inline">
           <div className="seg" role="tablist" aria-label="Bezugspunkt">
             <button role="tab" aria-selected={mode === 'clock'} className={mode === 'clock' ? 'active' : ''} onClick={() => setMode('clock')}>Uhrzeit</button>
-            <button role="tab" aria-selected={mode === 'wake'} className={mode === 'wake' ? 'active' : ''} onClick={() => setMode('wake')}>seit dem Aufstehen</button>
+            <button role="tab" aria-selected={mode === 'wake'} className={mode === 'wake' ? 'active' : ''} onClick={() => setMode('wake')}>seit dem Aufwachen</button>
           </div>
           <label className="cfg-row inline-select">
             <select aria-label="Gewichtung" value={w} onChange={(e) => setW(e.target.value)}>

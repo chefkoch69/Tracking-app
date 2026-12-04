@@ -44,6 +44,8 @@ import { uid } from '../../core/model/id';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
+import { GetUpControl } from '../today/GetUpControl';
+import { mayEstimateWake } from '../../core/diary/getUp';
 import { EntryDayProvider } from '../../components/entryContext';
 import { FieldInput } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
@@ -223,7 +225,8 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
     dispatch({ type: 'entry/save', entry });
     const key = dayKey(ts);
     const woke = Object.values(vals).some((v) => Array.isArray(v) && v.some((x) => x.toLowerCase() === 'aufgestanden'));
-    if (woke && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
+    // D-026: mit Aufstehzeit keine Aufwachzeit aus der Speicherzeit schätzen (sie läge nach dem Aufstehen)
+    if (woke && mayEstimateWake(tracker, vals) && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
     const changes = entryFeedback(tracker, [...data.entries, entry], entry);
     const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
     const rest = tracker.fields
@@ -389,9 +392,10 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
                 {(m.wake || m.fields.length > 0 || m.key === 'evening') && (
                   <section className="card moment-card">
                     {m.wake && <WakeControl day={dayKey(when)} />}
+                    {m.fields.some((mf) => mf.getUp) && <GetUpControl tracker={tracker} day={dayKey(when)} values={values} onChange={set} errors={errors} />}
                     {m.key === 'evening' && <DayMoodControl day={dayKey(when)} />}
                     {m.key === 'evening' && <LastMealLine tracker={tracker} entries={entries} now={now} />}
-                    {m.fields.map((mf) => {
+                    {m.fields.filter((mf) => !mf.getUp).map((mf) => {
                       const f = fieldByLabel(tracker, mf.label);
                       return f ? field(f, mf.ask) : null;
                     })}
