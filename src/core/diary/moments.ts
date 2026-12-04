@@ -175,7 +175,8 @@ export const MOMENTS: Moment[] = [
     fields: [
       { label: 'Handy weggelegt um' },
       { label: 'Was getrunken?', ask: 'Vor dem Schlafen noch etwas getrunken?' },
-      { label: 'Wecker gestellt auf', ask: 'Worauf stellst du den Wecker?', extra: true },
+      // D-039 (V-01): abends direkt sichtbar, nicht unter „Mehr Angaben“
+      { label: 'Wecker gestellt auf', ask: 'Worauf stellst du den Wecker?' },
     ],
     // D-025 (Rückmeldung 02.12.): Beschwerden bei jedem festen Eintrag direkt anwählbar – auch abends
     symptoms: 'main',
