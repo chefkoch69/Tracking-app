@@ -309,6 +309,70 @@ describe('Spalten wie bei Google Calendar (layoutLanes)', () => {
   });
 });
 
+describe('VERBESSERN: erster Blick, Streifen, Reihenfolge, Beschriftungen', () => {
+  it('TAG-1: Armband-Schlaf 23:20–07:10 – der Tag öffnet beim Aufwachen, nicht in der Nacht', () => {
+    const es = [
+      entry('klo', ts(1, 0, 40), { 'Was ist passiert?': ['Toilette'] }),
+      entry('m', ts(1, 7, 25), { 'Was ist passiert?': ['aufgestanden'] }),
+      entry('es', ts(1, 12, 30), { 'Was ist passiert?': ['gegessen'], 'Was gegessen?': 'Suppe' }),
+    ];
+    const tl = buildDayTimeline(input(es, { health: { [DAY]: { date: DAY, wake: '07:10', sleepStart: '23:20', source: 'health' } } }), DAY, NOW);
+    expect(tl.firstAt).toBe(ms(30, 23, 20, 11));
+    expect(tl.dayAt).toBe(ms(1, 7, 10));
+    expect(tl.dayAt).toBeLessThanOrEqual(ms(1, 7, 25));
+    // ohne Schlaf: die erste Karte ab 04:00; leerer Tag: nichts
+    expect(buildDayTimeline(input(es.slice(1)), DAY, NOW).dayAt).toBe(ms(1, 7, 25));
+    expect(buildDayTimeline(input([]), DAY, NOW).dayAt).toBeUndefined();
+  });
+  it('TAG-2: Karte 14:20 und laufende Sauna ab 15:00 – kein Streifen, beide volle Breite untereinander', () => {
+    const today = '2026-12-04';
+    const now = new Date(2026, 11, 4, 15, 30);
+    const es = [entry('er', ts(4, 14, 20), { Erschöpfung: 3 }), entry('sa', ts(4, 15), {}, { activity: { name: 'Sauna', ongoing: true } })];
+    const tl = buildDayTimeline(input(es), today, now);
+    const sa = tl.items.find((i) => i.id === 'sa')!;
+    expect(sa.strip).toBeUndefined();
+    expect(sa).toMatchObject({ ongoing: true, lanes: 1 });
+    expect(tl.items.find((i) => i.id === 'er')).toMatchObject({ lanes: 1 });
+    expect(tl.items.find((i) => i.id === 'er')!.inset).toBeUndefined();
+  });
+  it('TAG-2: kurzer Block (60 Min) mit Karte darin bekommt eine eigene Spalte statt eines Streifens', () => {
+    const es = [entry('sp', ts(1, 15), {}, { activity: { name: 'Spazieren', minutes: 60 } }), entry('es', ts(1, 15, 20), { 'Was ist passiert?': ['gegessen'] })];
+    const tl = buildDayTimeline(input(es), DAY, NOW);
+    expect(tl.items.find((i) => i.id === 'sp')).toMatchObject({ long: true, lanes: 2, lane: 0 });
+    expect(tl.items.find((i) => i.id === 'sp')!.strip).toBeUndefined();
+    expect(tl.items.find((i) => i.id === 'es')).toMatchObject({ lanes: 2, lane: 1 });
+  });
+  it('TAG-2: Karte, die nur 1 Min in einen langen Block ragt, macht ihn nicht zum Streifen', () => {
+    const es = [entry('k', ts(1, 9, 20), { Kopfschmerz: 1 }), entry('ar', ts(1, 10), {}, { activity: { name: 'Arbeit', minutes: 480 } })];
+    const tl = buildDayTimeline(input(es), DAY, NOW);
+    expect(tl.items.find((i) => i.id === 'ar')!.strip).toBeUndefined();
+    expect(tl.items.find((i) => i.id === 'k')!.inset).toBeUndefined();
+  });
+  it('TAG-8: mehrere Beschwerden – die stärkste zuerst, überall gleich; TAG-9: kurzer Titel für schmale Karten', () => {
+    const e = entry('k', ts(1, 11, 15), { Halskratzen: 1, Kopfschmerz: 2 }, { symptomDetails: { [id('Kopfschmerz')]: { note: 'stechend' }, [id('Halskratzen')]: { note: 'kalte Luft' } } });
+    const meal = entry('es', ts(1, 12, 30), { 'Was ist passiert?': ['gegessen'], 'Was gegessen?': 'Kaiserschmarrn' });
+    const tl = buildDayTimeline(input([e, meal]), DAY, NOW);
+    const it = tl.items.find((x) => x.id === 'k')!;
+    expect(it.complaints.map((c) => c.label)).toEqual(['Kopfschmerz', 'Halskratzen']);
+    expect(it.headline).toBe('Kopfschmerz mittel, Halskratzen leicht');
+    expect(it.short).toBe('Kopfschmerz +1');
+    expect(it.aria).toContain('Notiz: Kopfschmerz: „stechend“; Halskratzen: „kalte Luft“');
+    expect(tl.items.find((x) => x.id === 'es')!.short).toBe('Kaiserschmarrn');
+  });
+  it('TAG-7: Schlaf-Schildchen rutscht nach unten, wenn nachts eine Karte oben liegt; Marke unter einer Karte ohne Text', () => {
+    const es = [
+      entry('klo', ts(1, 0, 40), { 'Was ist passiert?': ['Toilette'] }),
+      entry('m', ts(1, 7, 30), { 'Was ist passiert?': ['aufgestanden'], 'Aufgestanden um': '07:30' }),
+    ];
+    const tl = buildDayTimeline(input(es, { health: { [DAY]: { date: DAY, wake: '06:40', sleepStart: '00:20', source: 'health' } } }), DAY, NOW);
+    expect(tl.bands.find((b) => b.key === 'sleep')).toMatchObject({ labelAt: 'bottom' });
+    expect(tl.marks.find((m) => m.key === 'up')).toMatchObject({ quiet: true });
+    // ohne Karten in der Nacht bleibt das Schildchen oben
+    const calm = buildDayTimeline(input([], { health: { [DAY]: { date: DAY, wake: '06:40', sleepStart: '00:20', source: 'health' } } }), DAY, NOW);
+    expect(calm.bands[0].labelAt).toBeUndefined();
+  });
+});
+
 describe('Antippen einer freien Stelle', () => {
   it('rundet auf 15 Minuten ab und kennt den Tagebuch-Tag', () => {
     const tl = { from: ms(30, 23, 0, 11), to: ms(2, 4) };

@@ -37,14 +37,22 @@
 }
 
 .dv-allday { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; }
+/* TAG-5: Tageswerte in EINER Zeile (seitlich wischen, wenn sie nicht passen) – der Kopf bleibt flach, die Stunden bekommen den Platz */
+.dv-head .dv-allday {
+  flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  margin: 0.4rem -1rem 0; padding: 0 1rem; scroll-padding-inline: 1rem;
+}
+.dv-head .dv-allday::-webkit-scrollbar { display: none; }
 .dv-chip {
-  display: inline-flex; align-items: center; gap: 0.3rem;
-  min-height: 34px; padding: 0 0.65rem;
+  display: inline-flex; align-items: center; gap: 0.3rem; flex: none;
+  min-height: 36px; padding: 0 0.65rem;
   border-radius: 999px; border: 1px solid var(--border);
   background: var(--surface-2); color: var(--text);
   font: inherit; font-size: 0.86rem; font-weight: 650; white-space: nowrap;
 }
-.dv-chip.tap { min-height: 44px; background: var(--surface); cursor: pointer; }
+.dv-chip.tap { position: relative; min-height: 36px; background: var(--surface); cursor: pointer; }
+/* Tippfläche 44 px hoch, sichtbar 36 px wie die anderen Chips */
+.dv-chip.tap::after { content: ''; position: absolute; inset: -4px 0; }
 .dv-chip.sleep { border-color: color-mix(in srgb, #8c9be0 55%, var(--border)); }
 .dv-chip .doodle { color: var(--muted); }
 
@@ -72,6 +80,7 @@
 }
 button.dv-band-label { min-height: 36px; cursor: pointer; }
 .dv-band.lieIn .dv-band-label { top: auto; bottom: 2px; min-height: 0; padding: 0.05rem 0.5rem; pointer-events: none; border-color: color-mix(in srgb, #f0b43c 50%, var(--border)); }
+.dv-band.label-bottom .dv-band-label { top: auto; bottom: 4px; }
 .dv-mark { position: absolute; left: 0; right: 0; border-top: 1.5px dotted var(--muted); pointer-events: none; }
 .dv-mark small { position: absolute; right: 4px; top: 1px; font-size: 0.72rem; font-weight: 650; color: var(--muted); background: color-mix(in srgb, var(--soft-card, var(--surface)) 85%, transparent); padding: 0 0.3rem; border-radius: 6px; }
 
@@ -165,7 +174,7 @@ body.typing .dv-fab { display: none; }
 .qa-kind.wide { grid-column: 1 / -1; min-height: 64px; font-size: 1.1rem; }
 .qa-kind.all { --cat: var(--muted); }
 .qa-back { align-self: flex-start; min-height: 44px; }
-.qa-sheet .mc-save { bottom: 0; margin: 0 -1.1rem -1rem; padding: 0.6rem 1.1rem; }
+/* Speichern-Leiste im Blatt: siehe 34-ausklappen.css (.sheet .mc-save) */
 .mc-at { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.7rem; border-radius: 999px; background: var(--surface-2); font-weight: 750; white-space: nowrap; }
 
 /* Verlauf: „Tag ansehen“ beim angetippten Tag, Link in „Mein Tag“ */
@@ -187,7 +196,7 @@ body.typing .dv-fab { display: none; }
 }
 .dv-item.strip .dv-card.dv-strip {
   position: relative; pointer-events: auto;
-  width: 34px; min-height: 44px; height: 100%;
+  width: 42px; min-height: 44px; height: 100%;
   align-items: center; justify-content: flex-start; gap: 0.3rem;
   padding: 0.3rem 0; border-left-width: 1px; border-radius: 10px;
   background: color-mix(in srgb, var(--cat, #8a8fa8) 30%, var(--soft-card, var(--surface)));
@@ -202,11 +211,20 @@ body.typing .dv-fab { display: none; }
 .dv-item.narrow .dv-card { padding: 0.2rem 0.3rem 0.2rem 0.4rem; }
 .dv-item.narrow .dv-card-top { align-items: flex-start; font-size: 0.78rem; }
 .dv-item.narrow .dv-card-top .doodle { margin-top: 1px; }
-.dv-item.narrow .dv-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+/* TAG-9: schmaler Titel ohne „Gegessen:“ und ohne Stärke-Wort (Symbol und Punkt sagen es); zwei Zeilen, ein
+   einzelnes langes Wort wird richtig getrennt („Kaiser-schmarrn“) statt abgeschnitten */
+.dv-item.narrow .dv-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: normal; word-break: normal; }
 .dv-item.narrow .dv-sub { display: none; }
 /* mit Notiz: Titel eine Zeile, darunter die Notiz (die Notiz ist das Wichtigste, D-031) */
 .dv-item.narrow:has(.dv-sub.has-note) .dv-title { -webkit-line-clamp: 1; hyphens: manual; -webkit-hyphens: manual; }
 .dv-item.narrow .dv-sub.has-note { display: -webkit-box; -webkit-line-clamp: 1; }
-.dv-item.dv-more { padding: 1px 0 1px 3px; z-index: 3; }
+.dv-item.dv-more { padding: 1px 0; z-index: 3; }
 .dv-more .dv-card { padding: 0; border-radius: 12px; font-size: 0.9rem; }
 .dv-swipe { touch-action: pan-y; }
+
+/* TAG-2: laufender Block als Streifen – „läuft“ unten im Streifen, Hintergrund schraffiert wie die breite Karte */
+.dv-strip-run { flex: none; font-size: 0.62rem; font-weight: 800; color: var(--text); line-height: 1; }
+.dv-item.strip.ongoing .dv-strip-bg { background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--cat) 14%, transparent) 10px 20px); }
+.qa-future { display: block; margin-top: -0.3rem; font-size: 0.86rem; font-weight: 650; color: var(--text); background: var(--warn-bg); border-left: 4px solid var(--warn); padding: 0.35rem 0.6rem; border-radius: 10px; }
+.dv-item.long.low .dv-card-top { align-items: center; }
+.dv-item.long.low .dv-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

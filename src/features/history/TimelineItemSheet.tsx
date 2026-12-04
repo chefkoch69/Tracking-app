@@ -5,6 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { askConfirm } from '../../components/confirm';
 import { severityColor } from '../../components/fieldInputs';
 import { complaintWord } from '../../core/analysis/curveSummary';
+import { finishActivity } from '../../core/diary/activities';
 import { complaintsInEntry, withComplaintNote, type EntryComplaint, type NoteTarget } from '../../core/diary/complaintNotes';
 import { symptomWord } from '../../core/diary/feedback';
 import type { TimelineItem } from '../../core/diary/dayTimeline';
@@ -31,7 +32,8 @@ export function TimelineItemSheet({ item, onClose, onEdit }: { item: TimelineIte
   const entry = data.entries.find((e) => e.id === item.id);
   const tracker = data.trackers.find((t) => t.id === item.trackerId);
   const trackers = useMemo(() => data.trackers.filter((t) => !t.archived), [data.trackers]);
-  const complaints = useMemo(() => (entry ? complaintsInEntry(trackers, entry, data.bodyFeatures) : []), [entry, trackers, data.bodyFeatures]);
+  // TAG-8: die stärkste zuerst – wie Karte, Titel und Eintragszeile
+  const complaints = useMemo(() => (entry ? complaintsInEntry(trackers, entry, data.bodyFeatures) : []).sort((a, b) => b.strength - a.strength), [entry, trackers, data.bodyFeatures]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const draftsRef = useRef(drafts);
   draftsRef.current = drafts;
@@ -72,7 +74,7 @@ export function TimelineItemSheet({ item, onClose, onEdit }: { item: TimelineIte
   return (
     <Sheet title={`${formatClock(new Date(entry.timestamp))} · ${shortTitle(item)}`} color={item.color} onClose={close} hideFoot className="tl-sheet">
       <ul className="entry-list tl-entry">
-        <EntryRow tracker={tracker} entry={entry} />
+        <EntryRow tracker={tracker} entry={entry} hideNotes={complaints.length > 0} />
       </ul>
       {complaints.length > 0 && (
         <section className="tl-notes" aria-label="Notizen zu den Beschwerden">
@@ -118,9 +120,23 @@ export function TimelineItemSheet({ item, onClose, onEdit }: { item: TimelineIte
         >
           Bearbeiten
         </button>
-        <button type="button" className="btn primary" onClick={close}>
-          Fertig
-        </button>
+        {entry.activity?.ongoing ? (
+          // TAG-2/D-030: eine laufende Aktivität lässt sich auch hier beenden (Dauer bis jetzt)
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              dispatch({ type: 'entry/save', entry: finishActivity(entry, new Date()) });
+              onClose();
+            }}
+          >
+            Beenden
+          </button>
+        ) : (
+          <button type="button" className="btn primary" onClick={close}>
+            Fertig
+          </button>
+        )}
       </div>
     </Sheet>
   );

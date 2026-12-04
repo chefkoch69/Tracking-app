@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { visibleArea } from '../../app/keepInView';
+import { scrollBehavior } from '../../app/motion';
 import { cameBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
 import { Doodle } from '../../components/Doodle';
 import { Sheet } from '../../components/Sheet';
 import { useDaySwipe } from '../../components/useDaySwipe';
 import { entriesByDay } from '../../core/analysis/verlauf';
-import { clockText, timelineY, buildDayTimeline, type TimelineItem, type TimelineOverflow } from '../../core/diary/dayTimeline';
+import { HOUR_PX, clockText, diaryDayRange, slotAt, timelineY, buildDayTimeline, type TimelineItem, type TimelineOverflow } from '../../core/diary/dayTimeline';
 import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { mainTracker } from '../../core/diary/mainTracker';
 import { addDays, dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
@@ -84,24 +86,39 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     return () => window.clearTimeout(t);
   }, [highlight, entryId]);
 
-  /** Tag wechseln: Adresse ersetzen (Zurück führt weiter zum Verlauf), keine Zukunft. */
-  const goDay = (k: string) => {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLElement>(null);
+  /**
+   * TAG-6: Uhrzeit oben im sichtbaren Raster – als Abstand zum Tagesbeginn (04:00), damit der nächste Tag
+   * dieselbe Stunde zeigt (wie Google Calendar), auch wenn seine Achse woanders beginnt.
+   */
+  const topRel = (): number | undefined => {
+    const grid = gridRef.current;
+    const head = headRef.current;
+    if (!grid || !head) return undefined;
+    const yPx = head.getBoundingClientRect().bottom + 8 - grid.getBoundingClientRect().top;
+    if (yPx <= 0) return undefined;
+    return tl.from + (yPx / HOUR_PX) * 3600e3 - diaryDayRange(day).start;
+  };
+  /** Tag wechseln: Adresse ersetzen (Zurück führt weiter zum Verlauf), keine Zukunft. ‹ › und Wischen behalten die Uhrzeit, „Heute“ geht zu jetzt. */
+  const goDay = (k: string, keepClock = true) => {
     if (k > today || k === day) return;
+    const rel = keepClock ? topRel() : undefined;
+    writeMemory(KEY, rel !== undefined ? { day: k, rel } : { day: k });
     replacePath(dayViewPath(k));
   };
   const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
   const swipe = useDaySwipe(shift);
 
   // Beim Öffnen einmal an die passende Stelle (sofort, ohne Flug): gemerkte Stelle, angetippter Eintrag,
-  // heute jetzt − 2 Std, sonst der erste Eintrag oder Schlaf − 30 Min, sonst 07:00.
-  const gridRef = useRef<HTMLDivElement>(null);
-  const headRef = useRef<HTMLElement>(null);
+  // beim Blättern dieselbe Uhrzeit wie am Tag davor (TAG-6), heute jetzt − 2 Std, sonst Aufwachen bzw.
+  // erster Eintrag des wachen Tages − 30 Min (TAG-1, nicht die Nacht davor), sonst 07:00.
   const tlRef = useRef(tl);
   tlRef.current = tl;
   useEffect(() => {
     // per „Zurück“ hierher: der Router stellt die alte Stelle wieder her (AUSKLAPPEN-1)
     if (cameBack()) return;
-    const saved = readMemory<{ day: string }>(KEY, (m) => m.day === day);
+    const saved = readMemory<{ day: string; rel?: number }>(KEY, (m) => m.day === day);
     const target = (): number | null => {
       const grid = gridRef.current;
       if (!grid) return null;
@@ -113,7 +130,14 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         const it = t.items.find((x) => x.id === entryId) ?? t.overflow.find((o) => o.items.some((x) => x.id === entryId));
         if (it) return Math.max(0, top + it.top + it.height / 2 - (window.innerHeight + offset) / 2);
       }
-      const at = t.nowAt !== undefined ? t.nowAt - 2 * 3600e3 : t.firstAt !== undefined ? t.firstAt - 30 * 60e3 : clockOnDiaryDay(day, '07:00').getTime();
+      const at =
+        typeof saved?.rel === 'number'
+          ? diaryDayRange(day).start + saved.rel
+          : t.nowAt !== undefined
+            ? t.nowAt - 2 * 3600e3
+            : t.dayAt !== undefined
+              ? t.dayAt - 30 * 60e3
+              : clockOnDiaryDay(day, '07:00').getTime();
       return Math.max(0, top + Math.max(0, timelineY(t, at)) - offset);
     };
     let stop = false;
@@ -127,7 +151,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
       if (stop || y === null) return;
       window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
       if (Math.abs(window.scrollY - y) > 2 && Date.now() < until) timer = window.setTimeout(tick, 50);
-      else if (saved?.scrollY !== undefined) writeMemory(KEY, { day });
+      else if (saved?.scrollY !== undefined || saved?.rel !== undefined) writeMemory(KEY, { day });
     };
     timer = window.setTimeout(tick, 0);
     window.addEventListener('touchstart', quit, { passive: true });
@@ -152,10 +176,46 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
     return clockText(d);
   };
+  /** TAG-3: ＋ an einem vergangenen Tag – die Uhrzeit in der Mitte des sichtbaren Rasters (nicht immer 12:00). */
   const openAdd = () => {
+    const lanes = gridRef.current?.querySelector('.dv-lanes');
+    if (!isToday && lanes) {
+      const area = visibleArea();
+      const s = slotAt(tl, (area.top + area.bottom) / 2 - lanes.getBoundingClientRect().top);
+      setAdd({ day: s.day, clock: s.clock, top: timelineY(tl, s.at) });
+      return;
+    }
     const clock = isToday ? nowClock() : '12:00';
     setAdd({ day, clock, top: timelineY(tl, clockOnDiaryDay(day, clock).getTime()), atNow: isToday });
   };
+  /** TAG-4: heute in der Zukunft antippen trägt „jetzt“ ein (die Uhrzeit lässt sich noch ändern) – nichts unter der Jetzt-Linie. */
+  const onSlot = (s: { clock: string; day: string; top: number }) => {
+    if (!main) return;
+    if (isToday && clockOnDiaryDay(s.day, s.clock).getTime() > Date.now()) {
+      const clock = nowClock();
+      setAdd({ day, clock, top: timelineY(tl, clockOnDiaryDay(day, clock).getTime()), atNow: true });
+      return;
+    }
+    setAdd(s);
+  };
+  /** TAG-3: nach dem Speichern den neuen Eintrag ins Bild holen, falls er außerhalb liegt (der Puls soll zu sehen sein). */
+  const showNew = useRef<string | null>(null);
+  useEffect(() => {
+    const id = showNew.current;
+    if (!id) return;
+    const it = tl.items.find((x) => x.id === id) ?? tl.overflow.find((o) => o.items.some((x) => x.id === id));
+    const lanes = gridRef.current?.querySelector('.dv-lanes');
+    if (!it || !lanes) return;
+    showNew.current = null;
+    const raf = window.requestAnimationFrame(() => {
+      const area = visibleArea();
+      const top = lanes.getBoundingClientRect().top + it.top;
+      const h = Math.min(it.height, area.bottom - area.top - 16);
+      if (top >= area.top + 4 && top + h <= area.bottom - 4) return;
+      window.scrollTo({ top: Math.max(0, window.scrollY + top + h / 2 - (area.top + area.bottom) / 2), behavior: scrollBehavior() });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [tl]);
 
   const title = isToday ? 'Heute' : day === dayKey(addDays(parseDayKey(today), -1)) ? 'Gestern' : parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long' });
 
@@ -179,7 +239,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
             <small>{parseDayKey(day).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</small>
           </h1>
           {!isToday && (
-            <button type="button" className="dv-today" onClick={() => goDay(today)}>
+            <button type="button" className="dv-today" onClick={() => goDay(today, false)}>
               Heute
             </button>
           )}
@@ -221,7 +281,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           ghost={add ? { top: add.top, clock: add.clock } : null}
           onOpen={setOpen}
           onOverflow={setMore}
-          onSlot={(s) => main && setAdd(s)}
+          onSlot={onSlot}
           onSleep={setSleep}
         />
       </div>
@@ -268,9 +328,11 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           day={add.day}
           clock={add.clock}
           atNow={add.atNow}
+          notAfterNow={isToday}
           onClose={() => setAdd(null)}
           onSaved={(id) => {
             setAdd(null);
+            showNew.current = id;
             setHighlight(id);
           }}
         />

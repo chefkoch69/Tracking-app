@@ -20,7 +20,9 @@ const laneStyle = (x: { top: number; height: number; lane: number; lanes: number
 /** Unterzeile einer Karte: Notiz zur Beschwerde zuerst, dann Beschwerden, Angaben, eigene Worte. */
 function subLines(it: TimelineItem): string[] {
   const out: string[] = [];
-  const notes = it.complaints.filter((c) => c.note).map((c) => `„${c.note}“`);
+  // TAG-8: bei mehreren Beschwerden steht vor jeder Notiz, wozu sie gehört
+  const many = it.complaints.length > 1;
+  const notes = it.complaints.filter((c) => c.note).map((c) => (many ? `${c.label}: „${c.note}“` : `„${c.note}“`));
   if (it.kind !== 'complaint' && it.kind !== 'body' && it.complaints.length) out.push(it.complaints.map((c) => `${c.label} ${c.word}`).join(', '));
   out.push(...notes);
   if (it.facts.length) out.push(it.facts.join(' · '));
@@ -28,18 +30,21 @@ function subLines(it: TimelineItem): string[] {
   return out;
 }
 
-/** Schmale Karte mit mehreren Beschwerden: die stärkste zuerst, der Rest als „+N“ (alles steht im Fenster). */
-function narrowTitle(it: TimelineItem): string {
-  if (it.complaints.length < 2 || (it.kind !== 'complaint' && it.kind !== 'body')) return it.headline;
-  const top = [...it.complaints].sort((a, b) => b.strength - a.strength)[0];
-  return `${top.label} ${top.word} +${it.complaints.length - 1}`;
-}
+/**
+ * Schmale Karte (TAG-9): Beschwerde nur mit Namen (die Stärke zeigt der Punkt, mehrere als „+N“), Essen und
+ * Medizin nur das Was (das Symbol sagt die Art). Alles Weitere steht im Fenster und in der Beschriftung zum Vorlesen.
+ */
+const narrowTitle = (it: TimelineItem) => it.short ?? it.headline;
 
 const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; highlight: boolean; onOpen: (it: TimelineItem) => void }) {
   const lines = subLines(it);
   // schmal: zwei Karten nebeneinander oder neben einem Streifen – Titel auf zwei Zeilen, ohne Uhrzeit (steht links)
   const narrow = !it.long && (it.lanes > 1 || !!it.inset);
-  const cls = `dv-item k-${it.kind} ${it.long ? 'long' : ''} ${it.strip ? 'strip' : ''} ${narrow ? 'narrow' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''}`;
+  // TAG-2: kurzer Block (unter ~1 Std hoch) – Titel in einer Zeile, ohne Unterzeile (sonst ragt Text heraus)
+  const low = it.long && it.height < HOUR_PX;
+  // TAG-9: schmale Beschwerde-Karte ohne Gesicht – der farbige Punkt zeigt die Stärke, der Name bekommt den Platz
+  const icon = !(narrow && it.strength !== undefined);
+  const cls = `dv-item k-${it.kind} ${it.long ? 'long' : ''} ${low ? 'low' : ''} ${it.strip ? 'strip' : ''} ${narrow ? 'narrow' : ''} ${it.ongoing ? 'ongoing' : ''} ${highlight ? 'hl' : ''}`;
   if (it.strip) {
     // T2: Block mit Karten darüber – Hintergrund über die ganze Breite, antippbar nur der Streifen links
     const [name, ...rest] = it.headline.split(' · ');
@@ -52,6 +57,7 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
             <b>{name}</b>
             {rest[0] ? ` · ${rest[0]}` : ''}
           </span>
+          {it.ongoing && <small className="dv-strip-run">läuft</small>}
         </button>
       </div>
     );
@@ -62,12 +68,12 @@ const Card = memo(function Card({ it, highlight, onOpen }: { it: PlacedItem; hig
         {it.fromBefore && <small className="dv-flag">↑ seit gestern</small>}
         <span className="dv-card-top">
           {!narrow && <b className="dv-time">{clockText(it.at)}</b>}
-          <Doodle name={it.mood ? `face${it.mood}` : it.icon} size={16} />
+          {icon && <Doodle name={it.mood ? `face${it.mood}` : it.icon} size={16} />}
           <span className="dv-title">{narrow ? narrowTitle(it) : it.headline}</span>
           {it.strength !== undefined && <i className="dv-dot" style={{ background: severityColor(it.strength) }} aria-hidden />}
         </span>
-        {lines.length > 0 && <span className={`dv-sub ${it.complaints.some((c) => c.note) ? 'has-note' : ''}`}>{lines.join(' · ')}</span>}
-        {(it.ongoing || it.continues) && <small className="dv-flag end">{it.ongoing ? 'läuft noch' : '↓ geht weiter'}</small>}
+        {lines.length > 0 && !low && <span className={`dv-sub ${it.complaints.some((c) => c.note) ? 'has-note' : ''}`}>{lines.join(' · ')}</span>}
+        {(it.ongoing || it.continues) && !low && <small className="dv-flag end">{it.ongoing ? 'läuft noch' : '↓ geht weiter'}</small>}
       </button>
     </div>
   );
@@ -120,7 +126,7 @@ export function DayTimelineGrid({
           <i key={`h-${top}`} className="dv-line half" style={{ top }} aria-hidden />
         ))}
         {tl.bands.map((b) => (
-          <div key={b.key} className={`dv-band ${b.key} ${b.approx ? 'approx' : ''}`} style={{ top: b.top, height: b.height }} aria-hidden={b.key === 'lieIn' ? true : undefined}>
+          <div key={b.key} className={`dv-band ${b.key} ${b.approx ? 'approx' : ''} ${b.labelAt === 'bottom' ? 'label-bottom' : ''}`} style={{ top: b.top, height: b.height }} aria-hidden={b.key === 'lieIn' ? true : undefined}>
             {b.key === 'lieIn' ? (
               <small className="dv-band-label">{b.label}</small>
             ) : (
@@ -134,7 +140,8 @@ export function DayTimelineGrid({
         ))}
         {tl.marks.map((m) => (
           <div key={m.key} className={`dv-mark ${m.key}`} style={{ top: m.top }} aria-hidden>
-            <small>{m.label}</small>
+            {/* TAG-7: liegt eine Karte darauf (Morgen sagt „Aufgestanden um …“), nur die gepunktete Linie */}
+            {!m.quiet && <small>{m.label}</small>}
           </div>
         ))}
         {tl.items.map((it) => (

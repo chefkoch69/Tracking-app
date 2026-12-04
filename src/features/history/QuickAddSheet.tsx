@@ -25,18 +25,28 @@ const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
  * Dieselben Eingaben wie auf „Heute“ (ComposerBody), nur mit fester Uhrzeit am gewählten Tag.
  * „Erzählen“ fehlt hier, weil es immer „jetzt“ speichert.
  */
-export function QuickAddSheet({ tracker, day, clock: initial, atNow = false, onClose, onSaved }: {
+export function QuickAddSheet({ tracker, day, clock: initial, atNow = false, notAfterNow = false, onClose, onSaved }: {
   tracker: Tracker;
   day: string;
   clock: string;
   /** über ＋ (heute, „jetzt“) statt über eine angetippte Uhrzeit geöffnet */
   atNow?: boolean;
+  /** heute: keine Uhrzeit nach jetzt (TAG-4) */
+  notAfterNow?: boolean;
   onClose: () => void;
   onSaved: (entryId: string) => void;
 }) {
   const [clock, setClock] = useState(initial);
   const [kind, setKind] = useState<ComposerExtra | null>(null);
-  const valid = CLOCK.test(clock) ? clock : initial;
+  // TAG-4: heute zählt keine Uhrzeit in der Zukunft – dann bleibt es bei der zuerst gewählten
+  const future = notAfterNow && CLOCK.test(clock) && clockOnDiaryDay(day, clock).getTime() > Date.now();
+  const valid = CLOCK.test(clock) && !future ? clock : initial;
+  const nowMax = (() => {
+    const d = new Date();
+    const c = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    // nach Mitternacht (vor 04:00) gehören auch 23:00 usw. zum Tag – dann keine Grenze im Feld
+    return notAfterNow && c >= '04:00' ? c : undefined;
+  })();
   const chosen = KINDS.find((k) => k.key === kind);
   // Aktivität hat ihr eigenes „Wann ging es los?“; über ＋ „jetzt“ ohne feste Uhrzeit – dann rückt eine
   // gewählte Dauer den Beginn zurück („gerade zu Ende“, T6) wie auf „Heute“
@@ -47,8 +57,13 @@ export function QuickAddSheet({ tracker, day, clock: initial, atNow = false, onC
       {!activity && (
         <label className="qa-time">
           <span>Uhrzeit</span>
-          <input type="time" aria-label="Uhrzeit" value={clock} onChange={(e) => setClock(e.target.value)} />
+          <input type="time" aria-label="Uhrzeit" value={clock} max={nowMax} onChange={(e) => setClock(e.target.value)} />
         </label>
+      )}
+      {!activity && future && (
+        <small className="qa-future" role="status">
+          {clock} liegt noch in der Zukunft – es gilt {valid}.
+        </small>
       )}
       {chosen ? (
         <>

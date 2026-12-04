@@ -31,13 +31,24 @@ export const MAX_LANES = 3;
  * Was nicht passt, steht als „+N“ im freien Rand rechts; Beschwerden kommen zuerst auf die Karten.
  */
 export const MAX_POINT_LANES = 2;
-/** Breite eines langen Blocks, wenn Karten darüber liegen (schmaler Streifen links, wie bei Google Calendar). */
-export const STRIP_PX = 36;
-/** Freier Rand rechts in jeder Spalte: dort antippen trägt immer etwas ein (T3). */
-export const FREE_PX = 36;
+/** Breite eines langen Blocks, wenn Karten darüber liegen (schmaler Streifen links, wie bei Google Calendar) – Tippfläche 44 px (DESIGN §2). */
+export const STRIP_PX = 44;
+/** Freier Rand rechts in jeder Spalte: dort antippen trägt immer etwas ein (T3); „+N“ steht dort, 44 px breit. */
+export const FREE_PX = 44;
 const HOUR = 3600e3;
 /** Eine Karte ohne Dauer belegt für Überschneidungen so viel Zeit, wie sie hoch ist (≈ 41 Min). */
 export const POINT_MS = (POINT_PX / HOUR_PX) * HOUR;
+/**
+ * VERBESSERN TAG-2: Karten, die sich nur um wenige Minuten berühren (14:20 und 15:00), stehen untereinander
+ * statt halb so breit nebeneinander – sie überlappen sich um höchstens ~3 px.
+ */
+const LANE_MS = POINT_MS - 3 * 60e3;
+/** Ein Block wird erst ab dieser Dauer zum schmalen Streifen (kürzere bekommen eine eigene Spalte, TAG-2). */
+export const STRIP_MIN_MS = 90 * 60e3;
+/** So weit muss eine Karte in einen Block hineinragen, damit er zum Streifen wird (sonst beginnt sie darin). */
+const STRIP_OVERLAP_MS = 15 * 60e3;
+/** Höhe eines Band-Schildchens bzw. einer Marken-Beschriftung in Zeit (für „liegt unter einer Karte?“). */
+const LABEL_MS = (40 / HOUR_PX) * HOUR;
 /** Frühestens ab 20 Uhr am Vorabend (sehr frühes Einschlafen wird oben abgeschnitten). */
 const EARLIEST_HOUR = 20;
 
@@ -99,6 +110,9 @@ export interface TimelineItem {
   /** Aktivität mit Dauer: ein Block über die Zeit */
   long: boolean;
   headline: string;
+  /** TAG-9: kurzer Titel für schmale Karten (Beschwerde: nur der Name, Essen/Medizin: nur das Was – Symbol und Punkt sagen den Rest) */
+  short?: string;
+  /** Beschwerden, die stärkste zuerst (TAG-8: Karte, Fenster und Vorlesen in derselben Reihenfolge) */
   complaints: TimelineComplaint[];
   /** weitere Angaben kurz („Gegessen: Apfel“, „Schlaf: gut“ …) */
   facts: string[];
@@ -147,6 +161,8 @@ export interface TimelineBand {
   top: number;
   height: number;
   label: string;
+  /** TAG-7: Schildchen oben oder unten im Band – dort, wo keine Karte darüber liegt */
+  labelAt?: 'top' | 'bottom';
   approx?: boolean;
   fromBefore?: boolean;
   continues?: boolean;
@@ -157,6 +173,8 @@ export interface TimelineMark {
   at: number;
   top: number;
   label: string;
+  /** TAG-7: eine Karte liegt auf der Beschriftung – nur die gepunktete Linie zeigen (die Karte sagt es schon) */
+  quiet?: boolean;
 }
 
 export interface TimelineChip {
@@ -187,6 +205,11 @@ export interface DayTimeline {
   overflow: TimelineOverflow[];
   /** früheste Karte oder frühestes Band (für den ersten Blick) */
   firstAt?: number;
+  /**
+   * TAG-1: Beginn des wachen Tages – Aufwachen (Ende des Schlafs), sonst die erste Karte ab 04:00.
+   * Schlaf-Bänder, die Nacht davor und Karten vor dem Aufwachen zählen nicht. Dorthin öffnet ein vergangener Tag.
+   */
+  dayAt?: number;
   /** nur heute: jetzt */
   nowAt?: number;
   empty: boolean;
@@ -318,12 +341,15 @@ export function itemOfEntry(
 ): Omit<TimelineItem, 'start' | 'end' | 'fromBefore' | 'continues'> & { realEnd: number } {
   const story = entryStory(tracker, entry, { wake: ctx.wake });
   const found = complaintsInEntry(ctx.trackers, entry, ctx.bodyFeatures);
-  const complaints: TimelineComplaint[] = found.map((c) => ({
-    label: c.label,
-    word: c.target.kind === 'field' ? story.symptoms.find((s) => s.label === c.label)?.word ?? complaintWord(c.level) : complaintWord(c.level),
-    strength: c.strength,
-    ...(c.note ? { note: c.note } : {}),
-  }));
+  // TAG-8: die stärkste zuerst (stabil) – Überschrift, schmaler Titel, Notizen, Vorlesen und Fenster folgen dieser Reihenfolge
+  const complaints: TimelineComplaint[] = found
+    .map((c) => ({
+      label: c.label,
+      word: c.target.kind === 'field' ? story.symptoms.find((s) => s.label === c.label)?.word ?? complaintWord(c.level) : complaintWord(c.level),
+      strength: c.strength,
+      ...(c.note ? { note: c.note } : {}),
+    }))
+    .sort((a, b) => b.strength - a.strength);
   const kind = kindOf(entry, story, complaints.length);
   const t = new Date(entry.timestamp).getTime();
   let realEnd = t;
@@ -345,6 +371,10 @@ export function itemOfEntry(
   // Fakten ohne Beschwerden (die stehen als Punkte da); Körper-Zeilen nur, wenn sie nicht schon Beschwerden sind
   const facts = [...(complaints.length ? [] : story.body), ...story.facts];
   const notes = complaints.filter((c) => c.note).map((c) => `${c.label}: „${c.note}“`);
+  // TAG-9: schmale Karte – Beschwerde nur mit Namen (Stärke zeigt der Punkt), Essen/Medizin nur das Was
+  let short: string | undefined;
+  if ((kind === 'complaint' || kind === 'body') && complaints.length) short = `${complaints[0].label}${complaints.length > 1 ? ` +${complaints.length - 1}` : ''}`;
+  else if ((kind === 'meal' || kind === 'med') && /^[^:·]+: /.test(headline)) short = headline.replace(/^[^:·]+: /, '');
   const aria = [
     `${clockText(t)} ${kind === 'complaint' || kind === 'body' ? headline : `${headline}${complaints.length ? ` · ${complaints.map((c) => `${c.label} ${c.word}`).join(', ')}` : ''}`}`,
     mood ? `Befinden ${MOODS[mood - 1]?.label}` : '',
@@ -364,6 +394,7 @@ export function itemOfEntry(
     realEnd,
     long: kind === 'activity' && realEnd > t,
     headline,
+    ...(short && short !== headline ? { short } : {}),
     complaints,
     facts,
     ...(story.note ? { note: story.note } : {}),
@@ -599,16 +630,26 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
   raw.sort((a, b) => a.start - b.start);
   // T2: lange Blöcke und Karten getrennt verteilen. Liegen Karten über einem Block, wird der Block ein
   // schmaler Streifen links (sein Hintergrund bleibt sichtbar), die Karten bekommen die übrige Breite.
-  const longs = layoutLanes(raw.filter((x) => x.long), POINT_MS, { outside: true });
-  const points = layoutLanes(raw.filter((x) => !x.long), POINT_MS, { maxLanes: MAX_POINT_LANES, rank: rankOf, outside: true });
-  const pSpan = (x: { start: number }) => ({ s: x.start, e: x.start + POINT_MS });
+  // TAG-2: Blöcke unter 90 Min (und laufende, die erst kurz laufen) bekommen wie Karten eine eigene Spalte –
+  // ein Streifen von 44 px Höhe hätte keinen Platz für den Namen.
+  const isBlock = (x: TimelineItem) => x.long && x.end - x.start >= STRIP_MIN_MS;
+  const longs = layoutLanes(raw.filter(isBlock), POINT_MS, { outside: true });
+  const points = layoutLanes(raw.filter((x) => !isBlock(x)), LANE_MS, { maxLanes: MAX_POINT_LANES, rank: rankOf, outside: true });
+  const pSpan = (x: { start: number; end: number }) => ({ s: x.start, e: Math.max(x.end, x.start + LANE_MS) });
   const lSpan = (x: { start: number; end: number }) => ({ s: x.start, e: Math.max(x.end, x.start + POINT_MS) });
-  const meets = (a: { s: number; e: number }, b: { s: number; e: number }) => a.s < b.e && b.s < a.e;
-  const coveredGroups = new Set(longs.placed.filter((l) => points.placed.some((p) => meets(lSpan(l), pSpan(p))) || points.overflow.some((o) => meets(lSpan(l), { s: o.start, e: o.end }))).map((l) => l.group));
+  /** Liegt die Karte wirklich auf dem Block? Beginnt darin oder ragt mindestens 15 Min hinein – nicht nur 1 Min (TAG-2). */
+  const covers = (l: { s: number; e: number }, p: { s: number; e: number }) =>
+    (p.s >= l.s && p.s < l.e) || Math.min(l.e, p.e) - Math.max(l.s, p.s) >= STRIP_OVERLAP_MS;
+  const coveredGroups = new Set(
+    longs.placed
+      .filter((l) => points.placed.some((p) => covers(lSpan(l), pSpan(p))) || points.overflow.some((o) => covers(lSpan(l), { s: o.start, e: o.end })))
+      .map((l) => l.group),
+  );
+  const strips = longs.placed.filter((l) => coveredGroups.has(l.group));
   const placedAll = [
     ...longs.placed.map((x) => ({ ...x, ...(coveredGroups.has(x.group) ? { strip: true } : {}) })),
     ...points.placed.map((x) => {
-      const inset = Math.max(0, ...longs.placed.filter((l) => meets(lSpan(l), pSpan(x))).map((l) => l.lanes));
+      const inset = Math.max(0, ...strips.filter((l) => covers(lSpan(l), pSpan(x))).map((l) => l.lanes));
       return { ...x, ...(inset ? { inset } : {}) };
     }),
   ];
@@ -630,6 +671,17 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
     items: o.items,
   }));
 
+  // TAG-7: Beschriftungen nicht unter Karten verstecken. Band-Schildchen oben – liegt dort eine Karte, unten;
+  // Marken-Text weglassen, wenn eine Karte darauf liegt (die gepunktete Linie bleibt).
+  const cardSpans = [...items.filter((x) => !x.long || !x.strip).map((x) => ({ s: x.start, e: x.long ? x.end : x.start + POINT_MS })), ...overflow.map((o) => ({ s: o.start, e: o.end }))];
+  const hit = (s: number, e: number) => cardSpans.some((c) => c.s < e && s < c.e);
+  for (const b of bands) {
+    if (b.key === 'lieIn') continue;
+    const top = hit(b.start, b.start + LABEL_MS);
+    if (top && b.end - b.start >= 2 * LABEL_MS && !hit(b.end - LABEL_MS, b.end)) b.labelAt = 'bottom';
+  }
+  for (const m of marks) if (hit(m.at - 5 * 60e3, m.at + LABEL_MS / 2)) m.quiet = true;
+
   // --- Tageswerte oben (ganztägig)
   const allDay: TimelineChip[] = [];
   const hours = typeof health[day]?.sleepHours === 'number' ? health[day]!.sleepHours : note?.sleepHours;
@@ -650,6 +702,10 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
   if (note?.closed) allDay.push({ key: 'closed', icon: 'check', text: 'Tag abgeschlossen ✓' });
 
   const starts = [...items.map((x) => x.start), ...bands.map((b) => b.start), ...marks.map((m) => m.at)];
+  // TAG-1: der wache Tag beginnt mit dem Aufwachen; ohne Schlaf mit der ersten Karte ab 04:00
+  const dayStart = diaryDayRange(day).start;
+  const firstCard = items.filter((x) => !x.fromBefore && x.start >= (sleep?.end ?? dayStart)).map((x) => x.start);
+  const dayAt = sleep && sleep.end > from && sleep.end < to ? sleep.end : firstCard.length ? Math.min(...firstCard) : undefined;
   const nowMs = now.getTime();
   const isToday = diaryDay(now) === day;
   return {
@@ -664,6 +720,7 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
     items,
     overflow,
     ...(starts.length ? { firstAt: Math.min(...starts) } : {}),
+    ...(dayAt !== undefined ? { dayAt } : {}),
     ...(isToday && nowMs >= from && nowMs <= to ? { nowAt: nowMs } : {}),
     empty: !items.length && !overflow.length && !bands.length && !marks.length,
   };

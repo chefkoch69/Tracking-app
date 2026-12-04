@@ -83,7 +83,7 @@ const SHORT: Record<string, string> = {
  * `wake`: Aufwachzeit des Tages (Health oder selbst) – mit „Aufgestanden um“ steht dann auch die
  * Liegedauer da („30 Min liegen geblieben“, D-026). Sie wird berechnet, nicht gespeichert.
  */
-export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string } = {}): EntryStory {
+export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string; noNotes?: boolean } = {}): EntryStory {
   const v = entry.values;
   const used = new Set<string>();
   const evField = byLabel(tracker, 'Was ist passiert?');
@@ -140,7 +140,9 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string 
         used.add(d.id);
         return formatValue(d, v[d.id]);
       });
-    details.push(...detailParts(entry.symptomDetails?.[f.id], new Date(entry.timestamp)));
+    const sd = entry.symptomDetails?.[f.id];
+    // EINTRAG-10: wo die Notizen gleich darunter stehen (Fenster der Tagesansicht), nicht doppelt zeigen
+    details.push(...detailParts(ctx.noNotes && sd ? { ...sd, note: undefined } : sd, new Date(entry.timestamp)));
     symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), word: symptomWord(f, x), details });
   }
   symptoms.sort((a, b) => b.value - a.value);
