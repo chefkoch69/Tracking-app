@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { Sheet } from '../../components/Sheet';
@@ -65,6 +65,12 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
   const chooseRegion = (id: string) => {
     setRegion(id);
     setView((current) => (viewsOf(id).includes(current) ? current : viewsOf(id)[0]));
+  };
+  // jeder Tipp auf die Figur zählt: so rückt auch eine schon gewählte Stelle wieder über das Fenster
+  const [taps, setTaps] = useState(0);
+  const pickOnFigure = (id: string) => {
+    setRegion(id);
+    setTaps((n) => n + 1);
   };
   const [flow, setFlow] = useState<{ regions: string[]; feature?: string } | null>(initialRegion && initialFeature ? { regions: [initialRegion], feature: initialFeature } : null);
   // Smooth: Das Eintragen bekommt einen eigenen Schritt im Browser-Verlauf (…&flow=1). „Zurück“ oben
@@ -193,7 +199,7 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
               </div>
             </div>
             <div className="body-stage">
-              <BodyViewer view={view} fills={fills} selected={region} onPick={setRegion} onViewChange={setView} rimTint={coldRim} legend={legend} />
+              <BodyViewer view={view} fills={fills} selected={region} onPick={pickOnFigure} onViewChange={setView} rimTint={coldRim} legend={legend} />
               {savedAt && (
                 <p className="info small body-saved" role="status">
                   <Doodle name="check" size={18} /> Gespeichert um {savedAt}.
@@ -209,6 +215,7 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
               obs={obs}
               period={period}
               pageRef={pageRef}
+              taps={taps}
               onChange={chooseRegion}
               onClose={() => setRegion(undefined)}
               onAdd={() => openFlow({ regions: [region], feature: filter !== 'all' && filter !== 'weitere' ? filter : undefined })}
@@ -279,8 +286,10 @@ function HistoryRow({ o, open, onToggle, onRemove }: { o: Observation; open: boo
  * und bedienbar. Arten mit Tagen im Zeitraum, die letzten drei Einträge, „Neu eintragen“ und
  * hinter einem Link alle Einträge hier (dort auch „Angabe löschen“).
  */
-function RegionSheet({ region, obs, period, pageRef, onChange, onClose, onAdd }: {
+function RegionSheet({ region, obs, period, pageRef, taps, onChange, onClose, onAdd }: {
   region: string;
+  /** zählt jeden Tipp auf die Figur – auch ein erneuter Tipp auf dieselbe Stelle schiebt sie wieder über das Fenster */
+  taps: number;
   obs: Observation[];
   period: { from: string; to: string };
   pageRef: React.RefObject<HTMLDivElement | null>;
@@ -312,13 +321,46 @@ function RegionSheet({ region, obs, period, pageRef, onChange, onClose, onAdd }:
   const rows = all ? history : history.slice(0, 3);
   const key = (o: Observation) => `${o.entryId}-${o.feature}-${o.index ?? 'd'}`;
 
-  // Platz unter der Seite für das Fenster, und die Figur so weit hochschieben, dass die Stelle darüber sichtbar bleibt
+  // Platz unter der Seite für das Fenster, und die Figur so weit hochschieben, dass die Stelle darüber sichtbar bleibt.
+  // Nur schieben, wenn die gewählte Stelle sonst unter dem Fenster läge – sonst bleibt die Figur ruhig stehen.
+  // Sofort (vor dem Zeichnen) und jedes Mal, wenn sich die Höhe des Fensters ändert: so gibt es kein
+  // spätes Nachrücken, das einen Tipp auf die Figur ins Leere schickt.
   const sheetRef = useRef<HTMLDivElement>(null);
+  /** Platz unter der Seite in Höhe des Fensters – sonst lässt sich die Figur nicht weit genug hochschieben. */
+  const pad = useCallback((sheet: HTMLElement) => {
+    const page = pageRef.current;
+    const value = `${sheet.offsetHeight}px`;
+    if (page && page.style.getPropertyValue('--region-sheet-h') !== value) page.style.setProperty('--region-sheet-h', value);
+  }, [pageRef]);
+  // „offen“, bis die Stelle einmal gefunden und (falls nötig) hochgeschoben wurde – das Schild der 3D-Figur
+  // erscheint auf langsamen Geräten erst einige Bilder nach dem Tipp
+  const pending = useRef(true);
+  const reveal = useCallback(() => {
+    if (!pending.current) return;
+    const sheet = sheetRef.current?.closest('.sheet');
+    const spot = pageRef.current?.querySelector('.body3d-label:not([hidden]), .body-figure .bf-region.on');
+    if (!(sheet instanceof HTMLElement) || !spot || !sheet.offsetHeight) return;
+    const box = spot.getBoundingClientRect();
+    if (!box.height) return;
+    pad(sheet);
+    const limit = window.innerHeight - sheet.offsetHeight - 12;
+    const delta = box.bottom + 40 - limit;
+    if (delta > 1) window.scrollBy({ top: delta, behavior: 'auto' });
+    // erst fertig, wenn die Stelle wirklich über dem Fenster steht (die Seite war evtl. noch zu kurz)
+    pending.current = spot.getBoundingClientRect().bottom + 40 - limit > 2;
+  }, [pageRef, pad]);
   useLayoutEffect(() => {
     const page = pageRef.current;
     const sheet = sheetRef.current?.closest('.sheet');
     if (!page || !(sheet instanceof HTMLElement)) return;
-    const apply = () => page.style.setProperty('--region-sheet-h', `${sheet.offsetHeight}px`);
+    let height = -1;
+    const apply = () => {
+      if (sheet.offsetHeight === height) return;
+      height = sheet.offsetHeight;
+      pad(sheet);
+      pending.current = true;
+      reveal();
+    };
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(sheet);
@@ -326,26 +368,24 @@ function RegionSheet({ region, obs, period, pageRef, onChange, onClose, onAdd }:
       ro.disconnect();
       page.style.removeProperty('--region-sheet-h');
     };
-  }, [pageRef]);
-  // Nur schieben, wenn die gewählte Stelle sonst unter dem Fenster läge – sonst bleibt die Figur ruhig stehen
+  }, [pageRef, pad, reveal]);
+  // neue Stelle (Tipp, ⇄ links/rechts): sobald ihr Schild steht, prüfen – höchstens 2 s lang,
+  // damit späteres Drehen der Figur die Seite nicht mehr verschiebt
   useEffect(() => {
-    const reveal = (behavior: ScrollBehavior) => {
-      const sheet = sheetRef.current?.closest('.sheet');
-      const spot = pageRef.current?.querySelector('.body3d-label:not([hidden]), .body-figure .bf-region.on');
-      if (!(sheet instanceof HTMLElement) || !spot) return;
-      const limit = window.innerHeight - sheet.offsetHeight - 12;
-      const delta = spot.getBoundingClientRect().bottom + 40 - limit;
-      if (delta > 1) window.scrollBy({ top: delta, behavior });
-    };
-    const id = requestAnimationFrame(() => reveal(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'));
-    // auf langsamen Geräten steht das Fenster (Einblenden, Platz unter der Seite) erst später fest:
-    // dann noch einmal nachsehen und den Rest ohne Animation schieben
-    const late = window.setTimeout(() => reveal('auto'), 700);
+    pending.current = true;
+    const mo = new MutationObserver(reveal);
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+    const id = requestAnimationFrame(reveal);
+    const stop = window.setTimeout(() => {
+      mo.disconnect();
+      pending.current = false;
+    }, 2000);
     return () => {
+      mo.disconnect();
       cancelAnimationFrame(id);
-      window.clearTimeout(late);
+      window.clearTimeout(stop);
     };
-  }, [pageRef, region]);
+  }, [reveal, region, taps]);
 
   return (
     <Sheet

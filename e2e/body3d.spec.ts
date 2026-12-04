@@ -559,8 +559,10 @@ test('Smooth: Tipp auf eine Stelle – kleines Fenster mit Arten, letzten Eintr�
   await withKinds(page);
   for (const [w, h] of [[390, 844], [375, 667]]) {
     await page.setViewportSize({ width: w, height: h });
+    // frisch öffnen (neues Dokument), damit keine Stelle aus dem vorigen Durchgang gewählt bleibt
+    await page.goto('about:blank');
     await page.goto('/#/body');
-    await page.reload();
+    await expect(page.locator('.region-sheet')).toHaveCount(0);
     const figure = page.locator('.body3d');
     await expect(figure).toHaveAttribute('data-model', 'aligned');
     await page.getByRole('tablist', { name: 'Art' }).getByRole('tab', { name: 'Schmerz' }).click();
