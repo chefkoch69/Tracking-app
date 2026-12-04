@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * V-18: Service Worker (public/sw.js) – nur gültige Antworten cachen, Startseite als Ersatz nur für
@@ -83,7 +83,13 @@ function loadSw(server) {
     listeners.fetch({ request: { url: `${ORIGIN}${path}`, method: 'GET', mode: 'cors' }, respondWith: (p) => ((used = true), p.catch(() => undefined)), waitUntil: () => undefined });
     return used;
   };
-  return { request, handled, caches, fetched, store: async () => (await caches.open('byot-v5')).m };
+  /** Nur die Antwort, ohne auf die Hintergrundarbeit zu warten. */
+  const respond = (path, { mode = 'cors', cache = 'default' } = {}) => {
+    let response;
+    listeners.fetch({ request: { url: `${ORIGIN}${path}`, method: 'GET', mode, cache }, respondWith: (p) => (response = p), waitUntil: () => undefined });
+    return response;
+  };
+  return { request, respond, handled, caches, fetched, store: async () => (await caches.open('byot-v5')).m };
 }
 
 const html = (main, css) => `<!doctype html><script type="module" src="./assets/${main}"></script><link rel="stylesheet" href="./assets/${css}">`;
@@ -172,5 +178,62 @@ describe('Service Worker: alte Build-Dateien aufräumen (V-18)', () => {
     server.files = { [`${ORIGIN}/`]: page, [`${ORIGIN}/assets/index-AAAAAAAA.js`]: 'offline' };
     await sw.request('/', { mode: 'navigate' });
     expect([...(await sw.store()).keys()]).toContain(`${ORIGIN}/assets/alt-OLD11111.js`);
+  });
+});
+
+describe('Service Worker: schneller Start bei schwachem Netz (Smooth GLOBAL-5)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('gebaute Dateien mit Hash kommen aus dem Zwischenspeicher, ohne aufs Netz zu warten', async () => {
+    const server = { files: { [`${ORIGIN}/assets/index-AAAAAAAA.js`]: { body: 'v1', type: 'text/javascript' } } };
+    const sw = loadSw(server);
+    await sw.request('/assets/index-AAAAAAAA.js');
+    const before = sw.fetched.length;
+    const again = await sw.request('/assets/index-AAAAAAAA.js');
+    expect(await again.text()).toBe('v1');
+    expect(sw.fetched.length).toBe(before);
+    // Dateien ohne Hash (z. B. Manifest) weiter zuerst vom Netz
+    server.files[`${ORIGIN}/manifest.webmanifest`] = { body: '{}', type: 'application/manifest+json' };
+    await sw.request('/manifest.webmanifest');
+    await sw.request('/manifest.webmanifest');
+    expect(sw.fetched.filter((u) => u.endsWith('manifest.webmanifest')).length).toBe(2);
+  });
+
+  it('Startseite: nach 1,5 s ohne Antwort kommt die gespeicherte Fassung; die frische wird danach abgelegt', async () => {
+    const server = { files: { [`${ORIGIN}/`]: { body: html('index-AAAAAAAA.js', 'index-BBBBBBBB.css') } } };
+    const sw = loadSw(server);
+    await sw.request('/', { mode: 'navigate' });
+    vi.useFakeTimers();
+    server.files[`${ORIGIN}/`] = () => new Promise((r) => setTimeout(() => r(res(html('index-NEWNEWNE.js', 'index-BBBBBBBB.css'))), 5000));
+    let page;
+    void sw.respond('/', { mode: 'navigate' }).then((r) => (page = r));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(page).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(await page.text()).toContain('index-AAAAAAAA.js');
+    // das Netz läuft weiter und legt die neue Fassung ab
+    await vi.advanceTimersByTimeAsync(3600);
+    await vi.waitFor(async () => expect(await (await sw.store()).get(`${ORIGIN}/`).clone().text()).toContain('index-NEWNEWNE.js'));
+    const stored = await (await sw.store()).get(`${ORIGIN}/`).clone().text();
+    expect(stored).toContain('index-NEWNEWNE.js');
+  });
+
+  it('Prüfung mit „no-store“ (App neu laden) bekommt offline nie die gespeicherte Seite (GLOBAL-4)', async () => {
+    const server = { files: { [`${ORIGIN}/`]: { body: html('index-AAAAAAAA.js', 'index-BBBBBBBB.css') } } };
+    const sw = loadSw(server);
+    await sw.request('/', { mode: 'navigate' });
+    server.online = false;
+    expect((await sw.respond('/', { cache: 'no-store' })).type).toBe('error');
+    // normale Anfragen fallen offline weiter auf den Zwischenspeicher zurück
+    expect(await (await sw.respond('/')).text()).toContain('index-AAAAAAAA.js');
+  });
+
+  it('Startseite ohne gespeicherte Fassung wartet aufs Netz statt eine Fehlerseite zu zeigen', async () => {
+    vi.useFakeTimers();
+    const server = { files: { [`${ORIGIN}/`]: () => new Promise((r) => setTimeout(() => r(res(html('index-AAAAAAAA.js', 'index-BBBBBBBB.css'))), 3000)) } };
+    const sw = loadSw(server);
+    const p = sw.request('/', { mode: 'navigate' });
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(await (await p).text()).toContain('index-AAAAAAAA.js');
   });
 });
