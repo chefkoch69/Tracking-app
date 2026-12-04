@@ -28,15 +28,15 @@ Alles andere (Experimente, eigener Tracker-Baukasten, Sprach-Erkennung, Armband-
 
 ## 2. Die App heute – Seite für Seite
 
-Fünf Reiter (D-018), helles Design (D-022). Bedienkonzept im Detail: [README](../README.md), Seiten im [Bauplan](NEUSTART.md) Abschnitt 2.
+Drei Reiter Heute · Verlauf · Mehr (D-028, vorher fünf nach D-018), helles Design (D-022). Bedienkonzept im Detail: [README](../README.md), Seiten im [Bauplan](NEUSTART.md) Abschnitt 2.
 
 | Tab | Was drauf ist |
 |---|---|
 | **Heute** | Kopfband mit Datum und runden Pfeilen · Kacheln Schlaf · Energie · Beschwerden · „Eintragen“ (Morgen · Mittag · Abend · Zwischendurch, Nachtragen für frühere Tage) · Beschwerden des Tages · „Mein Tag“ |
-| **Verlauf** (D-028) | Zeitraum 4 Wochen / 3 Monate · Kalender nach Befinden (Tag antippen → Tag darunter, „Öffnen“) · Beschwerden als Streifen mit Einzelheiten und „Heute wieder“ · Letzte Tage · „Alle Tage“ · Link zu Wirkungen |
-| **Körper** | 3D-Figur und flache Figur, Zeitraum, Stellen-Fenster, häufigste Stellen, Beschwerde-Ablauf (Vorgeschichte seit D-028 ausgeblendet, Daten bleiben gespeichert) |
+| **Verlauf** (D-028) | Zeitraum 4 Wochen / 3 Monate · Kalender nach Befinden (Tag antippen → Tag darunter, „Öffnen“) · Beschwerden als Streifen mit Einzelheiten und „Heute wieder“ · „Am Körper“ (3D-Vorschau, Tage je Stelle, „3D-Ansicht öffnen“) · Letzte Tage · „Alle Tage“ · Link zu Wirkungen |
+| **Körper · 3D** (aus Verlauf › Am Körper, kein Reiter mehr, D-028) | 3D-Figur mit Ebenen Körper/Muskeln/Knochen/Beides (oder flache Figur), Zeitraum 4 Wochen / 3 Monate, Art, Stellen-Fenster mit Favoriten-Stern und „Verlauf hier“; Eintragen in 3 Schritten Wo · Was · Wie stark, Rest unter „＋ Mehr Angaben“ |
 | **Arzttermin** (unter Mehr, D-028) | Termin mit „bei wem“ und „Termin war ✓“, „Das sage ich“ (höchstens 4 Zeilen), Fragen zum Abhaken, Knopf „Blatt für den Arzt“ (14/30/90 Tage, Drucken/PDF, Teilen) |
-| **Mehr** | Befunde (mit Vergleich), Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung (mit „Alle Einträge als Tabelle & Export“) |
+| **Mehr** | Befunde (mit Vergleich), Armband & Schlaf, Wirkungen, Ausprobieren; Felder, Erinnerungen, Daten & Sicherung (mit „Alle Einträge als Tabelle & Export“); Lizenzen der 3D-Modelle |
 
 **Zweite Eingabewege** (Stand 30.11.; die Spalte „Zukunft“ ist seit E1/E1b weitgehend umgesetzt):
 
@@ -226,7 +226,7 @@ Das Nacht-Design aus D1 (D-016) gilt seit 02.12. nicht mehr (D-022).
 
 | Ordner | Inhalt | Befund | Erledigt / Vorschlag |
 |---|---|---|---|
-| `src/app` | Rahmen, Navigation, Router | klar; 4 Reiter | ✅ |
+| `src/app` | Rahmen, Navigation, Router | klar; 3 Reiter (D-028) | ✅ |
 | `src/core` (6 Unterordner) | Fachlogik ohne React | sauber getrennt, kein React-Import, gut getestet | ✅ |
 | `src/core/diary` | 15 Dateien | zwei Sprach-Erkenner (`diary/speech.ts`, `body/speech.ts`) | lassen, sind verschieden (Tagebuch / Körper) |
 | `src/state` | ein Store | gut | ✅ |
