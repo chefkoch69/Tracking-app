@@ -1,0 +1,96 @@
+/* =========================================================
+   D-030 Aktivität: Formular (Was? Wann? Wie lange? …), „läuft gerade“-Leiste,
+   Aktivitäts-Zeile im Verlauf. Farben nur über Variablen (hell D-022, dunkel über dieselben Namen);
+   die Aktivitätsfarbe kommt als --cat.
+   ========================================================= */
+
+.act-form { --cat: #5BAE6A; display: grid; gap: 0.9rem; }
+.act-sec { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 0.45rem; }
+.act-sec > legend, .act-sec > label, .act-sec-title { padding: 0; margin: 0 0 0.45rem; font-weight: 700; font-size: 0.98rem; color: var(--text); }
+.act-sec > label, .act-sec-title { margin: 0; }
+
+/* Was? – große Namens-Tasten */
+.act-names { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.act-name, .act-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.act-name .doodle { color: var(--cat); }
+.act-name.on, .act-chip.on {
+  background: color-mix(in srgb, var(--cat) 18%, var(--surface));
+  border-color: var(--cat);
+  color: var(--text);
+}
+.act-name.own { border-style: dashed; color: var(--accent, var(--primary)); }
+.act-own { display: flex; gap: 0.5rem; align-items: center; }
+.act-own input { flex: 1; min-width: 0; min-height: 44px; font-size: 1rem; }
+.act-own .btn { min-height: 44px; flex: none; }
+
+/* Wann? / bis … */
+.act-when { grid-template-columns: 1fr auto; align-items: center; }
+.act-when input, .act-until input { min-height: 44px; font-size: 1rem; min-width: 7.2rem; }
+.act-until { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.act-until label { font-weight: 600; }
+
+/* Wie lange? – Dauer-Tasten in einem Raster, damit nichts seitlich herausragt */
+.act-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: 0.4rem; }
+.act-chips .act-chip { justify-content: center; padding: 0 0.4rem; }
+.act-place { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.act-effort { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+.act-place .act-chip, .act-effort .act-chip { justify-content: center; padding: 0 0.3rem; }
+.act-err { font-size: 0.86rem; font-weight: 600; }
+
+.act-save { flex-wrap: wrap; }
+.act-save .danger { color: var(--bad); }
+.act-form .mc-save.act-save .btn { min-height: 44px; }
+
+/* Fenster und Seite */
+.act-sheet .act-form { padding-bottom: 0.2rem; }
+.act-sheet .mc-save { margin: 0 -1rem -0.6rem; padding: 0.6rem 1rem; }
+.act-page { padding-bottom: 0; }
+
+/* Heute: was gerade läuft */
+.act-running { display: grid; gap: 0.4rem; margin: 0 0 0.8rem; }
+.act-run {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.3rem;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--cat) 55%, var(--border));
+  background: color-mix(in srgb, var(--cat) 10%, var(--surface));
+}
+.act-run-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 0.3rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.act-run-icon { flex: none; color: var(--cat); display: inline-flex; }
+.act-run-text { min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.act-run-text small { color: var(--muted); }
+.act-run .btn.act-run-end { flex: none; min-height: 44px; min-width: 88px; }
+
+/* Verlauf: Aktivitäten eines Tages */
+.vl-act { display: block; color: var(--muted); font-size: 0.82rem; line-height: 1.3; overflow-wrap: anywhere; }

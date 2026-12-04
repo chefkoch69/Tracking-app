@@ -9,9 +9,26 @@ import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/type
 import { useStore } from '../../state/store';
 import { FieldInput } from '../../components/fieldInputs';
 import { goBack } from '../../app/router';
+import { ActivityForm } from '../activity/ActivityForm';
+
+/** Eintrag bearbeiten: Aktivitäten (D-030) im eigenen Formular, alles andere im generischen. */
+export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: Entry; date?: string }) {
+  if (entry?.activity) {
+    return (
+      <div className="page">
+        <section className="card act-page">
+          <EntryDayProvider day={diaryDay(new Date(entry.timestamp))}>
+            <ActivityForm tracker={tracker} entry={entry} onSaved={() => goBack('/')} onCancel={() => goBack('/')} onDeleted={() => goBack('/')} />
+          </EntryDayProvider>
+        </section>
+      </div>
+    );
+  }
+  return <FieldsEntryForm tracker={tracker} entry={entry} date={date} />;
+}
 
 /** Generisches Eingabeformular – vollständig aus der Feldkonfiguration erzeugt. */
-export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: Entry; date?: string }) {
+function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: Entry; date?: string }) {
   const { data, dispatch } = useStore();
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
     Object.fromEntries(

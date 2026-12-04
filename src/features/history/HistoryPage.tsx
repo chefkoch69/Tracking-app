@@ -225,6 +225,7 @@ function SelectedDay({ day, onOpen, ref }: { day: string; onOpen: (d: string) =>
           {s.sleepHours !== undefined && <small className="muted vl-dayline-sleep"> · {sleepText(s.sleepHours)}</small>}
         </b>
         {s.symptoms.length > 0 && <SymptomChips symptoms={s.symptoms} max={4} stacked />}
+        {s.activities && <small className="vl-act">🏃 {s.activities.join(' · ')}</small>}
         {s.note && <small className="muted">„{s.note}“</small>}
         {!s.entries && !s.mood && !s.note && <small className="muted">Nichts eingetragen</small>}
       </span>

@@ -1,0 +1,287 @@
+import { useMemo, useState } from 'react';
+import { Doodle } from '../../components/Doodle';
+import { NoteLine } from '../../components/NoteLine';
+import { askConfirm } from '../../components/confirm';
+import { useEntryClock, useEntryDay } from '../../components/entryContext';
+import {
+  DURATION_CHIPS,
+  EFFORTS,
+  PLACES,
+  activityEntry,
+  activityIcon,
+  activityNames,
+  allActivityNames,
+  defaultActivityStart,
+  durationText,
+  endActivity,
+  minutesBetween,
+  withActivity,
+} from '../../core/diary/activities';
+import { clockOnDiaryDay } from '../../core/diary/entryTime';
+import { normLabel } from '../../core/fields/labels';
+import { diaryDay, entryDay, formatClock } from '../../core/model/dates';
+import type { Activity, ActivityEffort, ActivityPlace, Entry, Tracker } from '../../core/model/types';
+import { useStore } from '../../state/store';
+
+type DurMode = 'chip' | 'until' | 'ongoing' | null;
+
+
+/**
+ * D-030: Aktivität eintragen oder ändern – Was? Wann? Wie lange? Wie anstrengend? Wo? Notiz.
+ * Ein Tipp auf einen Namen genügt; alles andere ist freiwillig. Der Tag ist immer der Tagebuch-Tag
+ * (beim Nachtragen der gewählte Tag), nur die Uhrzeit wird gewählt.
+ */
+export function ActivityForm({
+  tracker,
+  entry,
+  onSaved,
+  onCancel,
+  onDeleted,
+}: {
+  tracker: Tracker;
+  /** vorhandene Aktivität ändern */
+  entry?: Entry;
+  onSaved: (entry: Entry) => void;
+  onCancel?: () => void;
+  onDeleted?: () => void;
+}) {
+  const { data, dispatch } = useStore();
+  const now = new Date();
+  const ctxDay = useEntryDay();
+  const ctxClock = useEntryClock();
+  const day = entry ? entryDay(entry.timestamp) : ctxDay;
+  const a = entry?.activity;
+  const startDefault = useMemo(
+    () => formatClock(entry ? new Date(entry.timestamp) : defaultActivityStart(ctxDay, new Date(), ctxClock)),
+    // nur beim Öffnen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const [name, setName] = useState(a?.name ?? '');
+  const [own, setOwn] = useState<string | null>(null);
+  const [start, setStart] = useState(startDefault);
+  const [mode, setMode] = useState<DurMode>(a?.minutes ? (DURATION_CHIPS.includes(a.minutes) ? 'chip' : 'until') : a?.ongoing ? 'ongoing' : null);
+  const [minutes, setMinutes] = useState<number | undefined>(a?.minutes);
+  const [until, setUntil] = useState(() => (entry && a?.minutes && !DURATION_CHIPS.includes(a.minutes) ? formatClock(new Date(new Date(entry.timestamp).getTime() + a.minutes * 60000)) : ''));
+  const [effort, setEffort] = useState<ActivityEffort | undefined>(a?.effort);
+  const [place, setPlace] = useState<ActivityPlace | undefined>(a?.place);
+  const [note, setNote] = useState(a?.note ?? '');
+  const [tried, setTried] = useState(false);
+
+  const names = useMemo(() => {
+    const list = activityNames(data.entries, new Date());
+    // eigener oder aktueller Name steht vorne, auch wenn er (noch) nicht unter den häufigsten ist
+    return name && !list.some((n) => normLabel(n) === normLabel(name)) ? [name, ...list] : list;
+  }, [data.entries, name]);
+  const allNames = useMemo(() => allActivityNames(data.entries, new Date()), [data.entries]);
+
+  const startAt = /^\d{2}:\d{2}$/.test(start) ? clockOnDiaryDay(day, start) : null;
+  const isToday = day === diaryDay(now);
+  // „läuft noch“ nur heute und wenn der Beginn nicht in der Zukunft liegt
+  const canOngoing = isToday && !!startAt && startAt.getTime() <= now.getTime();
+  const untilMinutes = mode === 'until' && startAt && until ? minutesBetween(startAt, until) : null;
+
+  let error: string | null = null;
+  if (!name.trim()) error = 'Bitte wähle, was du gemacht hast';
+  else if (!startAt) error = 'Bitte gib an, wann es losging';
+  else if (mode === 'until' && until && untilMinutes === null) error = until < start ? 'Ende liegt vor dem Beginn' : 'Länger als 16 Std? Bitte prüfen';
+  else if (mode === 'ongoing' && !canOngoing) error = 'Beginn liegt noch in der Zukunft';
+
+  const activity = (): Partial<Activity> => ({
+    name,
+    ...(mode === 'chip' && minutes ? { minutes } : {}),
+    ...(mode === 'until' && untilMinutes ? { minutes: untilMinutes } : {}),
+    ...(mode === 'ongoing' ? { ongoing: true } : {}),
+    effort,
+    place,
+    note,
+  });
+
+  const save = () => {
+    setTried(true);
+    if (error || !startAt) return;
+    // unveränderte Uhrzeit: Zeitpunkt genau behalten (Sekunden)
+    const ts = entry && start === startDefault ? entry.timestamp : startAt.toISOString();
+    const next = entry ? withActivity(tracker, entry, activity(), ts) : activityEntry(tracker, { timestamp: ts, activity: activity() });
+    if (!next) return;
+    dispatch({ type: 'entry/save', entry: next });
+    onSaved(next);
+  };
+  const finish = () => {
+    if (!entry) return;
+    const next = endActivity(entry, new Date());
+    dispatch({ type: 'entry/save', entry: next });
+    onSaved(next);
+  };
+  const remove = async () => {
+    if (!entry || !(await askConfirm('Diese Aktivität löschen?', { okLabel: 'Löschen' }))) return;
+    dispatch({ type: 'entry/delete', id: entry.id });
+    onDeleted?.();
+  };
+  const pickOwn = () => {
+    const v = (own ?? '').trim().replace(/\s+/g, ' ');
+    if (!v) return;
+    const known = allNames.find((n) => normLabel(n) === normLabel(v));
+    setName(known ?? v.replace(/^./, (c) => c.toLocaleUpperCase('de-DE')));
+    setOwn(null);
+  };
+
+  return (
+    <form
+      className="act-form"
+      aria-label={entry ? 'Aktivität ändern' : 'Aktivität eintragen'}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <fieldset className="act-sec">
+        <legend>Was?</legend>
+        <div className="act-names">
+          {names.map((n) => {
+            const on = normLabel(n) === normLabel(name);
+            return (
+              <button key={n} type="button" className={`act-name ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setName(on ? '' : n)}>
+                <Doodle name={activityIcon(n)} size={18} /> {n}
+              </button>
+            );
+          })}
+          {own === null && (
+            <button type="button" className="act-name own" onClick={() => setOwn('')}>
+              ＋ Eigenes
+            </button>
+          )}
+        </div>
+        {own !== null && (
+          <div className="act-own">
+            <label className="sr-only" htmlFor="act-own">Eigene Aktivität</label>
+            <input
+              id="act-own"
+              type="text"
+              list="act-own-list"
+              value={own}
+              autoFocus
+              maxLength={60}
+              placeholder="z. B. Langlauf"
+              enterKeyHint="done"
+              onChange={(e) => setOwn(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  pickOwn();
+                }
+              }}
+            />
+            <datalist id="act-own-list">
+              {allNames.map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+            <button type="button" className="btn small" onClick={pickOwn} disabled={!own.trim()}>
+              Übernehmen
+            </button>
+          </div>
+        )}
+        {tried && !name.trim() && <small className="error act-err">Bitte wähle, was du gemacht hast</small>}
+      </fieldset>
+
+      <div className="act-sec act-when">
+        <label htmlFor="act-start">Wann ging es los?</label>
+        <input id="act-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+      </div>
+
+      <fieldset className="act-sec">
+        <legend>Wie lange?</legend>
+        <div className="act-chips">
+          {DURATION_CHIPS.map((m) => {
+            const on = mode === 'chip' && minutes === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                className={`act-chip ${on ? 'on' : ''}`}
+                aria-pressed={on}
+                onClick={() => {
+                  setMode(on ? null : 'chip');
+                  setMinutes(on ? undefined : m);
+                }}
+              >
+                {durationText(m)}
+              </button>
+            );
+          })}
+          <button type="button" className={`act-chip ${mode === 'until' ? 'on' : ''}`} aria-pressed={mode === 'until'} onClick={() => setMode(mode === 'until' ? null : 'until')}>
+            bis …
+          </button>
+          {(canOngoing || mode === 'ongoing') && (
+            <button type="button" className={`act-chip ${mode === 'ongoing' ? 'on' : ''}`} aria-pressed={mode === 'ongoing'} onClick={() => setMode(mode === 'ongoing' ? null : 'ongoing')}>
+              läuft noch
+            </button>
+          )}
+        </div>
+        {mode === 'until' && (
+          <div className="act-until">
+            <label htmlFor="act-until">bis</label>
+            <input id="act-until" type="time" value={until} onChange={(e) => setUntil(e.target.value)} />
+            {untilMinutes !== null && <small className="muted">= {durationText(untilMinutes)}</small>}
+          </div>
+        )}
+        {mode === 'ongoing' && <small className="muted">Du kannst sie später mit „Beenden“ abschließen.</small>}
+        {error && error !== 'Bitte wähle, was du gemacht hast' && (tried || mode === 'until') && <small className="error act-err">{error}</small>}
+      </fieldset>
+
+      <div className="act-sec">
+        <span className="act-sec-title" id="act-effort" aria-hidden>Wie anstrengend?</span>
+        {/* neutrale Wörter statt Farben: Anstrengung ist weder gut noch schlecht */}
+        <div className="act-effort" role="radiogroup" aria-label="Wie anstrengend?">
+          {EFFORTS.map((x) => {
+            const on = effort === x.id;
+            return (
+              <button key={x.id} type="button" role="radio" aria-checked={on} aria-label={`Wie anstrengend?: ${x.label}`} className={`act-chip ${on ? 'on' : ''}`} onClick={() => setEffort(on ? undefined : x.id)}>
+                {x.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <fieldset className="act-sec">
+        <legend className="sr-only">Wo?</legend>
+        <div className="act-place">
+          {PLACES.map((p) => {
+            const on = place === p.id;
+            return (
+              <button key={p.id} type="button" className={`act-chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setPlace(on ? undefined : p.id)}>
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <NoteLine id="act-note" label="Notiz zur Aktivität" value={note} onChange={setNote} placeholder="z. B. „Neuschnee, viel Sonne“" />
+
+      <div className="mc-save act-save">
+        {entry && a?.ongoing && (
+          <button type="button" className="btn small act-finish" onClick={finish}>
+            Beenden
+          </button>
+        )}
+        {entry && (
+          <button type="button" className="btn ghost small danger" onClick={remove}>
+            Löschen
+          </button>
+        )}
+        {entry && onCancel && (
+          <button type="button" className="btn ghost small" onClick={onCancel}>
+            Abbrechen
+          </button>
+        )}
+        <button type="submit" className="btn primary">
+          Speichern
+        </button>
+      </div>
+    </form>
+  );
+}

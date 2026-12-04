@@ -32,6 +32,9 @@ import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
 import { EntryDayProvider, useEntryTime } from '../../components/entryContext';
 import { mainTracker as findMainTracker } from '../../core/diary/mainTracker';
+import { ActivityForm } from '../activity/ActivityForm';
+import { RunningActivityBar } from '../activity/RunningActivityBar';
+import { ACTIVITY_COLOR, activityText } from '../../core/diary/activities';
 
 
 export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
@@ -232,7 +235,7 @@ function LogCard({ tracker, now, day, isToday, checks }: { tracker: Tracker; now
 }
 
 
-type Extra = 'symptom' | 'meal' | 'med' | 'help' | 'toilet' | 'measure';
+type Extra = 'activity' | 'symptom' | 'meal' | 'med' | 'help' | 'toilet' | 'measure';
 type Tab = CheckinKey | Extra;
 
 /**
@@ -309,6 +312,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     { key: 'evening', icon: 'moon', label: 'Abend', sub: 'Schlafen gehen', color: '#8C9BE0' },
   ];
   const EXTRA: { key: Extra; icon: string; label: string; color: string }[] = [
+    // D-030: Aktivität zuerst – Skifahren, Spazieren, Arbeit … mit Dauer
+    { key: 'activity', icon: 'walk', label: 'Aktivität', color: ACTIVITY_COLOR },
     { key: 'symptom', icon: 'head', label: 'Beschwerde', color: '#E06A78' },
     { key: 'meal', icon: 'plate', label: 'Essen', color: '#E8835F' },
     { key: 'med', icon: 'pill', label: 'Medizin', color: '#5E9FD8' },
@@ -373,6 +378,17 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
         onSaved={onSaved}
       />
     );
+  } else if (tab === 'activity') {
+    body = (
+      <ActivityForm
+        key={`activity-${editing?.id ?? 'new'}`}
+        tracker={tracker}
+        entry={editing?.activity ? editing : undefined}
+        onSaved={(entry) => onSaved({ entry, changes: [], hint: entry.activity ? activityText(entry.activity, { withNote: true }) : null })}
+        onCancel={() => setEditing(null)}
+        onDeleted={() => setEditing(null)}
+      />
+    );
   } else if (tab === 'help') {
     body = <HelperCard tracker={tracker} onSaved={onSaved} />;
   } else if (tab === 'toilet') {
@@ -433,6 +449,16 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     <>
       {/* Die Nachfrage gilt dem Essen von heute (jetzt) – beim Nachtragen eines anderen Tages nicht zeigen */}
       {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom', 'top')} />}
+      {isToday && (
+        <RunningActivityBar
+          tracker={tracker}
+          now={now}
+          onOpen={(id) => {
+            pick('activity', 'top');
+            setEditing(data.entries.find((e) => e.id === id) ?? null);
+          }}
+        />
+      )}
 
       <section className={`card composer ${logOpen ? '' : 'folded'}`}>
         <div className="cp-head">
