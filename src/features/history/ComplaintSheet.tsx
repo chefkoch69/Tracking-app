@@ -2,16 +2,31 @@ import { useMemo, useState } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { complaintWord } from '../../core/analysis/curveSummary';
 import { firstDayText } from '../../core/analysis/onePage';
-import { againEntry, complaintDetail, hasToday, type Change, type VerlaufIndex } from '../../core/analysis/verlauf';
+import { againEntry, complaintDetail, dayKeysBack, hasToday, type Change, type ComplaintMoment, type VerlaufIndex } from '../../core/analysis/verlauf';
 import { diaryDay, parseDayKey } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
-import { dayTitle } from './DayRow';
+import { dayTitle, monthTitle } from './DayRow';
 import { StripCells } from './StripCells';
 
-const short = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+const short = (k: string) =>
+  parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric', ...(k.slice(0, 4) !== diaryDay(new Date()).slice(0, 4) ? { year: '2-digit' } : {}) });
 
 export const CHANGE_TEXT: Record<Change, string> = { more: '▲ mehr als davor', less: '▼ weniger', same: '≈ gleich' };
+/** Smooth: kurze Form für den Streifen (der ganze Text steht in der Beschriftung für Vorlese-Programme). */
+export const CHANGE_SHORT: Record<Change, string> = { more: '▲ mehr', less: '▼ weniger', same: '≈ gleich' };
+
+/** Einträge nach Monat gruppiert (neueste zuerst), mit Überschrift „November 2026“. */
+function byMonth(moments: ComplaintMoment[]): [string, ComplaintMoment[]][] {
+  const out: [string, ComplaintMoment[]][] = [];
+  for (const m of moments) {
+    const k = m.day.slice(0, 7);
+    const last = out[out.length - 1];
+    if (last && last[0] === k) last[1].push(m);
+    else out.push([k, [m]]);
+  }
+  return out;
+}
 
 /**
  * Einzelheiten einer Beschwerde aus dem Streifen: seit wann, an wie vielen Tagen, meist wie stark,
@@ -41,7 +56,10 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
     d.firstDay && `zuerst am ${firstDayText(d.firstDay, end)}`,
     d.lastDay && `zuletzt ${dayTitle(d.lastDay) === 'Heute' || dayTitle(d.lastDay) === 'Gestern' ? dayTitle(d.lastDay).toLowerCase() : short(d.lastDay)}`,
   ].filter(Boolean);
-  const moments = all ? d.moments : d.moments.slice(0, 3);
+  // Smooth: „Alle Einträge“ zeigt zuerst den gewählten Zeitraum, Älteres darunter mit eigener Überschrift
+  const from = dayKeysBack(end, length)[0];
+  const inPeriod = d.moments.filter((m) => m.day >= from);
+  const older = d.moments.filter((m) => m.day < from);
   const already = hasToday(d, today);
   const lastLevel = d.moments[0]?.level;
   const again = () => {
@@ -87,19 +105,23 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
           </dl>
         )}
         <h3 className="vl-detail-h">Letzte Einträge</h3>
-        <ul className="vl-moments">
-          {moments.map((m) => (
-            <li key={`${m.entryId}-${m.timestamp}`}>
-              <button type="button" onClick={() => onOpenDay(m.day)}>
-                <span>
-                  <b>{dayTitle(m.day)}</b> · {m.text}
-                  {m.note && <span className="muted"> · „{m.note}“</span>}
-                </span>
-                <span aria-hidden>›</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {all ? (
+          <>
+            {byMonth(inPeriod).map(([k, list]) => (
+              <MomentList key={k} title={monthTitle(`${k}-01`)} moments={list} onOpenDay={onOpenDay} />
+            ))}
+            {older.length > 0 && (
+              <>
+                <h3 className="vl-detail-h vl-older">Ältere (vor dem Zeitraum)</h3>
+                {byMonth(older).map(([k, list]) => (
+                  <MomentList key={k} title={monthTitle(`${k}-01`)} moments={list} onOpenDay={onOpenDay} />
+                ))}
+              </>
+            )}
+          </>
+        ) : (
+          <MomentList moments={d.moments.slice(0, 3)} onOpenDay={onOpenDay} />
+        )}
         {added && (
           <p className="vl-added" role="status">
             ✓ Für heute eingetragen: {complaintWord(lastLevel ?? 1)}
@@ -126,5 +148,26 @@ export function ComplaintSheet({ complaintKey, end, length, index, cells, onClos
         </div>
       </div>
     </Sheet>
+  );
+}
+
+function MomentList({ title, moments, onOpenDay }: { title?: string; moments: ComplaintMoment[]; onOpenDay: (day: string) => void }) {
+  return (
+    <>
+      {title && <h4 className="vl-month">{title}</h4>}
+      <ul className="vl-moments">
+        {moments.map((m) => (
+          <li key={`${m.entryId}-${m.timestamp}`}>
+            <button type="button" onClick={() => onOpenDay(m.day)}>
+              <span>
+                <b>{dayTitle(m.day)}</b> · {m.text}
+                {m.note && <span className="muted"> · „{m.note}“</span>}
+              </span>
+              <span aria-hidden>›</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

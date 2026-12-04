@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { navigate } from '../../app/router';
 import { moodColor } from '../../components/Curve';
-import { complaintWord } from '../../core/analysis/curveSummary';
 import { healthWithManual } from '../../core/analysis/manualHealth';
 import {
   VERLAUF_RANGES,
@@ -16,12 +15,11 @@ import {
   type VerlaufRange,
 } from '../../core/analysis/verlauf';
 import { daySummary, MOODS } from '../../core/diary/feedback';
-import { fmtLevel } from '../../core/fields/fieldTypes';
 import { addDays, dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { BodyCard } from './BodyCard';
-import { CHANGE_TEXT, ComplaintSheet } from './ComplaintSheet';
-import { DayRow } from './DayRow';
+import { CHANGE_SHORT, CHANGE_TEXT, ComplaintSheet } from './ComplaintSheet';
+import { DayRow, SymptomChips, sleepText } from './DayRow';
 import { StripCells } from './StripCells';
 import { readMemory, useScrollReturn, writeMemory } from './viewMemory';
 
@@ -144,6 +142,15 @@ function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
 }) {
   const counts = moodCounts(index, today, length);
   const sel = day && weeks.some((w) => w.some((c) => c.date === day && c.inRange)) ? day : undefined;
+  // Smooth: Nach dem Tipp den Tag unter dem Kalender ins Bild holen (bei 3 Monaten liegt er sonst unter dem Rand)
+  const lineRef = useRef<HTMLDivElement>(null);
+  const tapped = useRef(false);
+  useEffect(() => {
+    if (!tapped.current || !sel) return;
+    tapped.current = false;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    lineRef.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, [sel]);
   return (
     <section className="card vl-cal-card" aria-label="Wie es mir ging">
       <div className="section-head">
@@ -172,7 +179,10 @@ function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
                   disabled={c.future}
                   aria-label={c.future ? undefined : label}
                   aria-selected={sel === c.date}
-                  onClick={() => setDay(sel === c.date ? undefined : c.date)}
+                  onClick={() => {
+                    tapped.current = sel !== c.date;
+                    setDay(sel === c.date ? undefined : c.date);
+                  }}
                 >
                   {c.monthStart && <small>{MONTH_SHORT(c.date)}</small>}
                   {n}
@@ -182,39 +192,39 @@ function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
           </div>
         ))}
       </div>
+      {/* Smooth: Farben der Legende = Farben der Tage (gut: sehr gut + gut, schlecht: mies + sehr schlecht) */}
       <p className="vl-cal-legend" aria-label="Tage im Zeitraum">
-        <span><i className="good" />{counts.good} gut</span>
-        <span><i className="okay" />{counts.okay} okay</span>
-        <span><i className="bad" />{counts.bad} schlecht</span>
+        <span><i style={swatch(5, 4)} />{counts.good} gut</span>
+        <span><i style={swatch(3)} />{counts.okay} okay</span>
+        <span><i style={swatch(2, 1)} />{counts.bad} schlecht</span>
         <span><i className="none" />{counts.none} ohne</span>
       </p>
-      {sel && <SelectedDay day={sel} onOpen={onOpen} />}
+      {sel && <SelectedDay ref={lineRef} day={sel} onOpen={onOpen} />}
     </section>
   );
 }
 
+/** Farbfeld der Legende: eine oder zwei Befinden-Farben nebeneinander, genau wie die Kalendertage. */
+const swatch = (a: number, b = a): CSSProperties => ({ background: `linear-gradient(90deg, ${moodColor(a)} 50%, ${moodColor(b)} 50%)` });
+
 /** Der angetippte Tag direkt unter dem Kalender – mit „Öffnen“. */
-function SelectedDay({ day, onOpen }: { day: string; onOpen: (d: string) => void }) {
+function SelectedDay({ day, onOpen, ref }: { day: string; onOpen: (d: string) => void; ref?: React.Ref<HTMLDivElement> }) {
   const { data } = useStore();
   const s = useMemo(() => {
     const trackers = data.trackers.filter((t) => !t.archived);
     return daySummary(trackers, data.entries, day, healthWithManual(data.health, data.days), data.days, data.bodyFeatures);
   }, [data, day]);
   const title = parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
-  const lines = [
-    s.symptoms.slice(0, 4).map((x) => `${x.label} ${complaintWord(x.value)}`).join(' · '),
-    s.sleepHours !== undefined ? `${fmtLevel(Math.round(s.sleepHours * 100) / 100)} h Schlaf` : '',
-  ].filter(Boolean);
+  // Smooth: Schlaf wie in „Letzte Tage“ (☾ 5,1 h), Beschwerden als Zeilen mit Punkten statt einer langen Zeile
   return (
-    <div className="vl-dayline" aria-live="polite">
+    <div className="vl-dayline" aria-live="polite" ref={ref}>
       <span>
         <b>
           {title}
           {s.mood ? ` · ${MOODS[s.mood - 1].label}` : ''}
+          {s.sleepHours !== undefined && <small className="muted vl-dayline-sleep"> · {sleepText(s.sleepHours)}</small>}
         </b>
-        {lines.map((l) => (
-          <small key={l} className="muted">{l}</small>
-        ))}
+        {s.symptoms.length > 0 && <SymptomChips symptoms={s.symptoms} max={4} stacked />}
         {s.note && <small className="muted">„{s.note}“</small>}
         {!s.entries && !s.mood && !s.note && <small className="muted">Nichts eingetragen</small>}
       </span>
@@ -244,12 +254,12 @@ function StripsCard({ strips, length, onOpen }: { strips: ComplaintStrip[]; leng
             <button key={s.key} type="button" className="vl-strip" onClick={() => onOpen(s.key)} aria-label={`${s.label}${s.tag ? ` · ${s.tag}` : ''}: an ${s.days} ${s.days === 1 ? 'Tag' : 'Tagen'}${s.change ? `, ${CHANGE_TEXT[s.change].slice(2)}` : ''}`}>
               <span className="vl-strip-top">
                 <span className="vl-strip-name">
-                  {s.label}
+                  <span className="vl-strip-label">{s.label}</span>
                   {s.tag && <span className="vl-tag">{s.tag}</span>}
                 </span>
                 <span className="vl-strip-count">
                   <em>{s.days} {s.days === 1 ? 'Tag' : 'Tage'}</em>
-                  {s.change && <span className={`vl-pill ${s.change}`}>{CHANGE_TEXT[s.change]}</span>}
+                  {s.change && <span className={`vl-pill ${s.change}`}>{CHANGE_SHORT[s.change]}</span>}
                 </span>
               </span>
               <StripCells cells={s.cells} label={s.label} />
