@@ -175,4 +175,4 @@ body.typing .dv-fab { display: none; }
 .my-day .fold-head .my-day-24 { margin-left: auto; font-size: 0.9rem; }
 /* lange Blöcke: Titel darf umbrechen */
 .dv-item.long .dv-card-top { align-items: flex-start; }
-.dv-item.long .dv-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.dv-item.long .dv-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
