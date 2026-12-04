@@ -13,6 +13,7 @@ import {
   allActivityNames,
   defaultActivityStart,
   durationText,
+  endedNowStart,
   finishActivity,
   minutesBetween,
   withActivity,
@@ -61,6 +62,8 @@ export function ActivityForm({
   const [name, setName] = useState(a?.name ?? '');
   const [own, setOwn] = useState<string | null>(null);
   const [start, setStart] = useState(startDefault);
+  /** Beginn von Hand geändert – dann rechnet die Dauer ihn nicht mehr um (T6) */
+  const [startTouched, setStartTouched] = useState(false);
   const [mode, setMode] = useState<DurMode>(a?.minutes ? (DURATION_CHIPS.includes(a.minutes) ? 'chip' : 'until') : a?.ongoing ? 'ongoing' : null);
   const [minutes, setMinutes] = useState<number | undefined>(a?.minutes);
   const [until, setUntil] = useState(() => (entry && a?.minutes && !DURATION_CHIPS.includes(a.minutes) ? formatClock(new Date(new Date(entry.timestamp).getTime() + a.minutes * 60000)) : ''));
@@ -81,6 +84,18 @@ export function ActivityForm({
   // „läuft noch“ nur heute und wenn der Beginn nicht in der Zukunft liegt
   const canOngoing = isToday && !!startAt && startAt.getTime() <= now.getTime();
   const untilMinutes = mode === 'until' && startAt && until ? minutesBetween(startAt, until) : null;
+  /**
+   * T6: heute neu eingetragen, ohne feste Uhrzeit (nicht aus der Tagesansicht) und Beginn nicht angefasst:
+   * eine gewählte Dauer heißt „gerade zu Ende“ – der Beginn rückt zurück (3 Std um 15:00 → ab 12:00).
+   */
+  const autoStart = !entry && !ctxClock && isToday && !startTouched;
+  const pickDuration = (m: number | undefined) => {
+    if (!autoStart) return;
+    const s = m ? endedNowStart(day, new Date(), m) : null;
+    setStart(s ? formatClock(s) : startDefault);
+  };
+  const chipEnd = mode === 'chip' && minutes && startAt ? new Date(startAt.getTime() + minutes * 60000) : null;
+  const inFuture = !!chipEnd && chipEnd.getTime() > now.getTime() + 5 * 60000;
 
   let error: string | null = null;
   if (!name.trim()) error = 'Bitte wähle, was du gemacht hast';
@@ -197,7 +212,15 @@ export function ActivityForm({
 
       <div className="act-sec act-when">
         <label htmlFor="act-start">Wann ging es los?</label>
-        <input id="act-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+        <input
+          id="act-start"
+          type="time"
+          value={start}
+          onChange={(e) => {
+            setStartTouched(true);
+            setStart(e.target.value);
+          }}
+        />
       </div>
 
       <fieldset className="act-sec">
@@ -214,17 +237,34 @@ export function ActivityForm({
                 onClick={() => {
                   setMode(on ? null : 'chip');
                   setMinutes(on ? undefined : m);
+                  pickDuration(on ? undefined : m);
                 }}
               >
                 {durationText(m)}
               </button>
             );
           })}
-          <button type="button" className={`act-chip ${mode === 'until' ? 'on' : ''}`} aria-pressed={mode === 'until'} onClick={() => setMode(mode === 'until' ? null : 'until')}>
+          <button
+            type="button"
+            className={`act-chip ${mode === 'until' ? 'on' : ''}`}
+            aria-pressed={mode === 'until'}
+            onClick={() => {
+              setMode(mode === 'until' ? null : 'until');
+              pickDuration(undefined);
+            }}
+          >
             bis …
           </button>
           {(canOngoing || mode === 'ongoing') && (
-            <button type="button" className={`act-chip ${mode === 'ongoing' ? 'on' : ''}`} aria-pressed={mode === 'ongoing'} onClick={() => setMode(mode === 'ongoing' ? null : 'ongoing')}>
+            <button
+              type="button"
+              className={`act-chip ${mode === 'ongoing' ? 'on' : ''}`}
+              aria-pressed={mode === 'ongoing'}
+              onClick={() => {
+                setMode(mode === 'ongoing' ? null : 'ongoing');
+                pickDuration(undefined);
+              }}
+            >
               läuft noch
             </button>
           )}
@@ -235,6 +275,12 @@ export function ActivityForm({
             <input id="act-until" type="time" value={until} onChange={(e) => setUntil(e.target.value)} />
             {untilMinutes !== null && <small className="muted">= {durationText(untilMinutes)}</small>}
           </div>
+        )}
+        {chipEnd && startAt && (
+          <small className={`act-span ${inFuture ? 'warn' : 'muted'}`} role={inFuture ? 'status' : undefined}>
+            von {formatClock(startAt)} bis {formatClock(chipEnd)}
+            {inFuture ? ' – das liegt noch in der Zukunft. Stimmt der Beginn?' : ''}
+          </small>
         )}
         {mode === 'ongoing' && <small className="muted">Du kannst sie später mit „Beenden“ abschließen.</small>}
         {error && error !== 'Bitte wähle, was du gemacht hast' && (tried || mode === 'until') && <small className="error act-err">{error}</small>}

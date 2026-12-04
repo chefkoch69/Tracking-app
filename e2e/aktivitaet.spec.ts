@@ -78,6 +78,26 @@ for (const width of [390, 375]) {
       await expect(form(page).locator('.act-name').first()).toHaveText(/Langlauf/);
     });
 
+    test('Nach dem Skifahren eintragen: 3 Std ohne Uhrzeit = von 12:00 bis jetzt (T6)', async ({ page }) => {
+      await startDiary(page);
+      await openActivity(page);
+      const f = form(page);
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('15:00');
+      await f.getByRole('button', { name: 'Skifahren' }).click();
+      await f.getByRole('button', { name: '3 Std', exact: true }).click();
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('12:00');
+      await expect(f.locator('.act-span')).toHaveText('von 12:00 bis 15:00');
+      await shot(page, `aktivitaet-bis-jetzt-${width}`);
+      // Beginn von Hand später: Hinweis, dass das Ende in der Zukunft liegt (speichern geht trotzdem)
+      await f.getByLabel('Wann ging es los?').fill('14:00');
+      await expect(f.locator('.act-span.warn')).toContainText('von 14:00 bis 17:00 – das liegt noch in der Zukunft');
+      await f.getByLabel('Wann ging es los?').fill('12:00');
+      await f.getByRole('button', { name: 'Speichern', exact: true }).click();
+      const e = (await stored(page)).entries.at(-1);
+      expect(e.activity).toEqual({ name: 'Skifahren', minutes: 180 });
+      expect(new Date(e.timestamp).toISOString()).toBe(new Date('2026-12-02T12:00:00+01:00').toISOString());
+    });
+
     test('„läuft noch“: Leiste über dem Eintragen, „Beenden“ setzt die Dauer', async ({ page }) => {
       await startDiary(page);
       await openActivity(page);

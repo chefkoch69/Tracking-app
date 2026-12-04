@@ -322,3 +322,14 @@ export function defaultActivityStart(day: string, now: Date, clock?: string): Da
   d.setHours(12, 0, 0, 0);
   return d;
 }
+
+/**
+ * T6: Beim Nachtragen „jetzt zurück“ – mit gewählter Dauer und unberührtem Beginn heißt das
+ * „gerade zu Ende“: Beginn = jetzt − Dauer (auf 5 Minuten abgerundet). Läge der Beginn vor dem
+ * Anfang des Tagebuch-Tags (04:00), bleibt es beim bisherigen Beginn (null).
+ */
+export function endedNowStart(day: string, now: Date, minutes: number): Date | null {
+  const d = new Date(now.getTime() - minutes * 60000);
+  d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
+  return diaryDay(d) === day ? d : null;
+}

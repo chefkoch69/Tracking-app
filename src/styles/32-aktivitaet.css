@@ -94,3 +94,6 @@
 
 /* Verlauf: Aktivitäten eines Tages */
 .vl-act { display: block; color: var(--muted); font-size: 0.82rem; line-height: 1.3; overflow-wrap: anywhere; }
+/* T6: „von 12:00 bis 15:00“ unter der Dauer, Hinweis bei einem Ende in der Zukunft */
+.act-span { display: block; margin-top: 0.4rem; font-size: 0.9rem; font-weight: 650; }
+.act-span.warn { color: var(--text); background: var(--warn-bg); border-left: 4px solid var(--warn); padding: 0.4rem 0.6rem; border-radius: 10px; }

@@ -12,6 +12,7 @@ import {
   defaultActivityStart,
   durationText,
   endActivity,
+  endedNowStart,
   finishActivity,
   isActivityOnly,
   minutesBetween,
@@ -95,6 +96,12 @@ describe('Zeiten (D-030)', () => {
     expect(soon.activity).toMatchObject({ minutes: 180, note: 'Neuschnee', effort: 'hard' });
     // Beginn in der Zukunft: nie negativ
     expect(finishActivity(edited, new Date(2026, 11, 1, 9, 0)).activity?.minutes).toBe(1);
+  });
+  it('nachgetragen „gerade zu Ende“: Beginn = jetzt − Dauer, nicht vor 04:00 (T6)', () => {
+    const now = new Date(2026, 11, 4, 15, 2);
+    const s = endedNowStart('2026-12-04', now, 180)!;
+    expect([s.getHours(), s.getMinutes()]).toEqual([12, 0]);
+    expect(endedNowStart('2026-12-04', new Date(2026, 11, 4, 5, 0), 120)).toBeNull();
   });
   it('vorbelegter Beginn: heute jetzt (5 Min), Uhrzeit am Tag, früherer Tag 12:00, vor 4 Uhr nächster Kalendertag', () => {
     const now = new Date(2026, 11, 4, 14, 23);

@@ -25,23 +25,37 @@ const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
  * Dieselben Eingaben wie auf „Heute“ (ComposerBody), nur mit fester Uhrzeit am gewählten Tag.
  * „Erzählen“ fehlt hier, weil es immer „jetzt“ speichert.
  */
-export function QuickAddSheet({ tracker, day, clock: initial, onClose, onSaved }: { tracker: Tracker; day: string; clock: string; onClose: () => void; onSaved: (entryId: string) => void }) {
+export function QuickAddSheet({ tracker, day, clock: initial, atNow = false, onClose, onSaved }: {
+  tracker: Tracker;
+  day: string;
+  clock: string;
+  /** über ＋ (heute, „jetzt“) statt über eine angetippte Uhrzeit geöffnet */
+  atNow?: boolean;
+  onClose: () => void;
+  onSaved: (entryId: string) => void;
+}) {
   const [clock, setClock] = useState(initial);
   const [kind, setKind] = useState<ComposerExtra | null>(null);
   const valid = CLOCK.test(clock) ? clock : initial;
   const chosen = KINDS.find((k) => k.key === kind);
+  // Aktivität hat ihr eigenes „Wann ging es los?“; über ＋ „jetzt“ ohne feste Uhrzeit – dann rückt eine
+  // gewählte Dauer den Beginn zurück („gerade zu Ende“, T6) wie auf „Heute“
+  const activity = kind === 'activity';
+  const free = activity && atNow && clock === initial;
   return (
-    <Sheet title={chosen ? `${chosen.label} um ${valid}` : `Was war um ${valid}?`} icon={chosen?.icon ?? 'calendar'} color={chosen?.color} onClose={onClose} hideFoot className="qa-sheet">
-      <label className="qa-time">
-        <span>Uhrzeit</span>
-        <input type="time" aria-label="Uhrzeit" value={clock} onChange={(e) => setClock(e.target.value)} />
-      </label>
+    <Sheet title={chosen ? (free ? chosen.label : `${chosen.label} um ${valid}`) : `Was war um ${valid}?`} icon={chosen?.icon ?? 'calendar'} color={chosen?.color} onClose={onClose} hideFoot className="qa-sheet">
+      {!activity && (
+        <label className="qa-time">
+          <span>Uhrzeit</span>
+          <input type="time" aria-label="Uhrzeit" value={clock} onChange={(e) => setClock(e.target.value)} />
+        </label>
+      )}
       {chosen ? (
         <>
           <button type="button" className="linkish qa-back" onClick={() => setKind(null)}>
             ‹ Etwas anderes eintragen
           </button>
-          <EntryDayProvider day={day} clock={valid}>
+          <EntryDayProvider day={day} clock={free ? undefined : valid}>
             <ComposerBody key={`${kind}-${valid}`} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry.id)} onCancel={() => setKind(null)} />
           </EntryDayProvider>
         </>

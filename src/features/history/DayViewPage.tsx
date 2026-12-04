@@ -75,7 +75,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
   const [open, setOpen] = useState<TimelineItem | null>(null);
   const [more, setMore] = useState<TimelineOverflow | null>(null);
   const [sleep, setSleep] = useState(false);
-  const [add, setAdd] = useState<{ day: string; clock: string; top: number } | null>(null);
+  const [add, setAdd] = useState<{ day: string; clock: string; top: number; atNow?: boolean } | null>(null);
   const [highlight, setHighlight] = useState<string | null>(entryId ?? null);
   useEffect(() => {
     if (!highlight) return;
@@ -153,7 +153,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
   };
   const openAdd = () => {
     const clock = isToday ? nowClock() : '12:00';
-    setAdd({ day, clock, top: timelineY(tl, clockOnDiaryDay(day, clock).getTime()) });
+    setAdd({ day, clock, top: timelineY(tl, clockOnDiaryDay(day, clock).getTime()), atNow: isToday });
   };
 
   const title = isToday ? 'Heute' : day === dayKey(addDays(parseDayKey(today), -1)) ? 'Gestern' : parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'long' });
@@ -212,7 +212,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         )}
       </header>
 
-      <div ref={gridRef}>
+      {/* T4: auch auf dem Raster selbst wischen wechselt den Tag (nur deutlich waagerecht, Scrollen bleibt) */}
+      <div ref={gridRef} className="dv-swipe" {...swipe}>
         <DayTimelineGrid
           tl={tl}
           highlight={highlight}
@@ -265,6 +266,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           tracker={main}
           day={add.day}
           clock={add.clock}
+          atNow={add.atNow}
           onClose={() => setAdd(null)}
           onSaved={(id) => {
             setAdd(null);
