@@ -125,6 +125,26 @@ describe('Wirkungen', () => {
     expect(impacts(factors, outcome, 0)[0].factor.label).not.toMatch(/Blut im Rachen/);
   });
 
+  it('D-036: „Art des Tages: krank zu Hause“ ist eine Folge, kein Einfluss; andere Arten bleiben (L3)', () => {
+    const kind = t.fields.find((f) => f.label === 'Art des Tages')!;
+    const es: Entry[] = [];
+    for (let d = 1; d <= 14; d++) {
+      const bad = d % 2 === 0;
+      es.push({
+        id: `k${d}`,
+        trackerId: t.id,
+        timestamp: new Date(2026, 10, d, 20).toISOString(),
+        values: { [belly.id]: bad ? 3 : 0, [kind.id]: bad ? 'krank zu Hause' : 'außer Haus gearbeitet' },
+      });
+    }
+    const factors = factorsOf([t], es);
+    const labels = factors.map((f) => f.label);
+    expect(labels.some((l) => /krank zu hause/i.test(l))).toBe(false);
+    expect(labels).toContain('Art des Tages: außer Haus gearbeitet');
+    const outcome = outcomesOf([t], es).find((o) => o.label === 'Bauchschmerz')!;
+    expect(impacts(factors, outcome, 0).map((i) => i.factor.label)).not.toContain('Art des Tages: krank zu Hause');
+  });
+
   it('Wetter- und Schlaf-Faktoren werden erkannt', () => {
     const f = factorsOf([t], [], { '2026-11-02': { date: '2026-11-02', sleepHours: 5, source: 'health' } }, { '2026-11-02': { pressureDelta: -6 } });
     expect(f.map((x) => x.id).sort()).toEqual(['h:sleep<6', 'w:pdrop']);

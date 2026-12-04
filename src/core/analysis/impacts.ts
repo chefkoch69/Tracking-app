@@ -15,7 +15,7 @@ import { HELP_LABEL, HELPED_LABEL, TOILET_EVENT, TOILET_LABELS } from '../diary/
  * D-036: Behandlungen sind kein Einfluss. Medikamente und Maßnahmen („Was hilft“) nimmt man wegen einer
  * Beschwerde – sie stünden sonst als „geht mit mehr Bauchweh einher“ oben. Toilette und Stuhl gehören bei
  * Bauch-Zielen zur Beschwerde selbst. Beschwerden desselben Tages (Skalen und Begleitsymptome wie „Blut im Rachen /
- * Nasenbluten“) sind kein Faktor.
+ * Nasenbluten“) sind kein Faktor, Folgen wie „krank zu Hause“ auch nicht.
  */
 
 /** Stempel auf jeder Karte (D-036). */
@@ -80,7 +80,13 @@ const MEDICATION = /medik/i;
  * Die übrigen Auswahlfelder in Beschwerde-Gruppen (Nasenpflaster, Nachts aufgewacht, Nachts aufs Klo) bleiben Faktoren.
  */
 export const SYMPTOM_SELECT_LABELS = ['Blut im Rachen / Nasenbluten'];
+/**
+ * Auswahlen, die eine Folge der Beschwerde sind, kein Einfluss (D-036, D-009) – wie die Medikamente:
+ * „krank zu Hause“ (Art des Tages) bleibt man wegen der Beschwerde.
+ */
+export const CONSEQUENCE_CATEGORIES = ['krank zu Hause'];
 const isSymptomSelect = (f: FieldDef) => SYMPTOM_SELECT_LABELS.some((l) => normLabel(l) === normLabel(f.label));
+const isConsequence = (c: string) => CONSEQUENCE_CATEGORIES.some((l) => normLabel(l) === normLabel(c));
 /** Toilette und Stuhl: Feldnamen (Bristol, Auffälligkeiten) und das Ereignis „Toilette“. */
 const isBowelField = (f: FieldDef) => TOILET_LABELS.some((l) => normLabel(l) === normLabel(f.label)) || /stuhl|bristol/i.test(f.label);
 
@@ -117,7 +123,8 @@ export function outcomesOf(trackers: Tracker[], entries: Entry[], days: Record<s
 
 /**
  * Tagesweise Faktoren: Ereignisse, Essen (+ Gruppen), Auswahlfelder, Gesundheit, Wetter.
- * Ohne Medikamente und Maßnahmen und ohne Begleitsymptome („Blut im Rachen / Nasenbluten“) (D-036); Toilette/Stuhl tragen `bowel` und fallen bei Bauch-Zielen weg.
+ * Ohne Medikamente und Maßnahmen, ohne Begleitsymptome („Blut im Rachen / Nasenbluten“) und Folgen
+ * („krank zu Hause“) (D-036); Toilette/Stuhl tragen `bowel` und fallen bei Bauch-Zielen weg.
  */
 export function factorsOf(
   trackers: Tracker[],
@@ -160,6 +167,8 @@ export function factorsOf(
           if (META_EVENTS.has(normLabel(c))) continue;
           // „Medikament genommen“ (Ereignis bzw. „Als Erstes gemacht“) ist eine Behandlung (D-036)
           if (MEDICATION.test(c)) continue;
+          // „krank zu Hause“ ist eine Folge der Beschwerde, kein Einfluss (D-036)
+          if (isConsequence(c)) continue;
           const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : first ? `${FIRST_FACTOR_PREFIX}${c}` : c;
           add(`${f.id}=${normLabel(c)}`, label, groupName, k, bowelField || normLabel(c) === normLabel(TOILET_EVENT));
         }
