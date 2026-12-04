@@ -135,6 +135,31 @@ test('Zurück vom Tag: in „Alle Tage“ bleiben ältere Tage und die Scrollpos
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(y + 60);
 });
 
+test('Zurück aus der 3D-Ansicht: der Verlauf steht wieder bei „Am Körper“, nicht oben', async ({ page }) => {
+  await startDiary(page);
+  const days: Day[] = [];
+  for (let o = 0; o < 20; o++) days.push({ o, mood: 1 + (o % 5), values: { Kopfschmerz: o % 4, Bauchschmerz: (o + 1) % 3 } });
+  await seed(page, days);
+  await editData(page, (data) => {
+    const t = data.trackers[0].id;
+    for (let i = 0; i < 3; i++) data.entries.push({ id: `kn${i}`, trackerId: t, timestamp: new Date(Date.now() - i * 86400000).toISOString(), values: {}, body: [{ region: 'knie-r', feature: 'schmerz', level: 2 }] });
+  });
+  await openVerlauf(page);
+  const card = page.getByRole('region', { name: 'Am Körper' });
+  for (const go of [() => card.getByRole('listitem').first().getByRole('button').click(), () => card.getByRole('button', { name: '3D-Ansicht öffnen' }).click()]) {
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const y = await page.evaluate(() => window.scrollY);
+    expect(y).toBeGreaterThan(200);
+    await go();
+    await expect(page).toHaveURL(/#\/body/);
+    await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+    await page.locator('.backbar').getByRole('button', { name: /Zurück/ }).click();
+    await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 60);
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThan(y + 60);
+  }
+});
+
 test('Montag: kein doppelter Wochenrückblick im Verlauf (der steht auf „Heute“)', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-30T10:00:00+01:00') }); // Mo., 30.11.2026
   await startDiary(page, false);

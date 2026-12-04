@@ -62,11 +62,13 @@ export function HistoryPage() {
   }, [range, day]);
   useScrollReturn(KEY, saved?.scrollY);
 
-  /** Tag öffnen → „Heute“ an diesem Tag (Mein Tag), dort auch nachtragen. */
-  const openDay = (k: string) => {
+  /** Seite verlassen und die Scrollposition merken – „Zurück“ führt wieder genau hierher (auch aus der 3D-Ansicht). */
+  const leave = (path: string) => {
     writeMemory(KEY, { range, ...(day ? { day } : {}), scrollY: window.scrollY });
-    navigate(k === today ? '/' : `/?d=${k}`);
+    navigate(path);
   };
+  /** Tag öffnen → „Heute“ an diesem Tag (Mein Tag), dort auch nachtragen. */
+  const openDay = (k: string) => leave(k === today ? '/' : `/?d=${k}`);
 
   const empty = !recent.length;
   return (
@@ -92,19 +94,19 @@ export function HistoryPage() {
         <>
           <CalendarCard weeks={weeks} index={index} today={today} length={length} day={day} setDay={setDay} onOpen={openDay} />
           <StripsCard key={range} strips={strips} length={length} onOpen={setOpen} />
-          <BodyCard end={today} length={length} range={range} />
+          <BodyCard end={today} length={length} range={range} onOpen={leave} />
           <section className="card vl-recent" aria-label="Letzte Tage">
             <div className="section-head">
               <h2>Letzte Tage</h2>
             </div>
             <RecentDays keys={recent} onOpen={openDay} />
-            <button type="button" className="btn ghost vl-all-link" onClick={() => navigate('/data/tage')}>
+            <button type="button" className="btn ghost vl-all-link" onClick={() => leave('/data/tage')}>
               Alle Tage ›
             </button>
           </section>
         </>
       )}
-      <button type="button" className="card vl-link" onClick={() => navigate('/wirkungen')}>
+      <button type="button" className="card vl-link" onClick={() => leave('/wirkungen')}>
         <span>Was tritt zusammen auf? · Wirkungen</span>
         <span aria-hidden>›</span>
       </button>

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { navigate } from '../../app/router';
 import { BodyViewer } from '../../components/BodyViewer';
 import { severityColor } from '../../components/fieldInputs';
 import { featureLabel } from '../../core/body/features';
@@ -17,7 +16,7 @@ const SHOWN = 5;
  * 3D-Ansicht (Ebenen Körper/Muskeln/Knochen, Zoom, Fuß-Nahaufnahme) – mit der Stelle gewählt.
  * Nur gezählt, keine Ursachen (D-009).
  */
-export function BodyCard({ end, length, range }: { end: string; length: number; range: VerlaufRange }) {
+export function BodyCard({ end, length, range, onOpen }: { end: string; length: number; range: VerlaufRange; /** navigiert und merkt die Scrollposition des Verlaufs */ onOpen: (path: string) => void }) {
   const { data } = useStore();
   const obs = useMemo(() => observationsOf(ownTrackers(data.trackers), data.entries), [data.trackers, data.entries]);
   const list = useMemo(() => regionDays(obs, periodFrom(end, length), end), [obs, end, length]);
@@ -29,7 +28,7 @@ export function BodyCard({ end, length, range }: { end: string; length: number; 
   const [side, setSide] = useState<'front' | 'back' | undefined>();
   const view = side ?? (list[0] && !viewsOf(list[0].region).includes('front') ? 'back' : 'front');
   const span = length === 28 ? '4 Wochen' : '3 Monaten';
-  const open = (region?: string) => navigate(`/body${region || range !== '4w' ? `?${new URLSearchParams({ ...(region ? { r: region } : {}), ...(range !== '4w' ? { z: range } : {}) })}` : ''}`);
+  const open = (region?: string) => onOpen(`/body${region || range !== '4w' ? `?${new URLSearchParams({ ...(region ? { r: region } : {}), ...(range !== '4w' ? { z: range } : {}) })}` : ''}`);
   const shown = list.slice(0, SHOWN);
 
   return (
