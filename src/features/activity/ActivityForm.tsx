@@ -110,7 +110,10 @@ export function ActivityForm({
     if (!draft) return;
     if (draft.start !== start) setStart(draft.start);
     const m = draft.minutes;
-    if (m === effMinutes) return;
+    // KALENDER D1: Dauer, die das Formular beim NEUEN Beginn hätte – nicht effMinutes, das noch vom alten
+    // Beginn kommt (sonst bliebe „bis …“ stehen und ein versetzter Entwurf änderte still seine Dauer)
+    const formMinutes = mode === 'chip' ? minutes : mode === 'until' && until ? minutesBetween(clockOnDiaryDay(day, draft.start), until) ?? undefined : undefined;
+    if (m === formMinutes) return;
     if (m === undefined) {
       if (mode === 'chip' || mode === 'until') setMode(null);
       setMinutes(undefined);

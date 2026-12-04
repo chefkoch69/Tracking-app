@@ -334,6 +334,41 @@ for (const [width, height] of [
       await expect(item(page, 'Kopfschmerz')).toBeVisible();
     });
 
+    test('15 (D1): gezogene Länge außerhalb der Knöpfe (75 Min) bleibt beim Versetzen – auch über das alte Ende hinaus', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await scrollTo(page, 13, 30);
+      // 14:00–15:15 zeichnen (75 Min, kein Knopf) → „bis 15:15“
+      await drag(page, await at(page, 14, 5), await at(page, 15, 15));
+      const draft = page.locator('.dv-draft');
+      await expect(draft).toContainText('14:00 – 15:15');
+      const f = page.getByRole('form', { name: 'Aktivität eintragen' });
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('15:15');
+      await f.getByRole('button', { name: 'Spazieren' }).click();
+
+      // hinter das alte Ende versetzen: 16:00–17:15, im Formular „bis 17:15“, kein Fehler
+      await scrollTo(page, 15, 30);
+      const p16 = await at(page, 16, 0);
+      await page.mouse.click(p16.x, p16.y + 6);
+      await expect(draft).toContainText('16:00 – 17:15');
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('16:00');
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('17:15');
+      await expect(f.locator('.act-err')).toHaveCount(0);
+
+      // eine Stunde früher als gezeichnet: 13:00–14:15, gespeichert mit 75 Min
+      await scrollTo(page, 12, 30);
+      const p13 = await at(page, 13, 0);
+      await page.mouse.click(p13.x, p13.y + 6);
+      await expect(draft).toContainText('13:00 – 14:15');
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('13:00');
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('14:15');
+      await f.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      const e = (await stored(page)).entries.at(-1);
+      expect(local(e.timestamp)).toBe('13:00');
+      expect(e.activity).toEqual({ name: 'Spazieren', minutes: 75 });
+    });
+
     test('13+14: leerer Tag heute – Hinweis nicht auf der Jetzt-Linie; Bild in hell', async ({ page }) => {
       await startDiary(page);
       await page.goto('/#/verlauf/tag?d=2026-12-02');
