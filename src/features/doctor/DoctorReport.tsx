@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DOCTOR_PATH, navigate } from '../../app/router';
 import { addDays, dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
 import { appointmentLabel, questionList } from '../../core/diary/feedback';
@@ -6,6 +6,7 @@ import { onePage, onePageText, reportDate, talkPoints } from '../../core/analysi
 import type { AppData, Profile, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { useDictation } from '../../platform/useDictation';
+import { askConfirm } from '../../components/confirm';
 import { ReportActions } from './ReportActions';
 import { OnePageSummary } from './OnePageSummary';
 
@@ -38,9 +39,8 @@ export function DoctorReport({ sheet }: { sheet?: boolean }) {
   if (sheet) return <DoctorSheet />;
   return (
     <div className="page doctor-page appt-page">
-      <header className="page-head doc-head">
-        <h1>Arzttermin</h1>
-      </header>
+      {/* Smooth (MEHR-4): der Titel steht schon in der Leiste oben – hier nur für Vorlese-Programme */}
+      <h1 className="sr-only">Arzttermin</h1>
       <AppointmentCard />
       <TalkCard />
       <section className="card doc-questions-card" aria-label="Meine Fragen">
@@ -121,7 +121,13 @@ function openQuestionsOnly(profile: Profile | undefined): Partial<Profile> {
   return { questions: questionList(profile?.questions).filter((q) => !done.has(q)).join('\n'), questionsDone: [] };
 }
 
-/** Termin oben: Datum, Countdown, bei wem, ändern, „Termin war ✓“. */
+/** Was „Termin war ✓“ oder „Absagen“ zurücksetzt – für „Rückgängig“. */
+type ApptSnapshot = Pick<Profile, 'appointment' | 'appointmentWith' | 'questions' | 'questionsDone'>;
+
+/**
+ * Termin oben: Datum, Countdown, bei wem, ändern. „Termin war ✓“ erst am Tag des Termins (MEHR-3) –
+ * vorher nur „Ändern“ und ein leises „Absagen“ mit Rückfrage. Beides lässt sich einige Sekunden lang rückgängig machen.
+ */
 function AppointmentCard() {
   const { data, dispatch } = useStore();
   const now = new Date();
@@ -129,7 +135,23 @@ function AppointmentCard() {
   const date = data.profile?.appointment;
   const set = (patch: Partial<Profile>) => dispatch({ type: 'profile/update', patch });
   const past = !!date && date < today;
+  const isToday = date === today;
   const asked = (data.profile?.questionsDone ?? []).filter((q) => questionList(data.profile?.questions).includes(q)).length;
+  const [undo, setUndo] = useState<{ text: string; before: ApptSnapshot } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
+  const clear = (text: string) => {
+    const p = data.profile;
+    setUndo({ text, before: { appointment: p?.appointment, appointmentWith: p?.appointmentWith, questions: p?.questions, questionsDone: p?.questionsDone } });
+    set({ appointment: undefined, appointmentWith: undefined, ...openQuestionsOnly(p) });
+  };
+  const cancel = async () => {
+    const d = parseDayKey(date!).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+    if (await askConfirm(`Termin am ${d} absagen? Datum und „bei wem“ werden entfernt, offene Fragen bleiben.`, { okLabel: 'Absagen' })) clear('Termin abgesagt.');
+  };
   return (
     <section className={`card doc-appt ${date && !past ? 'set' : ''}`} aria-label="Termin">
       {date && !past ? (
@@ -142,14 +164,20 @@ function AppointmentCard() {
           <div className="doc-appt-edit">
             <label className="doc-appt-change">
               <span>Ändern</span>
-              {/* leeres Datum (iOS „Löschen“) löscht den Termin nicht nebenbei – dafür gibt es „Termin war ✓“ */}
+              {/* leeres Datum (iOS „Löschen“) löscht den Termin nicht nebenbei – dafür gibt es „Termin war ✓“ bzw. „Absagen“ */}
               <input type="date" aria-label="Termin ändern" value={date} min={today} onChange={(e) => e.target.value && set({ appointment: e.target.value })} />
             </label>
-            <button type="button" className="btn small" onClick={() => set({ appointment: undefined, appointmentWith: undefined, ...openQuestionsOnly(data.profile) })}>
-              Termin war ✓
-            </button>
+            {isToday ? (
+              <button type="button" className="btn small doc-appt-done" onClick={() => clear('Termin erledigt.')}>
+                Termin war ✓
+              </button>
+            ) : (
+              <button type="button" className="linkish doc-appt-cancel" onClick={cancel}>
+                Absagen
+              </button>
+            )}
           </div>
-          {asked > 0 && <small className="muted">Mit „Termin war ✓“ fallen abgehakte Fragen weg, offene bleiben.</small>}
+          {isToday && asked > 0 && <small className="muted">Mit „Termin war ✓“ fallen abgehakte Fragen weg, offene bleiben.</small>}
         </>
       ) : (
         <label className="doc-appt-new">
@@ -161,6 +189,21 @@ function AppointmentCard() {
           {/* neuer Termin: was beim letzten Termin abgehakt wurde, kommt nicht als offene Frage zurück */}
           <input type="date" min={today} aria-label="Termin" value="" onChange={(e) => e.target.value && set({ appointment: e.target.value, ...openQuestionsOnly(data.profile) })} />
         </label>
+      )}
+      {undo && (
+        <div className="doc-appt-undo" role="status">
+          <span>{undo.text}</span>
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => {
+              set(undo.before);
+              setUndo(null);
+            }}
+          >
+            Rückgängig
+          </button>
+        </div>
       )}
     </section>
   );

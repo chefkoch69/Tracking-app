@@ -252,7 +252,8 @@ test('A2: Arzttermin – Termin, „Das sage ich“ mit seit wann, Fragen abhake
   await appt.locator('input[type="date"]').fill('');
   await expect(appt).toContainText('in 10 Tagen');
 
-  // „Termin war ✓“: abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  // „Termin war ✓“ (erst am Tag des Termins): abgehakte Frage fällt weg, offene bleibt – kommt nicht als offene Frage zurück
+  await appt.getByLabel('Termin ändern').fill('2026-12-02');
   await expect(appt).toContainText('abgehakte Fragen weg');
   await appt.getByRole('button', { name: 'Termin war ✓' }).click();
   await expect(questions.locator('.doc-questions li')).toHaveText(['Brauche ich Physiotherapie?✕']);
