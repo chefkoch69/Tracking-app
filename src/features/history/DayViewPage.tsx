@@ -74,7 +74,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
 
   const [open, setOpen] = useState<TimelineItem | null>(null);
   const [more, setMore] = useState<TimelineOverflow | null>(null);
-  const [sleep, setSleep] = useState(false);
+  /** Tagebuch-Tag der geöffneten Nacht (letzte Nacht = `day`, nächste Nacht = Folgetag) */
+  const [sleep, setSleep] = useState<string | null>(null);
   const [add, setAdd] = useState<{ day: string; clock: string; top: number; atNow?: boolean } | null>(null);
   const [highlight, setHighlight] = useState<string | null>(entryId ?? null);
   useEffect(() => {
@@ -195,7 +196,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
                   type="button"
                   role="listitem"
                   className={`dv-chip ${c.key} tap`}
-                  onClick={() => (c.action === 'sleep' ? setSleep(true) : leave(day === today ? '/' : `/?d=${day}`))}
+                  onClick={() => (c.action === 'sleep' ? setSleep(day) : leave(day === today ? '/' : `/?d=${day}`))}
                 >
                   {c.key !== 'sleep' && <Doodle name={c.icon} size={16} />}
                   {c.text}
@@ -221,7 +222,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           onOpen={setOpen}
           onOverflow={setMore}
           onSlot={(s) => main && setAdd(s)}
-          onSleep={() => setSleep(true)}
+          onSleep={setSleep}
         />
       </div>
 
@@ -257,8 +258,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         </Sheet>
       )}
       {sleep && (
-        <Sheet title="Schlaf (letzte Nacht)" icon="moon" color="#8C9BE0" onClose={() => setSleep(false)}>
-          <SleepPanel tracker={main} day={day} />
+        <Sheet title={sleep === day ? 'Schlaf (letzte Nacht)' : 'Schlaf (nächste Nacht)'} icon="moon" color="#8C9BE0" onClose={() => setSleep(null)}>
+          <SleepPanel tracker={main} day={sleep} />
         </Sheet>
       )}
       {add && main && (

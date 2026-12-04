@@ -178,6 +178,36 @@ for (const width of [390, 375]) {
       await expect(page.getByRole('form', { name: 'Aktivität ändern' })).toBeVisible();
     });
 
+    test('REVIEW C3-P2: Schlaf-Band der nächsten Nacht öffnet und ändert die nächste Nacht, nicht die letzte', async ({ page }) => {
+      await startDiary(page);
+      await seedDay(page);
+      // nächste Nacht (gespeichert unter 02.12.): Einschlafen 23:30 vom Armband, Stunden von Hand
+      await editData(page, (data) => {
+        data.health = { ...(data.health ?? {}), '2026-12-02': { date: '2026-12-02', wake: '07:00', sleepStart: '23:30', source: 'health' } };
+        data.days = { ...(data.days ?? {}), '2026-12-02': { ...(data.days?.['2026-12-02'] ?? {}), date: '2026-12-02', sleepHours: 6.5 } };
+      });
+      await page.reload();
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      const next = page.locator('.dv-band.nextSleep');
+      await expect(next).toContainText('Schlaf ab 23:30');
+      await next.getByRole('button').click();
+      const sheet = page.getByRole('dialog', { name: 'Schlaf (nächste Nacht)' });
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole('group', { name: 'Schlafdauer' }).locator('output')).toHaveText('6,5 h');
+      await expect(sheet).not.toContainText('7,2 h');
+      await sheet.getByRole('button', { name: 'Eine halbe Stunde mehr' }).click();
+      await expect.poll(async () => (await stored(page)).days['2026-12-02'].sleepHours).toBe(7);
+      expect((await stored(page)).days?.['2026-12-01']?.sleepHours).toBeUndefined();
+      await sheet.getByRole('button', { name: 'Schließen' }).first().click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      // letzte Nacht (01.12., Armband 7,2 h)
+      await page.locator('.dv-band.sleep').getByRole('button').click();
+      const last = page.getByRole('dialog', { name: 'Schlaf (letzte Nacht)' });
+      await expect(last).toContainText('7,2 h');
+      await expect(last).toContainText('vom Armband');
+    });
+
     test('Zurück (Übersicht) führt an dieselbe Stelle im Verlauf; Tage wechseln mit ‹ › und Wischen', async ({ page }) => {
       await startDiary(page);
       await seedDay(page);

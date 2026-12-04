@@ -140,6 +140,8 @@ export interface TimelineOverflow {
 
 export interface TimelineBand {
   key: 'sleep' | 'nextSleep' | 'lieIn';
+  /** Tagebuch-Tag, unter dem die Nacht gespeichert ist (Schlaf: `day`, nächste Nacht: Folgetag) */
+  day?: string;
   start: number;
   end: number;
   top: number;
@@ -535,18 +537,18 @@ export function buildDayTimeline(input: DayTimelineInput, day: string, now: Date
   // --- Bänder und Marken
   const bands: TimelineBand[] = [];
   const marks: TimelineMark[] = [];
-  const band = (key: TimelineBand['key'], s: number, e: number, label: string, approx?: boolean) => {
+  const band = (key: TimelineBand['key'], s: number, e: number, label: string, approx?: boolean, of?: string) => {
     if (e <= from || s >= to || e <= s) return;
     const c = clip(s, e);
-    bands.push({ key, start: c.s, end: c.e, top: y(c.s), height: y(c.e) - y(c.s), label, ...(approx ? { approx } : {}), ...(c.fromBefore ? { fromBefore: true } : {}), ...(c.continues ? { continues: true } : {}) });
+    bands.push({ key, ...(of ? { day: of } : {}), start: c.s, end: c.e, top: y(c.s), height: y(c.e) - y(c.s), label, ...(approx ? { approx } : {}), ...(c.fromBefore ? { fromBefore: true } : {}), ...(c.continues ? { continues: true } : {}) });
   };
   const mark = (key: TimelineMark['key'], t: number, label: string) => {
     if (t >= from && t <= to) marks.push({ key, at: t, top: y(t), label });
   };
-  if (sleep?.start !== undefined) band('sleep', sleep.start, sleep.end, sleep.label, sleep.approx);
+  if (sleep?.start !== undefined) band('sleep', sleep.start, sleep.end, sleep.label, sleep.approx, day);
   else if (sleep) mark('wake', sleep.end, sleep.label);
   const next = sleepRange(health[nextDay], days[nextDay], nextDay);
-  if (next?.start !== undefined && next.start < to) band('nextSleep', next.start, next.end, `${next.approx ? 'Schlaf ca. ab' : 'Schlaf ab'} ${clockText(next.start)}`, next.approx);
+  if (next?.start !== undefined && next.start < to) band('nextSleep', next.start, next.end, `${next.approx ? 'Schlaf ca. ab' : 'Schlaf ab'} ${clockText(next.start)}`, next.approx, nextDay);
 
   // Morgen: aufgestanden (D-026) und abends das Handy weggelegt – aus den Check-ins des Tages
   const own = input.entries.filter((e) => entryDay(e.timestamp) === day && !e.daily);

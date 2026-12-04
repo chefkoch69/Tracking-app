@@ -84,12 +84,12 @@ describe('Schlaf (Armband, ungefähr, nur Aufwachen)', () => {
   it('Schichtarbeit (08:00–15:00) wird als Band am Tag gezeichnet', () => {
     const tl = buildDayTimeline(input([], { health: { [DAY]: { date: DAY, wake: '15:00', sleepStart: '08:00', source: 'health' } } }), DAY, NOW);
     expect(tl.from).toBe(ms(1, 4));
-    expect(tl.bands[0]).toMatchObject({ key: 'sleep', start: ms(1, 8), end: ms(1, 15), top: 4 * HOUR_PX, height: 7 * HOUR_PX });
+    expect(tl.bands[0]).toMatchObject({ key: 'sleep', day: DAY, start: ms(1, 8), end: ms(1, 15), top: 4 * HOUR_PX, height: 7 * HOUR_PX });
   });
   it('die nächste Nacht beginnt am Abend und endet an der 4-Uhr-Linie („geht weiter“)', () => {
     const next = dayKey(addDays(new Date(2026, 11, 1), 1));
     const tl = buildDayTimeline(input([], { health: { [next]: { date: next, wake: '07:00', sleepStart: '23:30', source: 'health' } } }), DAY, NOW);
-    expect(tl.bands).toEqual([expect.objectContaining({ key: 'nextSleep', start: ms(1, 23, 30), end: ms(2, 4), continues: true, label: 'Schlaf ab 23:30' })]);
+    expect(tl.bands).toEqual([expect.objectContaining({ key: 'nextSleep', day: next, start: ms(1, 23, 30), end: ms(2, 4), continues: true, label: 'Schlaf ab 23:30' })]);
   });
   it('liegen geblieben: vom Aufwachen bis „Aufgestanden um“ (Morgen-Eintrag), Marke „aufgestanden“', () => {
     const morning = entry('m', ts(1, 7, 40), { 'Was ist passiert?': ['aufgestanden'], 'Aufgestanden um': '07:10' });

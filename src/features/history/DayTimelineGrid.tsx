@@ -92,7 +92,8 @@ export function DayTimelineGrid({
   onOpen: (it: TimelineItem) => void;
   onOverflow: (o: TimelineOverflow) => void;
   onSlot: (slot: { clock: string; day: string; top: number }) => void;
-  onSleep: () => void;
+  /** Tagebuch-Tag der angetippten Nacht (letzte oder nächste Nacht) */
+  onSleep: (day: string) => void;
 }) {
   const tap = (e: MouseEvent<HTMLDivElement>) => {
     // nur freie Stellen (Hintergrund, Linien, Bänder) – Karten haben eigene Knöpfe
@@ -123,7 +124,7 @@ export function DayTimelineGrid({
             {b.key === 'lieIn' ? (
               <small className="dv-band-label">{b.label}</small>
             ) : (
-              <button type="button" className="dv-band-label" onClick={onSleep} aria-label={`${b.label} – Schlaf ansehen`}>
+              <button type="button" className="dv-band-label" onClick={() => onSleep(b.day ?? tl.day)} aria-label={`${b.label} – Schlaf ansehen`}>
                 ☾ {b.label}
                 {b.fromBefore ? ' · ↑' : ''}
                 {b.continues ? ' · ↓ geht weiter' : ''}
