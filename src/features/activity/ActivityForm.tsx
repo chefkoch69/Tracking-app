@@ -13,7 +13,7 @@ import {
   allActivityNames,
   defaultActivityStart,
   durationText,
-  endActivity,
+  finishActivity,
   minutesBetween,
   withActivity,
 } from '../../core/diary/activities';
@@ -108,9 +108,18 @@ export function ActivityForm({
     dispatch({ type: 'entry/save', entry: next });
     onSaved(next);
   };
+  /**
+   * „Beenden“: erst alles übernehmen, was im Formular geändert wurde (Name, Beginn, Anstrengung, Ort,
+   * Notiz), dann das Ende setzen – wie die Leiste höchstens 16 Std nach dem Beginn.
+   */
   const finish = () => {
     if (!entry) return;
-    const next = endActivity(entry, new Date());
+    setTried(true);
+    if (!name.trim() || !startAt) return;
+    const ts = start === startDefault ? entry.timestamp : startAt.toISOString();
+    const { minutes: _m, ...rest } = activity();
+    const edited = withActivity(tracker, entry, { ...rest, ongoing: true }, ts);
+    const next = finishActivity(edited, new Date());
     dispatch({ type: 'entry/save', entry: next });
     onSaved(next);
   };

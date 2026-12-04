@@ -12,6 +12,7 @@ import {
   defaultActivityStart,
   durationText,
   endActivity,
+  finishActivity,
   isActivityOnly,
   minutesBetween,
   presetOf,
@@ -81,6 +82,19 @@ describe('Zeiten (D-030)', () => {
     expect(ended.activity).toEqual({ name: 'Spazieren', minutes: 125 });
     expect('ongoing' in ended.activity!).toBe(false);
     expect(activityEnd(ended, late).end.getTime()).toBe(new Date(e.timestamp).getTime() + 125 * 60000);
+  });
+  it('Beenden im Formular: Notiz, Anstrengung und Ort bleiben, Ende höchstens 16 Std nach dem Beginn', () => {
+    const t = main();
+    const e = act('s', at(1, 10), 'Skifahren', { ongoing: true });
+    // was im Formular geändert wurde, kommt zuerst dazu – dann das Ende
+    const edited = withActivity(t, e, { name: 'Skifahren', ongoing: true, effort: 'hard', place: 'outdoor', note: 'Neuschnee' });
+    const late = finishActivity(edited, new Date(2026, 11, 3, 10, 0));
+    expect(late.activity).toEqual({ name: 'Skifahren', minutes: 16 * 60, effort: 'hard', place: 'outdoor', note: 'Neuschnee' });
+    expect('ongoing' in late.activity!).toBe(false);
+    const soon = finishActivity(edited, new Date(2026, 11, 1, 13, 0));
+    expect(soon.activity).toMatchObject({ minutes: 180, note: 'Neuschnee', effort: 'hard' });
+    // Beginn in der Zukunft: nie negativ
+    expect(finishActivity(edited, new Date(2026, 11, 1, 9, 0)).activity?.minutes).toBe(1);
   });
   it('vorbelegter Beginn: heute jetzt (5 Min), Uhrzeit am Tag, früherer Tag 12:00, vor 4 Uhr nächster Kalendertag', () => {
     const now = new Date(2026, 11, 4, 14, 23);

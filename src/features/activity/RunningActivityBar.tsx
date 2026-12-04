@@ -1,5 +1,5 @@
 import { Doodle } from '../../components/Doodle';
-import { ACTIVITY_COLOR, activityEnd, activityIcon, durationText, endActivity, runningActivities } from '../../core/diary/activities';
+import { ACTIVITY_COLOR, activityEnd, activityIcon, durationText, finishActivity, runningActivities } from '../../core/diary/activities';
 import { formatClock } from '../../core/model/dates';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -29,7 +29,7 @@ export function RunningActivityBar({ tracker, now, onOpen }: { tracker: Tracker;
                 <small> · {capped ? `über ${dur}` : dur}</small>
               </span>
             </button>
-            <button type="button" className="btn small act-run-end" onClick={() => dispatch({ type: 'entry/save', entry: endActivity(e, capped ? end : now) })}>
+            <button type="button" className="btn small act-run-end" onClick={() => dispatch({ type: 'entry/save', entry: finishActivity(e, new Date()) })}>
               Beenden
             </button>
           </div>

@@ -99,6 +99,24 @@ for (const width of [390, 375]) {
       expect((await stored(page)).entries.at(-1).activity).toEqual({ name: 'Spazieren', minutes: 90 });
     });
 
+    test('„Beenden“ im Formular behält Notiz und Anstrengung (B1)', async ({ page }) => {
+      await startDiary(page);
+      await seedActivity(page, 'run1', [2026, 11, 2, 10, 0], { name: 'Skifahren', ongoing: true });
+      await page.reload();
+      const bar = page.getByRole('region', { name: 'Läuft gerade' });
+      await bar.getByRole('button', { name: /Skifahren läuft seit 10:00/ }).click();
+      const f = form(page);
+      await expect(f).toHaveAccessibleName('Aktivität ändern');
+      await f.getByRole('radio', { name: 'Wie anstrengend?: anstrengend' }).click();
+      await f.getByRole('button', { name: 'Notiz zur Aktivität hinzufügen' }).click();
+      await f.getByLabel('Notiz zur Aktivität').fill('Neuschnee');
+      await f.getByRole('button', { name: 'Beenden' }).click();
+      const e = (await stored(page)).entries.find((x: { id: string }) => x.id === 'run1');
+      expect(e.activity).toEqual({ name: 'Skifahren', minutes: 300, effort: 'hard', note: 'Neuschnee' });
+      await expect(bar).toHaveCount(0);
+      await expect(page.locator('section.my-day')).toContainText('Neuschnee');
+    });
+
     test('Nachtragen gestern: Tag bleibt, „läuft noch“ gibt es nicht; „bis 01:00“ ab 22:00 = 3 Std', async ({ page }) => {
       await startDiary(page);
       await page.goto('/#/?d=2026-12-01');

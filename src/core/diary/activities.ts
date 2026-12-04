@@ -173,6 +173,16 @@ export function endActivity(entry: Entry, end: Date): Entry {
   return { ...entry, activity: { ...rest, minutes } };
 }
 
+/**
+ * „Beenden“ einer laufenden Aktivität (Leiste und Formular gleich): Ende = jetzt, aber höchstens
+ * 16 Std nach dem Beginn (länger gilt als vergessen, D-030) und nie vor dem Beginn.
+ */
+export function finishActivity(entry: Entry, now: Date): Entry {
+  const start = new Date(entry.timestamp).getTime();
+  const end = Math.max(start, Math.min(now.getTime(), start + MAX_MS));
+  return endActivity(entry, new Date(end));
+}
+
 const EFFORT_IDS = new Set<string>(EFFORTS.map((e) => e.id));
 const PLACE_IDS = new Set<string>(PLACES.map((p) => p.id));
 
