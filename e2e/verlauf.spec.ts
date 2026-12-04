@@ -56,7 +56,8 @@ test('Verlauf: Kalender, Tag antippen, Streifen, Einzelheiten, „Heute wieder�
   const line = cal.locator('.vl-dayline');
   await expect(line).toContainText('Di., 1. Dez.');
   await expect(line).toContainText('„Lange spazieren“');
-  await expect(line).toContainText('h Schlaf');
+  // Smooth: Schlaf wie in „Letzte Tage“ (☾ 6,5 h), nicht „6,5 h Schlaf“ mit zwei Nachkommastellen
+  await expect(line).toContainText(/☾ \d+(,\d)? h/);
 
   // Beschwerden: Bauch mehr als davor, Kopf weniger, Knie und Fuß mit Merkmal, Kälte und Schmerz getrennt
   const strips = page.getByRole('region', { name: 'Beschwerden' });
@@ -109,7 +110,7 @@ test('Verlauf: Kalender, Tag antippen, Streifen, Einzelheiten, „Heute wieder�
   await recent.getByRole('button', { name: 'Alle Tage ›' }).click();
   await expect(page).toHaveURL(/#\/data\/tage$/);
   await expect(page.locator('.backbar-title')).toHaveText('Alle Tage');
-  await expect(page.getByRole('region', { name: 'Tage', exact: true }).locator('.vl-day')).toHaveCount(14);
+  await expect(page.getByRole('region', { name: 'Tage', exact: true }).locator('.vl-day')).toHaveCount(30); // Smooth: 30 Tage je Schritt
   await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(page.getByRole('tab', { name: '3 Monate' })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('button', { name: /Was tritt zusammen auf\? · Wirkungen/ }).click();

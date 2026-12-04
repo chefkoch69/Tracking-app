@@ -34,6 +34,12 @@ const MIN_DAYS = 2;
 /** Stelle und Zeitraum stehen in der Adresse – „Zurück“ aus einem Eintrag landet wieder hier. */
 const hashParam = (k: string) => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get(k);
 /** Zeitraum wie im Verlauf; ältere Adressen (z=30, z=alle …) beginnen mit 4 Wochen. */
+/** Gleiche Adresse mit „flow=1“ – der Schritt „Eintragen“ im Browser-Verlauf. */
+const flowHash = () => {
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  q.set('flow', '1');
+  return `#/body?${q}`;
+};
 const rangeOf = (z: string | null): VerlaufRange => (z && z in VERLAUF_RANGES ? (z as VerlaufRange) : '4w');
 
 type KindFilter = 'all' | 'weitere' | string;
@@ -48,7 +54,11 @@ const days = (n: number) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
 export function BodyPage({ region: initialRegion, feature: initialFeature }: { region?: string; feature?: string }) {
   const { data } = useStore();
   const [view, setView] = useState<BodyView>(() => (initialRegion ? viewsOf(initialRegion)[0] : 'front'));
-  const [kind, setKind] = useState<KindFilter>('all');
+  // Art aus Verlauf › Am Körper (?a=kaelte …); die Gruppe „beschwerden“ zeigt alle Arten
+  const [kind, setKind] = useState<KindFilter>(() => {
+    const a = hashParam('a');
+    return !a || a === 'beschwerden' ? 'all' : a;
+  });
   const [range, setRange] = useState<VerlaufRange>(() => rangeOf(hashParam('z')));
   const [region, setRegion] = useState<string | undefined>(initialRegion && !initialFeature ? initialRegion : undefined);
   /** Stelle aus einer Liste oder einem Knopf: Figur dorthin drehen, falls die Stelle von hier nicht zu sehen ist */
@@ -57,6 +67,42 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
     setView((current) => (viewsOf(id).includes(current) ? current : viewsOf(id)[0]));
   };
   const [flow, setFlow] = useState<{ regions: string[]; feature?: string } | null>(initialRegion && initialFeature ? { regions: [initialRegion], feature: initialFeature } : null);
+  // Smooth: Das Eintragen bekommt einen eigenen Schritt im Browser-Verlauf (…&flow=1). „Zurück“ oben
+  // und die Wisch-Geste schließen dann nur das Eintragen (mit Nachfrage bei Eingaben), nicht die Seite.
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
+  const ignorePop = useRef(false);
+  const openFlow = (f: { regions: string[]; feature?: string }) => {
+    setFlow(f);
+    if (hashParam('flow') !== '1') window.history.pushState(null, '', flowHash());
+  };
+  const closeFlow = () => {
+    setFlow(null);
+    if (hashParam('flow') === '1') {
+      ignorePop.current = true;
+      window.history.back();
+    }
+  };
+  useEffect(() => {
+    const onPop = () => {
+      if (ignorePop.current) {
+        ignorePop.current = false;
+        return;
+      }
+      if (!flowRef.current || hashParam('flow') === '1') return;
+      if (document.querySelector('.body-flow[data-touched="true"]')) {
+        // erst nachfragen: der Schritt kommt zurück, bis die Person „Verwerfen“ wählt
+        window.history.pushState(null, '', flowHash());
+        void askConfirm('Eintrag verwerfen?', { okLabel: 'Verwerfen', danger: true }).then((ok) => ok && closeFlow());
+        return;
+      }
+      setFlow(null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // closeFlow liest nur Refs und die Adresse
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const trackers = useMemo(() => ownTrackers(data.trackers), [data.trackers]);
   const obs = useMemo(() => observationsOf(trackers, data.entries), [trackers, data.entries]);
@@ -82,9 +128,10 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
     const q = new URLSearchParams();
     if (region) q.set('r', region);
     if (range !== '4w') q.set('z', range);
+    if (filter !== 'all') q.set('a', filter);
     const next = `#/body${q.toString() ? `?${q}` : ''}`;
     if (window.location.hash !== next) window.history.replaceState(null, '', next);
-  }, [flow, region, range]);
+  }, [flow, region, range, filter]);
 
   const legend = (
     <p className="body-legend" aria-live="polite">
@@ -111,7 +158,7 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
         <BodyFlow
           regions={flow.regions}
           feature={flow.feature}
-          onClose={() => setFlow(null)}
+          onClose={closeFlow}
           onSaved={(e) => {
             setSavedAt(formatClock(new Date(e.timestamp)));
             const r0 = e.body?.[0]?.region;
@@ -164,7 +211,7 @@ export function BodyPage({ region: initialRegion, feature: initialFeature }: { r
               pageRef={pageRef}
               onChange={chooseRegion}
               onClose={() => setRegion(undefined)}
-              onAdd={() => setFlow({ regions: [region], feature: filter !== 'all' && filter !== 'weitere' ? filter : undefined })}
+              onAdd={() => openFlow({ regions: [region], feature: filter !== 'all' && filter !== 'weitere' ? filter : undefined })}
             />
           )}
         </>
