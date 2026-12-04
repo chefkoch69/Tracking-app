@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { askConfirm } from '../../components/confirm';
-import { COMPANIONS, QUALITIES, allFeatures } from '../../core/body/features';
+import { COMPANIONS, QUALITIES, allFeatures, kindColor } from '../../core/body/features';
 import { BETTER, CAUSES, DAYTIMES, EPISODES, PATTERNS, WORSE, lastOnset, onsetFrom, onsetText, type OnsetChoice } from '../../core/body/anamnesis';
 import { observationsOf } from '../../core/body/observations';
 import { REGIONS, mirrorRegion } from '../../core/body/regions';
@@ -166,6 +166,53 @@ export function BodyFlow({
     onClose();
   };
 
+  // Im Fenster (Heute › Beschwerden) gibt es nur einen Weg zum Schließen: ✕ – er fragt wie „Abbrechen“ nach.
+  const sectionRef = useRef<HTMLElement>(null);
+  const [inSheet, setInSheet] = useState(false);
+  useLayoutEffect(() => setInSheet(!!sectionRef.current?.closest('.sheet')), []);
+  const touchedRef = useRef(touched);
+  touchedRef.current = touched;
+  useEffect(() => {
+    const layer = sectionRef.current?.closest('.sheet-layer');
+    if (!layer) return;
+    let bypass = false;
+    const guard = (e: Event) => {
+      if (bypass || !touchedRef.current || document.querySelector('.dialog-backdrop')) return;
+      const closer = e instanceof KeyboardEvent
+        ? (e.key === 'Escape' ? layer.querySelector<HTMLElement>('.sheet-x') : null)
+        : (e.target as Element | null)?.closest?.<HTMLElement>('.sheet-x, .sheet-backdrop');
+      if (!closer || !layer.contains(closer)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      void askConfirm('Eingaben verwerfen?', { okLabel: 'Verwerfen', danger: true }).then((ok) => {
+        if (!ok) return;
+        bypass = true;
+        closer.click();
+        bypass = false;
+      });
+    };
+    document.addEventListener('click', guard, true);
+    window.addEventListener('keydown', guard, true);
+    return () => {
+      document.removeEventListener('click', guard, true);
+      window.removeEventListener('keydown', guard, true);
+    };
+  }, []);
+
+  // Favoriten und eigene Merkmale gehören zu „Was ist dort?“ (vorher im Stellen-Fenster der 3D-Ansicht)
+  const [newFeature, setNewFeature] = useState('');
+  const favRegion = regions.length === 1 ? regions[0] : undefined;
+  const isFav = (id: string) => !!favRegion && (data.bodyFavorites ?? []).some((x) => x.region === favRegion && x.feature === id);
+  const addFeature = () => {
+    const label = newFeature.trim();
+    if (!label) return;
+    const id = `eigen-${label.toLocaleLowerCase('de-DE').replace(/[^a-zäöüß0-9]+/g, '-')}`;
+    if (!features.some((x) => x.id === id)) dispatch({ type: 'bodyFeature/add', id, label });
+    setNewFeature('');
+    setFeature(id);
+    setStep('strength');
+  };
+
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const toggle2 = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -186,9 +233,9 @@ export function BodyFlow({
   const TITLE: Record<MainStep, string> = { where: 'Wo genau?', what: 'Was ist dort?', strength: 'Wie stark?' };
 
   return (
-    <section className="card body-flow" data-dirty={regions.length || feature ? 'true' : undefined} aria-label="Beschwerde eintragen">
+    <section ref={sectionRef} className={`card body-flow ${inSheet ? 'in-sheet' : ''}`} data-dirty={regions.length || feature ? 'true' : undefined} aria-label="Beschwerde eintragen">
       <div className="bfl-head">
-        <button type="button" className="btn ghost small" onClick={() => void cancel()}>Abbrechen</button>
+        {!inSheet && <button type="button" className="btn ghost small" onClick={() => void cancel()}>Abbrechen</button>}
         <h2>{TITLE[step]}</h2>
         <span className="muted small">Schritt {idx + 1} von {steps.length}</span>
       </div>
@@ -213,23 +260,52 @@ export function BodyFlow({
       )}
 
       {step === 'what' && (
-        <div className="bfl-tiles">
-          {features.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              className={`bfl-tile ${feature === x.id ? 'on' : ''}`}
-              aria-pressed={feature === x.id}
-              style={{ '--cat': x.color } as React.CSSProperties}
-              onClick={() => {
-                setFeature(x.id);
-                if (x.graded !== false) setStep('strength');
+        <>
+          <div className="bfl-tiles">
+            {features.map((x) => (
+              <div key={x.id} className="bfl-tile-wrap">
+                <button
+                  type="button"
+                  className={`bfl-tile ${feature === x.id ? 'on' : ''}`}
+                  aria-pressed={feature === x.id}
+                  style={{ '--cat': kindColor(x.id) } as React.CSSProperties}
+                  onClick={() => {
+                    setFeature(x.id);
+                    if (x.graded !== false) setStep('strength');
+                  }}
+                >
+                  {x.label}
+                </button>
+                {favRegion && (
+                  <button
+                    type="button"
+                    className={`bfl-star rp-star ${isFav(x.id) ? 'on' : ''}`}
+                    aria-label={`${x.label} als Favorit`}
+                    aria-pressed={isFav(x.id)}
+                    onClick={() => dispatch({ type: 'bodyFavorite/toggle', region: favRegion, feature: x.id })}
+                  >
+                    {isFav(x.id) ? '★' : '☆'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="rp-new bfl-new">
+            <input
+              value={newFeature}
+              placeholder="Eigenes, z. B. Knacken"
+              onChange={(e) => setNewFeature(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  addFeature();
+                }
               }}
-            >
-              {x.label}
-            </button>
-          ))}
-        </div>
+              aria-label="Eigenes Merkmal"
+            />
+            <button type="button" className="btn small" disabled={!newFeature.trim()} onClick={addFeature}>＋ anlegen</button>
+          </div>
+        </>
       )}
 
       {step === 'strength' && (

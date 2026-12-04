@@ -1,0 +1,298 @@
+/* =========================================================
+   Smooth „Am Körper“ (3D-Ansicht): Arten getrennt (Alle · Schmerz · Kälte …), Bedienung in
+   klarer Reihenfolge, Laden ohne Springen, kleines Fenster nach dem Tipp auf eine Stelle.
+   Die Bühne bleibt in beiden Designs dunkel. Arten-Farben: D-029; Stärke-Farben: D-021.
+   ========================================================= */
+
+/* ---------- Zeile 1: Arten als Segment, waagrecht scrollbar ---------- */
+.body-kinds {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -0.2rem;
+  padding: 0.1rem 0.2rem 0.2rem;
+  scroll-snap-type: x proximity;
+}
+.body-kinds::-webkit-scrollbar { display: none; }
+.body-kinds button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.95rem;
+  border: 1px solid var(--soft-line, var(--border));
+  border-radius: 999px;
+  background: var(--soft-card, var(--surface));
+  color: var(--soft-ink, var(--text));
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: background-color 0.15s, color 0.15s;
+}
+.body-kinds button.active { background: var(--soft-blue, var(--accent)); border-color: transparent; color: #fff; }
+.body-kinds button:focus-visible { outline: 2px solid var(--soft-ink, var(--text)); outline-offset: 2px; }
+/* Farbpunkt der Art: mit dunklem Rand, damit auch Zitronengelb und Eisblau auf Weiß sichtbar sind */
+:is(.body-kinds, .body-legend, .rs-kinds, .rs-kind) i,
+.vl-body-list i {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(20, 24, 60, 0.35);
+}
+.body-kinds button.active i { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
+
+/* ---------- Zeile 2: Zeitraum, große Tippflächen ---------- */
+.body-page .body-tools { margin: 0.45rem 0 0.6rem; }
+.body-page .body-tools .seg { flex: 1 1 auto; }
+.body-page .body-tools .seg button { flex: 1; min-height: 44px; }
+
+/* Breite Zeilen (Legende, Ausschnitte) scrollen in sich – sie dürfen die Bühne nicht verbreitern */
+.body-page .body-stage, .body3d-panel { grid-template-columns: minmax(0, 1fr); }
+.body-page .body-stage > *, .body3d-panel > *, .body-viewer > * { min-width: 0; max-width: 100%; }
+
+/* ---------- Bühne: Laden ohne leeren Kasten und ohne Ersatzfigur, sanftes Einblenden ---------- */
+.body3d canvas { opacity: 0; transition: opacity 0.15s ease-out; }
+.body3d[data-model] canvas, .body3d[data-failed] canvas { opacity: 1; }
+.body3d-stage.is-pending .body3d[data-model] canvas { opacity: 0.45; }
+@media (prefers-reduced-motion: reduce) { .body3d canvas { transition: none; } }
+.body3d.loading { animation: none; }
+.body3d-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: #d6d9ff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  pointer-events: none;
+}
+.body3d[data-model] ~ .body3d-wait, .body3d[data-failed] ~ .body3d-wait { display: none; }
+.body3d-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(214, 217, 255, 0.3);
+  border-top-color: #d6d9ff;
+  animation: b3spin 0.8s linear infinite;
+}
+@keyframes b3spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .body3d-spinner { animation: none; } }
+/* Platzhalter (3D-Teil lädt noch): dunkle Bühne in der Größe der fertigen Ansicht */
+.body3d-panel.is-fallback .body3d {
+  background: radial-gradient(ellipse 60% 55% at 50% 42%, rgba(143, 149, 255, 0.16), transparent 70%), radial-gradient(ellipse at 50% 100%, #1d2050, #121433 75%);
+  border: 1px solid rgba(182, 186, 255, 0.25);
+}
+.body3d-panel.is-fallback .body3d-areas { min-height: 44px; }
+
+/* Ebene lädt: Hinweis im Bild (Pille) statt einer Zeile, die alles darunter verschiebt */
+.body3d-layer-status {
+  position: absolute;
+  top: 3.7rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(18, 20, 51, 0.88);
+  border: 1px solid rgba(182, 186, 255, 0.35);
+  color: #eef0ff;
+  font-size: 0.85rem;
+  font-weight: 750;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- Bedienung im Bild: oben Ansicht, unten links Ebene, rechts Zoom ---------- */
+:root .body3d-stage .body3d-views { padding: 0.2rem; gap: 0.1rem; }
+:root .body3d-stage .body3d-views button { min-height: 44px; padding: 0 0.7rem; font-size: 0.82rem; }
+:root .body3d-panel .body3d-stage .body3d-layers {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.45rem;
+  z-index: 2;
+  display: flex !important;
+  gap: 0.1rem !important;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: rgba(18, 20, 51, 0.78);
+  border: 1px solid rgba(182, 186, 255, 0.3);
+  backdrop-filter: blur(4px);
+}
+:root .body3d-panel .body3d-stage .body3d-layers .body3d-control {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #c9cdf5;
+  font-size: 0.8rem;
+  font-weight: 750;
+}
+:root .body3d-panel .body3d-stage .body3d-layers .body3d-control[aria-pressed="true"] { background: rgba(182, 186, 255, 0.3); color: #fff; }
+:root .body3d-stage .body3d-zoom { right: 0.45rem; bottom: calc(0.45rem + 58px) !important; gap: 0.3rem !important; }
+/* Vorschau ohne Ebenen-Leiste: Zoom gibt es dort nicht */
+:root .body3d-stage .body3d-zoom .body3d-control { min-width: 44px; min-height: 44px; }
+
+/* Namensschild über dem Ring, nie auf der Stelle selbst */
+:root .body3d-label { margin: 0; translate: -50% -100%; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+
+/* Gesten-Hinweis: beim ersten Mal als Zeile unter der Bühne (nicht über dem Kopf), blendet nach der ersten Berührung aus */
+:root .body3d-panel > .body3d-hint {
+  position: static;
+  top: auto !important;
+  animation: none;
+  margin: 0;
+  min-height: 1.3em;
+  text-align: center;
+  color: var(--soft-muted, var(--muted)) !important;
+  transition: opacity 0.3s;
+}
+.body3d-panel > .body3d-hint.is-done { opacity: 0; }
+
+/* Legende unter der Bühne: Art, Tage, „größer = stärker“ – eine Zeile, waagrecht scrollbar */
+.body-legend {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 28px;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.body-legend::-webkit-scrollbar { display: none; }
+.body-legend-item { display: inline-flex; align-items: center; gap: 0.35rem; }
+.body-legend-item small { font-weight: 600; color: var(--soft-muted, var(--muted)); }
+.body-legend-size { font-weight: 600; }
+
+/* Ausschnitte unter der Bühne: eine waagrecht scrollbare Zeile mit fester Höhe; „Flache Figur“ am Ende */
+:root .body3d-panel > .body3d-areas,
+:root .body-viewer > .body3d-areas {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  min-height: 44px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root .body3d-panel > .body3d-areas::-webkit-scrollbar { display: none; }
+:root :is(.body3d-panel, .body-viewer) > .body3d-areas .body3d-control {
+  flex: none;
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+:root :is(.body3d-panel, .body-viewer) > .body3d-areas .body3d-flat { margin-left: auto; }
+
+/* Fuß-Stellen: Überschrift „Linker Fuß“, Namen ohne Seite – in zwei Spalten passt jeder Name in eine Zeile */
+.body3d-subhead { margin: 0.1rem 0.65rem 0.45rem; font-size: 0.95rem; }
+:root .body3d-details .body3d-controls.body3d-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+:root .body3d-details .body3d-foot .body3d-control {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Fenster nach dem Tipp auf eine Stelle (ohne Abdunkeln, Figur bleibt bedienbar) ---------- */
+.sheet-layer.is-peek { pointer-events: none; }
+.sheet-layer.is-peek .sheet { pointer-events: auto; max-height: min(56vh, 520px); box-shadow: 0 -10px 30px rgba(20, 24, 60, 0.22); }
+.region-sheet .sheet:has(.rp-history) { max-height: 86vh; }
+.region-sheet .sheet-head { grid-template-columns: minmax(0, 1fr) auto auto; padding: 0.35rem 0.8rem 0.35rem 1.1rem; }
+.region-sheet .sheet-head h2 { text-align: left; font-size: 1.15rem; overflow-wrap: anywhere; }
+.region-sheet .sheet-x { width: 44px; height: 44px; }
+.region-sheet .rs-mirror { min-height: 44px; }
+.region-sheet .sheet-body { padding: 0.5rem 1.1rem 1rem; gap: 0; }
+.body-page[style*="--region-sheet-h"] { padding-bottom: calc(var(--region-sheet-h) + 1rem); }
+.rs-body { display: flex; flex-direction: column; gap: 0.6rem; }
+.rs-kinds { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.rs-kinds li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 34px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  background: var(--soft-bg, var(--surface-2));
+  font-size: 0.88rem;
+  font-weight: 750;
+}
+.rs-empty { margin: 0; }
+.rs-history { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.rs-history li + li { border-top: 1px solid var(--soft-line, var(--border)); }
+.rs-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.6rem;
+  row-gap: 0.1rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.4rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+.rs-when { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rs-kind { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; font-weight: 650; }
+.rs-strength { padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--c, var(--soft-bg)); color: #141b33; font-size: 0.82rem; white-space: nowrap; }
+.rs-details { grid-column: 1 / -1; color: var(--soft-muted, var(--muted)); font-size: 0.82rem; overflow-wrap: anywhere; }
+.rs-history li > .btn.danger { display: flex; align-items: center; min-height: 44px; margin: 0 0 0.4rem; }
+.rs-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 0.8rem; flex-wrap: wrap; margin-top: 0.2rem; }
+.rs-add { flex: 1 1 12rem; min-height: 48px; }
+.rs-all { min-height: 44px; font-weight: 750; }
+
+/* ---------- Eintragen: Favoriten-Stern und eigenes Merkmal bei „Was ist dort?“ ---------- */
+.bfl-tile-wrap { position: relative; display: grid; }
+.bfl-tile-wrap:has(.bfl-star) .bfl-tile { padding-right: 2.6rem; }
+.bfl-star {
+  position: absolute;
+  top: 50%;
+  right: 0.15rem;
+  translate: 0 -50%;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.bfl-tile.on + .bfl-star, .bfl-tile.on + .bfl-star.on { color: #fff; }
+.bfl-new { margin-top: 0.1rem; }
+.bfl-new input, .bfl-new .btn { min-height: 44px; }
+
+/* Im Fenster auf „Heute“: die Weiter-Leiste ist eine geschlossene Fläche über die ganze Breite bis zum
+   unteren Rand – darunter scheinen keine Knöpfe mehr durch; am Ende liegt nichts unter ihr */
+.sheet-body:has(> .body-flow.in-sheet) { padding-bottom: 0; }
+.sheet .body-flow.in-sheet .bfl-actions {
+  margin: 0.2rem -1.1rem 0;
+  padding: 0.55rem 1.1rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  background: var(--soft-card, var(--surface));
+  border-top: 1px solid var(--soft-line, var(--border));
+  box-shadow: 0 -10px 16px -14px rgba(31, 43, 77, 0.35);
+  z-index: 3;
+}

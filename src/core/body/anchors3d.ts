@@ -3,11 +3,28 @@ import { FOOT_DETAILS } from './regions';
 export type V3 = [number, number, number];
 
 /**
- * Kamera der 3D-Figur in der Ausgangslage (Blick von vorne, ganze Figur). Etwas tiefer und weiter
- * weg als früher, damit der Kopf auch bei 375 × 667 unter der Leiste „Vorne · Hinten …“ frei bleibt.
- * Die Browser-Tests rechnen mit denselben Werten.
+ * Kamera der 3D-Figur in der Ausgangslage (Blick von vorne, ganze Figur). `far` ist der kleinste
+ * Abstand; liegen Knöpfe im Bild (oben „Vorne · Hinten …“, unten die Ebenen), rückt die Kamera so weit
+ * weg, dass die ganze Figur zwischen die Knöpfe passt (siehe {@link fitCamera}).
  */
-export const CAMERA_3D = { fov: 30, centerY: 0.84, far: 4.45, near: 0.39, lift: 0.05 } as const;
+export const CAMERA_3D = { fov: 30, far: 4.45, near: 0.39, lift: 0.05, figBottom: -0.03, figTop: 1.8 } as const;
+
+/**
+ * Smooth: Kopf und Füße nie unter den Knöpfen im Bild. Aus der Höhe der Bühne und den freien
+ * Rändern oben/unten (Pixel) ergibt sich der Abstand der Kamera und die Höhe, auf die sie blickt.
+ * Reine Rechnung – die Browser-Tests lesen das Ergebnis aus `data-camera`.
+ */
+export function fitCamera(stageHeight: number, top = 0, bottom = 0): { far: number; centerY: number } {
+  const h = Math.max(1, stageHeight);
+  const free = Math.max(h * 0.5, h - top - bottom);
+  const tan = Math.tan(((CAMERA_3D.fov / 2) * Math.PI) / 180);
+  const figure = CAMERA_3D.figTop - CAMERA_3D.figBottom;
+  const far = Math.max(CAMERA_3D.far, (figure * h) / free / (2 * tan));
+  const perPixel = (2 * far * tan) / h;
+  // Mitte des freien Bereichs liegt um (top − bottom)/2 Pixel unter der Bildmitte
+  const centerY = (CAMERA_3D.figTop + CAMERA_3D.figBottom) / 2 + ((top - bottom) / 2) * perPixel;
+  return { far, centerY };
+}
 
 /** Ankerpunkte je Körperstelle – Tippen wählt den nächstgelegenen. */
 export const ANCHORS: Record<string, V3> = (() => {
