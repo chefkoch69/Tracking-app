@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useKeepInView } from '../app/keepInView';
 
 /**
  * Abschnitte zum Einklappen (Rückmeldung 01.12.: „Mein Tag oder gewisse Dinge einklappen können“).
@@ -36,10 +37,25 @@ export function useFold(id: string, initial = true): [boolean, () => void, (open
   return [open, toggle, set];
 }
 
-/** Pfeil-Knopf neben einer Überschrift. */
-export function FoldToggle({ open, onToggle, label }: { open: boolean; onToggle: () => void; label: string }) {
+/**
+ * Pfeil-Knopf neben einer Überschrift. Er bleibt beim Auf- und Zuklappen unter dem Finger (D-033). Beim Aufklappen
+ * wird der Anfang des Inhalts gezeigt, falls er unter der Tab-Leiste läge (HEUTE-4, D-033 Regel 2): `reveal`, sonst
+ * das Element nach der Kopfzeile, in der der Knopf steht.
+ */
+export function FoldToggle({ open, onToggle, label, reveal }: { open: boolean; onToggle: () => void; label: string; reveal?: (btn: HTMLElement) => Element | null | undefined }) {
+  const keep = useKeepInView();
   return (
-    <button type="button" className={`fold-btn ${open ? 'open' : ''}`} aria-expanded={open} aria-label={`${label} ${open ? 'einklappen' : 'ausklappen'}`} onClick={onToggle}>
+    <button
+      type="button"
+      className={`fold-btn ${open ? 'open' : ''}`}
+      aria-expanded={open}
+      aria-label={`${label} ${open ? 'einklappen' : 'ausklappen'}`}
+      onClick={(e) => {
+        const btn = e.currentTarget;
+        keep(btn, open ? undefined : { reveal: () => (reveal ? reveal(btn) : btn.parentElement?.nextElementSibling) });
+        onToggle();
+      }}
+    >
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M6 9l6 6 6-6" />
       </svg>

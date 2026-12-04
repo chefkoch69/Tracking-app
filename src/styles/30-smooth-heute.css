@@ -83,3 +83,11 @@ body:has(.page.onboarding) nav.tabbar { display: none; }
 }
 :root .tw-symptoms li.tw-group-title:first-child { padding-top: 6px; }
 .sym-group-title { margin: 0.2rem 0 -0.4rem; font-size: 0.74rem; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+/* T1: Hinweis über der Speichern-Leiste, wenn „… genauer · ＋ Notiz“ darunter liegt – rollt erst auf Tipp */
+.qc-peek {
+  position: absolute; right: 0.8rem; bottom: calc(100% + 8px);
+  min-height: 44px; padding: 0 0.9rem; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border));
+  background: var(--surface); color: var(--primary); font: inherit; font-weight: 750; font-size: 0.9rem;
+  box-shadow: var(--shadow-lg, 0 6px 18px rgba(31, 43, 77, 0.16)); cursor: pointer; white-space: nowrap;
+}

@@ -29,6 +29,8 @@ test('Kopf-Karte: Beschriftungen liegen innerhalb des Kopfumrisses', async ({ pa
   await startDiary(page);
   await page.getByRole('tab', { name: /Mittag/ }).click();
   await page.locator('.qc-tile', { hasText: /^Kopf/ }).first().click();
+  // AUSKLAPPEN-6: „… – genauer“ öffnet sich nicht mehr von selbst – antippen
+  await page.locator('.qc-details-head').first().click();
   for (const view of ['Hinten', 'Vorne', 'Oben']) {
     await page.locator('.hm-view', { hasText: view }).first().click();
     expect(await page.locator('.headmap text.head-label').count(), view).toBeGreaterThan(5);

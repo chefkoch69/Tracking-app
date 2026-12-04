@@ -3,6 +3,8 @@ import { featureLabel } from '../body/features';
 import { observationsOf } from '../body/observations';
 import { regionName } from '../body/regions';
 import { symptomWord } from '../diary/feedback';
+import { isActivityOnly } from '../diary/activities';
+import type { NoteTarget } from '../diary/complaintNotes';
 import { mainTracker } from '../diary/mainTracker';
 import { moodFromScore } from '../diary/mood';
 import { polarityOf } from '../fields/fieldTypes';
@@ -111,6 +113,8 @@ export function verlaufIndex(data: AppData, from: string, to: string): VerlaufIn
     if (rough < looseFrom || rough > looseTo) continue;
     const k = entryDay(e.timestamp);
     if (k < from || k > to) continue;
+    // D-030: nur eine Aktivität macht keinen Tag „eingetragen ohne Beschwerden“
+    if (isActivityOnly(e)) continue;
     const d = dayOf(k);
     d.tracked = true;
     for (const f of fields.get(t.id) ?? []) {
@@ -249,6 +253,18 @@ export function complaintStrips(index: VerlaufIndex, end: string, length: number
 // ---------------------------------------------------------------------------
 // Letzte Tage
 
+/** Einträge je Tagebuch-Tag – einmal für alle Tage statt je Tag über alle Einträge (Alle Tage, Tagesansicht). */
+export function entriesByDay(entries: Entry[]): Map<string, Entry[]> {
+  const out = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const k = entryDay(e.timestamp);
+    const list = out.get(k);
+    if (list) list.push(e);
+    else out.set(k, [e]);
+  }
+  return out;
+}
+
 /** Die letzten `n` Tage mit Einträgen oder Tageswerten bis `end`, neueste zuerst. */
 export function recentDays(data: AppData, end: string, n?: number): string[] {
   const ids = new Set(data.trackers.filter((t) => !t.archived).map((t) => t.id));
@@ -270,6 +286,8 @@ export interface ComplaintMoment {
   /** „mittel“ bzw. „stark · 7/10 · stechend“ */
   text: string;
   note?: string;
+  /** D-031: wo die Notiz steht (Feld bzw. Stelle im Eintrag) – zum späteren Ergänzen */
+  target?: NoteTarget;
 }
 
 export interface ComplaintDetail {
@@ -336,8 +354,10 @@ export function complaintDetail(data: AppData, key: string, end: string, length:
         const v = e.values[f.id];
         if (typeof v !== 'number' || v <= (f.config.min ?? 0)) continue;
         info ??= { key, label: f.label };
-        moments.push({ entryId: e.id, day: entryDay(e.timestamp), timestamp: e.timestamp, level: v, text: symptomWord(f, v) });
         const det = e.symptomDetails?.[f.id];
+        // D-031: eigene Worte zur Beschwerde, wie bei Stellen am Körper
+        const note = det?.note?.trim();
+        moments.push({ entryId: e.id, day: entryDay(e.timestamp), timestamp: e.timestamp, level: v, text: symptomWord(f, v), ...(note ? { note } : {}), target: { entryId: e.id, kind: 'field', fieldId: f.id } });
         worse.push(det?.worse);
         better.push(det?.better);
       }
@@ -349,7 +369,11 @@ export function complaintDetail(data: AppData, key: string, end: string, length:
       if (level === undefined) continue;
       info ??= { key, label: regionName(region), tag: featureLabel(feature, data.bodyFeatures), region, feature };
       const { note, ...rest } = o;
-      moments.push({ entryId: o.entryId, day: entryDay(o.timestamp), timestamp: o.timestamp, level, text: observationText(rest), ...(note?.trim() ? { note: note.trim() } : {}) });
+      const { index: at, ...shown } = rest;
+      moments.push({
+        entryId: o.entryId, day: entryDay(o.timestamp), timestamp: o.timestamp, level, text: observationText(shown), ...(note?.trim() ? { note: note.trim() } : {}),
+        ...(at !== undefined ? { target: { entryId: o.entryId, kind: 'body' as const, index: at } } : {}),
+      });
       qualities.push(o.quality);
       worse.push(o.worse);
       better.push(o.better);
@@ -416,3 +440,17 @@ export function againEntry(data: AppData, detail: ComplaintDetail, now: Date): E
 
 /** Ist die Beschwerde heute schon eingetragen? Dann gibt es kein „Heute wieder“. */
 export const hasToday = (detail: ComplaintDetail, today: string) => detail.moments.some((m) => m.day === today);
+
+/**
+ * AUSKLAPPEN-10: Einträge einer Beschwerde nach Tag gruppiert (Reihenfolge bleibt: neueste zuerst),
+ * höchstens `maxDays` Tage – `moreDays` sagt, wie viele Tage danach noch kommen („Ältere zeigen“).
+ */
+export function momentsByDay(moments: ComplaintMoment[], maxDays = Infinity): { days: [string, ComplaintMoment[]][]; moreDays: number } {
+  const days: [string, ComplaintMoment[]][] = [];
+  for (const m of moments) {
+    const last = days[days.length - 1];
+    if (last && last[0] === m.day) last[1].push(m);
+    else days.push([m.day, [m]]);
+  }
+  return { days: days.slice(0, Math.max(0, maxDays)), moreDays: Math.max(0, days.length - Math.max(0, maxDays)) };
+}

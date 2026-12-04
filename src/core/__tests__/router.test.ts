@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute } from '../../app/router';
+import { dayViewPath, parseRoute } from '../../app/router';
 
 /**
  * V-29: Adressen der App, auch alte Links aus Benachrichtigungen, Lesezeichen und Kurzbefehlen.
@@ -29,6 +29,13 @@ describe('parseRoute', () => {
     // D-028: lesbarer Name für den Reiter „Verlauf“
     expect(parseRoute('#/verlauf')).toEqual({ name: 'data' });
     expect(parseRoute('#/verlauf/tage')).toEqual({ name: 'data', sub: 'tage' });
+    // D-032: 24-Stunden-Ansicht – vor der alten ?d=-Regel
+    expect(parseRoute('#/verlauf/tag?d=2026-12-01&e=x')).toEqual({ name: 'data', sub: 'tag', day: '2026-12-01', entry: 'x' });
+    expect(parseRoute('#/data/tag?d=2026-12-01')).toEqual({ name: 'data', sub: 'tag', day: '2026-12-01' });
+    expect(parseRoute('#/verlauf/tag')).toEqual({ name: 'data', sub: 'tag' });
+    expect(parseRoute('#/verlauf/tag?d=Unsinn')).toEqual({ name: 'data', sub: 'tag' });
+    expect(parseRoute('#/verlauf?d=2026-12-01')).toEqual({ name: 'dashboard', day: '2026-12-01' });
+    expect(dayViewPath('2026-12-01', 'a b')).toBe('/verlauf/tag?d=2026-12-01&e=a%20b');
   });
 
   it('festgehalten: /data?d= prüft das Datum NICHT (anders als die Startseite)', () => {
@@ -99,7 +106,7 @@ describe('parseRoute', () => {
       return 'Mehr';
     };
     for (const h of ['#/', '#/now', '#/data?d=2026-03-28']) expect(tab(h), h).toBe('Heute');
-    for (const h of ['#/data', '#/trends', '#/body', '#/body?v=vorgeschichte', '#/data/tage']) expect(tab(h), h).toBe('Verlauf');
+    for (const h of ['#/data', '#/trends', '#/body', '#/body?v=vorgeschichte', '#/data/tage', '#/verlauf/tag?d=2026-12-01']) expect(tab(h), h).toBe('Verlauf');
     for (const h of ['#/arzt', '#/doctor', '#/arzt/blatt', '#/settings', '#/settings/data', '#/settings/health', '#/settings/reminders', '#/befunde', '#/wirkungen', '#/try']) expect(tab(h), h).toBe('Mehr');
   });
 

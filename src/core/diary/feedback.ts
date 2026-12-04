@@ -3,6 +3,7 @@ import { addDays, dayKey, diaryDay, parseDayKey, entryDay } from '../model/dates
 import { aggregationOf, fieldSpec, fmtLevel, isEmptyValue, listItems, itemName, polarityOf, scaleLevels, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
 import { bodyComplaintsOf } from '../body/complaints';
+import { dayActivities, isActivityOnly } from './activities';
 
 /**
  * Rückmeldungen rund ums Eintragen: Was hat sich seit dem letzten Mal verändert,
@@ -283,6 +284,10 @@ export interface DaySummary {
   worst?: { label: string; value: number; level: number; text: string };
   /** Alle Beschwerden des Tages (Tageshöchstwert über „keine“, auch von der Körperkarte), stärkste zuerst. */
   symptoms: { label: string; value: number; level: number }[];
+  /** D-030: Aktivitäten des Tages, z. B. „Skifahren 3 Std“ (nur wenn es welche gibt). */
+  activities?: string[];
+  /** D-030: Einträge, die nur eine Aktivität sind – zählen nicht als „ohne Beschwerden“. */
+  activityOnly?: number;
 }
 
 /** Was einen Tag ausmacht – für Tagesliste, Monatskalender und Tagesseite. */
@@ -321,5 +326,11 @@ export function daySummary(
   const symptoms = Object.entries(max)
     .map(([label, x]) => ({ label, ...x }))
     .sort((a, b) => b.value - a.value);
-  return { date, entries: es.length, mood: d?.mood, note: d?.note, wake: h?.wake, sleepHours: h?.sleepHours, steps: h?.steps, worst, symptoms };
+  const activities = dayActivities(es);
+  const activityOnly = es.filter(isActivityOnly).length;
+  return {
+    date, entries: es.length, mood: d?.mood, note: d?.note, wake: h?.wake, sleepHours: h?.sleepHours, steps: h?.steps, worst, symptoms,
+    ...(activities.length ? { activities } : {}),
+    ...(activityOnly ? { activityOnly } : {}),
+  };
 }

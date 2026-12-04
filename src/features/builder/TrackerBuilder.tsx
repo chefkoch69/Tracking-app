@@ -10,7 +10,8 @@ import { TEMPLATES, emptyTracker, makeField, trackerFromTemplate } from '../../c
 import type { FieldDef, FieldValue, Schedule, Tracker, ViewType } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { FieldConfigEditor, FieldInput } from '../../components/fieldInputs';
-import { goBack } from '../../app/router';
+import { goBack, replacePath } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { requestNotificationPermission } from '../../platform/reminders';
 
 const STEPS = ['Was?', 'Welche Daten?', 'Wann?', 'Auswertung', 'Starten'];
@@ -91,7 +92,7 @@ export function TrackerBuilder({ existing }: { existing?: Tracker }) {
     // Tracker-Seite, und „Zurück“ führte wieder in den Baukasten.
     if (existing) goBack('/mehr');
     // Neu gebaut: Baukasten im Verlauf durch die Tracker-Seite ersetzen, damit „Zurück“ nicht hineinführt.
-    else window.location.replace(`#/t/${tracker.id}`);
+    else replacePath(`/t/${tracker.id}`);
   };
 
   if (!chosen) {
@@ -248,6 +249,16 @@ function fieldSummary(f: FieldDef): string {
 
 function StepFields({ fields, onChange, warnRemoval }: { fields: FieldDef[]; onChange: (f: FieldDef[]) => void; warnRemoval: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
+  // AUSKLAPPEN-7: Fokus (und damit die Tastatur) nur bei einem neu angelegten Feld, nicht beim Aufklappen
+  const [fresh, setFresh] = useState<string | null>(null);
+  // D-033: der angetippte Kopf bleibt stehen, auch wenn darüber ein anderes Feld zuklappt (Akkordeon)
+  const keep = useKeepInView();
+  const toggleCard = (id: string, title: HTMLElement) => {
+    const card = title.closest('.field-card');
+    keep(title.closest('.field-card-head') ?? title, open === id ? undefined : { reveal: () => card?.querySelector('.field-card-body') });
+    setFresh(null);
+    setOpen(open === id ? null : id);
+  };
   const [picking, setPicking] = useState<false | 'types' | 'library'>(fields.length === 0 ? 'types' : false);
   const [showPreview, setShowPreview] = useState(false);
   const { item, handle, dragging } = useDragReorder(fields, onChange);
@@ -256,6 +267,7 @@ function StepFields({ fields, onChange, warnRemoval }: { fields: FieldDef[]; onC
   const addField = (f: FieldDef) => {
     onChange([...fields, f]);
     setOpen(f.id);
+    setFresh(f.id);
     setPicking(false);
   };
   const duplicate = (f: FieldDef) => {
@@ -263,6 +275,7 @@ function StepFields({ fields, onChange, warnRemoval }: { fields: FieldDef[]; onC
     const i = fields.findIndex((x) => x.id === f.id);
     onChange([...fields.slice(0, i + 1), copy, ...fields.slice(i + 1)]);
     setOpen(copy.id);
+    setFresh(copy.id);
   };
   const remove = async (f: FieldDef) => {
     const msg = warnRemoval
@@ -299,7 +312,7 @@ function StepFields({ fields, onChange, warnRemoval }: { fields: FieldDef[]; onC
                 <div className="field-card-head">
                   <button {...handle(i, `Feld „${f.label}“`)}>⠿</button>
                   <span className="type-badge" title={spec.label}>{spec.icon}</span>
-                  <button className="field-card-title" onClick={() => setOpen(isOpen ? null : f.id)} aria-expanded={isOpen}>
+                  <button className="field-card-title" onClick={(e) => toggleCard(f.id, e.currentTarget)} aria-expanded={isOpen}>
                     <strong>
                       {f.label || <em className="muted">Ohne Bezeichnung</em>}
                       {f.hidden && <span className="pill">ausgeblendet</span>}
@@ -324,7 +337,7 @@ function StepFields({ fields, onChange, warnRemoval }: { fields: FieldDef[]; onC
                   <div className="field-card-body">
                     <label className="field">
                       <span>Bezeichnung</span>
-                      <input autoFocus value={f.label} placeholder={spec.hint} onChange={(e) => set(f.id, { label: e.target.value })} />
+                      <input autoFocus={fresh === f.id} value={f.label} placeholder={spec.hint} onChange={(e) => set(f.id, { label: e.target.value })} />
                     </label>
                     <label className="field">
                       <span>Hinweis beim Ausfüllen (optional)</span>

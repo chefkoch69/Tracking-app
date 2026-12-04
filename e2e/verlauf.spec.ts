@@ -92,7 +92,8 @@ test('Verlauf: Kalender, Tag antippen, Streifen, Einzelheiten, „Heute wieder�
   await sheet.getByRole('button', { name: 'Rückgängig' }).click();
   expect((await stored(page)).entries.length).toBe(before);
   await sheet.getByRole('button', { name: 'Heute wieder eintragen: mittel' }).click();
-  await sheet.getByRole('button', { name: 'Fertig' }).click();
+  // AUSKLAPPEN-10: unter „Alle Einträge“ steht unten „Nur die letzten drei“ – schließen mit ✕
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(strips.getByRole('button', { name: /^Knie rechts · Schmerz: an 8 Tagen/ })).toBeVisible();
 
@@ -123,7 +124,7 @@ test('Zurück vom Tag: Zeitraum, angetippter Tag und Scrollposition bleiben', as
   await page.getByRole('tab', { name: '3 Monate' }).click();
   const cal = page.getByRole('region', { name: 'Wie es mir ging' });
   await cal.getByRole('gridcell', { name: /^Mo\., 23\.11\./ }).click();
-  const open = cal.locator('.vl-dayline').getByRole('button', { name: 'Öffnen ›' });
+  const open = cal.locator('.vl-dayline').getByRole('button', { name: 'In Heute bearbeiten' });
   // mittig, damit die Tab-Leiste den Knopf nicht verdeckt (sonst scrollt der Klick selbst noch)
   await open.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const y = await page.evaluate(() => window.scrollY);

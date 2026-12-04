@@ -128,9 +128,10 @@ test('Zurück vom Tag: in „Alle Tage“ bleiben ältere Tage und die Scrollpos
   await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const y = await page.evaluate(() => window.scrollY);
   await target.click();
-  await expect(page).toHaveURL(/\?d=/);
+  // D-032: ein Tag öffnet die 24-Stunden-Ansicht
+  await expect(page).toHaveURL(/#\/verlauf\/tag\?d=/);
   // erst zurück, wenn der Tag wirklich angezeigt wird (sonst sieht React den Wechsel gar nicht)
-  await expect(page.locator('.page.today')).toBeVisible();
+  await expect(page.locator('.dv-page')).toBeVisible();
   await page.goBack();
   await expect(rows).toHaveCount(40);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 60);

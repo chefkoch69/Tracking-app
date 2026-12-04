@@ -3,9 +3,12 @@ import { FoldToggle, useFold } from '../../components/Fold';
 import { Doodle } from '../../components/Doodle';
 import { severityColor } from '../../components/fieldInputs';
 import { navigate } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { fmtLevel } from '../../core/fields/fieldTypes';
 import { dayOverview, streakText, type ComplaintLine } from '../../core/diary/overview';
-import { coldPlaces, groupComplaints } from '../../core/diary/complaintGroups';
+import { coldPlaces, complaintKind, groupComplaints } from '../../core/diary/complaintGroups';
+import { dayComplaintNotes, latestNote, type DayComplaintMoment } from '../../core/diary/complaintNotes';
+import { ComplaintNoteSheet } from './ComplaintNoteSheet';
 import { symptomStep, symptomWord } from '../../core/diary/feedback';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -70,6 +73,13 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
   const [sheet, setSheet] = useState<'sleep' | 'energy' | null>(null);
   /** Liste zeigt erst fünf Beschwerden; der Rest lässt sich aufklappen, damit Zahl und Liste zusammenpassen */
   const [showAll, setShowAll] = useState(false);
+  // AUSKLAPPEN-5 (D-033): beim Zuklappen bleibt „Weniger zeigen“ unter dem Finger – auch ohne Browser-Ausgleich
+  const keep = useKeepInView();
+  // D-031: Notizen des Tages je Beschwerde; Antippen einer Zeile öffnet sie zum Ergänzen
+  const notes = useMemo(() => (part === 'symptoms' ? dayComplaintNotes(data.entries, data.trackers.filter((t) => !t.archived), day) : new Map<string, DayComplaintMoment[]>()), [part, data.entries, data.trackers, day]);
+  const [noteFor, setNoteFor] = useState<ComplaintLine | null>(null);
+  /** Kälte steht als eine Zeile – dahinter alle Kälte-Beschwerden des Tages */
+  const keysOf = (c: ComplaintLine) => (c.fieldId === 'kind:cold' ? o.complaints.filter((x) => complaintKind(x) === 'cold').map((x) => x.fieldId) : [c.fieldId]);
 
   if (part === 'tiles') return (
     <div className="tw tw-top" aria-label="Tageswerte">
@@ -142,13 +152,22 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
                       {g.title}
                     </li>
                   ),
-                  ...items.map((c) => <ComplaintRow key={c.fieldId} c={c} tracker={tracker} />),
+                  ...items.map((c) => (
+                    <ComplaintRow key={c.fieldId} c={c} tracker={tracker} note={keysOf(c).map((k) => latestNote(notes.get(k))).find(Boolean)} onOpen={() => setNoteFor(c)} />
+                  )),
                 ];
               });
             })()}
             {rowCount > 5 && (
               <li className="tw-more">
-                <button type="button" onClick={() => setShowAll((x) => !x)} aria-expanded={showAll}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    if (showAll) keep(e.currentTarget);
+                    setShowAll((x) => !x);
+                  }}
+                  aria-expanded={showAll}
+                >
                   {showAll ? 'Weniger zeigen' : `+${rowCount - 5} weitere zeigen`}
                 </button>
               </li>
@@ -163,24 +182,32 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
           </button>
         )}
       </section>
+      {noteFor && <ComplaintNoteSheet title={noteFor.label} keys={keysOf(noteFor)} day={day} onClose={() => setNoteFor(null)} />}
     </div>
   );
 }
 
-/** Eine Beschwerde: Punkt, Name, Stufen-Balken mit „seit …“, Stärke als Wort. */
-function ComplaintRow({ c, tracker }: { c: ComplaintLine; tracker: Tracker | undefined }) {
+/**
+ * Eine Beschwerde: Punkt, Name, Stufen-Balken mit „seit …“, Stärke als Wort – darunter die neueste
+ * Notiz des Tages (D-031). Antippen öffnet die Notizen dieser Beschwerde.
+ */
+function ComplaintRow({ c, tracker, note, onOpen }: { c: ComplaintLine; tracker: Tracker | undefined; note?: string; onOpen: () => void }) {
   const f = tracker?.fields.find((x) => x.id === c.fieldId);
   // Körper-Beschwerden (ohne Feld): Stufen 0 · ½ · 1 · 2 · 3 wie bei den Feldern → 4 Punkte
   const step = f ? symptomStep(f, c.level) : { step: c.noLevel ? 0 : [0.5, 1, 2, 3].filter((x) => x <= c.level).length, of: 4 };
+  const word = c.noLevel ? 'ohne Stärke' : f ? symptomWord(f, c.level) : levelWord(c.level);
   return (
-    <li>
-      <i className="tw-dot" style={{ background: severityColor(c.level / 3) }} />
-      <span className="tw-name">{c.label}</span>
-      <span className="tw-meter">
-        <Segments filled={step.step} n={step.of} color={severityColor(c.level / 3)} />
-        <small>{c.since ?? streakText(c.streak)}</small>
-      </span>
-      <b className="tw-lvl">{c.noLevel ? 'ohne Stärke' : f ? symptomWord(f, c.level) : levelWord(c.level)}</b>
+    <li className="tw-row">
+      <button type="button" className="tw-row-btn" aria-label={`${c.label}: ${word}${note ? `, Notiz: ${note}` : ''} – Notiz ${note ? 'ändern' : 'hinzufügen'}`} onClick={onOpen}>
+        <i className="tw-dot" style={{ background: severityColor(c.level / 3) }} />
+        <span className="tw-name">{c.label}</span>
+        <span className="tw-meter">
+          <Segments filled={step.step} n={step.of} color={severityColor(c.level / 3)} />
+          <small>{c.since ?? streakText(c.streak)}</small>
+        </span>
+        <b className="tw-lvl">{word}</b>
+        {note ? <span className="tw-row-note">„{note}“</span> : <span className="tw-row-note add">＋ Notiz</span>}
+      </button>
     </li>
   );
 }

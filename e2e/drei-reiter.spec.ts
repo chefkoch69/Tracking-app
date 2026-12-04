@@ -66,12 +66,12 @@ test('Rundgang: Heute → Verlauf (Kalender, Tag öffnen, Streifen, Am Körper, 
   await expect(page.locator('.page > p, .page-head p')).toHaveCount(0);
   await view(page, '02-verlauf-oben');
 
-  // Kalender: Tag antippen → Tageszeile → „Öffnen ›“ zeigt den Tag auf „Heute“; Zurück behält den Tag
+  // Kalender: Tag antippen → Tageszeile → „In Heute bearbeiten“ zeigt den Tag auf „Heute“; Zurück behält den Tag
   await cal.getByRole('gridcell', { name: /^Mo\., 30\.11\./ }).click();
   const line = cal.locator('.vl-dayline');
   await expect(line).toContainText('Mo., 30. Nov.');
   await expect(line).toContainText('„Kurzer Spaziergang“');
-  await line.getByRole('button', { name: 'Öffnen ›' }).click();
+  await line.getByRole('button', { name: 'In Heute bearbeiten' }).click();
   await expect(page).toHaveURL(/\?d=2026-11-30/);
   await expect(page.getByRole('region', { name: 'Eintragen mit Uhrzeit' }).getByRole('heading', { name: /^Nachtragen/ })).toBeVisible();
   await expect(bar.getByRole('link', { name: 'Heute' })).toHaveAttribute('aria-current', 'page');

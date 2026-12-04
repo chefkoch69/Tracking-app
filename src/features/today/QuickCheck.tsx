@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
+import { revealBelow, useKeepInView, visibleArea } from '../../app/keepInView';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
 import { momentMood, momentMoodPatch } from '../../core/diary/mood';
@@ -8,6 +9,7 @@ import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type Mom
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
 import { AnamnesisEditor } from '../../components/AnamnesisEditor';
+import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
@@ -15,10 +17,11 @@ import { conditionMet, fmtLevel, formatValue, isEmptyValue, validateValues } fro
 import { extraSymptomTiles, lastValueBefore, mergeQuickValues } from '../../core/diary/quickEntry';
 import type { SavedNote } from './MomentCard';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
-import { useEntryDay, useEntryTime } from '../../components/entryContext';
+import { useEntryClock, useEntryDay, useEntryTime } from '../../components/entryContext';
+import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { MIDDAY_EXTRAS, extraFields, mergeExtras, wasToilet, withExtraValues } from '../../core/diary/extras';
 import { entriesOf } from '../../core/analysis/analytics';
-import { TIME_CHOICES, nextHint } from '../entry/EntryPage';
+import { TIME_CHOICES, WhenSelect, nextHint } from '../entry/EntryPage';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
@@ -66,16 +69,21 @@ export function QuickCheck({
   const today = useEntryDay();
   const entryAt = useEntryTime();
   const mood = momentMood(data.days?.[today], 'midday');
-  const [extras, setExtras] = useState<string[]>([]);
+  // HEUTE-2: Angefangenes (Stufen, Angaben, Notizen) überlebt einen Wechsel von Reiter, Moment oder Tag
+  const fixedClock = useEntryClock();
+  const dKey = editing || fixedClock ? null : draftKey('qc', today, momentKey ?? 'symptom', tracker.id);
+  type Draft = { extras: string[]; levels: Record<string, number>; details: Record<string, FieldValue>; more: Record<string, SymptomDetail>; extra: Record<string, FieldValue>; toilet: boolean };
+  const [draft] = useState(() => readDraft<Draft>(dKey));
+  const [extras, setExtras] = useState<string[]>(() => draft?.extras ?? []);
   const sf = symptomFields(tracker);
   const allSymptoms = [...sf.main, ...sf.more];
   // Selbst gewählte Beschwerden bleiben als Kachel (nicht nur bis zum Speichern)
   const keep = new Set(extraSymptomTiles(sf.more, data.entries, new Date()).map((f) => f.id));
   // Beim Ändern: die eingetragenen Stufen, Details und genauen Angaben vorausgefüllt
   const had = (f: FieldDef) => typeof editing?.values[f.id] === 'number' && (editing.values[f.id] as number) > 0;
-  const [levels, setLevels] = useState<Record<string, number>>(() => Object.fromEntries(allSymptoms.filter(had).map((f) => [f.id, editing!.values[f.id] as number])));
+  const [levels, setLevels] = useState<Record<string, number>>(() => draft?.levels ?? Object.fromEntries(allSymptoms.filter(had).map((f) => [f.id, editing!.values[f.id] as number])));
   const [details, setDetails] = useState<Record<string, FieldValue>>(() =>
-    Object.fromEntries(allSymptoms.flatMap((f) => detailsOf(tracker, f)).flatMap((d) => (editing && !isEmptyValue(editing.values[d.id]) ? [[d.id, editing.values[d.id]]] : []))),
+    draft?.details ?? Object.fromEntries(allSymptoms.flatMap((f) => detailsOf(tracker, f)).flatMap((d) => (editing && !isEmptyValue(editing.values[d.id]) ? [[d.id, editing.values[d.id]]] : []))),
   );
   const tiles = [
     ...sf.main.filter((f) => TILE[f.label] || had(f)),
@@ -86,13 +94,61 @@ export function QuickCheck({
     if (!TILE[l]) setExtras((x) => (x.includes(l) ? x : [...x, l]));
   };
   // B3: seit wann, Verlauf, schlimmer/besser … je Beschwerde
-  const [more, setMore] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
+  const [more, setMore] = useState<Record<string, SymptomDetail>>(() => draft?.more ?? editing?.symptomDetails ?? {});
   /** Zeitpunkt wie bei Morgen, Abend, Essen …: „Jetzt“, „vor 15 Min“ … (beim Ändern bleibt die Zeit) */
   const [timeKey, setTimeKey] = useState<string>('now');
   const minutesAgo = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
   const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey ?? 'symptom', minutesAgo);
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
+  const revealTimer = useRef(0);
+  const revealFor = useRef<string | null>(null);
+  useEffect(() => () => window.clearTimeout(revealTimer.current), []);
+  /**
+   * T1: Solange man auf Kacheln tippt, rollt die Seite NIE von selbst (sonst landet der nächste Tipp auf
+   * einer anderen Beschwerde). Liegt die Zeile „… genauer · ＋ Notiz“ unter der Speichern-Leiste, zeigt
+   * nach einer Pause ein kleiner Knopf über der Leiste den Weg dorthin – gerollt wird erst auf Tipp.
+   */
+  const [peek, setPeek] = useState<string | null>(null);
+  const rowHidden = (id: string | null) => {
+    const el = id ? document.getElementById(`qc-det-${id}`) : null;
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return r.top + Math.min(r.height, 96) > visibleArea().bottom;
+  };
+  /**
+   * HEUTE-1: Der Hinweis-Knopf schwebt über der Leiste (≈ 52 px hoch, rechts). Liegt dort eine Kachel, die man als
+   * Nächstes antippen könnte, erscheint er nicht – sonst trifft der Tipp den Knopf, und die Seite rollt doch.
+   */
+  const peekOverTile = () => {
+    const root = rootRef.current;
+    const bar = root?.querySelector('.qc-actions');
+    if (!root || !bar) return false;
+    const b = bar.getBoundingClientRect();
+    const zone = { top: b.top - 60, bottom: b.top, left: b.right - 260, right: b.right };
+    return [...root.querySelectorAll('.qc-tile, .qc-search, .qc-none')].some((t) => {
+      const r = t.getBoundingClientRect();
+      return r.bottom > zone.top && r.top < zone.bottom && r.right > zone.left && r.left < zone.right;
+    });
+  };
+  /** Zeit des letzten Kachel-Tipps (Monotonuhr, unabhängig von der Uhrzeit des Tagebuchs): ein Tipp auf den
+   *  Hinweis kurz danach zählt nicht (war für die Kachel gemeint) */
+  const lastTap = useRef(0);
+  useEffect(() => {
+    if (!peek) return;
+    const check = () => {
+      if (!rowHidden(peek)) setPeek(null);
+    };
+    window.addEventListener('scroll', check, { passive: true });
+    return () => window.removeEventListener('scroll', check);
+  }, [peek]);
+  // D-033: angetippter Kopf bleibt stehen, auch wenn ein anderer Bereich darüber zuklappt (Akkordeon)
+  const stay = useKeepInView();
+  const toggleDetails = (id: string, head: HTMLElement) => {
+    const opening = openId !== id;
+    stay(head, opening ? { reveal: () => head.closest('.qc-details') } : undefined);
+    setOpenId(opening ? id : null);
+  };
   const chosen = tiles.filter((f) => levels[f.id] !== undefined);
 
   // D-025: Mittag nimmt Essen, Medizin, Toilette und Messwerte gleich mit („Dazu eintragen“)
@@ -100,9 +156,13 @@ export function QuickCheck({
   const withExtras = momentKey === 'midday';
   const extraDefs = withExtras ? MIDDAY_EXTRAS.flatMap((k) => extraFields(tracker, k, moment)) : [];
   const [extra, setExtra] = useState<Record<string, FieldValue>>(() =>
-    Object.fromEntries(extraDefs.flatMap((f) => (editing && !isEmptyValue(editing.values[f.id]) ? [[f.id, editing.values[f.id]]] : []))),
+    draft?.extra ?? Object.fromEntries(extraDefs.flatMap((f) => (editing && !isEmptyValue(editing.values[f.id]) ? [[f.id, editing.values[f.id]]] : []))),
   );
-  const [toilet, setToilet] = useState(() => withExtras && !!editing && wasToilet(tracker, editing.values));
+  const [toilet, setToilet] = useState(() => draft?.toilet ?? (withExtras && !!editing && wasToilet(tracker, editing.values)));
+  useEffect(() => {
+    const d: Draft = { extras, levels, details, more, extra, toilet };
+    writeDraft(dKey, hasContent({ levels, more, extra, toilet }) ? d : undefined);
+  }, [dKey, extras, levels, details, more, extra, toilet]);
   // Nach dem Speichern starten die Blöcke wieder zugeklappt
   const [blocksKey, setBlocksKey] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -135,6 +195,8 @@ export function QuickCheck({
       entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom', minutesAgo).toISOString(), values: vals, ...sd };
     }
     dispatch({ type: 'entry/save', entry });
+    // gespeichert: der Entwurf ist erledigt (die Karte verschwindet gleich, ein Effekt liefe nicht mehr)
+    writeDraft(dKey, undefined);
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: withExtras && isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, entry.values) : null });
     setLevels({});
     setDetails({});
@@ -143,6 +205,7 @@ export function QuickCheck({
     setToilet(false);
     setTimeKey('now');
     setBlocksKey((k) => k + 1);
+    setPeek(null);
   };
   const saveChosen = () => {
     const vals: Record<string, FieldValue> = Object.fromEntries(chosen.map((f) => [f.id, levels[f.id]]));
@@ -156,7 +219,17 @@ export function QuickCheck({
   };
   const allGood = () => save(Object.fromEntries(sf.main.filter((f) => TILE[f.label]).map((f) => [f.id, 0])));
   const tap = (f: FieldDef) => {
-    const was = levels[f.id];
+    // T1: nach dem letzten Tipp (Pause 0,9 s) nur prüfen, ob „… genauer · ＋ Notiz“ zu sehen ist –
+    // sonst erscheint der Hinweis-Knopf über der Leiste. Die Seite selbst bewegt sich nie.
+    window.clearTimeout(revealTimer.current);
+    revealFor.current = f.id;
+    revealTimer.current = window.setTimeout(() => {
+      revealTimer.current = 0;
+      const id = revealFor.current;
+      setPeek(rowHidden(id) && !peekOverTile() ? id : null);
+    }, 900);
+    lastTap.current = performance.now();
+    setPeek(null);
     setLevels((s) => {
       const n = next(s[f.id]);
       const copy = { ...s };
@@ -164,8 +237,8 @@ export function QuickCheck({
       else copy[f.id] = n;
       return copy;
     });
-    // Neu gewählte Beschwerde: ihre Details öffnen, die anderen klappen zu
-    if (was === undefined) setOpenId(f.id);
+    // AUSKLAPPEN-6 (D-033): „… – genauer“ öffnet sich NICHT mehr von selbst (sonst stand ein langer Fragebogen
+    // unsichtbar unter der Speichern-Leiste). Die Zeile darunter zeigt „antippen zum Ausfüllen“ und die Notiz.
   };
 
   const moodBlock = (
@@ -178,6 +251,7 @@ export function QuickCheck({
     </>
   );
   const count = chosen.length + extraCount;
+  const peekField = peek ? chosen.find((f) => f.id === peek) : undefined;
 
   return (
     <div className="qc" ref={rootRef} data-dirty={chosen.length > 0 || extraCount > 0 ? 'true' : undefined}>
@@ -227,15 +301,17 @@ export function QuickCheck({
         const open = openId === f.id;
         const summary = [
           ...ds.filter((d) => !isEmptyValue(details[d.id]) && details[d.id] !== false).map((d) => formatValue(d, details[d.id])),
-          ...detailParts(more[f.id], refDate),
+          ...detailParts({ ...more[f.id], note: undefined }, refDate),
         ].join(' · ');
         return (
-          <div key={f.id} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
-            <button type="button" className="qc-details-head" aria-expanded={open} onClick={() => setOpenId(open ? null : f.id)}>
+          <div key={f.id} id={`qc-det-${f.id}`} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
+            <button type="button" className="qc-details-head" aria-expanded={open} onClick={(e) => toggleDetails(f.id, e.currentTarget)}>
               <span className="qc-details-title">{tileOf(f).name} – genauer</span>
               {!open && <small className="qc-details-sum">{summary || 'antippen zum Ausfüllen'}</small>}
               <span className={`mc-chev ${open ? 'open' : ''}`} aria-hidden>›</span>
             </button>
+            {/* D-031: Notiz auch bei zugeklappten Angaben – direkt unter der Beschwerde */}
+            <NoteLine id={`qc-note-${f.id}`} label={`Notiz zu ${f.label}`} value={more[f.id]?.note} onChange={(v) => setMore((m) => ({ ...m, [f.id]: { ...(m[f.id] ?? {}), note: v } }))} />
             {open && (
               <>
                 {ds.map((d) => (
@@ -251,7 +327,15 @@ export function QuickCheck({
                   prev={lastSymptomOnset(data.entries, f.id, refDate)}
                   onChange={(v) => setMore((m) => ({ ...m, [f.id]: v }))}
                 />
-                <button type="button" className="btn small qc-details-done" onClick={() => setOpenId(null)}>
+                <button
+                  type="button"
+                  className="btn small qc-details-done"
+                  onClick={(e) => {
+                    // zuklappen: der Kopf „… – genauer“ kommt dorthin zurück, wo man ihn sieht
+                    stay(e.currentTarget.closest('.qc-details')?.querySelector('.qc-details-head'));
+                    setOpenId(null);
+                  }}
+                >
                   Fertig ✓
                 </button>
               </>
@@ -262,7 +346,16 @@ export function QuickCheck({
 
       {!moodFirst && (
         <div className={`qc-mood-fold ${moodOpen ? 'open' : ''}`}>
-          <button type="button" className="qc-details-head" aria-expanded={moodOpen} onClick={() => setMoodOpen((o) => !o)}>
+          <button
+            type="button"
+            className="qc-details-head"
+            aria-expanded={moodOpen}
+            onClick={(e) => {
+              const head = e.currentTarget;
+              stay(head, moodOpen ? undefined : { reveal: () => head.parentElement });
+              setMoodOpen((o) => !o);
+            }}
+          >
             <span className="qc-details-title">Stimmung dazu</span>
             {!moodOpen && <small className="qc-details-sum qc-mood-sum">{mood !== undefined ? MOODS.find((m) => m.value === mood)?.label : 'freiwillig'}</small>}
             <span className={`mc-chev ${moodOpen ? 'open' : ''}`} aria-hidden>›</span>
@@ -290,17 +383,22 @@ export function QuickCheck({
           sobald es etwas zu speichern gibt */}
       {(editing || count > 0 || moodOnly) && (
         <div className={`mc-save qc-actions ${moodOnly ? 'mood-only' : ''}`}>
+          {peekField && (
+            <button
+              type="button"
+              className="qc-peek"
+              onClick={() => {
+                if (performance.now() - lastTap.current < 600) return;
+                const row = document.getElementById(`qc-det-${peekField.id}`);
+                setPeek(null);
+                revealBelow(null, row, { show: 120 });
+              }}
+            >
+              ↓ {tileOf(peekField).name} genauer · ＋ Notiz
+            </button>
+          )}
           {!editing && !moodOnly && (
-            <label className="mc-when">
-              <span className="sr-only">Zeitpunkt</span>
-              <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
-                {TIME_CHOICES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <WhenSelect value={timeKey} onChange={setTimeKey} />
           )}
           {editing && onCancel && (
             <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>

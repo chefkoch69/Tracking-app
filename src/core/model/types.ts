@@ -154,10 +154,30 @@ export interface Entry {
   flare?: boolean;
   /** B3: genaue Angaben je Beschwerde-Feld (Feld-ID → seit wann, Verlauf, schlimmer/besser …) */
   symptomDetails?: Record<string, SymptomDetail>;
+  /** D-030: Eintrag ist eine Aktivität (optional; alte Einträge haben keins). */
+  activity?: Activity;
 }
 
-/** B3: genaue Angaben zu einer Beschwerde ohne Körperstelle (gleiches Schema wie B2/SOCRATES). */
-export type SymptomDetail = Pick<BodyObservation, 'onset' | 'pattern' | 'episode' | 'daytime' | 'worse' | 'better' | 'with' | 'context'>;
+/** D-030: wie anstrengend – gespeicherte Werte bleiben stabil (leicht · mittel · anstrengend). */
+export type ActivityEffort = 'light' | 'moderate' | 'hard';
+/** D-030: draußen · drinnen */
+export type ActivityPlace = 'outdoor' | 'indoor';
+
+/** D-030: Aktivität (Skifahren, Spazieren …). Beginn = Entry.timestamp. */
+export interface Activity {
+  /** So wie gezeigt und gewählt: Vorschlag („Skifahren“) oder eigener Name („Langlauf“). Ein Wert wie ein Essen, keine ID. */
+  name: string;
+  /** Dauer in ganzen Minuten (1–1440). Fehlt sie und ist ongoing gesetzt, heißt das „läuft noch“. */
+  minutes?: number;
+  /** Läuft noch; beim Beenden entfernt (dann ist minutes gesetzt). */
+  ongoing?: boolean;
+  effort?: ActivityEffort;
+  place?: ActivityPlace;
+  note?: string;
+}
+
+/** B3 + D-031: genaue Angaben zu einer Beschwerde ohne Körperstelle (gleiches Schema wie B2/SOCRATES), auch eigene Worte (note). */
+export type SymptomDetail = Pick<BodyObservation, 'onset' | 'pattern' | 'episode' | 'daytime' | 'worse' | 'better' | 'with' | 'context' | 'note'>;
 
 /** Eine Beobachtung an einer Körperstelle: Region × Merkmal, optional Stärke, Umstände, Notiz. */
 export interface BodyObservation {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import {
   HELPED_LABEL,
@@ -20,6 +20,7 @@ import { QuickField } from '../entry/EntryPage';
 import { FieldRows } from './FieldsCard';
 import { HelperPicker } from './HelperCard';
 import { scrollBehavior } from '../../app/motion';
+import { useKeepInView } from '../../app/keepInView';
 
 /**
  * „Speichern“ mit einem ungültigen Wert: nicht still nichts tun, sondern den ersten Hinweis ins Bild holen
@@ -82,24 +83,22 @@ export function ExtraBlocks({
   symptomError?: boolean;
 }) {
   const [open, setOpen] = useState<ExtraKey[]>(() => openExtras(tracker, values, keys, moment));
-  const [focus, setFocus] = useState<ExtraKey | null>(null);
   // „Toilette“ nur angetippt (zum Ansehen): wieder zuklappen heißt „nein“ – ein schon gespeicherter Toilettengang bleibt
   const [peekToilet, setPeekToilet] = useState(false);
 
-  // Neu aufgeklappten Block ins Bild holen (über der festen Speichern-Leiste, siehe scroll-margin)
-  useEffect(() => {
-    if (!focus) return;
-    document.getElementById(`dz-${focus}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
-  }, [focus]);
+  // AUSKLAPPEN-2 (D-033): der angetippte Knopf bleibt stehen; vom neuen Block wird nur der Anfang
+  // ins Bild geholt (über der Speichern-Leiste) – nie der ganze, oft bildschirmhohe Block.
+  const keep = useKeepInView();
+  const block = (k: ExtraKey) => () => document.getElementById(`dz-${k}`);
 
   const has = (k: ExtraKey) => extraFilled(tracker, k, values, moment) || (k === 'toilet' && toilet);
   /** Ein Wert im Block ist ungültig (z. B. Puls 500) – der Block bleibt offen, bis er stimmt oder entfernt ist. */
   const bad = (k: ExtraKey) => (k === 'symptom' ? symptomError : extraFields(tracker, k, moment).some((f) => !!errors?.[f.id]));
   const isOpen = (k: ExtraKey) => open.includes(k) || bad(k);
-  const toggle = (k: ExtraKey) => {
+  const toggle = (k: ExtraKey, chip: HTMLElement) => {
+    keep(chip, { reveal: block(k) });
     if (bad(k)) {
       if (!open.includes(k)) setOpen([...open, k]);
-      document.getElementById(`dz-${k}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
       return;
     }
     if (open.includes(k)) {
@@ -109,7 +108,6 @@ export function ExtraBlocks({
       return;
     }
     setOpen([...open, k]);
-    setFocus(k);
     if (k === 'toilet' && !toilet) {
       onToilet(true);
       setPeekToilet(true);
@@ -186,7 +184,7 @@ export function ExtraBlocks({
             style={{ '--cat': BLOCKS[k].color } as React.CSSProperties}
             aria-expanded={isOpen(k)}
             aria-controls={`dz-${k}`}
-            onClick={() => toggle(k)}
+            onClick={(e) => toggle(k, e.currentTarget)}
           >
             <Doodle name={BLOCKS[k].icon} size={18} /> {BLOCKS[k].label}
             {bad(k) ? (

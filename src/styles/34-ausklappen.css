@@ -1,0 +1,47 @@
+/* D-033 / AUSKLAPPEN: Auf- und Zuklappen ohne „irgendwo sein“ */
+
+/* AUSKLAPPEN-9: Körperstelle – „Neu eintragen“ und „Alle / Nur die letzten drei“ kleben unten im Blatt */
+.region-sheet .rs-actions {
+  position: sticky; bottom: -1rem; z-index: 2;
+  margin: 0.2rem 0 -1rem; padding: 0.6rem 0 1rem;
+  background: var(--ds-card, var(--soft-card, #fff));
+  box-shadow: 0 -10px 12px -10px rgba(20, 27, 51, 0.18);
+}
+
+/* AUSKLAPPEN-10: Beschwerde-Blatt – Fußleiste klebt unten, Tage mit eigenem Kopf, Zeilen mit Uhrzeit */
+.vl-detail .vl-detail-foot {
+  position: sticky; bottom: -1rem; z-index: 2;
+  margin: 0.3rem 0 -1rem; padding: 0.6rem 0 1rem;
+  background: var(--ds-card, var(--soft-card, #fff));
+}
+.vl-detail:has(.vl-month-group) .vl-detail-foot { box-shadow: 0 -10px 12px -10px rgba(20, 27, 51, 0.18); }
+.vl-dayhead {
+  margin: 0.55rem 0 0; padding: 0.2rem 0;
+  font-size: 0.86rem; font-weight: 800; color: var(--text);
+  border-bottom: 1px solid var(--n-line-soft, var(--border));
+}
+.vl-dayhead + .vl-moments b { font-variant-numeric: tabular-nums; }
+.vl-month-group + .vl-month-group { margin-top: 0.3rem; }
+.vl-more-days { align-self: center; min-height: 44px; margin-top: 0.4rem; }
+
+/* AUSKLAPPEN-11: Tabelle – „Ausblenden“ auch am Ende */
+.dt-hide-end { display: flex; justify-content: center; margin-top: 0.8rem; }
+.dt-hide-end .btn { min-height: 44px; }
+
+/* AUSKLAPPEN-4: vergangener Tag aus dem Verlauf geöffnet – „‹ Zurück“ links unten am Band (Höhe bleibt gleich) */
+:root .page.today > .today-head .dn-back {
+  position: absolute; left: max(16px, calc(50vw - 480px + 16px)); bottom: 0; transform: translateY(50%); z-index: 3;
+  min-height: 30px; padding: 0 0.75rem; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--band-1, var(--primary)); font: 700 0.85rem var(--font);
+  box-shadow: 0 4px 12px rgba(31, 43, 77, 0.14); white-space: nowrap; cursor: pointer;
+}
+:root .page.today > .today-head .dn-back::after { content: ''; position: absolute; inset: -8px -4px; }
+
+/* HEUTE-9/EINTRAG-2: Speichern-Leiste in Blättern liegt unten am Blattrand an (kein Abstand der Tab-Leiste,
+   nichts scheint darunter durch); das Sicherheitspolster steckt in der Leiste. Undurchsichtig (HEUTE-7). */
+.sheet .mc-save {
+  bottom: -1rem;
+  margin: 0 -1.1rem -1rem;
+  padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+.sheet .mc-save, .mc-save.act-save { background: var(--n-card, var(--surface)) !important; backdrop-filter: none; }

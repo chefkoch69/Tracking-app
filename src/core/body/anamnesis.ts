@@ -110,9 +110,18 @@ export function detailParts(d: SymptomDetail | undefined, ref: Date): string[] {
   return d ? observationDetails({ region: '', feature: '', ...d }, ref) : [];
 }
 
-/** Ist mindestens eine Angabe gemacht? */
+/** Ist mindestens eine Angabe gemacht? Eine Notiz allein zählt auch (D-031). */
 export function hasDetail(d: SymptomDetail | undefined): boolean {
-  return !!d && (!!d.onset || !!d.pattern || !!d.daytime?.length || !!d.worse?.length || !!d.better?.length || !!d.with?.length || !!d.context?.length);
+  return !!d && (!!d.onset || !!d.pattern || !!d.daytime?.length || !!d.worse?.length || !!d.better?.length || !!d.with?.length || !!d.context?.length || !!d.note?.trim());
+}
+
+/** D-031: höchstens so viele Zeichen je Notiz. */
+export const NOTE_MAX = 1000;
+
+/** Notiz säubern: ohne Leerraum am Rand, höchstens NOTE_MAX Zeichen; leer = undefined. */
+export function cleanNote(note: string | undefined): string | undefined {
+  const t = note?.trim().slice(0, NOTE_MAX).trim();
+  return t ? t : undefined;
 }
 
 /**
@@ -142,6 +151,8 @@ export function cleanDetail(d: SymptomDetail): SymptomDetail | undefined {
   if (d.pattern) out.pattern = d.pattern;
   if (d.pattern === 'episodes' && d.episode) out.episode = d.episode;
   for (const k of ['daytime', 'worse', 'better', 'with', 'context'] as const) if (d[k]?.length) out[k] = d[k];
+  const note = cleanNote(d.note);
+  if (note) out.note = note;
   return hasDetail(out) ? out : undefined;
 }
 

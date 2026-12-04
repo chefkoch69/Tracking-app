@@ -5,6 +5,7 @@ import type { AppData } from '../model/types';
 import { polarityOf } from '../fields/fieldTypes';
 import { healthWithManual } from './manualHealth';
 import { lieByDay } from '../diary/getUp';
+import { isActivityOnly } from '../diary/activities';
 
 /**
  * E2/V2: die festen Kurven im Verlauf – Befinden, Beschwerden (stärkste oder einzeln), Schlaf, Energie, Schritte.
@@ -45,7 +46,8 @@ export function dailyCurves(data: AppData, end: string, length = 30): Curves {
     if (!ids.has(e.trackerId)) continue;
     const k = entryDay(e.timestamp);
     if (!inRange.has(k)) continue;
-    tracked.add(k);
+    // D-030: reine Aktivität ist keine Aussage über Beschwerden – der Tag bleibt sonst eine Lücke
+    if (!isActivityOnly(e)) tracked.add(k);
     for (const f of worse.get(e.trackerId) ?? []) {
       const v = e.values[f.id];
       if (typeof v !== 'number') continue;

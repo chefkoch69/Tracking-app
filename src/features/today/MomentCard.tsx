@@ -1,17 +1,20 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
+import { useKeepInView } from '../../app/keepInView';
 import { entriesOf } from '../../core/analysis/analytics';
 import { dayKey, formatClock } from '../../core/model/dates';
-import { conditionMet, FIELD_TYPES, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
+import { conditionMet, FIELD_TYPES, formatValue, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
 import { entryFeedback, type ValueChange } from '../../core/diary/feedback';
 import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
 import { AnamnesisEditor } from '../../components/AnamnesisEditor';
+import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
-import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
-import { EntryDayProvider, useEntryDay, useEntryTime } from '../../components/entryContext';
+import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, WhenSelect, nextHint } from '../entry/EntryPage';
+import { EntryDayProvider, useEntryClock, useEntryDay, useEntryTime } from '../../components/entryContext';
+import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 import { CHECKIN_EXTRAS, EVENING_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
 import { mayEstimateWake } from '../../core/diary/getUp';
@@ -67,18 +70,26 @@ export function MomentCard({
   const m = momentByKey(momentKey)!;
   const visible = tracker.fields.filter((f) => !f.hidden);
   const empty = () => Object.fromEntries(visible.map((f) => [f.id, FIELD_TYPES[f.type].emptyValue(f)]));
-  const [values, setValues] = useState<Record<string, FieldValue>>(() => (editing ? { ...empty(), ...editing.values } : empty()));
+  // EINTRAG-8: Angefangenes (auch eigene Worte) bleibt beim Wechsel zu „Aktivität“ und zurück erhalten
+  const draftDay = useEntryDay();
+  const fixedClock = useEntryClock();
+  const dKey = editing || fixedClock ? null : draftKey('mc', draftDay, momentKey, tracker.id);
+  type Draft = { values: Record<string, FieldValue>; sym: Record<string, SymptomDetail>; toilet: boolean };
+  const [draft] = useState(() => readDraft<Draft>(dKey));
+  const [values, setValues] = useState<Record<string, FieldValue>>(() => (editing ? { ...empty(), ...editing.values } : draft ? { ...empty(), ...draft.values } : empty()));
   const [timeKey, setTimeKey] = useState<string>('now');
   const [showMore, setShowMore] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
   const [showAllFields, setShowAllFields] = useState(false);
   const [showExtra, setShowExtra] = useState(false);
   // B3: genaue Angaben je Beschwerde (seit wann, Verlauf, schlimmer/besser …)
-  const [sym, setSym] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
+  const [sym, setSym] = useState<Record<string, SymptomDetail>>(() => draft?.sym ?? editing?.symptomDetails ?? {});
   const [moreFor, setMoreFor] = useState<string | null>(null);
+  // D-033: Auf- und Zuklappen ohne Springen (auch wenn darüber eine andere Beschwerde zuklappt)
+  const keep = useKeepInView();
   // D-025: Morgen und Abend nehmen Beschwerden, Essen, Medizin, Toilette und Messwerte gleich mit
   const withExtras = momentKey === 'morning' || momentKey === 'evening';
-  const [toilet, setToilet] = useState(() => !!editing && wasToilet(tracker, editing.values));
+  const [toilet, setToilet] = useState(() => draft?.toilet ?? (!!editing && wasToilet(tracker, editing.values)));
   // Nach „Leeren“ und „Speichern“ starten die Blöcke wieder zugeklappt (ihr Auf/Zu steckt in ExtraBlocks)
   const [blocksKey, setBlocksKey] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -98,6 +109,11 @@ export function MomentCard({
   const dayMood = m.key === 'evening' && data.days?.[today]?.mood !== undefined;
   const count = filled.length + (dayMood ? 1 : 0) + (withExtras && toilet ? 1 : 0);
   const set = (f: FieldDef, v: FieldValue) => setValues((s) => ({ ...s, [f.id]: v }));
+  const dirty = filled.length > 0 || toilet || hasContent(Object.values(sym).map((d) => d.note));
+  useEffect(() => {
+    writeDraft(dKey, dirty ? { values: Object.fromEntries(filled.map((f) => [f.id, values[f.id]])), sym, toilet } : undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dKey, dirty, values, sym, toilet]);
   const momentFields = m.fields.flatMap((mf) => {
     const f = fieldByLabel(tracker, mf.label);
     return f ? [{ f, ask: mf.ask, extra: !!mf.extra, getUp: !!mf.getUp }] : [];
@@ -135,6 +151,7 @@ export function MomentCard({
     const { symptomDetails: _old, ...rest } = base;
     const entry: Entry = Object.keys(sd).length ? { ...rest, symptomDetails: sd } : rest;
     dispatch({ type: 'entry/save', entry });
+    writeDraft(dKey, undefined);
     const key = dayKey(ts);
     // Aufwachzeit nur aus der Speicherzeit schätzen, wenn auch keine Aufstehzeit angegeben ist (sonst stimmte die Liegedauer nicht)
     if (m.wake && !editing && mayEstimateWake(tracker, vals) && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
@@ -155,25 +172,45 @@ export function MomentCard({
     <QuickField key={f.id} field={f} label={ask} value={values[f.id] ?? null} prev={last(f)} error={errors[f.id]} onChange={(v) => set(f, v)} />
   );
   const symptomRows = (list: FieldDef[]) =>
-    list.map((f) => (
-      <div key={f.id} className="cs-block">
-        <CompactScale field={f} value={values[f.id] ?? null} prev={last(f)} onChange={(v) => set(f, v)} />
-        {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && detailsOf(tracker, f).length > 0 && (
-          <div className="cs-details">{detailsOf(tracker, f).filter((d) => conditionMet(d, tracker.fields, values)).map((d) => field(d))}</div>
-        )}
-        {typeof values[f.id] === 'number' && (values[f.id] as number) > 0 && (
-          <div className="cs-more">
-            <button type="button" className="linkish add-more" aria-expanded={moreFor === f.id} onClick={() => setMoreFor(moreFor === f.id ? null : f.id)}>
-              {moreFor === f.id ? '▾ ' : '＋ '}
-              {detailParts(sym[f.id], refDate).join(' · ') || `${f.label} genauer: seit wann, Verlauf, was hilft`}
-            </button>
-            {moreFor === f.id && (
-              <AnamnesisEditor idPrefix={`mc-${f.id}`} value={sym[f.id] ?? {}} refDate={refDate} prev={lastSymptomOnset(data.entries, f.id, refDate)} onChange={(v) => setSym((x) => ({ ...x, [f.id]: v }))} />
-            )}
-          </div>
-        )}
-      </div>
-    ));
+    list.map((f) => {
+      const on = typeof values[f.id] === 'number' && (values[f.id] as number) > 0;
+      const ds = on ? detailsOf(tracker, f).filter((d) => conditionMet(d, tracker.fields, values)) : [];
+      const dsFilled = ds.filter((d) => !isEmptyValue(values[d.id]) && values[d.id] !== false);
+      // offen, wenn angetippt – oder wenn eine genauere Angabe einen Fehler hat (sonst hielte „Speichern“ still an)
+      const open = moreFor === f.id || ds.some((d) => !!errors[d.id]);
+      const summary = [...dsFilled.map((d) => formatValue(d, values[d.id])), ...detailParts({ ...sym[f.id], note: undefined }, refDate)].join(' · ');
+      return (
+        <div key={f.id} className="cs-block">
+          <CompactScale field={f} value={values[f.id] ?? null} prev={last(f)} onChange={(v) => set(f, v)} />
+          {on && (
+            <div className="cs-more">
+              {/* D-031: eigene Worte direkt unter der Stufe (EINTRAG-7: vor allen genaueren Angaben) */}
+              <NoteLine id={`mc-note-${f.id}`} label={`Notiz zu ${f.label}`} value={sym[f.id]?.note} onChange={(v) => setSym((x) => ({ ...x, [f.id]: { ...(x[f.id] ?? {}), note: v } }))} />
+              {/* EINTRAG-7: „Wo am Kopf?“, „Seit wann?“ usw. erst nach „… genauer“ (wie Mittag/Beschwerde, D-033) */}
+              <button
+                type="button"
+                className="linkish add-more"
+                aria-expanded={open}
+                onClick={(e) => {
+                  const btn = e.currentTarget;
+                  keep(btn, open ? undefined : { reveal: () => btn.nextElementSibling });
+                  setMoreFor(open ? null : f.id);
+                }}
+              >
+                {open ? '▾ ' : '＋ '}
+                {summary || `${f.label} genauer: ${ds.length ? 'wo, ' : ''}seit wann, Verlauf, was hilft`}
+              </button>
+              {open && (
+                <div className="cs-genauer">
+                  {ds.length > 0 && <div className="cs-details">{ds.map((d) => field(d))}</div>}
+                  <AnamnesisEditor idPrefix={`mc-${f.id}`} value={sym[f.id] ?? {}} refDate={refDate} prev={lastSymptomOnset(data.entries, f.id, refDate)} onChange={(v) => setSym((x) => ({ ...x, [f.id]: v }))} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    });
   const showSymptoms = m.symptoms === 'main' || m.symptoms === 'all' || showOptional || (!!editing && main.some((f) => typeof values[f.id] === 'number'));
   const moreOpen = showMore || more.some((f) => filled.includes(f));
 
@@ -303,16 +340,7 @@ export function MomentCard({
 
           <div className="mc-save">
             {!editing && (
-            <label className="mc-when">
-              <span className="sr-only">Zeitpunkt</span>
-              <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
-                {TIME_CHOICES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <WhenSelect value={timeKey} onChange={setTimeKey} />
             )}
             {filled.length > 0 && !editing && (
               <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); setToilet(false); setBlocksKey((k) => k + 1); }}>

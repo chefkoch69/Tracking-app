@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { keepOnNextFrame, useKeepInView } from '../../app/keepInView';
 import { BodyViewer } from '../../components/BodyViewer';
 import { Doodle } from '../../components/Doodle';
 import { askConfirm } from '../../components/confirm';
@@ -17,6 +18,7 @@ import type { BodyObservation, Entry, Onset } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { severityColor } from '../../components/fieldInputs';
 import { mainTracker } from '../../core/diary/mainTracker';
+import { NoteLine } from '../../components/NoteLine';
 
 const SCORE_WORD = (n: number) => (n === 0 ? 'keine' : n <= 2 ? 'sehr leicht' : n <= 4 ? 'leicht' : n <= 6 ? 'mittel' : n <= 8 ? 'stark' : 'sehr stark');
 /**
@@ -72,7 +74,13 @@ function ObservationOptions({ options, selected, onToggle, draft, setDraft, add,
 function MoreSection({ title, value, children }: { title: string; value?: string; children: React.ReactNode }) {
   return (
     <details className="bfl-sec">
-      <summary>
+      {/* AUSKLAPPEN-12 (D-033): der Abschnittskopf bleibt beim Auf- und Zuklappen unter dem Finger */}
+      <summary
+        onClick={(e) => {
+          const sum = e.currentTarget;
+          keepOnNextFrame(sum, () => (sum.parentElement instanceof HTMLDetailsElement && sum.parentElement.open ? sum.nextElementSibling : null));
+        }}
+      >
         <span>{title}</span>
         <small className="muted">{value || 'antippen'}</small>
       </summary>
@@ -85,7 +93,8 @@ function MoreSection({ title, value, children }: { title: string; value?: string
  * D-028 Schritt 4: Eine Beschwerde am Körper in 3 Schritten – Wo (Tipp in der 3D-Figur, auch
  * Knochen oder Muskel) · Was · Wie stark (10 … 0, schlecht links, D-021) – dann „Speichern“.
  * Alles Weitere (Bauchfelder, Gefühl, seit wann, Verlauf, schlimmer/besser, Ausstrahlung,
- * Begleitbeschwerden, Notiz, Schub) steht unter „＋ Mehr Angaben“ auf demselben Blatt.
+ * Begleitbeschwerden, Schub) steht unter „＋ Mehr Angaben“ auf demselben Blatt. Die Notiz (D-031)
+ * steht gleich unter der Stärke.
  * Gespeichert werden dieselben Felder wie im früheren Ablauf mit 8–9 Schritten.
  */
 export function BodyFlow({
@@ -137,6 +146,7 @@ export function BodyFlow({
   const [flare, setFlare] = useState(false);
   const [zones, setZones] = useState<string[]>([]);
   const [more, setMore] = useState(false);
+  const keep = useKeepInView();
   const belly = regions.some(isBelly);
   const [view, setView] = useState<BodyView>(() => (initialRegions[0] ? viewsOf(initialRegions[0])[0] : 'front'));
   const f = features.find((x) => x.id === feature);
@@ -153,7 +163,8 @@ export function BodyFlow({
     score, quality, context: withCustom(why, whyDraft), onset, pattern, episode, daytime, worse, better, radiates,
     with: withCustom(withs, withDraft), note, zones,
   };
-  const extras = extraCount(draft, flare);
+  // die Notiz steht nicht unter „Mehr Angaben“ (D-031) und zählt dort nicht mit
+  const extras = extraCount({ ...draft, note: '' }, flare);
 
   // Hat die Person schon etwas eingegeben (mehr als die mitgegebene Stelle/Art)? Dann fragt „Abbrechen“ nach.
   const touched =
@@ -336,8 +347,22 @@ export function BodyFlow({
         </div>
       )}
 
+      {/* D-031: eigene Worte gleich beim Wie stark – nicht erst unter „Mehr Angaben“ */}
       {last && canSave && (
-        <button type="button" className="bfl-more-toggle" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        <NoteLine id="bfl-note" label={`Notiz zu ${regions.map(regionName).join(', ')}${f ? ` · ${f.label}` : ''}`} value={note} onChange={setNote} placeholder="In eigenen Worten, z. B. „beim Treppensteigen schlimmer“" />
+      )}
+
+      {last && canSave && (
+        <button
+          type="button"
+          className="bfl-more-toggle"
+          aria-expanded={more}
+          onClick={(e) => {
+            const btn = e.currentTarget;
+            keep(btn, more ? undefined : { reveal: () => btn.nextElementSibling });
+            setMore((m) => !m);
+          }}
+        >
           <span>
             {more ? '− Weniger Angaben' : '＋ Mehr Angaben'}
             {!more && <small className="muted"> (seit wann, Gefühl, schlimmer/besser …)</small>}
@@ -490,8 +515,7 @@ export function BodyFlow({
           />
           </MoreSection>
 
-          <MoreSection title="Notiz und Schub" value={[note.trim() ? `„${note.trim()}“` : '', flare ? 'Schub' : ''].filter(Boolean).join(' · ')}>
-          <textarea className="bfl-note" rows={3} value={note} placeholder="Optional, z. B. „beim Treppensteigen schlimmer“" onChange={(e) => setNote(e.target.value)} aria-label="Notiz" />
+          <MoreSection title="Schub" value={flare ? 'als Schub markiert' : ''}>
           <label className="bfl-flare">
             <span>
               <b>Als Schub markieren</b>

@@ -272,6 +272,8 @@ test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreibe
   await log.getByRole('button', { name: 'Beschwerde', exact: true }).click();
   await log.getByRole('button', { name: /^Übelkeit/ }).click();
   await log.getByRole('button', { name: /^Übelkeit/ }).click(); // leicht
+  // AUSKLAPPEN-6: „… – genauer“ öffnet sich nicht mehr von selbst – antippen
+  await log.locator('.qc-details-head', { hasText: 'Übel – genauer' }).click();
   const more = log.locator('.qc-details.open');
   await expect(more).toContainText('Übel – genauer');
   await more.getByRole('group', { name: 'Seit wann' }).getByRole('button', { name: 'gestern' }).click();
@@ -297,6 +299,7 @@ test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreibe
   await log.getByRole('button', { name: 'Fertig', exact: true }).click();
   await log.getByRole('button', { name: 'Beschwerde', exact: true }).click();
   await log.getByRole('button', { name: /^Übelkeit/ }).click();
+  await log.locator('.qc-details-head', { hasText: 'Übel – genauer' }).click();
   await expect(log.locator('.qc-details.open').getByRole('button', { name: /wie zuletzt: seit gestern/ })).toBeVisible();
 });
 

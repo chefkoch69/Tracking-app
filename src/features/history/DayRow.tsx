@@ -76,7 +76,8 @@ export const DayRow = memo(function DayRow({ s, onOpen }: { s: DaySummary; onOpe
             {[s.mood && MOODS[s.mood - 1]?.label, s.sleepHours !== undefined && sleepText(s.sleepHours)].filter(Boolean).join(' · ')}
           </small>
         </span>
-        {s.symptoms.length > 0 ? <SymptomChips symptoms={s.symptoms} /> : s.entries > 0 && <span className="vl-ok">✓ ohne Beschwerden</span>}
+        {s.symptoms.length > 0 ? <SymptomChips symptoms={s.symptoms} /> : s.entries > (s.activityOnly ?? 0) && <span className="vl-ok">✓ ohne Beschwerden</span>}
+        {s.activities && <small className="vl-act">🏃 {s.activities.join(' · ')}</small>}
         {s.note && <small className="vl-note">„{s.note}“</small>}
       </span>
       <span className="vl-chev" aria-hidden>›</span>

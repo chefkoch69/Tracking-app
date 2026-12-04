@@ -1,37 +1,38 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { onCompose } from './compose';
 import { Doodle } from '../../components/Doodle';
 import { FoldToggle, useFold } from '../../components/Fold';
+import { useDaySwipe } from '../../components/useDaySwipe';
 import { SetupCard } from './SetupCard';
 import { askConfirm } from '../../components/confirm';
 import { addDays, dayKey, formatClock, entryDay, diaryDay, parseDayKey } from '../../core/model/dates';
-import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
-import { uid } from '../../core/model/id';
 import { slotKey } from '../../core/diary/schedule';
 import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { DayRhythmChart } from '../../components/DayRhythm';
 import { appointmentLabel, dayRhythm, daysUntil, questionList } from '../../core/diary/feedback';
 import { experimentDay } from '../../core/diary/experiments';
-import { MomentCard, type SavedNote } from './MomentCard';
-import { QuickCheck } from './QuickCheck';
-import { HelperCard } from './HelperCard';
-import { FieldsCard } from './FieldsCard';
+import { type SavedNote } from './MomentCard';
+import { ComposerBody, type ComposerExtra, type ComposerTab } from './ComposerBody';
 import { Onboarding } from './Onboarding';
 import { DayCards } from './DayCards';
 import { DashboardCards } from './DashboardCards';
 import { TodayOverview } from './TodayOverview';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
-import { dayCheckins, defaultCheckin, type CheckinKey, type MomentKey } from '../../core/diary/moments';
-import { MEASURE_HINT, MEASURE_LABELS, TOILET_EVENT, TOILET_HINT, TOILET_LABELS } from '../../core/diary/extras';
+import { dayCheckins, defaultCheckin, type CheckinKey } from '../../core/diary/moments';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
-import { DOCTOR_PATH, navigate } from '../../app/router';
+import { DOCTOR_PATH, canGoBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
+import { useKeepInView } from '../../app/keepInView';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
-import { EntryDayProvider, useEntryTime } from '../../components/entryContext';
+import { EntryDayProvider } from '../../components/entryContext';
 import { mainTracker as findMainTracker } from '../../core/diary/mainTracker';
+import { RunningActivityBar } from '../activity/RunningActivityBar';
+import { ACTIVITY_COLOR } from '../../core/diary/activities';
+import { savedSummary } from '../../core/diary/complaintNotes';
+import { draftKey, readDraft, resumeTab, writeDraft, type RememberedTab } from '../../core/diary/drafts';
 
 
 export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
@@ -39,11 +40,21 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
   const now = useNow();
   // E2: aus dem Verlauf kommt man mit einem Tag (#/?d=…); Zukunft gibt es nicht
   const [day, setDay] = useState(() => (initialDay && initialDay <= diaryDay(new Date()) ? initialDay : diaryDay(new Date())));
-  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const due = useDueTrackers(now);
   const active = data.trackers.filter((t) => !t.archived);
   const [dayOpen, toggleDay] = useFold('mein-tag');
   const [valuesOpen, toggleValues] = useFold('tageswerte');
+
+  const today = diaryDay(now);
+  const isToday = day === today;
+  /** Tag wechseln – auch in der Adresse (#/?d=…), damit „Zurück“ z. B. nach dem Bearbeiten wieder hierher führt. */
+  const goDay = (next: string) => {
+    if (next > today || next === day) return;
+    setDay(next);
+    replacePath(next === today ? '/' : `/?d=${next}`);
+  };
+  const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
+  const swipe = useDaySwipe(shift);
 
   if (!data.trackers.length) return <Onboarding />;
 
@@ -52,36 +63,11 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
     findMainTracker(active) ??
     [...active].sort((a, b) => b.fields.filter((f) => f.type === 'scale').length - a.fields.filter((f) => f.type === 'scale').length).find((t) => t.fields.filter((f) => f.type === 'scale').length >= 2);
 
-  const today = diaryDay(now);
-  const isToday = day === today;
-  /** Tag wechseln – auch in der Adresse (#/?d=…), damit „Zurück“ z. B. nach dem Bearbeiten wieder hierher führt. */
-  const goDay = (next: string) => {
-    if (next > today || next === day) return;
-    setDay(next);
-    window.location.replace(next === today ? '#/' : `#/?d=${next}`);
-  };
-  const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
 
   return (
     <EntryDayProvider day={isToday ? null : day}>
       <div className="page today">
-        <header
-          className="page-head today-head"
-          onTouchStart={(e) => {
-            const touch = e.touches[0];
-            swipeStart.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
-          }}
-          onTouchCancel={() => { swipeStart.current = null; }}
-          onTouchEnd={(e) => {
-            const start = swipeStart.current;
-            swipeStart.current = null;
-            if (!start) return;
-            const touch = e.changedTouches[0];
-            const dx = touch.clientX - start.x;
-            const dy = touch.clientY - start.y;
-            if (Math.abs(dx) >= 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) shift(dx > 0 ? -1 : 1);
-          }}
-        >
+        <header className="page-head today-head" {...swipe}>
           {/* Feste Höhe an jedem Tag: Name oben, Datum darunter; „Zurück zu heute“ hängt unten am Band */}
           <div className="day-nav">
             <button type="button" className="dn-btn" aria-label="Tag davor" onClick={() => shift(-1)}>‹</button>
@@ -95,6 +81,12 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
           {!isToday && (
             <button type="button" className="dn-today" aria-label="Zurück zu heute" onClick={() => goDay(today)}>
               Zurück zu heute <span aria-hidden>›</span>
+            </button>
+          )}
+          {/* AUSKLAPPEN-4: aus dem Verlauf (oder einer anderen Seite) geöffnet – zurück an genau die Stelle dort */}
+          {!isToday && canGoBack() && (
+            <button type="button" className="dn-back" onClick={() => goBack('/data')}>
+              <span aria-hidden>‹</span> Zurück
             </button>
           )}
         </header>
@@ -157,6 +149,10 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
           <section className={`my-day ${dayOpen ? '' : 'folded'}`} aria-labelledby="my-day-title">
             <div className="fold-head">
               <h2 id="my-day-title" className="my-day-title">{isToday ? 'Mein Tag' : 'Dieser Tag'}</h2>
+              {/* D-032: derselbe Tag als 24-Stunden-Ansicht im Verlauf */}
+              <button type="button" className="linkish my-day-24" onClick={() => navigate(dayViewPath(day))}>
+                24 Std ansehen ›
+              </button>
               <FoldToggle open={dayOpen} onToggle={toggleDay} label="Mein Tag" />
             </div>
             {dayOpen && (
@@ -232,8 +228,8 @@ function LogCard({ tracker, now, day, isToday, checks }: { tracker: Tracker; now
 }
 
 
-type Extra = 'symptom' | 'meal' | 'med' | 'help' | 'toilet' | 'measure';
-type Tab = CheckinKey | Extra;
+type Extra = ComposerExtra;
+type Tab = ComposerTab;
 
 /**
  * Eintragen direkt auf „Heute“ – für Tage mit wenig Energie gebaut:
@@ -244,25 +240,41 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const { data, dispatch } = useStore();
   const h = now.getHours();
   const today = day;
-  const entryAt = useEntryTime();
   const checks = dayCheckins(tracker, data.entries, today);
-  const [tab, setTab] = useState<Tab>(() => (isToday ? defaultCheckin(h, checks) : 'morning'));
+  // HEUTE-2: der gewählte Reiter kommt nach Verlauf, ‹ › oder einer Unterseite wieder – R-1: aber nur, solange
+  // darin etwas angefangen und sein Moment offen ist; R2-2: und er noch dran ist oder man erst kurz weg war.
+  // Sonst der nächste offene Moment nach der Tageszeit.
+  const tabKey = draftKey('tab', day, '', tracker.id);
+  const [tab, setTab] = useState<Tab>(() => {
+    const due: Tab = isToday ? defaultCheckin(h, checks) : 'morning';
+    return resumeTab(readDraft<RememberedTab<Tab>>(tabKey), day, tracker.id, checks, Date.now(), due) ?? due;
+  });
+  // gemerkt mit der Zeit der Wahl (in `pick`) – nicht beim Verlassen: eine Stunden offene App zählt nicht als
+  // Benutzung. R3-1: auch nicht das bloße Öffnen. Ein von selbst gewählter oder wieder geöffneter Reiter wird
+  // nur gemerkt (damit ein frischer Entwurf darin kurz danach wiederkommt), ohne die Zeit zu erneuern.
+  useEffect(() => {
+    const prev = readDraft<RememberedTab<Tab>>(tabKey);
+    if (prev?.tab !== tab) writeDraft(tabKey, { tab, at: 0 } satisfies RememberedTab<Tab>);
+  }, [tabKey, tab]);
   /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
   const [editing, setEditing] = useState<Entry | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);
   const [undone, setUndone] = useState(false);
-  const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
   const [logOpen, toggleLog, setLogOpen] = useFold('eintragen');
 
   /**
    * Wohin nach dem nächsten Rendern gescrollt wird (vor dem Zeichnen, damit nichts springt):
-   * 'top' – Karte „Eintragen“ oben ausrichten (nach dem Speichern, aus „Mein Tag“);
-   * 'reveal' – nur, wenn das geöffnete Formular unter der Tab-Leiste verschwinden würde.
+   * 'top' – Karte „Eintragen“ oben ausrichten (nach dem Speichern, aus „Mein Tag“).
+   * Ein angetippter Knopf (`from`) bleibt dagegen stehen (D-033, T7): vom Formular wird nur der Anfang
+   * gezeigt, falls er unter der Tab-Leiste läge – höchstens ~160 px plus die Speichern-Leiste.
    */
-  const scrollTo = useRef<'top' | 'reveal' | null>(null);
-  const pick = (t: Tab, scroll: 'top' | 'reveal' | null = 'reveal') => {
+  const scrollTo = useRef<'top' | null>(null);
+  const keep = useKeepInView();
+  const pick = (t: Tab, scroll: 'top' | null = null, from?: Element) => {
     scrollTo.current = scroll;
+    if (from && !scroll) keep(from, { reveal: () => document.querySelector('.composer .cp-body') });
     setLogOpen(true);
+    writeDraft(tabKey, { tab: t, at: Date.now() } satisfies RememberedTab<Tab>);
     setTab(t);
     setEditing(null);
     setSaved(null);
@@ -275,25 +287,15 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     if (!card) return;
     const top = card.getBoundingClientRect().top;
     const gap = 8;
-    if (want === 'top') {
-      // sofort (kein langer Flug über die Seite); der Browser hat die Seite eben erst gekürzt.
-      // Steht die Karte schon gut sichtbar oben, bleibt alles, wo es ist.
-      if (top < 0 || top > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + top - gap, behavior: 'instant' });
-      return;
-    }
-    const body = card.querySelector('.cp-body');
-    const nav = document.querySelector('nav.tabbar')?.getBoundingClientRect().height ?? 0;
-    if (body && body.getBoundingClientRect().top > window.innerHeight - nav - 120) {
-      // Kachelreihe nach oben holen, damit man sieht, dass sich das Formular geöffnet hat
-      const tiles = card.querySelector('.cp-main') ?? card;
-      window.scrollTo({ top: window.scrollY + tiles.getBoundingClientRect().top - gap, behavior: 'smooth' });
-    }
+    // sofort (kein langer Flug über die Seite); der Browser hat die Seite eben erst gekürzt.
+    // Steht die Karte schon gut sichtbar oben, bleibt alles, wo es ist.
+    if (want === 'top' && (top < 0 || top > window.innerHeight * 0.45)) window.scrollTo({ top: window.scrollY + top - gap, behavior: 'instant' });
   });
   // E1b: Karten aus „Mein Tag“ führen hierher (ein Ort zum Eintragen)
   useEffect(
     () => onCompose((want) => pick(want === 'mood' && !checks.midday ? 'midday' : 'symptom', 'top')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [checks.midday],
+    [checks.midday, tabKey],
   );
   const onSaved = (s: SavedNote) => {
     // Das lange Formular wird gleich durch die kurze Bestätigung ersetzt: im selben Bild nach oben
@@ -309,6 +311,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     { key: 'evening', icon: 'moon', label: 'Abend', sub: 'Schlafen gehen', color: '#8C9BE0' },
   ];
   const EXTRA: { key: Extra; icon: string; label: string; color: string }[] = [
+    // D-030: Aktivität zuerst – Skifahren, Spazieren, Arbeit … mit Dauer
+    { key: 'activity', icon: 'walk', label: 'Aktivität', color: ACTIVITY_COLOR },
     { key: 'symptom', icon: 'head', label: 'Beschwerde', color: '#E06A78' },
     { key: 'meal', icon: 'plate', label: 'Essen', color: '#E8835F' },
     { key: 'med', icon: 'pill', label: 'Medizin', color: '#5E9FD8' },
@@ -318,7 +322,6 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   ];
   const isMain = tab === 'morning' || tab === 'midday' || tab === 'evening';
   const doneEntry = isMain ? checks[tab as CheckinKey] : undefined;
-  const favFor = tab === 'meal' || tab === 'med' ? favs.filter((f) => (tab === 'med') === (f.kind === 'med')) : [];
   const title = isMain ? MAIN.find((x) => x.key === tab)!.label : EXTRA.find((x) => x.key === tab)!.label;
 
   let body: React.ReactNode;
@@ -326,7 +329,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     body = (
       <div className="cp-done">
         <SavedCard
-          saved={{ ...saved, rest: [] }}
+          // EINTRAG-6: was eingetragen wurde, mit den eigenen Worten (gekürzt) – nicht nur „Gespeichert“
+          saved={{ ...saved, rest: savedSummary(data.trackers, saved.entry, saved.changes.map((c) => c.field.id), data.bodyFeatures) }}
           undone={undone}
           today={today}
           onClose={() => setSaved(null)}
@@ -361,78 +365,18 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
         </button>
       </div>
     );
-  } else if (tab === 'midday' || tab === 'symptom') {
-    // Mittag und Beschwerde: dieselben Kacheln zum Eintragen und zum Ändern
-    body = (
-      <QuickCheck
-        key={`${tab}-${editing?.id ?? 'new'}`}
-        tracker={tracker}
-        momentKey={tab === 'midday' ? 'midday' : undefined}
-        entry={editing ?? undefined}
-        onCancel={() => setEditing(null)}
-        onSaved={onSaved}
-      />
-    );
-  } else if (tab === 'help') {
-    body = <HelperCard tracker={tracker} onSaved={onSaved} />;
-  } else if (tab === 'toilet') {
-    body = (
-      <FieldsCard
-        key="toilet"
-        tracker={tracker}
-        event={TOILET_EVENT}
-        labels={TOILET_LABELS}
-        hint={TOILET_HINT}
-        onSaved={onSaved}
-      />
-    );
-  } else if (tab === 'measure') {
-    body = <FieldsCard key="measure" tracker={tracker} labels={MEASURE_LABELS} hint={MEASURE_HINT} onSaved={onSaved} />;
   } else {
-    body = (
-      <>
-        {favFor.length > 0 && (
-          <div className="fav-inline">
-            <small className="muted">{tab === 'med' ? 'Schon öfter genommen' : 'Schon öfter gegessen'} – antippen trägt es sofort ein:</small>
-            <div className="fav-chips">
-              {favFor.map((f) => (
-                <button
-                  key={`${f.fieldId}|${f.text}`}
-                  type="button"
-                  className="fav-chip"
-                  onClick={() => {
-                    const entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(tab).toISOString(), values: favoriteValues(tracker, f) };
-                    dispatch({ type: 'entry/save', entry });
-                    onSaved({ entry, changes: [], hint: null });
-                  }}
-                >
-                  <Doodle name={FAVORITE_ICON[f.kind]} size={20} /> {f.text}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <MomentCard
-          key={`${tab}-${editing?.id ?? 'new'}`}
-          bare
-          tracker={tracker}
-          momentKey={tab as MomentKey}
-          entry={editing ?? undefined}
-          icon=""
-          title=""
-          open
-          closeOnSave={false}
-          onSaved={onSaved}
-          onCancel={() => setEditing(null)}
-        />
-      </>
-    );
+    body = <ComposerBody tracker={tracker} tab={tab} editing={editing} onSaved={onSaved} onCancel={() => setEditing(null)} />;
   }
 
   return (
     <>
       {/* Die Nachfrage gilt dem Essen von heute (jetzt) – beim Nachtragen eines anderen Tages nicht zeigen */}
       {isToday && <FollowUpCard tracker={tracker} onSymptoms={() => pick('symptom', 'top')} />}
+      {isToday && (
+        // EINTRAG-3: Antippen öffnet die Aktivität im Fenster (wie in „Mein Tag“), nicht unsichtbar weiter unten
+        <RunningActivityBar tracker={tracker} now={now} />
+      )}
 
       <section className={`card composer ${logOpen ? '' : 'folded'}`}>
         <div className="cp-head">
@@ -454,7 +398,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
                   aria-selected={tab === m.key}
                   className={`cp-mode ${tab === m.key ? 'on' : ''} ${d ? 'done' : ''}`}
                   style={{ '--cat': m.color } as React.CSSProperties}
-                  onClick={() => pick(m.key)}
+                  onClick={(e) => pick(m.key, null, e.currentTarget)}
                 >
                   <Doodle name={d ? 'check' : m.icon} size={26} />
                   <span>{m.label}</span>
@@ -471,7 +415,7 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
                 type="button"
                 className={`cp-chip ${tab === x.key ? 'on' : ''}`}
                 style={{ '--cat': x.color } as React.CSSProperties}
-                onClick={() => pick(x.key)}
+                onClick={(e) => pick(x.key, null, e.currentTarget)}
               >
                 <Doodle name={x.icon} size={18} /> {x.label}
               </button>

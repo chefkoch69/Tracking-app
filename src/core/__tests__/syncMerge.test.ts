@@ -303,4 +303,19 @@ describe('Zusammenführen (mergeData)', () => {
     const remote = data([], { days: { '2026-11-20': { mood: 3 } } });
     expect(Object.keys(mergeData(local, remote, baseOf(base)).merged.days ?? {})).toEqual(['2026-11-20']);
   });
+
+  it('D-031: nur die Notiz einer Beschwerde unterscheidet sich – zwei Geräte, keine geht verloren', async () => {
+    const server = new FakeServer();
+    const noted = (n: string, updatedAt: string): Entry => ({ ...entry('k1', 24, '', updatedAt), values: { kopf: 1 }, symptomDetails: { kopf: { worse: ['Bücken'], ...(n ? { note: n } : {}) } } });
+    server.load(data([noted('', '2026-11-24T10:00:00Z')]));
+    const a = device(server);
+    const b = device(server);
+    const sa = a.sync();
+    const sb = b.sync();
+    await edit(a, sa, () => data([noted('hinter den Augen', '2026-11-24T12:00:00Z')]));
+    const res = await edit(b, sb, () => data([noted('eher pochend', '2026-11-24T11:00:00Z')]));
+    expect(server.state().entries[0].symptomDetails!.kopf).toEqual({ worse: ['Bücken'], note: 'hinter den Augen' });
+    expect(res.conflicts).toHaveLength(1);
+    expect((res.conflicts[0].other as Entry).symptomDetails!.kopf.note).toBe('eher pochend');
+  });
 });

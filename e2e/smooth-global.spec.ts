@@ -35,6 +35,8 @@ test('Reiter: nochmal antippen bringt nach oben, beim Wechsel bleibt die Positio
   await startDiary(page);
   await seedLong(page);
   await tab(page, 'Verlauf').click();
+  // erst wenn der Verlauf wirklich steht („Beschwerden“ gibt es auch auf „Heute“)
+  await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Beschwerden' })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 900));
   await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(900);

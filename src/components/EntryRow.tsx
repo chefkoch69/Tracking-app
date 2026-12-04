@@ -5,19 +5,25 @@ import { entryStory } from '../core/diary/story';
 import type { Entry, Tracker } from '../core/model/types';
 import { navigate } from '../app/router';
 import { severityColor } from './fieldInputs';
+import { useState } from 'react';
+import { ACTIVITY_COLOR } from '../core/diary/activities';
+import { ActivitySheet } from '../features/activity/ActivitySheet';
 
 const ICON_COLOR: Record<string, string> = { '🚶': '#7C93C9', '☀️': '#F0B43C', '🌙': '#7F8FD6', '🙂': '#4FAF92', sprout: '#4FAF92', '❤️': '#C95A66', '🍽': '#E8835F', '🥤': '#5E9FD8', '💊': '#4FAF92', '🤕': '#E06A78', '😊': '#8DBA5E', '📝': '#A584D6' };
 
 /** Ein Eintrag als lesbare Zeile – antippen öffnet ihn zum Bearbeiten (dort auch Löschen). */
-export function EntryRow({ tracker, entry, showTracker }: { tracker: Tracker; entry: Entry; showTracker?: boolean }) {
+export function EntryRow({ tracker, entry, showTracker, hideNotes }: { tracker: Tracker; entry: Entry; showTracker?: boolean; /** Notizen der Beschwerden stehen woanders (EINTRAG-10) */ hideNotes?: boolean }) {
   const { data } = useStore();
   // D-026: mit der Aufwachzeit des Tages steht auch die Liegedauer in der Zeile
-  const s = entryStory(tracker, entry, { wake: data.health?.[entryDay(entry.timestamp)]?.wake });
+  const s = entryStory(tracker, entry, { wake: data.health?.[entryDay(entry.timestamp)]?.wake, noNotes: hideNotes });
+  // D-030: eine Aktivität öffnet sich im Fenster (ändern, beenden, löschen)
+  const [sheet, setSheet] = useState(false);
+  const color = entry.activity ? ACTIVITY_COLOR : ICON_COLOR[s.icon] ?? '#8a8fa8';
   return (
     <li className="entry-row">
-      <button className="er-btn" onClick={() => navigate(`/t/${tracker.id}/entry/${entry.id}`)} aria-label={`${formatClock(new Date(entry.timestamp))}: ${s.title} – bearbeiten`}>
+      <button className="er-btn" onClick={() => (entry.activity ? setSheet(true) : navigate(`/t/${tracker.id}/entry/${entry.id}`))} aria-label={`${formatClock(new Date(entry.timestamp))}: ${s.title} – bearbeiten`}>
         <span className="er-time">{formatClock(new Date(entry.timestamp))}</span>
-        <span className="er-icon" style={{ '--cat': ICON_COLOR[s.icon] ?? '#8a8fa8' } as React.CSSProperties}><Doodle name={s.icon} size={22} /></span>
+        <span className="er-icon" style={{ '--cat': color } as React.CSSProperties}><Doodle name={s.icon} size={22} /></span>
         <span className="er-body">
           <strong className="er-title">
             {showTracker ? `${tracker.name}: ` : ''}
@@ -46,6 +52,7 @@ export function EntryRow({ tracker, entry, showTracker }: { tracker: Tracker; en
         </span>
         <span className="er-chev" aria-hidden>›</span>
       </button>
+      {sheet && <ActivitySheet tracker={tracker} entry={data.entries.find((e) => e.id === entry.id) ?? entry} onClose={() => setSheet(false)} />}
     </li>
   );
 }

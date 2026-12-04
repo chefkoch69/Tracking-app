@@ -7,6 +7,7 @@ import { FEATURES, levelName } from '../body/features';
 import { regionName } from '../body/regions';
 import { fieldByLabel, normLabel } from '../fields/labels';
 import { UP_LABEL, lieMinutes, lieText } from './getUp';
+import { activityIcon, activityText } from './activities';
 
 /** Erzählung liest auch ausgeblendete Felder – alte Einträge können dort Werte haben. */
 const byLabel = (t: Tracker, l: string) => fieldByLabel(t, l, { includeHidden: true });
@@ -82,7 +83,7 @@ const SHORT: Record<string, string> = {
  * `wake`: Aufwachzeit des Tages (Health oder selbst) – mit „Aufgestanden um“ steht dann auch die
  * Liegedauer da („30 Min liegen geblieben“, D-026). Sie wird berechnet, nicht gespeichert.
  */
-export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string } = {}): EntryStory {
+export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string; noNotes?: boolean } = {}): EntryStory {
   const v = entry.values;
   const used = new Set<string>();
   const evField = byLabel(tracker, 'Was ist passiert?');
@@ -139,7 +140,9 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string 
         used.add(d.id);
         return formatValue(d, v[d.id]);
       });
-    details.push(...detailParts(entry.symptomDetails?.[f.id], new Date(entry.timestamp)));
+    const sd = entry.symptomDetails?.[f.id];
+    // EINTRAG-10: wo die Notizen gleich darunter stehen (Fenster der Tagesansicht), nicht doppelt zeigen
+    details.push(...detailParts(ctx.noNotes && sd ? { ...sd, note: undefined } : sd, new Date(entry.timestamp)));
     symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), word: symptomWord(f, x), details });
   }
   symptoms.sort((a, b) => b.value - a.value);
@@ -162,6 +165,14 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string 
     titles.push(symptoms.length ? 'Beschwerden' : none.length ? 'Keine Beschwerden' : 'Eintrag');
   }
 
+  // D-030: eine Aktivität steht als Titel vorne („Skifahren · 3 Std · anstrengend · draußen“);
+  // „Bewegung“ aus „Was ist passiert?“ ist darin schon enthalten
+  if (entry.activity?.name) {
+    const at = activityText(entry.activity, { start: new Date(entry.timestamp) });
+    const rest = titles.filter((x) => !(normLabel(x) === normLabel('Bewegung')) && x !== 'Eintrag' && x !== 'Keine Beschwerden' && x !== 'Beschwerden');
+    titles.splice(0, titles.length, at, ...rest);
+    icon = activityIcon(entry.activity.name);
+  }
   if (entry.flare) titles.unshift('⚠ Schub');
   const note = tracker.fields.find((f) => f.type === 'text' && f.config.multiline);
   let noteText: string | undefined;
@@ -182,5 +193,8 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string 
       return f === up && lie !== null ? [fact, lieText(lie)] : [fact];
     });
 
+  // D-030: die Notiz zur Aktivität steht wie die Tagesnotiz unter dem Eintrag
+  const actNote = entry.activity?.note?.trim();
+  if (actNote) noteText = noteText ? `${noteText} · ${actNote}` : actNote;
   return { icon, title: titles.join(' · '), symptoms, none, facts, note: noteText, body };
 }

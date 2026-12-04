@@ -1,9 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { navigate } from '../../app/router';
+import { dayViewPath, navigate } from '../../app/router';
 import { healthWithManual } from '../../core/analysis/manualHealth';
-import { recentDays } from '../../core/analysis/verlauf';
+import { entriesByDay, recentDays } from '../../core/analysis/verlauf';
 import { daySummary, type DaySummary } from '../../core/diary/feedback';
-import { diaryDay, entryDay } from '../../core/model/dates';
+import { diaryDay } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { DayRow, monthTitle } from './DayRow';
@@ -13,23 +13,11 @@ import { readMemory, useScrollReturn, writeMemory } from './viewMemory';
 const STEP = 30;
 const KEY = 'verlauf:tage';
 
-/** Einträge je Tagebuch-Tag – einmal für alle Tage statt je Tag über alle Einträge. */
-function entriesByDay(entries: Entry[]): Map<string, Entry[]> {
-  const out = new Map<string, Entry[]>();
-  for (const e of entries) {
-    const k = entryDay(e.timestamp);
-    const list = out.get(k);
-    if (list) list.push(e);
-    else out.set(k, [e]);
-  }
-  return out;
-}
-
 const NONE: Entry[] = [];
 
 /**
- * Verlauf › Alle Tage: Tag für Tag, neueste zuerst, mit Monatsüberschriften; ein Tag öffnet „Heute“
- * an diesem Tag. Ältere Tage laden von selbst, wenn das Ende der Liste ins Bild kommt.
+ * Verlauf › Alle Tage: Tag für Tag, neueste zuerst, mit Monatsüberschriften; ein Tag öffnet seine
+ * 24-Stunden-Ansicht (D-032). Ältere Tage laden von selbst, wenn das Ende der Liste ins Bild kommt.
  */
 export function AllDaysPage() {
   const { data } = useStore();
@@ -79,9 +67,10 @@ export function AllDaysPage() {
   const open = useCallback(
     (k: string) => {
       writeMemory(KEY, { days: countRef.current, scrollY: window.scrollY });
-      navigate(k === today ? '/' : `/?d=${k}`);
+      // D-032: ein Tag öffnet die 24-Stunden-Ansicht
+      navigate(dayViewPath(k));
     },
-    [today],
+    [],
   );
 
   if (!summaries.length)
