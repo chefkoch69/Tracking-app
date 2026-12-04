@@ -416,7 +416,13 @@ export function parseSpeech(input: string): SpeechResult {
       // --- Aufstehen, Schlaf, Wecker, Handy
       if (/aufgestanden|aufgewacht|wach geworden|aufstehen|raus aus dem bett/.test(c)) {
         const t = findClock(c);
-        if (t && /aufgewacht|wach geworden|aufgestanden/.test(c)) wake = t;
+        // D-026: Aufwachen und Aufstehen sind zwei Angaben – „um halb 7 aufgestanden“ ist die Aufstehzeit, nicht die Aufwachzeit
+        if (t && /aufgewacht|wach geworden/.test(c)) wake = t;
+        // „um 7 gleich aufgestanden“: aufgewacht und aufgestanden zur selben Zeit – das ist die Aufwachzeit
+        else if (t && /aufgestanden/.test(c)) {
+          if (/sofort|gleich|direkt/.test(c)) wake = t;
+          else values['Aufgestanden um'] = t;
+        }
         if (/aufgestanden|aufgewacht|wach geworden/.test(c)) events.add('aufgestanden');
         if (/sofort|gleich|direkt/.test(c)) values['Gleich aufgestanden?'] = 'ja, sofort';
         else if (/schlummer|snooze|noch.*liegen|liegen (?:ge)?blieben|länger liegen|im bett geblieben/.test(c)) values['Gleich aufgestanden?'] = /schlummer|snooze/.test(c) ? 'nach Schlummern' : 'blieb länger liegen';
@@ -511,6 +517,8 @@ export function parseSpeech(input: string): SpeechResult {
   if (meds.length) values['Medikamente'] = join(meds);
   if (measures.length) values['Maßnahmen'] = join(measures);
   if (wake) events.add('aufgestanden');
+  // wie im Formular: „ja, sofort“ und eine eigene Aufstehzeit widersprächen sich
+  if (values['Gleich aufgestanden?'] === 'ja, sofort') delete values['Aufgestanden um'];
   Object.assign(values, parseMeasurements(input));
   return { values, wake, events: [...events], body: parseBodySpeech(input) };
 }

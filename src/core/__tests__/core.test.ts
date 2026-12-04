@@ -490,7 +490,7 @@ describe('Ein Tracker für alles: Zusammenführen und Abschnitte', () => {
     expect(t.name).toBe('Mein Befinden');
     expect(t.quick).toBe(true);
     const groups = [...new Set(t.fields.map((f) => f.group))];
-    expect(groups).toEqual(['Ereignisse & Essen', 'Schlaf & Aufstehen', 'Nacht & Nase', 'Nasenbluten', 'Bauch & Verdauung', 'Kopf', 'Tinnitus', 'Allgemein', 'Kälte', 'Messwerte', 'Notiz']);
+    expect(groups).toEqual(['Ereignisse & Essen', 'Schlaf & Aufstehen', 'Tagesablauf', 'Nacht & Nase', 'Nasenbluten', 'Bauch & Verdauung', 'Kopf', 'Tinnitus', 'Allgemein', 'Kälte', 'Messwerte', 'Notiz']);
     for (const l of ['Bauchschmerz', 'Lokalisation', 'Kälteempfinden', 'Raumtemperatur', 'Was gegessen?', 'Würgen / Brechreiz']) {
       expect(t.fields.some((f) => f.label === l)).toBe(true);
     }

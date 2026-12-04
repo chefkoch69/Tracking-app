@@ -4,6 +4,7 @@ import type { DayNote, Entry, FieldDef, HealthDay, Tracker } from '../model/type
 import { entriesOf, trackedDays, withQuietDays } from './analytics';
 import { foodGroupsOfList, isFoodField } from './foodGroups';
 import { normLabel } from '../fields/labels';
+import { FIRST_FACTOR_PREFIX, FIRST_LABEL, lieByDay } from '../diary/getUp';
 
 /**
  * „Wirkungen“: Wie geht es dir an Tagen MIT einem Faktor im Vergleich zu Tagen OHNE ihn –
@@ -113,9 +114,12 @@ export function factorsOf(
         if (!cats.length) continue;
         const food = isFoodField(f);
         const groupName = food ? 'Essen & Trinken' : /medik/i.test(f.label) ? 'Medikamente' : f.label.replace(/\?$/, '');
+        // D-026: „Als Erstes gemacht“ teilt Auswahlen mit „Was ist passiert?“ (Toilette, Medikament genommen) –
+        // ohne Vorsilbe stünden zwei gleichnamige Faktoren in der Liste
+        const first = normLabel(f.label) === normLabel(FIRST_LABEL);
         for (const c of cats) {
           if (META_EVENTS.has(normLabel(c))) continue;
-          const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : c;
+          const label = f.type === 'checkbox' ? f.label : f.type === 'select' ? `${f.label.replace(/\?$/, '')}: ${c}` : first ? `${FIRST_FACTOR_PREFIX}${c}` : c;
           add(`${f.id}=${normLabel(c)}`, label, groupName, k);
         }
         if (food) for (const g of foodGroupsOfList(cats)) add(`food:${g.key}`, g.label, 'Essen & Trinken', k);
@@ -123,6 +127,8 @@ export function factorsOf(
       // Beobachtungen an Körperstellen zählen nicht als Faktor (sie sind Ergebnis).
     }
   }
+  // D-026: Liegedauer aus Aufwachzeit und „Aufgestanden um“ (berechnet, nicht gespeichert)
+  for (const [k, min] of lieByDay(trackers, entries, health)) if (min >= 30) add('h:lie>=30', '30+ Min liegen geblieben', 'Schlaf & Bewegung', k);
   for (const [k, h] of Object.entries(health)) {
     if (h.sleepHours !== undefined) {
       if (h.sleepHours < 6) add('h:sleep<6', 'Weniger als 6 h Schlaf', 'Schlaf & Bewegung', k);

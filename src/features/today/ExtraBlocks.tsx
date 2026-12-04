@@ -12,6 +12,7 @@ import {
   type ExtraKey,
 } from '../../core/diary/extras';
 import type { Moment } from '../../core/diary/moments';
+import { DAY_HINT } from '../../core/diary/getUp';
 import { FIELD_TYPES } from '../../core/fields/fieldTypes';
 import { fieldByLabel } from '../../core/fields/labels';
 import type { FieldDef, FieldValue, Tracker } from '../../core/model/types';
@@ -32,6 +33,7 @@ export function revealFirstError(root: HTMLElement | null) {
 }
 
 const BLOCKS: Record<ExtraKey, { label: string; icon: string; color: string }> = {
+  day: { label: 'Dein Tag', icon: 'calendar', color: '#7C93C9' },
   symptom: { label: 'Beschwerde', icon: 'head', color: '#E06A78' },
   meal: { label: 'Essen & Trinken', icon: 'plate', color: '#E8835F' },
   med: { label: 'Medizin & was hilft', icon: 'pill', color: '#5E9FD8' },
@@ -163,7 +165,7 @@ export function ExtraBlocks({
     }
     return (
       <>
-        <p className="muted small">{k === 'toilet' ? TOILET_HINT : MEASURE_HINT}</p>
+        <p className="muted small">{k === 'toilet' ? TOILET_HINT : k === 'day' ? DAY_HINT : MEASURE_HINT}</p>
         <FieldRows idPrefix={`dz-${k}`} fields={fields} values={values} errors={errors} onChange={onChange} />
       </>
     );

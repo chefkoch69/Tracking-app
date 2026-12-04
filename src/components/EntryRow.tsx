@@ -1,4 +1,5 @@
-import { formatClock } from '../core/model/dates';
+import { entryDay, formatClock } from '../core/model/dates';
+import { useStore } from '../state/store';
 import { Doodle } from './Doodle';
 import { entryStory } from '../core/diary/story';
 import type { Entry, Tracker } from '../core/model/types';
@@ -9,7 +10,9 @@ const ICON_COLOR: Record<string, string> = { '🚶': '#7C93C9', '☀️': '#F0B4
 
 /** Ein Eintrag als lesbare Zeile – antippen öffnet ihn zum Bearbeiten (dort auch Löschen). */
 export function EntryRow({ tracker, entry, showTracker }: { tracker: Tracker; entry: Entry; showTracker?: boolean }) {
-  const s = entryStory(tracker, entry);
+  const { data } = useStore();
+  // D-026: mit der Aufwachzeit des Tages steht auch die Liegedauer in der Zeile
+  const s = entryStory(tracker, entry, { wake: data.health?.[entryDay(entry.timestamp)]?.wake });
   return (
     <li className="entry-row">
       <button className="er-btn" onClick={() => navigate(`/t/${tracker.id}/entry/${entry.id}`)} aria-label={`${formatClock(new Date(entry.timestamp))}: ${s.title} – bearbeiten`}>

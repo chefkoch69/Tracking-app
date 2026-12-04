@@ -295,7 +295,7 @@ export function reportDetailLines(
     const h = health?.[k];
     if (h) {
       const hp = [
-        h.wake && `aufgestanden ${h.wake}`,
+        h.wake && `aufgewacht ${h.wake}`,
         h.sleepHours !== undefined && `${fmtLevel(h.sleepHours)} h Schlaf`,
         h.steps !== undefined && `${h.steps} Schritte`,
         h.restingHr !== undefined && `Ruhepuls ${h.restingHr}`,
