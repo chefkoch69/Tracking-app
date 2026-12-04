@@ -7,7 +7,7 @@ import { ACTIVITY_COLOR, durationText } from '../../core/diary/activities';
 import { clockText } from '../../core/diary/dayTimeline';
 import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { toLocalInput } from '../../core/model/dates';
-import type { Tracker } from '../../core/model/types';
+import type { Entry, Tracker } from '../../core/model/types';
 import { ComposerBody, type ComposerExtra } from '../today/ComposerBody';
 
 export const KINDS: { key: ComposerExtra; icon: string; label: string; color: string }[] = [
@@ -47,7 +47,7 @@ export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClos
   /** heute: keine Uhrzeit nach jetzt (TAG-4) */
   notAfterNow?: boolean;
   onClose: () => void;
-  onSaved: (entryId: string) => void;
+  onSaved: (entry: Entry) => void;
   onKind: (kind: ComposerExtra | undefined) => void;
   /** Beginn bzw. Länge aus dem Fenster geändert (Länge bleibt, wenn nur der Beginn kommt) */
   onDraft: (change: { start: number; end?: number | null }) => void;
@@ -137,7 +137,7 @@ export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClos
             }}
           >
             <EntryDayProvider day={day} clock={free ? undefined : valid} draft={entryDraft}>
-              <ComposerBody key={kind ?? ''} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry.id)} onCancel={() => onKind(undefined)} />
+              <ComposerBody key={kind ?? ''} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry)} onCancel={() => onKind(undefined)} />
             </EntryDayProvider>
           </div>
         </>

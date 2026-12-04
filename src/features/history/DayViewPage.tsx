@@ -15,6 +15,7 @@ import { mainTracker } from '../../core/diary/mainTracker';
 import {
   EDGE_GRAB_PX,
   UNDO_CHANGED,
+  undoAddBlocked,
   HANDLE_HIT,
   changeText,
   draftFromDraw,
@@ -514,6 +515,13 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
   // gezogen wird nur ohne Rubber-Band (iOS) – die Klasse setzt der Gesten-Haken
   useEffect(() => () => document.documentElement.classList.remove('dv-dragging'), []);
 
+  /** #76 §2-2: der gerade angelegte Eintrag, wie er direkt nach dem Speichern im Speicher steht */
+  const added = useRef<{ id: string; saved?: Entry } | null>(null);
+  useEffect(() => {
+    const a = added.current;
+    if (a && !a.saved) a.saved = data.entries.find((e) => e.id === a.id);
+  }, [data.entries]);
+
   /** TAG-3: nach dem Speichern den neuen Eintrag ins Bild holen, falls er außerhalb liegt (der Puls soll zu sehen sein). */
   const showNew = useRef<string | null>(null);
   useEffect(() => {
@@ -664,10 +672,18 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           draft={draft}
           notAfterNow={isToday}
           onClose={dropDraft}
-          onSaved={(id) => {
+          onSaved={(e) => {
             dropDraft();
-            showNew.current = id;
-            setHighlight(id);
+            showNew.current = e.id;
+            setHighlight(e.id);
+            // #76 §2-2: „Eingetragen · 18:30 · Rückgängig“ – entfernt denselben Eintrag, solange er unverändert ist
+            // so, wie ihn der Speicher abgelegt hat (mit `updatedAt`) – steht er schon im letzten Stand, gleich merken, sonst beim nächsten
+            added.current = { id: e.id, saved: dataRef.current.entries.find((x) => x.id === e.id) };
+            undo.show(`Eingetragen · ${clockText(new Date(e.timestamp).getTime())}`, () => {
+              const blocked = undoAddBlocked(dataRef.current.entries.find((x) => x.id === e.id), added.current?.id === e.id ? added.current.saved : undefined);
+              if (blocked) return blocked;
+              dispatch({ type: 'entry/delete', id: e.id });
+            });
           }}
           onInput={() => {
             draftDirty.current = true;

@@ -625,6 +625,45 @@ for (const [width, height] of [
       await expect(page.locator('.dv-draft .dv-handle')).toHaveCount(0);
     });
 
+    test('22 (#76 §2-2): neuer Eintrag aus dem Raster – Rückgängig entfernt ihn; inzwischen geändert bleibt er', async ({ page }) => {
+      await startDiary(page);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      const bar = page.locator('.undo-bar');
+      const addKopf = async () => {
+        await scrollTo(page, 17);
+        const p = await at(page, 18, 30);
+        await page.mouse.click(p.x, p.y + 6);
+        await page.getByRole('dialog', { name: 'Was war um 18:30?' }).getByRole('button', { name: 'Beschwerde', exact: true }).click();
+        const qa = page.locator('.qa-sheet');
+        const tile = qa.getByRole('button', { name: /^Kopfschmerz/ }).first();
+        await tile.click();
+        await tile.click();
+        await qa.getByRole('button', { name: /^Speichern/ }).first().click();
+        await expect(bar).toContainText('Eingetragen · 18:30');
+      };
+      const n0 = (await stored(page)).entries.length;
+      await addKopf();
+      expect((await stored(page)).entries).toHaveLength(n0 + 1);
+      await bar.getByRole('button', { name: 'Rückgängig' }).click();
+      await expect(bar).toContainText('✓ Zurückgenommen');
+      await expect.poll(async () => (await stored(page)).entries.length).toBe(n0);
+      await expect(item(page, 'Kopfschmerz')).toHaveCount(0);
+
+      // inzwischen im Fenster um 15 Min verschoben: „Rückgängig“ auf der Seite entfernt ihn nicht
+      await addKopf();
+      await item(page, 'Kopfschmerz').getByRole('button').first().click();
+      const sheet = page.getByRole('dialog', { name: /Kopfschmerz/ });
+      await sheet.getByRole('button', { name: 'Um 15 Minuten später' }).click();
+      await expect.poll(async () => local((await stored(page)).entries.at(-1).timestamp)).toBe('18:45');
+      await sheet.getByRole('button', { name: 'Schließen' }).click();
+      await expect(sheet).toHaveCount(0);
+      await bar.getByRole('button', { name: 'Rückgängig' }).click();
+      await expect(bar).toContainText('Inzwischen geändert – nicht entfernt');
+      await page.waitForTimeout(100);
+      expect((await stored(page)).entries).toHaveLength(n0 + 1);
+      expect(local((await stored(page)).entries.at(-1).timestamp)).toBe('18:45');
+    });
+
     test('23 (#76 §2-4): Rückgängig auf der Seite überschreibt keine spätere Änderung aus dem Fenster', async ({ page }) => {
       await startDiary(page);
       await seed(page, ['kopf']);

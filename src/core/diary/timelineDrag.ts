@@ -472,6 +472,7 @@ export function sameTimes(a: Entry, b: Entry): boolean {
 /** #76 §2-4: Texte, wenn „Rückgängig“ nichts schreibt (statt „✓ Zurückgenommen“). */
 export const UNDO_GONE = 'Eintrag gibt es nicht mehr – nichts zurückgenommen';
 export const UNDO_CHANGED = 'Inzwischen geändert – nicht zurückgenommen';
+export const UNDO_NOT_REMOVED = 'Inzwischen geändert – nicht entfernt';
 
 /**
  * #76 §2-4: Rückgängig für Uhrzeit bzw. Dauer (Verschieben, Dauer, Beenden) – nur, solange der Eintrag
@@ -483,4 +484,24 @@ export function undoTimes(current: Entry | undefined, after: Entry, before: Entr
   if (!current) return UNDO_GONE;
   if (!sameTimes(current, after)) return UNDO_CHANGED;
   return undoFields(current, before);
+}
+
+/** Gleicher Inhalt (Schlüssel-Reihenfolge egal) – für „seit dem Speichern unverändert“. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
+  const kb = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
+/**
+ * #76 §2-2: ein neu angelegter Eintrag – „Rückgängig“ entfernt ihn nur, solange er seit dem Speichern
+ * unverändert ist (`saved` = wie ihn der Speicher abgelegt hat: gleiches `updatedAt` und gleicher Inhalt).
+ * null = entfernen, sonst der Grund.
+ */
+export function undoAddBlocked(current: Entry | undefined, saved: Entry | undefined): string | null {
+  if (!current) return UNDO_GONE;
+  if (!saved || current.updatedAt !== saved.updatedAt || !sameValue(current, saved)) return UNDO_NOT_REMOVED;
+  return null;
 }

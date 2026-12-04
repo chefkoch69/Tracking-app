@@ -19,10 +19,12 @@ import {
   retimeEntry,
   UNDO_CHANGED,
   UNDO_GONE,
+  UNDO_NOT_REMOVED,
   sameTimes,
   setActivityEnd,
   shiftEntry,
   snap,
+  undoAddBlocked,
   undoFields,
   undoTimes,
   yToTime,
@@ -342,6 +344,23 @@ describe('Daten sicher', () => {
     const ended = ok(resizeActivity(run, 'end', ms(2, 15), new Date(2026, 11, 2, 15))).entry;
     expect(undoTimes({ ...ended, timestamp: ts(2, 12, 45) }, ended, run)).toBe(UNDO_CHANGED);
     expect((undoTimes(ended, ended, run) as Entry).activity).toEqual({ name: 'Skifahren', ongoing: true });
+  });
+
+  it('#76 §2-2: neu angelegt – Rückgängig entfernt ihn nur, solange er seit dem Speichern unverändert ist', () => {
+    const saved = point('n', ts(1, 18, 30), { updatedAt: '2026-12-04T10:00:00.000Z', symptomDetails: { f1: { note: 'a' } } });
+    expect(undoAddBlocked(saved, saved)).toBeNull();
+    // gleicher Inhalt, andere Schlüssel-Reihenfolge (z. B. nach dem Abgleich)
+    const { values, ...rest } = saved;
+    expect(undoAddBlocked({ ...rest, values } as Entry, saved)).toBeNull();
+    // Uhrzeit bzw. Notiz inzwischen geändert – neues updatedAt, auch per Abgleich
+    expect(undoAddBlocked({ ...saved, timestamp: ts(1, 18, 45), updatedAt: '2026-12-04T10:00:05.000Z' }, saved)).toBe(UNDO_NOT_REMOVED);
+    expect(undoAddBlocked({ ...saved, updatedAt: '2026-12-04T10:00:05.000Z' }, saved)).toBe(UNDO_NOT_REMOVED);
+    // geändert in derselben Millisekunde (gleiches updatedAt): der Inhalt zählt
+    expect(undoAddBlocked({ ...saved, timestamp: ts(1, 18, 45) }, saved)).toBe(UNDO_NOT_REMOVED);
+    expect(undoAddBlocked({ ...saved, symptomDetails: { f1: { note: 'b' } } }, saved)).toBe(UNDO_NOT_REMOVED);
+    expect(undoAddBlocked(undefined, saved)).toBe(UNDO_GONE);
+    // gespeicherte Fassung unbekannt: sicherheitshalber nicht entfernen
+    expect(undoAddBlocked(saved, undefined)).toBe(UNDO_NOT_REMOVED);
   });
 
   const data = (entries: Entry[]): AppData => ({ version: 1, trackers: [], reminders: {}, entries });
