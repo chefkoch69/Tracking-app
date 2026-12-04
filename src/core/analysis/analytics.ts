@@ -1,6 +1,7 @@
 import { addDays, dayKey, diaryDay, monthKey, parseDayKey, startOfDay, weekKey, entryDay } from '../model/dates';
 import { aggregationOf, fieldSpec } from '../fields/fieldTypes';
 import { daySlotStatus } from '../diary/schedule';
+import { isActivityOnly } from '../diary/activities';
 import type { Aggregation, Entry, FieldDef, Tracker } from '../model/types';
 
 /**
@@ -368,10 +369,11 @@ export function averageGapMinutes(entries: Entry[]): number | null {
  * Tage, an denen überhaupt etwas eingetragen wurde (Einträge des Trackers oder Tageswerte).
  * Nur an diesen Tagen gilt „Beschwerde nicht eingetragen“ als „keine Beschwerde“ (0).
  * Tage ganz ohne Eintrag bleiben Lücken – dort wissen wir nichts.
+ * D-030: Ein reiner Aktivitäts-Eintrag macht einen Tag nicht zu einem eingetragenen Tag (keine erfundene 0).
  */
 export function trackedDays(entries: Entry[], days: Record<string, unknown> = {}): Set<string> {
   const out = new Set<string>(Object.keys(days));
-  for (const e of entries) out.add(entryDay(e.timestamp));
+  for (const e of entries) if (!isActivityOnly(e)) out.add(entryDay(e.timestamp));
   return out;
 }
 
