@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kurzbefehl „Befinden Sync“ – Anleitung</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Inter, "DejaVu Sans", sans-serif; color: #1c1c1e; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 6mm; letter-spacing: -0.02em; }
+  h2 { font-size: 16pt; margin: 0 0 3mm; letter-spacing: -0.01em; display: flex; align-items: center; gap: 3mm; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 2mm; }
+  p { margin: 0 0 2.5mm; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .num { display: inline-flex; width: 9mm; height: 9mm; border-radius: 50%; background: #0a84ff; color: #fff; font-size: 12pt; align-items: center; justify-content: center; flex: none; }
+  .lead { font-size: 12pt; color: #3a3a3c; }
+  .muted { color: #6e6e73; }
+  .small { font-size: 9pt; }
+  .en { font-weight: 650; }
+  .de { color: #8e8e93; font-weight: 400; font-size: 0.9em; }
+  code, .mono { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.92em; background: #f2f2f7; padding: 0.3mm 1.2mm; border-radius: 1.2mm; }
+  .box { border-radius: 4mm; padding: 4mm 5mm; margin: 3mm 0; }
+  .tip { background: #eef6ff; border: 1px solid #cfe3ff; }
+  .warn { background: #fff6e5; border: 1px solid #ffe0a3; }
+  .ok { background: #ecf9ef; border: 1px solid #c3ecce; }
+  .box > b:first-child { display: block; margin-bottom: 1mm; }
+  ol.steps { margin: 0; padding-left: 5.5mm; }
+  ol.steps li { margin-bottom: 2.2mm; padding-left: 1mm; }
+  .cols { display: grid; grid-template-columns: 1fr 68mm; gap: 7mm; align-items: start; }
+  .cols.even { grid-template-columns: 1fr 1fr; }
+  table { border-collapse: collapse; width: 100%; font-size: 9.8pt; }
+  th, td { text-align: left; padding: 2mm 2.5mm; border-bottom: 1px solid #e5e5ea; vertical-align: top; }
+  th { font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.04em; color: #6e6e73; font-weight: 600; }
+  .letter { display: inline-flex; width: 7mm; height: 7mm; border-radius: 1.6mm; background: #1c1c1e; color: #fff; font-family: "JetBrains Mono", monospace; font-weight: 700; align-items: center; justify-content: center; }
+
+  /* ---- iPhone-Nachbildungen ---- */
+  .phone { background: #f2f2f7; border: 2.2mm solid #1c1c1e; border-radius: 9mm; padding: 6mm 3.5mm 5mm; position: relative; }
+  .phone::before { content: ""; position: absolute; top: 1.6mm; left: 50%; transform: translateX(-50%); width: 18mm; height: 2.6mm; border-radius: 2mm; background: #1c1c1e; }
+  .phone .bar { display: flex; align-items: center; gap: 2mm; font-weight: 650; font-size: 10pt; margin: 1mm 1mm 3mm; }
+  .phone .bar .back { width: 6.5mm; height: 6.5mm; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; color: #1c1c1e; font-size: 11pt; box-shadow: 0 0 0 1px #e5e5ea; }
+  .card { background: #fff; border-radius: 3.6mm; padding: 2.6mm 3mm; margin-bottom: 2mm; font-size: 9.6pt; line-height: 1.75; box-shadow: 0 0.3mm 1mm rgba(0,0,0,0.04); }
+  .card.indent { margin-left: 4mm; border-left: 1mm solid #d1d1d6; }
+  .card .row { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #efeff4; margin: 1mm -3mm 0; padding: 1mm 3mm 0; }
+  .chip { display: inline-block; background: #e3efff; color: #0a6cff; border-radius: 1.6mm; padding: 0 1.4mm; line-height: 1.5; }
+  .var { display: inline-flex; align-items: center; gap: 0.8mm; background: #0a84ff; color: #fff; border-radius: 1.6mm; padding: 0 1.4mm; line-height: 1.5; font-size: 0.95em; }
+  .var.purple { background: #8e5cf7; }
+  .ico { display: inline-flex; width: 5mm; height: 5mm; border-radius: 1.2mm; align-items: center; justify-content: center; font-size: 7.5pt; vertical-align: -1mm; margin-right: 1.2mm; color: #fff; }
+  .ico.health { background: #fff; box-shadow: 0 0 0 1px #e5e5ea; color: #ff2d55; }
+  .ico.grey { background: #8e8e93; }
+  .ico.orange { background: #ff9500; }
+  .ico.green { background: #34c759; }
+  .ico.yellow { background: #ffcc00; color: #1c1c1e; }
+  .toggle { width: 8mm; height: 4.6mm; border-radius: 3mm; background: #e5e5ea; position: relative; display: inline-block; }
+  .toggle::after { content: ""; position: absolute; top: 0.4mm; left: 0.4mm; width: 3.8mm; height: 3.8mm; border-radius: 50%; background: #fff; box-shadow: 0 0.2mm 0.6mm rgba(0,0,0,0.25); }
+  .toggle.on { background: #34c759; }
+  .toggle.on::after { left: auto; right: 0.4mm; }
+  .search { background: #fff; border-radius: 3mm; padding: 1.6mm 3mm; color: #8e8e93; margin-bottom: 2mm; font-size: 9.5pt; }
+  .listitem { background: #fff; padding: 1.8mm 3mm; border-bottom: 1px solid #efeff4; font-size: 9.5pt; display: flex; align-items: center; justify-content: space-between; }
+  .listitem:first-child { border-radius: 3mm 3mm 0 0; }
+  .listitem:last-child { border-radius: 0 0 3mm 3mm; border-bottom: none; }
+  .listitem.sel { color: #0a6cff; font-weight: 600; }
+  .hl { outline: 0.7mm solid #ff3b30; outline-offset: 0.6mm; border-radius: 1.6mm; }
+  .tap { display: inline-flex; width: 4.6mm; height: 4.6mm; border-radius: 50%; background: #ff3b30; color: #fff; font-size: 7pt; font-weight: 700; align-items: center; justify-content: center; vertical-align: 0.4mm; margin: 0 0.6mm; }
+  .caption { font-size: 8.5pt; color: #6e6e73; text-align: center; margin-top: 2mm; }
+  .keybar { display: flex; gap: 1.5mm; background: #d1d3d9; padding: 1.6mm; border-radius: 2mm; margin-top: 2mm; font-size: 8.5pt; flex-wrap: wrap; }
+  .keybar span { background: #fff; border-radius: 1.4mm; padding: 0.6mm 1.8mm; }
+  .sheet { background: #fff; border-radius: 3.6mm; padding: 3mm; text-align: center; }
+  .btn { display: block; border-radius: 3.6mm; padding: 2mm; text-align: center; font-weight: 650; margin-top: 2mm; }
+  .btn.blue { background: #0a84ff; color: #fff; }
+  .btn.white { background: #fff; color: #1c1c1e; box-shadow: 0 0 0 1px #e5e5ea; }
+  .flow { display: grid; gap: 1.6mm; }
+  .flow .card { margin: 0; }
+  .brace { border-left: 1mm solid #0a84ff; padding-left: 3mm; margin: 2mm 0; }
+  .brace .tag { font-size: 8.5pt; color: #0a84ff; font-weight: 650; margin-bottom: 1mm; }
+  .footer-note { margin-top: 5mm; font-size: 8.5pt; color: #8e8e93; }
+  .check li { list-style: none; position: relative; padding-left: 6mm; margin-bottom: 1.6mm; }
+  .check li::before { content: "☐"; position: absolute; left: 0; color: #0a84ff; }
+  .check { padding-left: 0; }
+</style>
+</head>
+<body>
+
+<!-- ============ Seite 1: Überblick ============ -->
+<section class="page">
+  <p class="muted small" style="margin-bottom:10mm">„Mein Befinden“ · Anleitung · Stand Dezember 2026 · für iPhone mit iOS 18 oder neuer (Bildschirme auf Englisch)</p>
+  <h1>Gesundheitsdaten automatisch<br>ins Tagebuch schicken</h1>
+  <p class="lead">Du baust <b>einmal</b> einen Kurzbefehl namens <b>„Befinden Sync“</b>. Danach schickt dein iPhone jeden Tag von selbst die
+    Werte der <b>letzten 7 Tage</b> aus Apple Health an deine App. Hattest du ein paar Tage keine Zeit, kommen die fehlenden Tage beim
+    nächsten Mal automatisch nach.</p>
+
+  <h3>Was geschickt wird</h3>
+  <table>
+    <tr><th style="width:42%">Wert</th><th>Was die App daraus macht</th></tr>
+    <tr><td><span class="en">Sleep</span> <span class="de">(Schlaf)</span></td><td>Einschlafen, Aufwachen, Schlafdauer je Nacht</td></tr>
+    <tr><td><span class="en">Steps</span> <span class="de">(Schritte)</span></td><td>Schritte je Tag, nicht doppelt bei iPhone + Armband</td></tr>
+    <tr><td><span class="en">Resting Heart Rate</span> <span class="de">(Ruhepuls)</span></td><td>Ruhepuls je Tag</td></tr>
+    <tr><td><span class="en">Heart Rate Variability</span> <span class="de">(HRV)</span></td><td>HRV-Mittel je Tag</td></tr>
+    <tr><td><span class="en">Exercise Minutes</span> <span class="de">(Trainingsminuten)</span></td><td>Trainingsminuten je Tag</td></tr>
+    <tr><td><span class="en">Weight</span> <span class="de">(Gewicht) – nur mit Waage</span></td><td>letztes Gewicht des Tages</td></tr>
+  </table>
+
+  <h3>Du brauchst</h3>
+  <ul class="check">
+    <li>dein iPhone, <b>entsperrt</b>, und die App <b>Shortcuts</b> <span class="de">(Kurzbefehle)</span> – ist vorinstalliert</li>
+    <li>deine <b>Health-Adresse</b> aus „Mein Befinden“ (Schritt 1)</li>
+    <li>etwa <b>15–20 Minuten</b> Zeit. Das meiste ist fünfmal derselbe Block.</li>
+  </ul>
+
+  <div class="box tip"><b>So ist der Kurzbefehl aufgebaut</b>
+    Für jeden Wert gibt es einen <b>Block aus 5 Aktionen</b> (plus ein automatisches „End Repeat“): Werte suchen → für jeden Wert eine Textzeile bauen → Zeilen zusammenfügen →
+    in einer Sammel-Variable merken. Am Ende werden alle Zeilen zusammen an deine App geschickt. Du baust den ersten Block genau nach
+    Bildern und die anderen genauso, nur mit anderem Typ und Buchstaben.</div>
+
+  <div class="box warn"><b>Datenschutz</b>
+    Die Health-Adresse enthält deinen persönlichen Schlüssel. Gib sie niemandem und teile den fertigen Kurzbefehl <b>nicht</b> per Link,
+    sonst könnte jemand Daten in dein Tagebuch schicken.</div>
+</section>
+
+<!-- ============ Seite 2: Gesamtbild ============ -->
+<section class="page">
+  <h2>So sieht der fertige Kurzbefehl aus</h2>
+  <p class="muted">Damit du beim Bauen weißt, wo du hinwillst. Die Blöcke 2–6 sehen aus wie Block 1, nur Typ und Buchstabe ändern sich.</p>
+  <div class="cols even">
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> Befinden Sync</div>
+      <div class="brace"><div class="tag">Block 1 · Schlaf</div>
+        <div class="flow">
+          <div class="card"><span class="ico health">♥</span>Find <span class="chip">Health Samples</span> where <span class="chip">All</span> …<br>Type is <span class="chip">Sleep</span> · Start Date <span class="chip">is in the last</span> <span class="chip">7</span> <span class="chip">days</span></div>
+          <div class="card"><span class="ico grey">↻</span>Repeat with each item in <span class="var">♥ Health Samples</span></div>
+          <div class="card indent"><span class="ico yellow">T</span>S|<span class="var purple">Start Date</span>|<span class="var purple">End Date</span>|<span class="var purple">Value</span>|<span class="var purple">Source</span></div>
+          <div class="card"><span class="ico grey">↻</span>End Repeat</div>
+          <div class="card"><span class="ico yellow">T</span>Combine <span class="var">Repeat Results</span> with <span class="chip">New Lines</span></div>
+          <div class="card"><span class="ico orange">x</span>Add <span class="var">Combined Text</span> to <span class="chip">Befinden</span></div>
+        </div>
+      </div>
+      <div class="brace"><div class="tag">Block 2–6 · gleich gebaut</div>
+        <div class="card muted">Steps · T&nbsp;&nbsp;|&nbsp;&nbsp;Resting Heart Rate · R&nbsp;&nbsp;|&nbsp;&nbsp;Heart Rate Variability · V&nbsp;&nbsp;|&nbsp;&nbsp;Exercise Minutes · E&nbsp;&nbsp;|&nbsp;&nbsp;Weight · W</div>
+      </div>
+      <div class="brace"><div class="tag">Ende · Abschicken</div>
+        <div class="flow">
+          <div class="card"><span class="ico yellow">T</span>Combine <span class="var orange-v" style="background:#ff9500">Befinden</span> with <span class="chip">New Lines</span></div>
+          <div class="card"><span class="ico green">⇣</span>Get contents of <span class="chip">https://…/api/health?key=…</span><br>Method <span class="chip">POST</span> · Request Body <span class="chip">File</span> · <span class="var">Combined Text</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Die Buchstaben</h3>
+      <p>Jede Zeile, die zur App geht, beginnt mit einem Buchstaben. Daran erkennt die App, was der Wert bedeutet.</p>
+      <table>
+        <tr><th>Block</th><th>Type <span class="de">(Typ)</span></th><th>Buchst.</th></tr>
+        <tr><td>1</td><td>Sleep</td><td><span class="letter">S</span></td></tr>
+        <tr><td>2</td><td>Steps</td><td><span class="letter">T</span></td></tr>
+        <tr><td>3</td><td>Resting Heart Rate</td><td><span class="letter">R</span></td></tr>
+        <tr><td>4</td><td>Heart Rate Variability</td><td><span class="letter">V</span></td></tr>
+        <tr><td>5</td><td>Exercise Minutes</td><td><span class="letter">E</span></td></tr>
+        <tr><td>6</td><td>Weight <span class="muted small">(optional)</span></td><td><span class="letter">W</span></td></tr>
+      </table>
+      <div class="box tip small"><b>Eine Zeile sieht so aus (Beispieldaten)</b>
+        <span class="mono">S|3 Dec 2026 at 23:40|4 Dec 2026 at 03:05|Core|Zepp Life</span><br><br>
+        Buchstabe | Beginn | Ende | Wert | Quelle. Die senkrechten Striche <b>|</b> tippst du selbst.</div>
+      <div class="box tip small"><b>Wo ist der Strich „|“?</b>
+        Auf der iPhone-Tastatur: <b>123</b> → <b>#+=</b> → zweite Reihe, Taste <b>|</b>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Seite 3: Adresse + neuer Kurzbefehl ============ -->
+<section class="page">
+  <h2><span class="num">1</span> Deine Health-Adresse holen</h2>
+  <div class="cols">
+    <div>
+      <ol class="steps">
+        <li>Öffne <b>„Mein Befinden“</b> → <b>Einstellungen</b> → Bereich <b>Apple Health</b>.</li>
+        <li>Unter <b>„Aufstehzeit automatisch“</b>: auf <b>„Meine Wecker-Adresse erstellen“</b> tippen.</li>
+        <li>Darunter steht die <b>Health-Adresse</b>. Tippe <b>„Health-Adresse kopieren“</b>. Sie sieht so aus:<br>
+          <span class="mono small">https://…/api/health?key=…</span></li>
+      </ol>
+      <div class="box warn small"><b>Du hast die Wecker-Automation schon eingerichtet?</b>
+        Dann <b>keine neue Adresse erstellen</b>, sonst funktioniert die Wecker-Automation nicht mehr. Stattdessen: In Shortcuts die
+        Wecker-Automation öffnen, die Adresse dort kopieren und im Text <b>wake</b> durch <b>health</b> ersetzen. Der Schlüssel dahinter bleibt gleich.</div>
+      <div class="box tip small"><b>Tipp</b>Die Adresse wird nur direkt nach dem Erstellen angezeigt. Am besten gleich weitermachen,
+        dann ist sie noch in der Zwischenablage.</div>
+    </div>
+    <div class="phone">
+      <div class="card" style="line-height:1.5">
+        <b>☀ Aufstehzeit automatisch</b><br>
+        <span class="muted small">Deine Wecker-Adresse (nur jetzt sichtbar):</span><br>
+        <span class="mono small">https://…/api/wake?key=…</span><br>
+        <span class="btn blue" style="margin:1.5mm 0 2.5mm;padding:1.2mm">Adresse kopieren</span>
+        <span class="muted small">Health-Adresse für den Sync-Kurzbefehl:</span><br>
+        <span class="mono small">https://…/api/health?key=…</span><br>
+        <span class="btn white hl" style="padding:1.2mm">Health-Adresse kopieren</span>
+      </div>
+      <div class="caption">In „Mein Befinden“ → Einstellungen</div>
+    </div>
+  </div>
+
+  <h2 style="margin-top:8mm"><span class="num">2</span> Neuen Kurzbefehl anlegen</h2>
+  <div class="cols">
+    <div>
+      <ol class="steps">
+        <li>App <b>Shortcuts</b> öffnen → unten <b class="en">Shortcuts</b> → oben rechts <b>+</b>.</li>
+        <li>Oben auf den Namen <b>„New Shortcut“</b> tippen → <b class="en">Rename</b> <span class="de">(Umbenennen)</span> →
+          <b>Befinden Sync</b> eingeben → <b class="en">Done</b>.</li>
+        <li>Du siehst unten das Suchfeld <b class="en">Search Actions</b>. Hier suchst du ab jetzt jede Aktion.</li>
+      </ol>
+      <div class="box tip small"><b>So fügst du eine Aktion hinzu</b>Ins Suchfeld unten tippen → Namen eintippen (z. B. „find health“) → den
+        Treffer <b>einmal antippen</b>. Die Aktion erscheint unter der letzten Aktion.</div>
+    </div>
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> Befinden Sync <span class="muted" style="font-weight:400">⌄</span></div>
+      <div class="card muted" style="text-align:center;line-height:1.5;padding:6mm 3mm">Noch keine Aktionen</div>
+      <div class="search hl">🔍 Search Actions</div>
+      <div class="caption">Leerer Kurzbefehl mit Suchfeld</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Seite 4: Block 1 – Suchen ============ -->
+<section class="page">
+  <h2><span class="num">3</span> Block 1 bauen: Schlaf suchen</h2>
+  <div class="cols">
+    <div>
+      <ol class="steps">
+        <li>Suchfeld: <b>find health</b> → <b class="en">Find Health Samples</b> <span class="de">(Health-Messwerte suchen)</span> antippen.</li>
+        <li>In der Aktion auf <b class="en">Add Filter</b> tippen. Es erscheint eine Zeile <b>Type is …</b>.</li>
+        <li>Auf den blauen Typ tippen <span class="tap">1</span> → in der langen Liste nach unten zu <b class="en">Sleep</b> → antippen.
+          <span class="muted small">(Bei älteren iOS heißt er „Sleep Analysis“.)</span></li>
+        <li>Nochmals <b class="en">Add Filter</b> → die neue Zeile auf <b class="en">Start Date</b> stellen <span class="tap">2</span>.</li>
+        <li>Daneben <b class="en">is in the last</b> wählen, Zahl <b>7</b>, Einheit <b class="en">days</b> <span class="tap">3</span>.</li>
+        <li><b class="en">Sort by</b> bleibt <b>None</b>, <b class="en">Limit</b> bleibt <b>aus</b> <span class="tap">4</span>.</li>
+      </ol>
+      <div class="box ok small"><b>So hast du es schon gemacht</b>Das ist genau die Aktion von deinem Bildschirmfoto. Wenn du sie schon hast: perfekt, weiter mit Schritt 4.</div>
+    </div>
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> <span class="ico health">♥</span>Find Health Samples Where</div>
+      <div class="card">
+        <span class="ico health">♥</span>Find <span class="chip">Health Samples</span><br>where <span class="chip">All</span> of the following are true
+        <div class="row"><span>Type is <span class="chip hl">Sleep</span> <span class="tap">1</span></span></div>
+        <div class="row"><span>Start Date <span class="tap">2</span> <span class="chip hl">is in the last</span> <span class="chip">7</span> <span class="chip">days</span> <span class="tap">3</span></span></div>
+        <div class="row"><span style="color:#0a84ff">⊕ Add Filter</span></div>
+        <div class="row"><span>Sort by</span><span style="color:#0a84ff">None</span></div>
+        <div class="row"><span>Limit <span class="tap">4</span></span><span class="toggle"></span></div>
+      </div>
+      <div class="caption">So muss die Aktion aussehen</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Seite 5: Block 1 – Wiederholen + Text ============ -->
+<section class="page">
+  <h2><span class="num">4</span> Für jeden Wert eine Zeile bauen</h2>
+  <div class="cols">
+    <div>
+      <h3 style="margin-top:0">a) Wiederholen</h3>
+      <ol class="steps">
+        <li>Suchfeld: <b>repeat</b> → <b class="en">Repeat with Each</b> <span class="de">(Wiederholen mit jedem)</span> antippen.</li>
+        <li>Prüfen: Dort steht <b>Repeat with each item in</b> <span class="var">♥ Health Samples</span>. Steht dort etwas anderes:
+          auf den blauen Baustein tippen → <b class="en">Select Variable</b> → die <b>Find-Aktion direkt darüber</b> antippen.</li>
+        <li>Darunter erscheint automatisch <b class="en">End Repeat</b>. Nichts daran ändern.</li>
+      </ol>
+      <h3>b) Textzeile in die Wiederholung</h3>
+      <ol class="steps" start="4">
+        <li>Suchfeld: <b>text</b> → Aktion <b class="en">Text</b> antippen. Sie muss <b>zwischen</b> „Repeat“ und „End Repeat“ stehen
+          (eingerückt). Wenn nicht: Aktion gedrückt halten und hineinziehen.</li>
+        <li>In das Textfeld tippen und <b>S|</b> schreiben.</li>
+        <li>Über der Tastatur siehst du Variablen. Tippe auf <span class="var">Repeat Item</span> <span class="tap">A</span>.
+          Der blaue Baustein steht jetzt im Text.</li>
+        <li>Auf diesen Baustein <b>tippen</b> → im Menü <b class="en">Start Date</b> wählen <span class="tap">B</span>.</li>
+        <li><b>|</b> tippen → wieder <span class="var">Repeat Item</span> → antippen → <b class="en">End Date</b>.</li>
+        <li><b>|</b> → <span class="var">Repeat Item</span> → <b class="en">Value</b>.</li>
+        <li><b>|</b> → <span class="var">Repeat Item</span> → <b class="en">Source</b>.</li>
+      </ol>
+      <div class="box warn small"><b>Ganz wichtig</b>Keine Leerzeichen und kein Zeilenumbruch im Text. Genau: Buchstabe, Strich, Baustein, Strich …
+        Der Text hat <b>4 Striche</b>.</div>
+    </div>
+    <div>
+      <div class="phone">
+        <div class="bar"><span class="back">‹</span> Befinden Sync</div>
+        <div class="card"><span class="ico health">♥</span>Find <span class="chip">Health Samples</span> … <span class="chip">Sleep</span> …</div>
+        <div class="card"><span class="ico grey">↻</span>Repeat with each item in <span class="var">♥ Health Samples</span></div>
+        <div class="card indent"><span class="ico yellow">T</span>S|<span class="var purple">Start Date</span>|<span class="var purple">End Date</span>|<span class="var purple">Value</span>|<span class="var purple">Source</span></div>
+        <div class="card"><span class="ico grey">↻</span>End Repeat</div>
+        <div class="keybar"><span class="hl">↻ Repeat Item</span> <span>Repeat Index</span> <span>Health Samples</span></div>
+        <div class="caption">Variablen-Leiste über der Tastatur <span class="tap">A</span></div>
+      </div>
+      <div class="phone" style="margin-top:4mm">
+        <div class="card" style="line-height:1.5"><b>Repeat Item</b> <span class="muted small">(Health Sample)</span></div>
+        <div class="listitem">Type</div>
+        <div class="listitem">Value</div>
+        <div class="listitem sel hl">Start Date <span class="tap">B</span></div>
+        <div class="listitem">End Date</div>
+        <div class="listitem">Duration</div>
+        <div class="listitem">Source</div>
+        <div class="caption">Menü nach Tippen auf den Baustein. Reihenfolge kann leicht abweichen.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Seite 6: Block 1 – zusammenfassen ============ -->
+<section class="page">
+  <h2><span class="num">5</span> Zeilen zusammenfügen und merken</h2>
+  <div class="cols">
+    <div>
+      <ol class="steps">
+        <li>Suchfeld: <b>combine</b> → <b class="en">Combine Text</b> <span class="de">(Text kombinieren)</span> antippen.
+          Sie muss <b>unter</b> „End Repeat“ stehen, nicht eingerückt.</li>
+        <li>Es soll heißen: <b>Combine</b> <span class="var">Repeat Results</span> <b>with</b> <span class="chip">New Lines</span>.
+          Steht dort „Spaces“: antippen → <b class="en">New Lines</b> <span class="tap">1</span>.</li>
+        <li>Suchfeld: <b>add to variable</b> → <b class="en">Add to Variable</b> <span class="de">(Zu Variable hinzufügen)</span> antippen.</li>
+        <li>Es soll heißen: <b>Add</b> <span class="var">Combined Text</span> <b>to</b> … → auf das Feld „Variable Name“ tippen →
+          <b>Befinden</b> eingeben <span class="tap">2</span>.</li>
+      </ol>
+      <div class="box ok"><b>Block 1 ist fertig 🎉</b>
+        Du hast jetzt 6 Zeilen: Find → Repeat → Text → End Repeat → Combine Text → Add to Variable.</div>
+      <div class="box tip small"><b>Warum die Variable „Befinden“?</b>
+        Jeder Block legt seine Zeilen in dieselbe Sammel-Variable. Am Ende wird sie einmal als Ganzes verschickt.
+        Schreibweise in allen Blöcken <b>genau gleich</b>: <span class="mono">Befinden</span>.</div>
+    </div>
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> Befinden Sync</div>
+      <div class="card"><span class="ico grey">↻</span>End Repeat</div>
+      <div class="card"><span class="ico yellow">T</span>Combine <span class="var">Repeat Results</span> with <span class="chip hl">New Lines</span> <span class="tap">1</span></div>
+      <div class="card"><span class="ico orange">x</span>Add <span class="var">Combined Text</span> to <span class="chip hl">Befinden</span> <span class="tap">2</span></div>
+      <div class="search">🔍 Search Actions</div>
+      <div class="caption">Ende von Block 1</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Seite 7: Blöcke 2–6 ============ -->
+<section class="page">
+  <h2><span class="num">6</span> Die anderen Werte: Blöcke 2 bis 6</h2>
+  <p>Jetzt dasselbe noch vier- bis fünfmal, <b>jeweils unten anhängen</b>. Es ändern sich nur <b>zwei Dinge</b>: der <b>Type</b> in
+    „Find Health Samples“ und der <b>Buchstabe</b> vorne im Text.</p>
+  <table>
+    <tr><th>Block</th><th>1) Find Health Samples · Type is …</th><th>2) Text beginnt mit</th><th>Hinweis</th></tr>
+    <tr><td>2</td><td><b class="en">Steps</b> <span class="de">(Schritte)</span></td><td><span class="mono">T|</span></td><td class="small muted">T wie „Tritte“, S ist schon Schlaf</td></tr>
+    <tr><td>3</td><td><b class="en">Resting Heart Rate</b> <span class="de">(Ruhepuls)</span></td><td><span class="mono">R|</span></td><td class="small muted"></td></tr>
+    <tr><td>4</td><td><b class="en">Heart Rate Variability</b> <span class="de">(HRV)</span></td><td><span class="mono">V|</span></td><td class="small muted"></td></tr>
+    <tr><td>5</td><td><b class="en">Exercise Minutes</b> <span class="de">(Trainingsminuten)</span></td><td><span class="mono">E|</span></td><td class="small muted"></td></tr>
+    <tr><td>6</td><td><b class="en">Weight</b> <span class="de">(Gewicht)</span></td><td><span class="mono">W|</span></td><td class="small muted">nur wenn eine Waage in Health schreibt</td></tr>
+  </table>
+
+  <h3>Checkliste je Block</h3>
+  <ul class="check">
+    <li><b class="en">Find Health Samples</b>: Type ändern, <b>Start Date is in the last 7 days</b>, Limit aus</li>
+    <li><b class="en">Repeat with Each</b>: zeigt auf die <b>Find-Aktion direkt darüber</b>, nicht auf Block 1!</li>
+    <li><b class="en">Text</b> eingerückt in der Wiederholung: <b>Buchstabe|Start Date|End Date|Value|Source</b></li>
+    <li><b class="en">Combine Text</b>: <span class="var">Repeat Results</span> dieses Blocks, <b>New Lines</b></li>
+    <li><b class="en">Add to Variable</b>: <span class="var">Combined Text</span> dieses Blocks → <b>Befinden</b></li>
+  </ul>
+
+  <div class="box warn"><b>Häufigster Fehler</b>
+    Beim Hinzufügen setzt Shortcuts meist automatisch den Baustein der <b>Aktion direkt darüber</b> ein. Das ist richtig.
+    Tippe trotzdem kurz auf <span class="var">Health Samples</span>, <span class="var">Repeat Results</span> und <span class="var">Combined Text</span>:
+    Der Kurzbefehl springt dann zu der Aktion, auf die der Baustein zeigt. Es muss die aus <b>diesem</b> Block sein.</div>
+
+  <div class="box tip small"><b>Schneller (wenn du es dir zutraust)</b>
+    Block 1 per <b>gedrückt halten → Duplicate</b> kopieren geht auch. Danach müssen aber <b>alle blauen Bausteine</b> im neuen Block
+    neu gewählt werden, weil sie oft noch auf Block 1 zeigen. Neu bauen ist meist genauso schnell und sicherer.</div>
+
+  <div class="box tip small"><b>Kein Ruhepuls oder keine HRV in Health?</b>
+    Manche Armbänder schreiben nicht alle Werte in Apple Health. Das schadet nicht: Der Block findet dann nichts und die Spalte bleibt leer.
+    Schau in der Health-App nach (Durchsuchen → Herz), was da ist.</div>
+</section>
+
+<!-- ============ Seite 8: Abschicken ============ -->
+<section class="page">
+  <h2><span class="num">7</span> Alles an die App schicken</h2>
+  <div class="cols">
+    <div>
+      <ol class="steps">
+        <li>Ganz unten, unter dem letzten Block: <b>combine</b> → <b class="en">Combine Text</b>.</li>
+        <li>Auf den ersten Baustein tippen → <b class="en">Select Variable</b> → <b>eine der „Add to Variable“-Aktionen</b> antippen, oder
+          über der Tastatur die Variable <span class="var" style="background:#ff9500">Befinden</span> wählen. Dann
+          <b class="en">New Lines</b> einstellen <span class="tap">1</span>.</li>
+        <li>Suchfeld: <b>url</b> → <b class="en">Get Contents of URL</b> <span class="de">(Inhalte von URL abrufen)</span>.</li>
+        <li>Auf das blaue Feld <b>URL</b> tippen, den Platzhalter löschen, dann <b class="en">Paste</b> <span class="de">(Einsetzen)</span>:
+          deine <b>Health-Adresse</b> aus Schritt 1 <span class="tap">2</span>.</li>
+        <li>Auf den Pfeil <b>›</b> bzw. <b class="en">Show More</b> tippen. <b class="en">Method</b> → <b>POST</b> <span class="tap">3</span>.</li>
+        <li><b class="en">Request Body</b> → <b class="en">File</b> <span class="tap">4</span>. Darunter auf <b class="en">File</b> tippen →
+          <b class="en">Select Variable</b> → das <b>letzte Combine Text</b> (direkt darüber) <span class="tap">5</span>.</li>
+        <li>Headers bleiben leer. Der Schlüssel steckt schon in der Adresse.</li>
+      </ol>
+    </div>
+    <div class="phone">
+      <div class="bar"><span class="back">‹</span> Befinden Sync</div>
+      <div class="card"><span class="ico yellow">T</span>Combine <span class="var" style="background:#ff9500">Befinden</span> with <span class="chip">New Lines</span> <span class="tap">1</span></div>
+      <div class="card">
+        <span class="ico green">⇣</span>Get contents of <span class="chip hl">https://…/api/health?key=…</span> <span class="tap">2</span>
+        <div class="row"><span>Method <span class="tap">3</span></span><span style="color:#0a84ff">POST</span></div>
+        <div class="row"><span>Headers</span><span class="muted">⊕</span></div>
+        <div class="row"><span>Request Body <span class="tap">4</span></span><span style="color:#0a84ff">File</span></div>
+        <div class="row"><span>File <span class="tap">5</span></span><span class="var">Combined Text</span></div>
+      </div>
+      <div class="caption">Die letzten zwei Aktionen</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Seite 9: Testen ============ -->
+<section class="page">
+  <h2><span class="num">8</span> Einmal von Hand testen und Zugriff erlauben</h2>
+  <div class="cols">
+    <div>
+      <ol class="steps">
+        <li>iPhone <b>entsperrt</b> lassen. Unten rechts auf <b>▶</b> tippen.</li>
+        <li>Es erscheint <b>„Allow “Shortcuts” to access your Health data?“</b>. Dieses Fenster kennst du schon. Jetzt stehen <b>alle Werte</b>
+          darin (Sleep, Steps, Resting Heart Rate …).</li>
+        <li>Alle Schalter sind normalerweise schon grün (oben steht dann <b class="en">Deselect … Topics</b>). Falls einer grau ist: antippen.
+          Dann <b class="en">Continue</b> <span class="de">(Weiter)</span>.</li>
+        <li>Eventuell fragt Shortcuts noch: <b>„Allow Befinden Sync to connect to …?“</b> → <b class="en">Always Allow</b>
+          <span class="de">(Immer erlauben)</span>. Das ist wichtig, sonst bleibt die Automation später hängen.</li>
+        <li>Der Kurzbefehl läuft ein paar Sekunden. Kommt eine Fehlermeldung, siehe Seite 11.</li>
+        <li>„Mein Befinden“ öffnen → Einstellungen → Apple Health → Tabelle <b>„Letzte Tage“</b>: Schlaf, Schritte, Ruhepuls … stehen drin.</li>
+      </ol>
+    </div>
+    <div class="phone">
+      <div class="sheet">
+        <div style="font-weight:650;margin-bottom:2mm">Health Access</div>
+        <div style="font-size:13pt"><span class="ico health" style="width:9mm;height:9mm;font-size:13pt">♥</span> → <span class="ico" style="width:9mm;height:9mm;background:linear-gradient(135deg,#ff5e98,#5b3cf5)">◆</span></div>
+        <div style="text-align:left;font-weight:700;margin:2mm 0 1mm">Allow “Shortcuts” to access your Health data?</div>
+        <div class="listitem" style="color:#0a84ff;border-radius:3mm">Deselect 5 Topics</div>
+        <div style="text-align:left;font-weight:650;margin:2mm 0 1mm">Read Access</div>
+        <div class="listitem" style="border-radius:3mm 3mm 0 0">Steps <span class="toggle on"></span></div>
+        <div class="listitem">Sleep <span class="toggle on"></span></div>
+        <div class="listitem">Resting Heart Rate <span class="toggle on"></span></div>
+        <div class="listitem">Heart Rate Variability <span class="toggle on"></span></div>
+        <div class="listitem" style="border-radius:0 0 3mm 3mm">Exercise Minutes <span class="toggle on"></span></div>
+        <span class="btn blue hl">Continue</span>
+        <span class="btn white">Don’t Allow</span>
+      </div>
+      <div class="caption">Alle Schalter grün</div>
+    </div>
+  </div>
+  <div class="box tip small"><b>Später ändern</b>
+    Einstellungen → Datenschutz &amp; Sicherheit <span class="de">(Privacy &amp; Security)</span> → Health → Shortcuts.</div>
+</section>
+
+<!-- ============ Seite 10: Automation ============ -->
+<section class="page">
+  <h2><span class="num">9</span> Automatisch jeden Tag</h2>
+  <p>Apple gibt Health-Daten nur bei <b>entsperrtem</b> iPhone heraus. Darum startet der Kurzbefehl am besten dann, wenn du das Handy
+    sowieso benutzt: beim <b>Schließen der Zepp-App</b>. Dann hat das Armband gerade frisch synchronisiert. Zusätzlich gibt es eine Uhrzeit als Sicherheitsnetz.</p>
+  <div class="cols">
+    <div>
+      <h3 style="margin-top:0">Automation A: Zepp geschlossen</h3>
+      <ol class="steps">
+        <li>Shortcuts → unten <b class="en">Automation</b> → oben <b>+</b> <span class="de">(New Automation)</span>.</li>
+        <li>In der Liste <b class="en">App</b> antippen <span class="tap">1</span>.</li>
+        <li><b class="en">App</b> → <b class="en">Choose</b> → <b>Zepp</b> → <b class="en">Done</b>.</li>
+        <li>Haken bei <b class="en">Is Closed</b> setzen, <b class="en">Is Opened</b> abwählen <span class="tap">2</span>.</li>
+        <li>Unten <b class="en">Run Immediately</b> <span class="de">(Sofort ausführen)</span> wählen <span class="tap">3</span>.
+          <b class="en">Notify When Run</b> aus.</li>
+        <li><b class="en">Next</b> → in der Liste <b>Befinden Sync</b> antippen. Fertig.</li>
+      </ol>
+      <h3>Automation B: Sicherheitsnetz mittags</h3>
+      <ol class="steps">
+        <li>Wieder <b>+</b> → <b class="en">Time of Day</b> → <b>12:00</b>, <b class="en">Daily</b>.</li>
+        <li><b class="en">Run Immediately</b> → <b class="en">Next</b> → <b>Befinden Sync</b>.</li>
+      </ol>
+      <div class="box tip small"><b>Kein Zepp?</b> Nimm bei Automation A eine App, die du jeden Morgen öffnest, oder <b class="en">Alarm → Is Stopped</b>.
+        Beim Wecker ist das iPhone aber oft noch gesperrt, dann kommt dieser Lauf leer an. Das schadet nicht, der nächste holt alles nach.</div>
+    </div>
+    <div>
+      <div class="phone">
+        <div class="bar"><span class="back">‹</span> When</div>
+        <div class="card" style="line-height:1.6">
+          <b>App</b> <span class="chip">Zepp</span>
+          <div class="row"><span>Is Opened</span><span class="muted">○</span></div>
+          <div class="row"><span>Is Closed <span class="tap">2</span></span><span style="color:#0a84ff" class="hl">✓</span></div>
+        </div>
+        <div class="card" style="line-height:1.6">
+          <div class="row" style="border:0;margin-top:0;padding-top:0"><span>Run After Confirmation</span><span class="muted">○</span></div>
+          <div class="row"><span>Run Immediately <span class="tap">3</span></span><span style="color:#0a84ff" class="hl">✓</span></div>
+          <div class="row"><span>Notify When Run</span><span class="toggle"></span></div>
+        </div>
+        <span class="btn blue">Next</span>
+        <div class="caption">Automation A</div>
+      </div>
+      <div class="phone" style="margin-top:4mm">
+        <div class="bar">New Automation</div>
+        <div class="listitem">⏰ Time of Day</div>
+        <div class="listitem">⏰ Alarm</div>
+        <div class="listitem hl">▦ App <span class="tap">1</span></div>
+        <div class="listitem">🔋 Battery Level</div>
+        <div class="caption">Auswahl der Auslöser (Ausschnitt)</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Seite 11: Fehlerhilfe ============ -->
+<section class="page">
+  <h2>Wenn etwas nicht klappt</h2>
+  <table>
+    <tr><th style="width:38%">Was du siehst</th><th>Was hilft</th></tr>
+    <tr><td><b>„Schlüssel fehlt oder stimmt nicht.“</b></td><td>Die Adresse in „Get Contents of URL“ ist falsch oder alt. Neu kopieren (Schritt 1). Muss <span class="mono">/api/health?key=</span> enthalten, nicht <span class="mono">/api/wake</span>.</td></tr>
+    <tr><td><b>„Leer oder zu groß.“</b></td><td>Es kam nichts an. iPhone war gesperrt, oder „Befinden“ ist in einem Block anders geschrieben. Oder das letzte Combine Text zeigt nicht auf „Befinden“.</td></tr>
+    <tr><td>Kurzbefehl läuft, aber die Tabelle „Letzte Tage“ bleibt leer</td><td>Im Text einer Wiederholung fehlt ein Strich, oder es steht ein Leerzeichen/Zeilenumbruch drin. Text prüfen: <span class="mono">S|Start Date|End Date|Value|Source</span>.</td></tr>
+    <tr><td>Schlaf fehlt, Schritte da</td><td>Block 1: Type muss <b>Sleep</b> sein (nicht „Sleep Changes“). Zepp-App einmal öffnen, damit das Armband an Health übergibt.</td></tr>
+    <tr><td>Ruhepuls, HRV oder Training bleiben leer</td><td>Prüfen, ob Health diese Werte überhaupt hat (Health-App → Durchsuchen). Nicht jedes Armband liefert alles. Sonst: Health-Zugriff (Seite 8) für diesen Wert erlauben.</td></tr>
+    <tr><td>Kurzbefehl ist sehr langsam</td><td>Schritte haben viele Einzelwerte. Wenn bei Block 2 in „Find Health Samples“ die Option <b class="en">Group By</b> erscheint: <b class="en">Day</b> wählen. Die App versteht beides.</td></tr>
+    <tr><td>Automation läuft nicht</td><td>In der Automation muss <b class="en">Run Immediately</b> gewählt sein. Einmal von Hand ▶ ausführen und bei der Frage nach der Verbindung <b class="en">Always Allow</b> wählen.</td></tr>
+    <tr><td>Werte doppelt so hoch</td><td>Kommt nicht vor: Die App nimmt je Tag nur eine Quelle (iPhone <i>oder</i> Armband). Wenn doch, bitte melden.</td></tr>
+  </table>
+
+  <div class="box tip" style="margin-top:6mm"><b>Gut zu wissen</b>
+    <ul style="margin:1mm 0 0;padding-left:5mm">
+      <li>Jeder Lauf schickt die <b>letzten 7 Tage</b>. Mehrmals am Tag laufen ist kein Problem, nichts wird doppelt gezählt.</li>
+      <li>Die Werte landen zuerst im Eingang auf deinem Server und werden beim <b>nächsten Öffnen</b> von „Mein Befinden“ übernommen.</li>
+      <li>Die Aufstehzeit kommt weiter über die Wecker-Automation. Zusätzlich liest die App sie jetzt aus dem Schlafende.</li>
+      <li>Die Bezeichnungen können je nach iOS-Version leicht abweichen (z. B. „Sleep Analysis“ statt „Sleep“).</li>
+    </ul>
+  </div>
+  <p class="footer-note">Alle Beispielwerte in dieser Anleitung sind erfunden. Die Bilder sind nachgezeichnet und keine echten Bildschirmfotos.</p>
+</section>
+
+</body>
+</html>

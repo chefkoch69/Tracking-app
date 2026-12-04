@@ -9,6 +9,13 @@ import type { HealthDay } from '../model/types';
  *   T|<Beginn>|<Ende>|<Anzahl>|<Quelle>  Schritte
  *   H|<Beginn>|<Ende>|<Puls>|<Quelle>    Herzfrequenz (optional)
  *   V|<Beginn>|<Ende>|<ms>|<Quelle>      Herzfrequenzvariabilität (optional)
+ *   R|<Beginn>|<Ende>|<Puls>|<Quelle>    Ruheherzfrequenz (optional, geht vor dem Wert aus H)
+ *   E|<Beginn>|<Ende>|<min>|<Quelle>     Trainingsminuten (optional)
+ *   A|<Beginn>|<Ende>|<kcal>|<Quelle>    Aktive Energie (optional)
+ *   W|<Beginn>|<Ende>|<kg>|<Quelle>      Gewicht (optional)
+ *
+ * Statt des Buchstabens darf auch der Name des Health-Typs stehen (englisch oder deutsch,
+ * z. B. „Resting Heart Rate“, „Trainingsminuten“), falls ein Kurzbefehl die Eigenschaft „Typ“ nutzt.
  *
  * Daraus wird je Nacht Einschlafen, Aufwachen und Schlafdauer, je Tag die Schritte und ein
  * Ruhepuls. Bei mehreren Quellen (iPhone + Armband) zählt je Tag die Quelle mit den meisten Daten,
@@ -52,7 +59,25 @@ interface Sample {
   source: string;
 }
 
-export const looksLikeSamples = (text: string) => /^\s*[STH]\s*\|/m.test(text);
+/** Kennbuchstabe einer Zeile: Buchstabe selbst oder Name des Health-Typs (englisch/deutsch). */
+export function sampleKind(raw: string): string | null {
+  const t = raw.trim().toLowerCase();
+  if (/^[sthvrewa]$/.test(t)) return t.toUpperCase();
+  if (/sleep|schlaf/.test(t)) return 'S';
+  if (/^steps?\b|step count|schritte/.test(t)) return 'T';
+  if (/variab/.test(t)) return 'V';
+  if (/resting|ruhe/.test(t)) return 'R';
+  if (/heart rate|herzfrequenz|^puls/.test(t)) return 'H';
+  if (/exercise|training/.test(t)) return 'E';
+  if (/active energy|aktive energie|aktivenergie/.test(t)) return 'A';
+  if (/weight|body mass|gewicht/.test(t)) return 'W';
+  return null;
+}
+
+export const looksLikeSamples = (text: string) => text.split(/\r?\n/).some((l) => {
+  const parts = l.split('|');
+  return parts.length >= 4 && sampleKind(parts[0]) !== null;
+});
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 /** Ganze Zahl (Schritte, Puls): Tausenderpunkte/-kommas ignorieren, Nachkommastellen abschneiden. */
@@ -61,16 +86,25 @@ const num = (s: string) => {
   const n = Number(t.replace(/[^\d-]/g, ''));
   return t && Number.isFinite(n) ? n : null;
 };
+/** Kommazahl (Gewicht, Minuten): „72,5“, „72.5“, „1.234,5“, Einheit dahinter ignorieren. */
+const dec = (s: string) => {
+  let t = s.trim().replace(/[^\d.,-]/g, '');
+  if (/,\d+$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else t = t.replace(/,/g, '');
+  const n = Number(t);
+  return t && Number.isFinite(n) ? n : null;
+};
 
 export function parseHealthSamples(text: string): HealthDay[] {
   const samples: Sample[] = [];
   for (const line of text.split(/\r?\n/)) {
     const parts = line.split('|').map((x) => x.trim());
-    if (parts.length < 4 || !/^[STH]$/i.test(parts[0])) continue;
+    const kind = parts.length >= 4 ? sampleKind(parts[0]) : null;
+    if (!kind) continue;
     const start = parseShortcutDate(parts[1]);
     const end = parseShortcutDate(parts[2]) ?? start;
     if (!start || !end) continue;
-    samples.push({ kind: parts[0].toUpperCase(), start, end, value: parts[3], source: parts[4] || '' });
+    samples.push({ kind, start, end, value: parts[3], source: parts[4] || '' });
   }
   const days = new Map<string, HealthDay>();
   const day = (k: string) => {
@@ -133,6 +167,22 @@ export function parseHealthSamples(text: string): HealthDay[] {
   }
   for (const [k, m] of byDay) day(k).steps = Math.round(Math.max(...m.values()));
 
+  // Summe je Tag, eine Quelle je Tag (die mit der größten Summe) – für Trainingsminuten und aktive Energie
+  const sumPerDay = (kind: string) => {
+    const per = new Map<string, Map<string, number>>();
+    for (const x of samples.filter((s) => s.kind === kind)) {
+      const v = dec(x.value);
+      if (v === null || v < 0) continue;
+      const k = dayKey(x.start);
+      const m = per.get(k) ?? new Map<string, number>();
+      m.set(x.source, (m.get(x.source) ?? 0) + v);
+      per.set(k, m);
+    }
+    return [...per].map(([k, m]) => [k, Math.round(Math.max(...m.values()))] as const);
+  };
+  for (const [k, v] of sumPerDay('E')) day(k).exerciseMin = v;
+  for (const [k, v] of sumPerDay('A')) day(k).activeKcal = v;
+
   // --- Ruhepuls: niedrige Werte der Nacht (0–6 Uhr), 10. Perzentil
   const hr = new Map<string, number[]>();
   for (const x of samples.filter((s) => s.kind === 'H')) {
@@ -142,6 +192,24 @@ export function parseHealthSamples(text: string): HealthDay[] {
     hr.set(k, [...(hr.get(k) ?? []), v]);
   }
   for (const [k, list] of hr) day(k).restingHr = [...list].sort((a, b) => a - b)[Math.floor(list.length * 0.1)];
+
+  // --- Ruheherzfrequenz direkt aus Health (genauer als die Schätzung aus H): Mittel je Tag
+  const rest = new Map<string, number[]>();
+  for (const x of samples.filter((s) => s.kind === 'R')) {
+    const v = dec(x.value);
+    if (v === null || v < 25 || v > 150) continue;
+    const k = dayKey(x.start);
+    rest.set(k, [...(rest.get(k) ?? []), v]);
+  }
+  for (const [k, list] of rest) day(k).restingHr = Math.round(list.reduce((a, b) => a + b, 0) / list.length);
+
+  // --- Gewicht: letzte Messung des Tages
+  const weights = samples.filter((s) => s.kind === 'W').sort((a, b) => a.start.getTime() - b.start.getTime());
+  for (const x of weights) {
+    const v = dec(x.value);
+    if (v === null || v < 20 || v > 400) continue;
+    day(dayKey(x.start)).weight = Math.round(v * 10) / 10;
+  }
 
   // --- HRV: Mittel je Tag
   const hrv = new Map<string, number[]>();
@@ -153,5 +221,7 @@ export function parseHealthSamples(text: string): HealthDay[] {
   }
   for (const [k, list] of hrv) day(k).hrv = Math.round(list.reduce((a, b) => a + b, 0) / list.length);
 
-  return [...days.values()].filter((d) => d.wake || d.steps !== undefined || d.restingHr !== undefined || d.hrv !== undefined).sort((a, b) => a.date.localeCompare(b.date));
+  return [...days.values()]
+    .filter((d) => d.wake || [d.steps, d.restingHr, d.hrv, d.exerciseMin, d.activeKcal, d.weight].some((v) => v !== undefined))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }

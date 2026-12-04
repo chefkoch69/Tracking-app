@@ -166,6 +166,39 @@ describe('Kurzbefehl: Rohdaten mehrerer Tage', () => {
   });
 });
 
+import { sampleKind } from '../diary/healthSamples';
+describe('Kurzbefehl: Ruhepuls, HRV, Training, Gewicht', () => {
+  it('liest britisches und deutsches Datum mit 24 Stunden', () => {
+    const uk = parseShortcutDate('4 Dec 2026 at 06:49')!;
+    expect([uk.getMonth(), uk.getDate(), uk.getHours(), uk.getMinutes()]).toEqual([11, 4, 6, 49]);
+    const de = parseShortcutDate('4. Dez. 2026 um 06:49')!;
+    expect([de.getMonth(), de.getDate(), de.getHours()]).toEqual([11, 4, 6]);
+  });
+  it('erkennt Buchstaben und Typnamen', () => {
+    expect(['S', 'Sleep', 'Schlafanalyse', 'Steps', 'Schritte', 'Resting Heart Rate', 'Ruheherzfrequenz', 'Heart Rate Variability', 'Heart Rate', 'Exercise Minutes', 'Trainingsminuten', 'Active Energy', 'Weight', 'Gewicht', 'Runny Nose'].map(sampleKind))
+      .toEqual(['S', 'S', 'S', 'T', 'T', 'R', 'R', 'V', 'H', 'E', 'E', 'A', 'W', 'W', null]);
+  });
+  it('übernimmt HRV, Ruhepuls, Trainingsminuten und Gewicht je Tag', () => {
+    const lines = [
+      'V|4 Dec 2026 at 03:10|4 Dec 2026 at 03:11|40|Zepp Life',
+      'V|4 Dec 2026 at 05:10|4 Dec 2026 at 05:11|50|Zepp Life',
+      'R|4 Dec 2026 at 00:00|4 Dec 2026 at 23:59|52|Zepp Life',
+      'H|4 Dec 2026 at 03:00|4 Dec 2026 at 03:00|60|Zepp Life',
+      'E|4 Dec 2026 at 10:00|4 Dec 2026 at 10:20|20|Zepp Life',
+      'E|4 Dec 2026 at 17:00|4 Dec 2026 at 17:15|15|Zepp Life',
+      'E|4 Dec 2026 at 17:00|4 Dec 2026 at 17:10|10|iPhone',
+      'A|4 Dec 2026 at 17:00|4 Dec 2026 at 17:10|123,4|Zepp Life',
+      'W|4 Dec 2026 at 07:00|4 Dec 2026 at 07:00|72,5|Waage',
+      'W|4 Dec 2026 at 20:00|4 Dec 2026 at 20:00|73.1|Waage',
+      'Resting Heart Rate|3 Dec 2026 at 00:00|3 Dec 2026 at 23:59|55|Zepp Life',
+    ].join('\n');
+    const days = parseHealthText(lines);
+    const d4 = days.find((d) => d.date === '2026-12-04')!;
+    expect(d4).toMatchObject({ hrv: 45, restingHr: 52, exerciseMin: 35, activeKcal: 123, weight: 73.1 });
+    expect(days.find((d) => d.date === '2026-12-03')!.restingHr).toBe(55);
+  });
+});
+
 import { observationsOf, regionStats } from '../body/observations';
 describe('Körperkarte: ein System mit dem Tagebuch', () => {
   it('leitet Körperstellen aus Kälte, Kopf und Bauch ab und nimmt direkte Einträge dazu', () => {

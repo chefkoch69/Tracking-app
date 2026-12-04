@@ -129,8 +129,9 @@ export function HealthSettings() {
               kombinieren.
             </li>
             <li>
-              Optional genauso: <b>Herzfrequenzvariabilität</b> <i>(Heart Rate Variability)</i> mit <code>V|Startdatum|Enddatum|Wert|Quelle</code> und{' '}
-              <b>Herzfrequenz</b> <i>(Heart Rate)</i> mit <code>H|Startdatum|Enddatum|Wert|Quelle</code>.
+              Genauso (je ein eigener Block): <b>Ruhepuls</b> <i>(Resting Heart Rate)</i> mit <code>R|…</code>,{' '}
+              <b>Herzfrequenzvariabilität</b> <i>(Heart Rate Variability)</i> mit <code>V|…</code>, <b>Trainingsminuten</b>{' '}
+              <i>(Exercise Minutes)</i> mit <code>E|…</code>, optional <b>Gewicht</b> <i>(Weight)</i> mit <code>W|…</code>.
             </li>
             <li>
               Aktion <b>Inhalte von URL abrufen</b> <i>(Get Contents of URL)</i>: die <b>Health-Adresse</b> einsetzen → Methode <b>POST</b>

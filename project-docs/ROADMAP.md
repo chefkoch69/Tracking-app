@@ -110,7 +110,7 @@ Nach jeder abgeschlossenen Aufgabe wird der Status hier aktualisiert. Die Detail
 |---|---|---|---|
 | R6-01 | PWA vs. nativ vergleichen (Capacitor-Entwurf #8, Expo) | 🟡 | [E-001](decisions/E-001-native-app.md) offen |
 | R6-02 | Fachlogik von UI trennen | 🟡 | `src/core` ohne React; Anker der 3D-Figur nach `core` verschoben |
-| R6-03 | HealthKit, Health Connect, Watch, Widgets | ⬜ | heute: Kurzbefehl → Health-Eingang, Zepp-Import |
+| R6-03 | HealthKit, Health Connect, Watch, Widgets | ⬜ | heute: Kurzbefehl → Health-Eingang (Schlaf, Schritte, Ruhepuls, HRV, Trainingsminuten, aktive Energie, Gewicht; Anleitung `project-docs/anleitungen/kurzbefehl-health-sync.pdf`), Zepp-Import |
 
 ## Phase 7 – Optionale Veröffentlichung
 
