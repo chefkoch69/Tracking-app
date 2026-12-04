@@ -3,6 +3,7 @@ import { visibleArea } from '../../app/keepInView';
 import { scrollBehavior } from '../../app/motion';
 import { cameBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
 import { Doodle } from '../../components/Doodle';
+import { askConfirm } from '../../components/confirm';
 import { Sheet } from '../../components/Sheet';
 import { UndoBar, useUndo } from '../../components/UndoBar';
 import { useDaySwipe } from '../../components/useDaySwipe';
@@ -138,13 +139,15 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     return tl.from + (yPx / HOUR_PX) * 3600e3 - diaryDayRange(day).start;
   };
   /** Tag wechseln: Adresse ersetzen (Zurück führt weiter zum Verlauf), keine Zukunft. ‹ › und Wischen behalten die Uhrzeit, „Heute“ geht zu jetzt. */
-  const goDay = (k: string, keepClock = true) => {
+  const goDay = async (k: string, keepClock = true) => {
     if (k > today || k === day) return;
     const rel = keepClock ? topRel() : undefined;
+    // KALENDER T2: ein Entwurf mit Eingaben geht nicht still verloren
+    if (!(await mayDiscard())) return;
     writeMemory(KEY, rel !== undefined ? { day: k, rel } : { day: k });
     replacePath(dayViewPath(k));
   };
-  const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
+  const shift = (n: number) => void goDay(dayKey(addDays(parseDayKey(day), n)));
 
   // ---------------------------------------------------------------------------
   // D-034: Ziehen wie bei Google Calendar (Entwurf, Verschieben, Dauer)
@@ -153,6 +156,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
   dataRef.current = data;
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  /** KALENDER T2: im Fenster des Entwurfs schon etwas gewählt oder getippt (nicht nur die Art) */
+  const draftDirty = useRef(false);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const dragRef = useRef(drag);
@@ -173,6 +178,14 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     draftRef.current = next;
     setDraft(next);
   };
+  /** Entwurf verwerfen (Fenster zu) */
+  const dropDraft = () => {
+    draftDirty.current = false;
+    draftRef.current = null;
+    setDraft(null);
+  };
+  /** KALENDER T2: offenen Entwurf aufgeben dürfen? Ohne Eingaben sofort, sonst nach Rückfrage. */
+  const mayDiscard = async () => !draftRef.current || !draftDirty.current || (await askConfirm('Neuen Eintrag verwerfen?', { okLabel: 'Verwerfen' }));
   const realEnd = (e: Entry) => (e.activity ? activityEnd(e, new Date()).end.getTime() : undefined);
   /** Verschieben bzw. Dauer übernehmen – auf den AKTUELLEN Eintrag (inzwischen getippte Notizen bleiben), mit Rückgängig */
   const commit = (id: string, res: DragResult) => {
@@ -200,10 +213,10 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         return { type: 'item', id, edge: which, instant: true };
       }
       if (el.closest('.dv-draft')) return d && !d.drawing ? { type: 'draft' } : null;
-      // Fenster offen: nur der Entwurf lässt sich ziehen, sonst Scrollen und Antippen wie bisher
-      if (d) return null;
       const card = el.closest<HTMLElement>('.dv-item[data-entry]');
       if (card) {
+        // KALENDER T2: ein Entwurf ohne Eingaben weicht dem Eintrag (wie Google Calendar), mit Eingaben bleibt er
+        if (d && draftDirty.current) return null;
         const id = card.dataset.entry!;
         const it = tlRef.current.items.find((x) => x.id === id);
         if (!it) return null;
@@ -216,6 +229,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
         return { type: 'item', id, ...(edge ? { edge } : {}), instant: selectedRef.current === id };
       }
       if (el.closest('button, a, .dv-more')) return null;
+      // Fenster offen: Antippen versetzt den Entwurf, Gedrückthalten zeichnet keinen zweiten
+      if (d) return null;
       return { type: 'empty' };
     },
     lift: (t, y, held) => {
@@ -248,6 +263,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
       const entry = dataRef.current.entries.find((e) => e.id === t.id);
       const it = tlx.items.find((x) => x.id === t.id);
       if (!entry || !it) return false;
+      // ein Eintrag hebt ab: der Entwurf (ohne Eingaben, siehe classify) geht
+      if (draftRef.current) dropDraft();
       const kind = t.edge ?? (it.fromBefore ? 'select' : 'move');
       session.current = { kind, id: t.id, entry, y0: y, res: null };
       const start = new Date(entry.timestamp).getTime();
@@ -321,7 +338,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     },
   };
   const gestures = useTimelineGestures(lanesRef, handlers);
-  const swipe = useDaySwipe(shift, () => gestures.claimed() || !!selectedRef.current);
+  // KALENDER T2: mit Eingaben im Entwurf wechselt Wischen den Tag nicht (ohne Eingaben geht der Entwurf mit)
+  const swipe = useDaySwipe(shift, () => gestures.claimed() || !!selectedRef.current || (!!draftRef.current && draftDirty.current));
 
   // Beim Öffnen einmal an die passende Stelle (sofort, ohne Flug): gemerkte Stelle, angetippter Eintrag,
   // beim Blättern dieselbe Uhrzeit wie am Tag davor (TAG-6), heute jetzt − 2 Std, sonst Aufwachen bzw.
@@ -426,11 +444,31 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
     setDraft({ day: diaryDay(new Date(t.start)), start: t.start, end: t.end, ...(t.atNow ? { atNow: true } : {}), source: 'tap' });
     revealDraft.current = true;
   };
-  /** Karte antippen: Fenster mit dem Eintrag – nicht, solange ein Entwurf offen ist */
-  const onOpen = (it: TimelineItem) => {
-    if (draftRef.current) return;
+  /**
+   * KALENDER T2: Karte antippen öffnet den Eintrag, auch bei offenem Entwurf (wie Google Calendar): ohne
+   * Eingaben geht der Entwurf sofort, mit Eingaben erst nach Rückfrage. Ebenso „+N“ und die Nacht.
+   */
+  const onOpen = async (it: TimelineItem) => {
+    if (draftRef.current) {
+      if (!(await mayDiscard())) return;
+      dropDraft();
+    }
     setSelected(null);
     setOpen(it);
+  };
+  const onOverflow = async (o: TimelineOverflow) => {
+    if (draftRef.current) {
+      if (!(await mayDiscard())) return;
+      dropDraft();
+    }
+    setMore(o);
+  };
+  const onSleep = async (d: string) => {
+    if (draftRef.current) {
+      if (!(await mayDiscard())) return;
+      dropDraft();
+    }
+    setSleep(d);
   };
   // D-034: der Entwurf bleibt über dem kleinen Fenster sichtbar (einmal rollen, nicht bei jedem Ziehen)
   useEffect(() => {
@@ -524,7 +562,10 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
                   type="button"
                   role="listitem"
                   className={`dv-chip ${c.key} tap`}
-                  onClick={() => (c.action === 'sleep' ? setSleep(day) : leave(day === today ? '/' : `/?d=${day}`))}
+                  onClick={async () => {
+                    if (c.action === 'sleep') return onSleep(day);
+                    if (await mayDiscard()) leave(day === today ? '/' : `/?d=${day}`);
+                  }}
                 >
                   {c.key !== 'sleep' && <Doodle name={c.icon} size={16} />}
                   {c.text}
@@ -562,9 +603,9 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           emptyAt={emptyAt}
           lanesRef={lanesRef}
           onOpen={onOpen}
-          onOverflow={setMore}
+          onOverflow={onOverflow}
           onSlot={onSlot}
-          onSleep={setSleep}
+          onSleep={onSleep}
         />
       </div>
 
@@ -610,13 +651,18 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
           day={draft.day}
           draft={draft}
           notAfterNow={isToday}
-          onClose={() => setDraft(null)}
+          onClose={dropDraft}
           onSaved={(id) => {
-            setDraft(null);
+            dropDraft();
             showNew.current = id;
             setHighlight(id);
           }}
+          onInput={() => {
+            draftDirty.current = true;
+          }}
           onKind={(kind) => {
+            // ein anderes Formular: das Angefangene ist weg
+            draftDirty.current = false;
             revealDraft.current = true;
             setDraft((d) => (d ? { ...d, kind } : d));
           }}

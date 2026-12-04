@@ -40,7 +40,7 @@ export interface QuickDraft {
  * „Heute“ (ComposerBody), mit fester Uhrzeit am gewählten Tag; eine Aktivität übernimmt Beginn und Dauer
  * aus dem Entwurf (und umgekehrt). „Erzählen“ fehlt hier, weil es immer „jetzt“ speichert.
  */
-export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClose, onSaved, onKind, onDraft }: {
+export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClose, onSaved, onKind, onDraft, onInput }: {
   tracker: Tracker;
   day: string;
   draft: QuickDraft;
@@ -51,6 +51,8 @@ export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClos
   onKind: (kind: ComposerExtra | undefined) => void;
   /** Beginn bzw. Länge aus dem Fenster geändert (Länge bleibt, wenn nur der Beginn kommt) */
   onDraft: (change: { start: number; end?: number | null }) => void;
+  /** KALENDER T2: im Formular etwas gewählt oder getippt (dann fragt die Seite, bevor sie den Entwurf verwirft) */
+  onInput?: () => void;
 }) {
   const valid = clockText(draft.start);
   const [clock, setClock] = useState(valid);
@@ -127,9 +129,17 @@ export function QuickAddSheet({ tracker, day, draft, notAfterNow = false, onClos
           </button>
           {/* Die Uhrzeit steht bewusst nicht im key: Ändern der Uhrzeit behält das Angefangene; die
               Formulare lesen die Zeit beim Speichern aus EntryDayProvider (useEntryTime). */}
-          <EntryDayProvider day={day} clock={free ? undefined : valid} draft={entryDraft}>
-            <ComposerBody key={kind ?? ''} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry.id)} onCancel={() => onKind(undefined)} />
-          </EntryDayProvider>
+          <div
+            className="qa-input"
+            onInputCapture={onInput}
+            onClickCapture={(e) => {
+              if ((e.target as Element).closest('button, input, select, textarea, label, [role="radio"], [role="checkbox"]')) onInput?.();
+            }}
+          >
+            <EntryDayProvider day={day} clock={free ? undefined : valid} draft={entryDraft}>
+              <ComposerBody key={kind ?? ''} tracker={tracker} tab={chosen.key} onSaved={(s) => onSaved(s.entry.id)} onCancel={() => onKind(undefined)} />
+            </EntryDayProvider>
+          </div>
         </>
       ) : (
         <div className="qa-kinds" role="group" aria-label="Was eintragen?">

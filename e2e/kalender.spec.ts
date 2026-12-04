@@ -475,6 +475,70 @@ for (const [width, height] of [
       await expect(f.getByLabel('Wann ging es los?')).toHaveValue('12:30');
     });
 
+    test('19 (T2): offener Entwurf – Eintrag antippen öffnet ihn (ohne Eingaben sofort, sonst mit Rückfrage); Wischen nur ohne Eingaben', async ({ page }) => {
+      await startDiary(page);
+      await seed(page, ['kopf', 'ski']);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      const draft = page.locator('.dv-draft');
+      const kopf = item(page, 'Kopfschmerz').getByRole('button').first();
+      const tapFree = async () => {
+        await scrollTo(page, 13);
+        const p = await at(page, 14, 30);
+        await page.mouse.click(p.x, p.y + 6);
+        await expect(draft).toContainText('14:30 – 15:30');
+      };
+      const chooseWalk = async () => {
+        await page.getByRole('dialog', { name: 'Was war um 14:30?' }).getByRole('button', { name: 'Aktivität', exact: true }).click();
+        await page.getByRole('form', { name: 'Aktivität eintragen' }).getByRole('button', { name: 'Spazieren' }).click();
+        await page.waitForTimeout(500);
+        await scrollTo(page, 13);
+      };
+
+      // ohne Eingaben: der Entwurf geht, der Eintrag öffnet
+      await tapFree();
+      await kopf.click();
+      await expect(page.getByRole('dialog', { name: /Kopfschmerz/ })).toBeVisible();
+      await expect(draft).toHaveCount(0);
+      await page.getByRole('dialog', { name: /Kopfschmerz/ }).getByRole('button', { name: 'Schließen' }).click();
+
+      // mit Eingaben: erst nachfragen – „Abbrechen“ behält alles, „Verwerfen“ öffnet den Eintrag
+      await tapFree();
+      await chooseWalk();
+      await kopf.click();
+      const ask = page.getByRole('alertdialog');
+      await expect(ask).toContainText('Neuen Eintrag verwerfen?');
+      await ask.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(draft).toContainText('14:30 – 15:30');
+      await expect(page.getByRole('form', { name: 'Aktivität eintragen' }).getByRole('button', { name: 'Spazieren' })).toHaveAttribute('aria-pressed', 'true');
+      await kopf.click();
+      await ask.getByRole('button', { name: 'Verwerfen' }).click();
+      await expect(page.getByRole('dialog', { name: /Kopfschmerz/ })).toBeVisible();
+      await expect(draft).toHaveCount(0);
+      await page.getByRole('dialog', { name: /Kopfschmerz/ }).getByRole('button', { name: 'Schließen' }).click();
+
+      // seitlich wischen: mit Eingaben bleibt der Tag (und der Entwurf), ‹ fragt nach
+      await tapFree();
+      await chooseWalk();
+      const w = await at(page, 13, 0, 30);
+      await touch(page, 'touchstart', w);
+      await touch(page, 'touchend', { x: w.x + 220, y: w.y + 6 });
+      await page.waitForTimeout(300);
+      await expect(page).toHaveURL(/d=2026-12-01$/);
+      await expect(draft).toContainText('14:30 – 15:30');
+      await page.getByRole('button', { name: 'Tag davor' }).click();
+      await expect(ask).toContainText('Neuen Eintrag verwerfen?');
+      await ask.getByRole('button', { name: 'Abbrechen' }).click();
+      await expect(page).toHaveURL(/d=2026-12-01$/);
+      await expect(draft).toContainText('14:30 – 15:30');
+      // ohne Eingaben wechselt Wischen den Tag wie bisher
+      await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
+      await tapFree();
+      const w2 = await at(page, 13, 0, 30);
+      await touch(page, 'touchstart', w2);
+      await touch(page, 'touchend', { x: w2.x + 220, y: w2.y + 6 });
+      await expect(page).toHaveURL(/d=2026-11-30$/);
+    });
+
     test('13+14: leerer Tag heute – Hinweis nicht auf der Jetzt-Linie; Bild in hell', async ({ page }) => {
       await startDiary(page);
       await page.goto('/#/verlauf/tag?d=2026-12-02');
