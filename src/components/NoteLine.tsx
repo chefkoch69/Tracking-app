@@ -7,6 +7,8 @@ import { NOTE_MAX } from '../core/body/anamnesis';
  * entweder „＋ Notiz“ oder die Notiz selbst (kursiv, höchstens 2 Zeilen, ✎). Antippen öffnet an
  * derselben Stelle ein Textfeld (kein Fenster, kein Sprung – D-033). Jede Eingabe geht sofort an
  * `onChange`, „Speichern“ im Formular nimmt sie also auch ohne „Fertig“ mit.
+ * Mit `onDone` (außerhalb eines Formulars, sofort gespeichert) heißt der Knopf „Notiz speichern“, darunter
+ * steht, wann gespeichert wird, und danach kurz „✓ gespeichert“ (EINTRAG-11, HEUTE-10, EINTRAG-10).
  */
 export function NoteLine({
   value,
@@ -30,6 +32,12 @@ export function NoteLine({
   autoFocus?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
+  const [savedFlash, setSavedFlash] = useState(false);
+  useEffect(() => {
+    if (!savedFlash) return;
+    const t = window.setTimeout(() => setSavedFlash(false), 2500);
+    return () => window.clearTimeout(t);
+  }, [savedFlash]);
   const anchor = useKeepInView();
   const rootRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -48,12 +56,16 @@ export function NoteLine({
   }, [open, autoFocus]);
 
   const toggle = (next: boolean) => {
-    anchor(rootRef.current);
+    // EINTRAG-4 (D-033 Regel 2): beim Öffnen Textfeld und „Fertig“ über die Speichern-Leiste holen
+    anchor(rootRef.current, next ? { reveal: () => rootRef.current } : undefined);
     setOpen(next);
   };
   const done = () => {
     toggle(false);
-    onDone?.(text);
+    if (onDone) {
+      onDone(text);
+      setSavedFlash(true);
+    }
   };
 
   return (
@@ -73,9 +85,9 @@ export function NoteLine({
             onChange={(e) => onChange(e.target.value)}
           />
           <div className="nl-foot">
-            <small className="muted">{text.length > NOTE_MAX - 100 ? `${text.length}/${NOTE_MAX}` : 'Wird mit gespeichert'}</small>
+            <small className="muted">{text.length > NOTE_MAX - 100 ? `${text.length}/${NOTE_MAX}` : onDone ? 'Wird auch beim Schließen gespeichert' : 'Wird mit gespeichert'}</small>
             <button type="button" className="btn small nl-done" onClick={done}>
-              Fertig
+              {onDone ? 'Notiz speichern' : 'Fertig'}
             </button>
           </div>
         </div>
@@ -88,6 +100,11 @@ export function NoteLine({
             </>
           ) : (
             <span className="nl-add">＋ Notiz</span>
+          )}
+          {savedFlash && (
+            <span className="nl-saved" role="status">
+              ✓ gespeichert
+            </span>
           )}
         </button>
       )}

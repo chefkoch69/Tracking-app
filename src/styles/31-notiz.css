@@ -119,5 +119,12 @@
 }
 .vl-moments .vl-moment-note small { font-size: 0.72rem; font-weight: 700; }
 .vl-moments .note-line button { width: auto; min-height: 44px; }
+/* HEUTE-10/EINTRAG-11: „Notiz speichern“ ist auch im Verlauf-Blatt eine umrandete Taste (die Zeilen-Regel oben setzt Knöpfe zurück) */
+.vl-moments .note-line .nl-done {
+  display: inline-flex; justify-content: center; width: auto; min-width: 88px; padding: 0.32rem 0.8rem;
+  border: 1px solid var(--border); border-radius: var(--radius-btn); background: var(--surface);
+  color: var(--text); font-weight: 650; font-size: 0.85rem;
+}
 .vl-moments .note-line .nl-btn { width: 100%; }
 .vl-moments li.editing { padding-bottom: 0.3rem; }
+.note-line .nl-saved { flex: none; margin-left: auto; color: var(--good, var(--primary)); font-weight: 750; font-size: 0.85rem; font-style: normal; }
