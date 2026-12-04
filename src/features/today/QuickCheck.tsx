@@ -257,7 +257,7 @@ export function QuickCheck({
         <div className={`qc-mood-fold ${moodOpen ? 'open' : ''}`}>
           <button type="button" className="qc-details-head" aria-expanded={moodOpen} onClick={() => setMoodOpen((o) => !o)}>
             <span className="qc-details-title">Stimmung dazu</span>
-            {!moodOpen && <small className="qc-details-sum">{mood !== undefined ? MOODS.find((m) => m.value === mood)?.label : 'freiwillig'}</small>}
+            {!moodOpen && <small className="qc-details-sum qc-mood-sum">{mood !== undefined ? MOODS.find((m) => m.value === mood)?.label : 'freiwillig'}</small>}
             <span className={`mc-chev ${moodOpen ? 'open' : ''}`} aria-hidden>›</span>
           </button>
           {moodOpen && moodBlock}

@@ -280,8 +280,8 @@ test('B3: auch Beschwerden ohne Körperstelle (z. B. Übelkeit) genau beschreibe
   await more.getByRole('group', { name: 'Besser durch' }).getByRole('button', { name: 'Ruhe' }).click();
   await shot(more, 'b3-uebel');
   await more.getByRole('button', { name: 'Fertig ✓' }).click();
-  await expect(log.locator('.qc-details-sum')).toContainText('seit gestern, allmählich');
-  await log.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(log.locator('.qc-details-sum').first()).toContainText('seit gestern, allmählich');
+  await log.getByRole('button', { name: /^Speichern/ }).click();
 
   const saved = await stored(page);
   const e = saved.entries.at(-1);
