@@ -19,6 +19,7 @@ import { DOCTOR_PATH, navigate } from '../../app/router';
 import { labReports, labSeries } from '../../core/labs/labs';
 import { mainTracker } from '../../core/diary/mainTracker';
 import { DataTable } from '../history/DataTable';
+import { DocumentsCard } from './DocumentsCard';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 /** Was „Alle Daten löschen“ wirklich löscht – alles, nicht nur Tracker und Einträge. */
@@ -159,6 +160,8 @@ export function SettingsPage({ sub }: { sub?: string }) {
         </div>
         {msg && <p className="info">{msg}</p>}
       </section>
+      {/* D-028 Durchsicht: Dateien der ausgeblendeten Vorgeschichte bleiben hier zu öffnen, Papierkorb 30 Tage */}
+      <DocumentsCard />
       {restore && <RestorePointCard point={restore} />}
       {/* D-028: Tabelle & Export gehören zu „Daten & Sicherung“, nicht in den Verlauf */}
       <section className="card all-entries">

@@ -110,3 +110,29 @@ export function trashLeftText(expiresAt: string | null, now: Date): string {
 export function docFromTrash(t: Pick<TrashFile, 'id' | 'name' | 'type' | 'size' | 'at'>, now: Date): DocFile {
   return { id: t.id, name: t.name, type: t.type, size: t.size, kind: guessKind(t.type, t.name), addedAt: t.at ?? now.toISOString() };
 }
+
+/** Ein Dokument in „Mehr › Daten & Sicherung › Dokumente“ mit den Ereignissen, an denen es hängt. */
+export interface DocListItem {
+  doc: DocFile;
+  /** Titel der Ereignisse der (ausgeblendeten) Vorgeschichte, an denen die Datei hängt */
+  events: string[];
+}
+
+/**
+ * D-028 Durchsicht: alle Dateien bleiben erreichbar, auch ohne die Vorgeschichte in der App –
+ * die gespeicherten Angaben plus jede ID, die nur an einem Ereignis steht (wie `docsOf`).
+ * Neueste zuerst (Datum des Dokuments, sonst hochgeladen am).
+ */
+export function docList(all: DocFile[] | undefined, history: { title: string; docIds?: string[] }[] | undefined): DocListItem[] {
+  const by = new Map<string, DocListItem>();
+  for (const d of all ?? []) if (/^[0-9a-f]{32}$/.test(d.id) && !by.has(d.id)) by.set(d.id, { doc: d, events: [] });
+  for (const h of history ?? []) {
+    for (const d of docsOf(all, h.docIds)) {
+      const item = by.get(d.id) ?? { doc: d, events: [] };
+      if (!item.events.includes(h.title)) item.events.push(h.title);
+      by.set(d.id, item);
+    }
+  }
+  const when = (d: DocFile) => d.date ?? d.addedAt.slice(0, 10);
+  return [...by.values()].sort((a, b) => when(b.doc).localeCompare(when(a.doc)) || a.doc.name.localeCompare(b.doc.name, 'de'));
+}

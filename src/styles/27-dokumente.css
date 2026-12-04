@@ -1,0 +1,35 @@
+/* =========================================================
+   D-028 Durchsicht: Mehr › Daten & Sicherung › Dokumente – Dateien der ausgeblendeten
+   Vorgeschichte öffnen und speichern, Papierkorb (30 Tage). Hell (D-022) und Nacht über --n-* Farben.
+   ========================================================= */
+.docs-card { display: grid; gap: 0.6rem; }
+.docs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.docs-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--n-line, var(--border));
+  border-radius: 12px;
+  background: var(--n-card-2, var(--surface-2));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.docs-main { display: grid; min-width: 0; }
+.docs-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.docs-chev { color: var(--muted); font-size: 1.2rem; }
+.docs-trash { border-radius: 12px; border: 1px dashed var(--n-line, var(--border)); padding: 0.2rem 0.6rem; }
+.docs-trash > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-weight: 600; }
+.docs-trash[open] { display: grid; gap: 0.45rem; padding-bottom: 0.6rem; }
+.docs-trash-item { display: grid; grid-template-columns: auto 1fr auto; gap: 0.5rem; align-items: center; }
+.docs-trash-item > span:nth-child(2) { display: grid; min-width: 0; }
+.docs-trash-item b { overflow-wrap: anywhere; }
+.docs-trash-item .btn { min-height: 44px; }
+.doc-viewer { display: grid; gap: 0.7rem; }
+.doc-img { width: 100%; border-radius: 12px; background: #000; }
+.doc-actions { display: grid; gap: 0.5rem; }

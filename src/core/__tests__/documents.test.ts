@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDocs, cleanTrash, docFromTrash, docKindLabel, docProblem, docsOf, guessKind, sizeText, trashLeftText } from '../docs/documents';
+import { cleanDocs, cleanTrash, docFromTrash, docKindLabel, docProblem, docList, docsOf, guessKind, sizeText, trashLeftText } from '../docs/documents';
 import { fromCloud, toCloud } from '../model/cloudModel';
 import { baseOf, mergeData } from '../model/syncMerge';
 import { normalize } from '../model/storage';
@@ -93,5 +93,29 @@ describe('V-15: Papierkorb für Dokumente', () => {
     const gone = reducer({ ...empty(), docs: [d] }, { type: 'doc/delete', id });
     expect(gone.docs).toEqual([]);
     expect(reducer(gone, { type: 'doc/add', doc: d }).docs).toEqual([d]);
+  });
+});
+
+describe('D-028 Durchsicht: Dokumente bleiben ohne Vorgeschichte erreichbar', () => {
+  it('alle gespeicherten Dateien, dazu IDs nur am Ereignis; mit den Ereignissen, neueste zuerst', () => {
+    const a = doc('a', { name: 'Testbrief.pdf', date: '2026-03-01' });
+    const b = doc('b', { name: 'Testfoto.jpg', type: 'image/jpeg', kind: 'photo', addedAt: '2026-11-20T08:00:00.000Z' });
+    const lost = 'c'.repeat(32);
+    const list = docList([a, b], [
+      { title: 'Test-OP', docIds: [a.id, lost, 'kaputt'] },
+      { title: 'Teststurz', docIds: [a.id] },
+    ]);
+    expect(list.map((x) => [x.doc.name, x.events])).toEqual([
+      ['Testfoto.jpg', []],
+      ['Testbrief.pdf', ['Test-OP', 'Teststurz']],
+      // Angaben fehlen (älterer Abgleich) – trotzdem zu öffnen, als „Dokument“
+      ['Dokument', ['Test-OP']],
+    ]);
+    expect(list[2].doc.id).toBe(lost);
+  });
+  it('nichts gespeichert: leer; doppelte IDs nur einmal', () => {
+    expect(docList(undefined, undefined)).toEqual([]);
+    const a = doc('a');
+    expect(docList([a, a], [{ title: 'X', docIds: [a.id, a.id] }])).toHaveLength(1);
   });
 });

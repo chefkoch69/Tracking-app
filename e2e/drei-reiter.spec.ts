@@ -223,3 +223,57 @@ test('Beschwerde am Körper in 3D: Wo (Muskel antippen) · Was · Wie stark, Res
   await page.locator('nav.tabbar').getByRole('link', { name: 'Verlauf' }).click();
   await expect(page.getByRole('region', { name: 'Am Körper' }).getByRole('listitem').first()).toContainText('Brust links');
 });
+
+test('Dokumente der ausgeblendeten Vorgeschichte: unter Mehr › Daten & Sicherung öffnen, speichern, aus dem Papierkorb holen', async ({ page }) => {
+  await startDiary(page);
+  const brief = 'a'.repeat(32);
+  const foto = 'b'.repeat(32);
+  const weg = 'd'.repeat(32);
+  await editData(
+    page,
+    (data, _tools, ids) => {
+      data.docs = [
+        { id: ids.brief, name: 'Testbrief.pdf', type: 'application/pdf', size: 120000, kind: 'letter', date: '2026-03-01', addedAt: '2026-03-02T10:00:00.000Z' },
+        { id: ids.foto, name: 'Testfoto.jpg', type: 'image/jpeg', size: 40000, kind: 'photo', addedAt: '2026-11-20T10:00:00.000Z' },
+      ];
+      data.history = [{ id: 'h1', type: 'surgery', title: 'Test-OP', start: { date: '2026-03', precision: 'month' }, status: 'healed', source: 'doctor', verified: true, docIds: [ids.brief], createdAt: '', updatedAt: '' }];
+    },
+    { brief, foto },
+  );
+  // Online-Speicher nachgestellt (nur synthetische Bytes)
+  await page.route(`**/api/file/${brief}`, (r) => r.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4 synthetisch' }));
+  await page.route('**/api/trash', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: [{ id: weg, name: 'Altbefund.pdf', type: 'application/pdf', size: 50000, deletedAt: '2026-11-30T10:00:00.000Z', expiresAt: '2026-12-30T10:00:00.000Z' }] }) }),
+  );
+  await page.route(`**/api/file/${weg}/restore`, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await page.reload();
+
+  // nur über die Reiter und Knöpfe
+  await page.locator('.tabbar').getByRole('link', { name: 'Mehr' }).click();
+  await page.getByRole('link', { name: /Daten & Sicherung/ }).click();
+  const card = page.getByRole('region', { name: 'Dokumente' });
+  await expect(card).toContainText('nicht in der Sicherungsdatei');
+  const rows = card.locator('.docs-list > li');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Testfoto.jpg');
+  await expect(rows.nth(1)).toContainText('Testbrief.pdf');
+  await expect(rows.nth(1)).toContainText('Arztbrief · 117 KB · 1.3.2026 · zu „Test-OP“');
+
+  await card.getByRole('button', { name: 'Testbrief.pdf öffnen' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('link', { name: 'PDF öffnen' })).toBeVisible();
+  await expect(sheet.getByRole('link', { name: 'Speichern' })).toHaveAttribute('download', 'Testbrief.pdf');
+  await page.screenshot({ path: test.info().outputPath('dokumente-ansehen.png') });
+  await sheet.getByRole('button', { name: 'Fertig' }).click();
+
+  await card.locator('summary', { hasText: 'Papierkorb (30 Tage)' }).click();
+  await expect(card).toContainText('Altbefund.pdf');
+  await expect(card).toContainText('noch 28 Tage');
+  await card.getByRole('button', { name: 'Altbefund.pdf wiederherstellen' }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(card.locator('.docs-trash-item')).toHaveCount(0);
+  const docs = (await stored(page)).docs.map((d: { id: string }) => d.id);
+  expect(docs).toEqual(expect.arrayContaining([brief, foto, weg]));
+  // Vorgeschichte bleibt gespeichert, auch mit dem Verweis auf die Datei
+  expect((await stored(page)).history[0].docIds).toEqual([brief]);
+});
