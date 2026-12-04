@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { legacyMoment, momentFeelings, momentFeelingsPatch, momentMoodPatch, moodSummary } from '../diary/mood';
+import { legacyMoment, momentFeelings, momentFeelingsPatch, momentMoodPatch, moodMomentAt, moodSummary } from '../diary/mood';
 import { isEmptyDayNote } from '../model/dayNote';
 import { emptyData, exportJson, normalize } from '../model/storage';
 import { applyConflictVersion, baseOf, mergeData } from '../model/syncMerge';
@@ -126,5 +126,28 @@ describe('Abgleich (syncMerge) mit Gefühlen je Moment', () => {
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]).toMatchObject({ kind: 'meta', key: `days.${D}`, kept: 'local' });
     expect(applyConflictVersion(merged, conflicts[0]).days?.[D]).toEqual({ moodMidday: 4, feelingsMidday: ['ruhig'] });
+  });
+});
+
+describe('Stimmung zu einer Beschwerde: Moment aus der Uhrzeit (T1, Rückmeldung 04.12.)', () => {
+  /** Uhrzeit am 02.12.2026, Ortszeit; Stunde ≥ 24 = nach Mitternacht (gleicher Tagebuch-Tag) */
+  const at = (h: number, m = 0) => new Date(2026, 11, 2 + Math.floor(h / 24), h % 24, m);
+
+  it('vormittags und mittags: Mittag', () => {
+    expect(moodMomentAt(at(9))).toBe('midday');
+    expect(moodMomentAt(at(13))).toBe('midday');
+    expect(moodMomentAt(at(17, 59))).toBe('midday');
+  });
+
+  it('abends und nach Mitternacht: Abend – die Mittag-Stimmung wird nicht gezeigt und nicht geändert', () => {
+    expect(moodMomentAt(at(18))).toBe('evening');
+    expect(moodMomentAt(at(21, 15))).toBe('evening');
+    expect(moodMomentAt(at(25, 30))).toBe('evening');
+  });
+
+  it('nach dem Abend-Eintrag des Tages gehört eine Beschwerde zum Abend, auch vor 18 Uhr', () => {
+    expect(moodMomentAt(at(17), at(16, 30).toISOString())).toBe('evening');
+    expect(moodMomentAt(at(17), at(17, 30).toISOString())).toBe('midday');
+    expect(moodMomentAt(at(13), undefined)).toBe('midday');
   });
 });

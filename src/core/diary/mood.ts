@@ -1,3 +1,4 @@
+import { DAY_START_HOUR } from '../model/dates';
 import type { DayNote } from '../model/types';
 
 /**
@@ -52,6 +53,19 @@ export function momentMood(note: DayNote | undefined, which: MoodMoment): number
   if (which === 'evening') return note.moodEvening;
   if (note.moodMidday !== undefined) return note.moodMidday;
   return note.moodEvening === undefined ? note.mood : undefined;
+}
+
+/**
+ * Zu welcher Stimmung ein Eintrag zwischendurch (Beschwerde) gehört – nach seiner Uhrzeit, wie die festen
+ * Einträge (`checkinForHour`): ab 18 Uhr und nach Mitternacht (vor 4 Uhr, gleicher Tagebuch-Tag) zum Abend,
+ * ebenso nach dem Abend-Eintrag des Tages (`eveningAt`); sonst zum Mittag. So zeigt eine Beschwerde am Abend
+ * nie die Stimmung und die Gefühle vom Mittag und ändert sie nicht (Rückmeldung 04.12., #76 §1).
+ */
+export function moodMomentAt(at: Date, eveningAt?: string | Date): MoodMoment {
+  const h = at.getHours();
+  if (h >= 18 || h < DAY_START_HOUR) return 'evening';
+  if (eveningAt !== undefined && at.getTime() >= new Date(eveningAt).getTime()) return 'evening';
+  return 'midday';
 }
 
 /**

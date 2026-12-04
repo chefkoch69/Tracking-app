@@ -52,7 +52,7 @@ test.describe('375 × 667', () => {
     await l.getByRole('button', { name: 'Beschwerde', exact: true }).click();
     // Beschwerden zuerst, Stimmung zugeklappt darunter
     await expect(l.getByRole('radio', { name: 'Wie geht’s dir?: gut' })).toHaveCount(0);
-    const fold = l.getByRole('button', { name: /^Stimmung dazu/ });
+    const fold = l.getByRole('button', { name: /^Stimmung am (Mittag|Abend)/ });
     const tileTop = (await l.locator('.qc-tile').first().boundingBox())!.y;
     expect((await fold.boundingBox())!.y).toBeGreaterThan(tileTop);
     await l.locator('.qc-tile', { hasText: 'Bauch' }).click();

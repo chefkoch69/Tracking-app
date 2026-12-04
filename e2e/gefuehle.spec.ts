@@ -122,3 +122,57 @@ test('ältere Tage: die Gefühle für den ganzen Tag stehen beim Mittag, der Abe
   expect(day.feelingsEvening).toBeUndefined();
   expect(day.feelings).toBeUndefined();
 });
+
+test('Beschwerde am Abend: „Stimmung dazu“ zeigt nicht Stimmung und Gefühle vom Mittag und ändert sie nicht (T1)', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  await l.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
+  const midday = l.getByRole('group', { name: 'Gefühle am Mittag' });
+  await midday.getByRole('button', { name: 'ruhig', exact: true }).click();
+  await midday.getByRole('button', { name: 'müde', exact: true }).click();
+  await l.getByRole('button', { name: 'Nur Stimmung speichern' }).click();
+  await expect(page.getByText(/Gespeichert/).first()).toBeVisible();
+
+  // 21:15, ohne Abend-Eintrag: Zwischendurch › Beschwerde
+  await page.clock.setFixedTime(new Date('2026-12-02T21:15:00+01:00'));
+  await page.reload();
+  await l.getByLabel('Zwischendurch (freiwillig)').getByRole('button', { name: 'Beschwerde', exact: true }).click();
+  const fold = l.getByRole('button', { name: /^Stimmung am Abend/ });
+  await expect(fold).toContainText('freiwillig');
+  await expect(fold).not.toContainText('gut');
+  await fold.click();
+  // nichts vom Mittag vorausgewählt (#76 §1): keine Stimmung, keine Gefühle-Auswahl
+  await expect(l.getByRole('radio', { name: 'Wie geht’s dir?: gut' })).not.toBeChecked();
+  await expect(l.getByRole('group', { name: 'Gefühle am Mittag' })).toHaveCount(0);
+  await expect(l.locator('.qc-mood-fold [aria-pressed="true"]')).toHaveCount(0);
+
+  // ein Tipp hier gehört zum Abend – Mittag bleibt, wie er war
+  await l.getByRole('radio', { name: 'Wie geht’s dir?: okay' }).click();
+  const evening = l.getByRole('group', { name: 'Gefühle am Abend' });
+  await expect(evening.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await evening.getByRole('button', { name: 'gereizt', exact: true }).click();
+  await expect(evening.getByRole('button', { name: 'gereizt', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  const day = (await stored(page)).days[DAY];
+  expect(day.moodMidday).toBe(4);
+  expect(day.feelingsMidday).toEqual(['ruhig', 'müde']);
+  expect(day.moodEvening).toBe(3);
+  expect(day.feelingsEvening).toEqual(['gereizt']);
+});
+
+test('Beschwerde am Nachmittag: „Stimmung am Mittag“ wie bisher (T1)', async ({ page }) => {
+  await startDiary(page, '2026-12-02T13:00:00+01:00');
+  const l = log(page);
+  await l.getByRole('tab', { name: /Mittag/ }).click();
+  await l.getByRole('radio', { name: 'Wie geht’s dir?: gut' }).click();
+  await l.getByRole('group', { name: 'Gefühle am Mittag' }).getByRole('button', { name: 'ruhig', exact: true }).click();
+  await l.getByRole('button', { name: 'Nur Stimmung speichern' }).click();
+  await expect(page.getByText(/Gespeichert/).first()).toBeVisible();
+  await page.clock.setFixedTime(new Date('2026-12-02T15:30:00+01:00'));
+  await page.reload();
+  await l.getByLabel('Zwischendurch (freiwillig)').getByRole('button', { name: 'Beschwerde', exact: true }).click();
+  const fold = l.getByRole('button', { name: /^Stimmung am Mittag/ });
+  await expect(fold).toContainText('gut');
+  await fold.click();
+  await expect(l.getByRole('group', { name: 'Gefühle am Mittag' }).getByRole('button', { name: 'ruhig', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
