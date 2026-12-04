@@ -601,19 +601,20 @@ test('Smooth: Knochen und Muskeln – Name des Teils im Schild, Ring am getroffe
   await page.getByRole('button', { name: 'Knochen', exact: true }).click();
   await expect(figure).toHaveAttribute('data-layer', 'skeleton');
   const canvas = figure.locator('canvas');
-  await canvas.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  const box = (await canvas.boundingBox())!;
-  // Brustbein in der Mitte der Brust (einige Punkte probieren – zwischen den Rippen trifft der Strahl sonst einen Wirbel)
-  const camera = await frontCamera(figure, box);
+  // Brustbein-Körper im Atlas: y 1,26 … 1,37 m, vorne bei z ≈ 0,13 m (einige Punkte probieren)
   let x = 0;
   let y = 0;
-  for (const [py, pz] of [[1.2, 0.1], [1.24, 0.11], [1.16, 0.1], [1.28, 0.1], [1.12, 0.1]]) {
-    const p = new Vector3(0.004, py, pz).project(camera);
+  for (const [py, pz] of [[1.31, 0.13], [1.29, 0.125], [1.33, 0.125], [1.3, 0.12]]) {
+    // nach jedem Tipp neu messen: das Fenster unten kann die Seite verschieben
+    await canvas.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    const box = (await canvas.boundingBox())!;
+    const p = new Vector3(0.004, py, pz).project(await frontCamera(figure, box));
     x = box.x + (p.x + 1) * box.width / 2;
     y = box.y + (1 - p.y) * box.height / 2;
+    const before = await figure.getAttribute('data-structure');
     await page.touchscreen.tap(x, y);
-    if (/^Brustbein/.test((await page.locator('.body3d-label').textContent({ timeout: 1000 }).catch(() => '')) ?? '')) break;
-    await page.waitForTimeout(300);
+    await expect.poll(() => figure.getAttribute('data-structure'), { timeout: 1500 }).not.toBe(before).catch(() => undefined);
+    if (/^Brustbein/.test((await figure.getAttribute('data-structure')) ?? '')) break;
   }
   await expect(page.locator('.body3d-label')).toHaveText(/^Brustbein · Brust (links|rechts)$/);
   // Schild sitzt über dem getroffenen Punkt (nicht am Ankerpunkt der Brust daneben)
@@ -629,7 +630,7 @@ test('Smooth: in der Seitenansicht dreht ein Tipp auf die Finger die Figur nicht
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   await tab('Rechts').click();
   const canvas = figure.locator('canvas');
-  await canvas.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await canvas.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await expect(async () => {
     const box = (await canvas.boundingBox())!;
     const p = new Vector3(...meshAnchors['finger-r']).applyAxisAngle(new Vector3(0, 1, 0), Math.PI / 2).project(await frontCamera(figure, box));
