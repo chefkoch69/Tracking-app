@@ -115,6 +115,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 - **D-021** eine Richtung für jede Bewertung: links schlecht (rot), rechts gut (grün), auch Beschwerden und die Körper-Stärke 10 … 0. Nur die Darstellung, gespeicherte Werte bleiben.
 - **D-022** helles Design nach dem Bild des Eigentümers; ersetzt das Nacht-Design (D-016). Es gibt keinen Dunkelmodus; dunkel bleibt nur die 3D-Bühne. Verbindlich: [DESIGN.md](DESIGN.md).
 - **D-023** Stimmung Mittag und Abend getrennt, „stark“ statt „schwer“, Kälte nicht mehr als Begleitbeschwerde am Körper.
+- **D-030–D-033 (04.12., Branch `claude/tagesplan`, Teil 1):** „Aktivität“ eintragen (z. B. Skifahren mit Dauer, „läuft noch“ mit „Beenden“) und „＋ Notiz“ bei jeder Beschwerde, auch später ergänzbar; Aufklappen ohne Springen begonnen. Teil 2 offen: 24-Stunden-Tagesansicht im Verlauf (D-032).
 
 <details>
 <summary>Erledigte Schritte (bisheriger Verlauf)</summary>
