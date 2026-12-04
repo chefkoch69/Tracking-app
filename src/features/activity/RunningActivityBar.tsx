@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { keepOnNextFrame } from '../../app/keepInView';
+import { keepOnNextFrame, visibleArea } from '../../app/keepInView';
 import { Doodle } from '../../components/Doodle';
 import { ACTIVITY_COLOR, activityEnd, activityIcon, durationText, finishActivity, runningActivities } from '../../core/diary/activities';
 import { formatClock } from '../../core/model/dates';
@@ -7,7 +7,7 @@ import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { ActivitySheet } from './ActivitySheet';
 
-/** So lange steht „✓ … beendet · Rückgängig“ an der Stelle der Leiste (HEUTE-6). */
+/** So lange steht „✓ … beendet · Rückgängig“ mindestens an der Stelle der Leiste (HEUTE-6). */
 const ENDED_MS = 6000;
 
 /**
@@ -24,13 +24,33 @@ export function RunningActivityBar({ tracker, now }: { tracker: Tracker; now: Da
 
   useEffect(() => {
     if (!ended.length) return;
+    /**
+     * R-4: Nach der Anzeigezeit geht die Zeile erst, wenn sie außer Sicht ist (weggerollt) – oder mit dem
+     * Verlassen der Seite. Nie, während man hinschaut: sonst rückt „Eintragen“ von selbst unter dem Finger hoch.
+     */
+    const sweep = () => {
+      const now = performance.now();
+      const root = rootRef.current;
+      const area = visibleArea();
+      const gone = ended.filter((x) => {
+        if (x.until > now) return false;
+        const row = root ? [...root.querySelectorAll('[data-ended]')].find((el) => el.getAttribute('data-ended') === x.before.id) : undefined;
+        if (!row) return true;
+        const r = row.getBoundingClientRect();
+        return r.bottom <= area.top || r.top >= area.bottom;
+      });
+      if (!gone.length) return;
+      // liegt die Zeile oben außer Sicht, bleibt das, was man sieht, trotzdem stehen (D-033)
+      keepOnNextFrame(root?.nextElementSibling);
+      setEnded((xs) => xs.filter((x) => !gone.some((g) => g.before.id === x.before.id)));
+    };
     const wait = Math.max(0, Math.min(...ended.map((x) => x.until)) - performance.now());
-    const t = window.setTimeout(() => {
-      // was darunter steht, rückt nicht unter dem Blick weg (D-033): das nächste Element bleibt, wo es ist
-      keepOnNextFrame(rootRef.current?.nextElementSibling);
-      setEnded((xs) => xs.filter((x) => x.until > performance.now() + 50));
-    }, wait);
-    return () => window.clearTimeout(t);
+    const t = window.setTimeout(sweep, wait);
+    window.addEventListener('scroll', sweep, { passive: true });
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('scroll', sweep);
+    };
   }, [ended]);
 
   const end = (e: Entry) => {
@@ -57,7 +77,7 @@ export function RunningActivityBar({ tracker, now }: { tracker: Tracker; now: Da
       {rows.map(({ e, done }) => {
         if (done)
           return (
-            <div key={e.id} className="act-run done" role="status">
+            <div key={e.id} className="act-run done" role="status" data-ended={e.id}>
               <span className="act-run-icon" aria-hidden>
                 <Doodle name="check" size={22} />
               </span>

@@ -152,5 +152,31 @@ for (const width of [390, 375]) {
       await mued.getByRole('button').click();
       await expect(page.getByRole('dialog')).toContainText('Beine schwer');
     });
+
+    test('R-4: „✓ beendet“ verschwindet nicht von selbst unter dem Finger – erst außer Sicht', async ({ page }) => {
+      await startDiary(page);
+      await editData(page, (data, { tracker, fieldId }) => {
+        data.entries.push({ id: 'nb-run', trackerId: tracker.id, timestamp: new Date(2026, 11, 2, 14, 30).toISOString(), values: { [fieldId('Was ist passiert?')]: ['Bewegung'] }, activity: { name: 'Spazieren', ongoing: true } });
+      });
+      await page.reload();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const bar = page.getByRole('region', { name: 'Läuft gerade' });
+      const composer = page.locator('section.composer');
+      await bar.getByRole('button', { name: 'Beenden' }).click();
+      await expect(bar.getByRole('status')).toContainText('Spazieren beendet');
+      const y0 = (await composer.boundingBox())!.y;
+      // länger als die frühere Anzeigezeit (6 s): nichts rückt von selbst nach oben
+      await page.waitForTimeout(6800);
+      await expect(bar.getByRole('status')).toBeVisible();
+      expect(Math.abs((await composer.boundingBox())!.y - y0)).toBeLessThanOrEqual(1);
+      // weggerollt: die Zeile geht, was man sieht, bleibt an seiner Stelle
+      await page.evaluate(() => window.scrollTo(0, 700));
+      const tile = page.locator('.cp-extra');
+      await page.waitForTimeout(200);
+      const t0 = (await tile.boundingBox())!.y;
+      await expect(page.getByRole('status').filter({ hasText: 'Spazieren beendet' })).toHaveCount(0);
+      await page.waitForTimeout(200);
+      expect(Math.abs((await tile.boundingBox())!.y - t0)).toBeLessThanOrEqual(2);
+    });
   });
 }
