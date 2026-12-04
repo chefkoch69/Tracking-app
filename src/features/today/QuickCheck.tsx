@@ -18,7 +18,7 @@ import { SYMPTOM_LIBRARY } from '../../core/diary/library';
 import { useEntryDay, useEntryTime } from '../../components/entryContext';
 import { MIDDAY_EXTRAS, extraFields, mergeExtras, wasToilet, withExtraValues } from '../../core/diary/extras';
 import { entriesOf } from '../../core/analysis/analytics';
-import { nextHint } from '../entry/EntryPage';
+import { TIME_CHOICES, nextHint } from '../entry/EntryPage';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
@@ -87,7 +87,10 @@ export function QuickCheck({
   };
   // B3: seit wann, Verlauf, schlimmer/besser … je Beschwerde
   const [more, setMore] = useState<Record<string, SymptomDetail>>(() => editing?.symptomDetails ?? {});
-  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey ?? 'symptom');
+  /** Zeitpunkt wie bei Morgen, Abend, Essen …: „Jetzt“, „vor 15 Min“ … (beim Ändern bleibt die Zeit) */
+  const [timeKey, setTimeKey] = useState<string>('now');
+  const minutesAgo = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
+  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey ?? 'symptom', minutesAgo);
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
   const chosen = tiles.filter((f) => levels[f.id] !== undefined);
@@ -107,6 +110,9 @@ export function QuickCheck({
   const extraErrors = validateValues(extraFilled, extra);
   const extraCount = extraFilled.length + (toilet ? 1 : 0);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
+  /** „Beschwerde“: Stimmung steht unter den Kacheln, zugeklappt (Mittag: oben, wie bisher) */
+  const [moodOpen, setMoodOpen] = useState(false);
+  const moodFirst = momentKey === 'midday';
   const moodOnly = !editing && momentKey === 'midday' && mood !== undefined && chosen.length === 0 && extraCount === 0;
 
   const save = (raw: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {
@@ -126,7 +132,7 @@ export function QuickCheck({
       entry = { ...rest, values: vals, ...sd };
     } else {
       const vals = addExtras(m ? withEvent(tracker, m, raw) : raw);
-      entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom').toISOString(), values: vals, ...sd };
+      entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom', minutesAgo).toISOString(), values: vals, ...sd };
     }
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: withExtras && isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, entry.values) : null });
@@ -135,6 +141,7 @@ export function QuickCheck({
     setMore({});
     setExtra({});
     setToilet(false);
+    setTimeKey('now');
     setBlocksKey((k) => k + 1);
   };
   const saveChosen = () => {
@@ -161,14 +168,20 @@ export function QuickCheck({
     if (was === undefined) setOpenId(f.id);
   };
 
-  return (
-    <div className="qc" ref={rootRef} data-dirty={chosen.length > 0 || extraCount > 0 ? 'true' : undefined}>
+  const moodBlock = (
+    <>
       <div className="qc-row-head">
         <span className="qc-label">Stimmung</span>
       </div>
       <LevelButtons label="Wie geht’s dir?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: today, patch: momentMoodPatch(data.days?.[today], 'midday', v) })} />
       {mood !== undefined && <MoodFeelings day={today} compact />}
+    </>
+  );
+  const count = chosen.length + extraCount;
 
+  return (
+    <div className="qc" ref={rootRef} data-dirty={chosen.length > 0 || extraCount > 0 ? 'true' : undefined}>
+      {moodFirst && moodBlock}
       <div className="qc-row-head">
         <span className="qc-label">Beschwerden</span>
         <small className="muted">1 Tipp = sehr leicht · 4 Tipps = stark</small>
@@ -201,6 +214,13 @@ export function QuickCheck({
       </div>
 
       <SymptomSearch tracker={tracker} taken={tiles.map((f) => f.label)} onAdded={addSymptom} />
+
+      {/* „Keine Beschwerden“ bleibt eine eigene Wahl – direkt unter den Kacheln, ein Tipp speichert */}
+      {!editing && chosen.length === 0 && (
+        <button type="button" className="btn big qc-good qc-none" onClick={allGood}>
+          ✓ Keine Beschwerden
+        </button>
+      )}
 
       {chosen.map((f) => {
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
@@ -240,6 +260,17 @@ export function QuickCheck({
         );
       })}
 
+      {!moodFirst && (
+        <div className={`qc-mood-fold ${moodOpen ? 'open' : ''}`}>
+          <button type="button" className="qc-details-head" aria-expanded={moodOpen} onClick={() => setMoodOpen((o) => !o)}>
+            <span className="qc-details-title">Stimmung dazu</span>
+            {!moodOpen && <small className="qc-details-sum qc-mood-sum">{mood !== undefined ? MOODS.find((m) => m.value === mood)?.label : 'freiwillig'}</small>}
+            <span className={`mc-chev ${moodOpen ? 'open' : ''}`} aria-hidden>›</span>
+          </button>
+          {moodOpen && moodBlock}
+        </div>
+      )}
+
       {withExtras && (
         <ExtraBlocks
           key={blocksKey}
@@ -255,46 +286,44 @@ export function QuickCheck({
         />
       )}
 
-      <div className={`qc-actions ${moodOnly || editing || (chosen.length === 0 && extraCount > 0) ? 'two' : ''}`}>
-        {editing ? (
-          <>
-            <button type="button" className="btn primary big" onClick={saveChosen}>
+      {/* Gleiche Leiste wie bei Morgen, Abend, Essen …: klebt unten über der Tab-Leiste,
+          sobald es etwas zu speichern gibt */}
+      {(editing || count > 0 || moodOnly) && (
+        <div className={`mc-save qc-actions ${moodOnly ? 'mood-only' : ''}`}>
+          {!editing && !moodOnly && (
+            <label className="mc-when">
+              <span className="sr-only">Zeitpunkt</span>
+              <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
+                {TIME_CHOICES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {editing && onCancel && (
+            <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>
+              Abbrechen
+            </button>
+          )}
+          {editing ? (
+            <button type="button" className="btn primary" onClick={saveChosen}>
               Speichern
             </button>
-            {onCancel && (
-              <button type="button" className="btn ghost big" onClick={onCancel}>
-                Abbrechen
-              </button>
-            )}
-          </>
-        ) : chosen.length > 0 ? (
-          <button type="button" className="btn primary big" onClick={saveChosen}>
-            Speichern
-          </button>
-        ) : extraCount > 0 ? (
-          <>
-            {/* Nur „Dazu eingetragen“ (z. B. Essen): speichern ohne Beschwerde – „Keine Beschwerden“ bleibt eine eigene Wahl */}
-            <button type="button" className="btn primary big" onClick={() => save({})}>
-              Speichern
+          ) : count > 0 ? (
+            // nur „Dazu eingetragen“ (z. B. Essen): speichern ohne Beschwerde
+            <button type="button" className="btn primary" onClick={chosen.length ? saveChosen : () => save({})}>
+              Speichern ({count})
             </button>
-            <button type="button" className="btn big qc-good" onClick={allGood}>
-              ✓ Keine Beschwerden
+          ) : (
+            // Mittag ist auch mit der Stimmung allein erledigt
+            <button type="button" className="btn primary" onClick={() => save({})}>
+              Nur Stimmung speichern
             </button>
-          </>
-        ) : (
-          <>
-            {/* Mittag ist auch mit der Stimmung allein erledigt – „Keine Beschwerden“ bleibt eine eigene Wahl */}
-            {moodOnly && (
-              <button type="button" className="btn primary big" onClick={() => save({})}>
-                Nur Stimmung speichern
-              </button>
-            )}
-            <button type="button" className="btn big qc-good" onClick={allGood}>
-              ✓ Keine Beschwerden
-            </button>
-          </>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

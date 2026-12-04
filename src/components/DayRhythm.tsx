@@ -2,7 +2,17 @@ import type { DayRhythm, EventKind, RhythmEvent } from '../core/diary/feedback';
 import { formatTime } from '../core/model/dates';
 import { severityColor } from './fieldInputs';
 
-const EVENT_ICON: Record<EventKind, string> = { meal: '🍽', drink: '☕', med: '💊', rest: '🛏', wake: '☀', move: '🚶', other: '•' };
+const EVENT_ICON: Record<EventKind, string> = { meal: '🍽', drink: '☕', med: '💊', rest: '🛏', wake: '☀', move: '🚶', toilet: '🚻', other: '•' };
+/** Kurze Namen, damit die Zeilen-Beschriftung nicht abgeschnitten wird (voller Name im Tooltip). */
+const SHORT_LABEL: Record<string, string> = {
+  'Befinden beim Aufstehen': 'Morgens',
+  Kälteempfinden: 'Kälte',
+  Schlafqualität: 'Schlaf',
+  Bauchschmerz: 'Bauch',
+  Kopfschmerz: 'Kopf',
+  'Blut im Rachen / Nasenbluten': 'Nasenbluten',
+};
+const shortLabel = (l: string) => SHORT_LABEL[l] ?? l;
 /** Breite eines Symbols und Abstand nebeneinander (px) */
 const ICON = 24;
 const STEP = 18;
@@ -66,15 +76,16 @@ export function DayRhythmChart({ rhythm, onPick }: { rhythm: DayRhythm; onPick?:
         </div>
       )}
       {rows.map((r) => {
-        // Senkrecht: 0 (unten) … stärkste Stufe (oben), mit etwas Rand.
-        const y = (level: number) => 88 - level * 76;
+        // Senkrecht: 0 (unten) … stärkste Stufe (oben); der Punkt (14 px) bleibt ganz in seiner Spur.
+        const y = (level: number) => `calc(7px + ${1 - Math.max(0, Math.min(1, level))} * (100% - 14px))`;
+        const yPct = (level: number) => (7 + (1 - Math.max(0, Math.min(1, level))) * 16) / 30 * 100;
         return (
           <div key={r.field.id} className="rh-row">
-            <span className="rh-label">{r.field.label}</span>
+            <span className="rh-label" title={r.field.label}>{shortLabel(r.field.label)}</span>
             <div className="rh-track">
               {r.points.length > 1 && (
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-                  <polyline points={r.points.map((p) => `${pos(p.minutes)},${y(p.level)}`).join(' ')} />
+                  <polyline points={r.points.map((p) => `${pos(p.minutes)},${yPct(p.level)}`).join(' ')} />
                 </svg>
               )}
               {r.points.map((p, i) => (
@@ -82,7 +93,7 @@ export function DayRhythmChart({ rhythm, onPick }: { rhythm: DayRhythm; onPick?:
                   key={`${p.entryId}-${i}`}
                   type="button"
                   className="rh-dot"
-                  style={{ left: `${pos(p.minutes)}%`, top: `${y(p.level)}%`, background: severityColor(p.level) }}
+                  style={{ left: `${pos(p.minutes)}%`, top: y(p.level), background: severityColor(p.level) }}
                   title={`${formatTime(p.minutes)} ${r.field.label} ${p.text}`}
                   aria-label={`${formatTime(p.minutes)} ${r.field.label} ${p.text}`}
                   onClick={() => onPick?.(p.entryId)}

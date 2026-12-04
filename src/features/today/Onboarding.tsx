@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { TEMPLATES, trackerFromTemplate } from '../../core/fields/templates';
 import { useStore } from '../../state/store';
@@ -37,12 +37,42 @@ const AREAS: { key: string; label: string; icon: string; groups: string[] }[] = 
  * Einrichten in drei kurzen Schritten: Willkommen → was festhalten → Wetter (optional).
  * Nicht gewählte Bereiche werden nur ausgeblendet – später unter „Einstellungen“ wieder einschaltbar.
  */
+/** Begonnene Einrichtung (Schritt und Wahl) – übersteht Neuladen und einen versehentlichen Tipp. */
+const DRAFT_KEY = 'mb:onboarding';
+interface Draft {
+  step: number;
+  areas: string[];
+  detail: (typeof DETAIL)[number]['key'];
+  triggers: string[];
+}
+function readDraft(): Partial<Draft> {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    const d = raw ? (JSON.parse(raw) as Partial<Draft>) : {};
+    return d && typeof d === 'object' ? d : {};
+  } catch {
+    return {};
+  }
+}
+
 export function Onboarding() {
   const { dispatch } = useStore();
-  const [step, setStep] = useState(0);
-  const [areas, setAreas] = useState<string[]>(AREAS.map((a) => a.key));
-  const [detail, setDetail] = useState<(typeof DETAIL)[number]['key']>('mittel');
-  const [triggers, setTriggers] = useState<string[]>(['Stress']);
+  const [draft] = useState(readDraft);
+  const [step, setStep] = useState(() => (typeof draft.step === 'number' && draft.step >= 0 && draft.step < 6 ? draft.step : 0));
+  const [areas, setAreas] = useState<string[]>(() => (Array.isArray(draft.areas) ? draft.areas.filter((k) => AREAS.some((a) => a.key === k)) : AREAS.map((a) => a.key)));
+  const [detail, setDetail] = useState<(typeof DETAIL)[number]['key']>(() => (DETAIL.some((d) => d.key === draft.detail) ? draft.detail! : 'mittel'));
+  const [triggers, setTriggers] = useState<string[]>(() => (Array.isArray(draft.triggers) ? draft.triggers.filter((t) => typeof t === 'string') : ['Stress']));
+  // Jeder Schritt beginnt oben mit seinem Titel
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [step]);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ step, areas, detail, triggers } satisfies Draft));
+    } catch {
+      /* ohne Speicher geht es auch – nur ohne Merken */
+    }
+  }, [step, areas, detail, triggers]);
   const toggleTrigger = (t: string) => setTriggers((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
 
   const finish = () => {
@@ -58,6 +88,11 @@ export function Onboarding() {
       return g;
     });
     writeLayout({ order: [], hidden: DETAIL.find((x) => x.key === detail)!.hidden, trackers: [] });
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* egal */
+    }
     dispatch({ type: 'tracker/save', tracker: { ...t, fields } });
   };
   const STEPS = 6;

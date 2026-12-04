@@ -4,7 +4,8 @@ import { Doodle } from '../../components/Doodle';
 import { severityColor } from '../../components/fieldInputs';
 import { navigate } from '../../app/router';
 import { fmtLevel } from '../../core/fields/fieldTypes';
-import { dayOverview, streakText } from '../../core/diary/overview';
+import { dayOverview, streakText, type ComplaintLine } from '../../core/diary/overview';
+import { coldPlaces, groupComplaints } from '../../core/diary/complaintGroups';
 import { symptomStep, symptomWord } from '../../core/diary/feedback';
 import type { Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -60,6 +61,9 @@ function Delta({ v, unit = '', better }: { v: number | undefined; unit?: string;
 export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracker | undefined; day: string; isToday: boolean; part: 'tiles' | 'symptoms' }) {
   const { data } = useStore();
   const o = useMemo(() => dayOverview(data, tracker, day), [data, tracker, day]);
+  // HEUTE-14: nach Art getrennt (Schmerzen, Kälte, …) – Kälte aus Tagebuch und Körperkarte in einer Zeile
+  const groups = useMemo(() => groupComplaints(o.complaints, { coldPlaces: coldPlaces(tracker, data.entries, day) }), [o, tracker, data.entries, day]);
+  const rowCount = groups.reduce((n, g) => n + g.items.length, 0);
   const painColor = o.worst === undefined ? 'var(--muted)' : severityColor(o.worst / 3);
   const [symOpen, toggleSym] = useFold('beschwerden-heute');
   /** Kachel öffnet ihr eigenes Fenster – auch wenn „Mein Tag“ zugeklappt oder die Karte ausgeblendet ist */
@@ -119,32 +123,33 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
         <header>
           <h2 id="tw-sym-title">Beschwerden</h2>
           <span className="tw-count">
-            {isToday ? 'heute' : 'an diesem Tag'} <b>{o.complaints.length}</b>
+            {isToday ? 'heute' : 'an diesem Tag'} <b>{rowCount}</b>
           </span>
           <FoldToggle open={symOpen} onToggle={toggleSym} label="Beschwerden" />
         </header>
-        {!symOpen ? null : o.complaints.length ? (
+        {!symOpen ? null : rowCount ? (
           <ul>
-            {(showAll ? o.complaints : o.complaints.slice(0, 5)).map((c) => {
-              const f = tracker?.fields.find((x) => x.id === c.fieldId);
-              // Körper-Beschwerden (ohne Feld): Stufen 0 · ½ · 1 · 2 · 3 wie bei den Feldern → 4 Punkte
-              const step = f ? symptomStep(f, c.level) : { step: c.noLevel ? 0 : [0.5, 1, 2, 3].filter((x) => x <= c.level).length, of: 4 };
-              return (
-              <li key={c.fieldId}>
-                <i className="tw-dot" style={{ background: severityColor(c.level / 3) }} />
-                <span className="tw-name">{c.label}</span>
-                <span className="tw-meter">
-                  <Segments filled={step.step} n={step.of} color={severityColor(c.level / 3)} />
-                  <small>{c.since ?? streakText(c.streak)}</small>
-                </span>
-                <b className="tw-lvl">{c.noLevel ? 'ohne Stärke' : f ? symptomWord(f, c.level) : levelWord(c.level)}</b>
-              </li>
-              );
-            })}
-            {o.complaints.length > 5 && (
+            {(() => {
+              // erst fünf Zeilen (über alle Arten), der Rest lässt sich aufklappen
+              let left = showAll ? Infinity : 5;
+              return groups.map((g) => {
+                const items = g.items.slice(0, Math.max(0, left));
+                left -= items.length;
+                if (!items.length) return null;
+                return [
+                  groups.length > 1 && (
+                    <li key={`t-${g.kind}`} role="presentation" className={`tw-group-title tw-group-${g.kind}`}>
+                      {g.title}
+                    </li>
+                  ),
+                  ...items.map((c) => <ComplaintRow key={c.fieldId} c={c} tracker={tracker} />),
+                ];
+              });
+            })()}
+            {rowCount > 5 && (
               <li className="tw-more">
                 <button type="button" onClick={() => setShowAll((x) => !x)} aria-expanded={showAll}>
-                  {showAll ? 'Weniger zeigen' : `+${o.complaints.length - 5} weitere zeigen`}
+                  {showAll ? 'Weniger zeigen' : `+${rowCount - 5} weitere zeigen`}
                 </button>
               </li>
             )}
@@ -159,5 +164,23 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
         )}
       </section>
     </div>
+  );
+}
+
+/** Eine Beschwerde: Punkt, Name, Stufen-Balken mit „seit …“, Stärke als Wort. */
+function ComplaintRow({ c, tracker }: { c: ComplaintLine; tracker: Tracker | undefined }) {
+  const f = tracker?.fields.find((x) => x.id === c.fieldId);
+  // Körper-Beschwerden (ohne Feld): Stufen 0 · ½ · 1 · 2 · 3 wie bei den Feldern → 4 Punkte
+  const step = f ? symptomStep(f, c.level) : { step: c.noLevel ? 0 : [0.5, 1, 2, 3].filter((x) => x <= c.level).length, of: 4 };
+  return (
+    <li>
+      <i className="tw-dot" style={{ background: severityColor(c.level / 3) }} />
+      <span className="tw-name">{c.label}</span>
+      <span className="tw-meter">
+        <Segments filled={step.step} n={step.of} color={severityColor(c.level / 3)} />
+        <small>{c.since ?? streakText(c.streak)}</small>
+      </span>
+      <b className="tw-lvl">{c.noLevel ? 'ohne Stärke' : f ? symptomWord(f, c.level) : levelWord(c.level)}</b>
+    </li>
   );
 }
