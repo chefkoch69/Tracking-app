@@ -83,8 +83,10 @@ test('Antippen gibt überall dieselbe Rückmeldung, Knöpfe haben eine Form (GLO
   const primary = page.locator('main .btn.primary').first();
   const plain = page.locator('main .btn:not(.primary)').first();
   await expect(primary).toBeVisible();
+  await expect(plain).toBeVisible();
+  // erst nach dem Seitenübergang messen (MEHR-2): dann sind beide Knöpfe fest im Bild
   const radius = (l: typeof primary) => l.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
-  expect(await radius(primary)).toBe(await radius(plain));
+  await expect.poll(async () => { const a = await radius(primary); return a !== '' && a === (await radius(plain)); }).toBe(true);
 });
 
 test.describe('375 px', () => {

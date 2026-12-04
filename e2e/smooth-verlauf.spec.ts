@@ -39,7 +39,7 @@ async function seedYear(page: Page) {
   await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
 }
 
-test('Am Körper: Beschwerden · Kälte · Haut getrennt, Kälte türkis, Art geht mit in die 3D-Ansicht', async ({ page }) => {
+test('Am Körper: Beschwerden · Kälte · Haut getrennt, Kälte eisblau, Art geht mit in die 3D-Ansicht', async ({ page }) => {
   await startDiary(page);
   await page.evaluate(() => localStorage.setItem('byot:body-mode-v2', 'flat'));
   await seedYear(page);
@@ -51,19 +51,19 @@ test('Am Körper: Beschwerden · Kälte · Haut getrennt, Kälte türkis, Art ge
   await expect(kinds.getByRole('tab', { name: 'Haut/Verletzung' })).toBeVisible();
   // alle vier passen in die Karte (kein abgeschnittener Knopf)
   expect(await kinds.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= e.parentElement!.getBoundingClientRect().right + 1)).toBe(true);
-  // Kälte ist nicht die Schmerzfarbe: türkis wie beim Eintragen
+  // Kälte ist nicht die Schmerzfarbe: Arten-Palette wie in der 3D-Ansicht (D-029)
   const coldDot = card.getByRole('list', { name: 'Kälte' }).getByRole('listitem').first().locator('i');
-  await expect(coldDot).toHaveCSS('background-color', 'rgb(79, 179, 196)');
+  await expect(coldDot).toHaveCSS('background-color', 'rgb(56, 198, 255)');
   const painDot = card.getByRole('list', { name: 'Beschwerden' }).getByRole('listitem').filter({ hasText: 'unterer Rücken links' }).locator('i');
-  await expect(painDot).toHaveCSS('background-color', 'rgb(224, 106, 120)');
+  await expect(painDot).toHaveCSS('background-color', 'rgb(255, 77, 157)');
   // Legende unter der Figur
   await expect(card.locator('.vl-body-legend')).toContainText('Kälte');
   await expect(card.locator('.vl-body-legend')).toContainText('kräftiger = stärker');
-  // Figur: Kälte-Stellen leuchten türkis, Schmerz-Stellen rosa
+  // Figur: Kälte-Stellen leuchten eisblau, Schmerz-Stellen rosa
   await expect(card.locator('.body-figure')).toBeVisible();
   const colors = await card.locator('.bf-region.has').evaluateAll((els) => els.map((el) => (el as HTMLElement).style.getPropertyValue('--bf').toLowerCase()));
-  expect(colors).toContain('#4fb3c4');
-  expect(colors).toContain('#e06a78');
+  expect(colors).toContain('#38c6ff');
+  expect(colors).toContain('#ff4d9d');
   expect(await noSideScroll(page)).toBe(true);
   await shot(card, 'after-body-card');
 
@@ -78,7 +78,7 @@ test('Am Körper: Beschwerden · Kälte · Haut getrennt, Kälte türkis, Art ge
   // Tipp auf eine Stelle: die 3D-Ansicht zeigt dieselbe Art
   await rows.filter({ hasText: 'Hand links' }).getByRole('button').click();
   await expect(page).toHaveURL(/#\/body\?r=hand-l&a=kaelte$/);
-  await expect(page.getByRole('combobox', { name: 'Art' })).toHaveValue('kaelte');
+  await expect(page.getByRole('tablist', { name: 'Art' }).getByRole('tab', { name: /Kälte/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.bf-region.has[aria-label="Hand links"]').first()).toBeVisible();
   await expect(page.locator('.bf-region.has[aria-label="Nacken"]')).toHaveCount(0);
 });
@@ -92,7 +92,7 @@ test('Eintragen am Körper: „Zurück“ oben schließt nur das Eintragen, frag
   const back = page.locator('.backbar').getByRole('button', { name: 'Zurück' });
 
   // ohne Eingaben: Zurück schließt das Eintragen sofort, die Stelle bleibt gewählt
-  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   const flow = page.getByRole('region', { name: 'Beschwerde eintragen' });
   await expect(flow).toBeVisible();
   await expect(page).toHaveURL(/flow=1/);
@@ -103,7 +103,7 @@ test('Eintragen am Körper: „Zurück“ oben schließt nur das Eintragen, frag
   await expect(page.getByRole('heading', { name: 'Nacken' })).toBeVisible();
 
   // mit Eingaben: Zurück fragt nach; „Abbrechen“ im Dialog lässt alles stehen
-  await page.getByRole('button', { name: 'Beschwerde hier eintragen' }).click();
+  await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
   await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
   // 10 … 0: die Worte stehen in den Tasten selbst (nicht unter 4 bzw. weit rechts von 0)

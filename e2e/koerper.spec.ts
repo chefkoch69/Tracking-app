@@ -467,6 +467,8 @@ test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, Figur in de
   await expect(flow.locator('.bfl-score-head span')).toHaveText('bitte wählen');
   await flow.getByRole('button', { name: '5', exact: true }).click();
   await expect(flow.locator('.bfl-score-head span')).toHaveText('mittel');
+  // helles Design: die Stärke-Farbe ist die Fläche hinter der dunklen Zahl (Lesbarkeit, Anzeige-Durchsicht)
+  const flowColor = await flow.locator('.bfl-score-head b').evaluate((e) => getComputedStyle(e).backgroundColor);
 
   // Abbrechen mit Eingaben fragt nach – „Abbrechen“ im Dialog lässt alles stehen
   await flow.getByRole('button', { name: 'Abbrechen', exact: true }).click();
