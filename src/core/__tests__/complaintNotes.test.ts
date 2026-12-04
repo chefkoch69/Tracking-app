@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { complaintsInEntry, dayComplaintNotes, latestNote, withComplaintNote } from '../diary/complaintNotes';
+import { complaintsInEntry, dayComplaintNotes, latestNote, savedSummary, shortNote, withComplaintNote } from '../diary/complaintNotes';
 import { cleanDetail, detailParts, hasDetail } from '../body/anamnesis';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
 import { fieldByLabel } from '../fields/labels';
@@ -96,5 +96,24 @@ describe('Beschwerden eines Eintrags und eines Tages', () => {
     const data: AppData = { version: 1, trackers: [t], reminders: {}, entries: [noted] };
     const d = complaintDetail(data, 'f:Kopfschmerz', '2026-12-04', 28)!;
     expect(d.moments[0].note).toBe('hinter den Augen');
+  });
+});
+
+describe('EINTRAG-6: Bestätigung nach dem Speichern', () => {
+  it('Beschwerden mit Stärke und gekürzter Notiz, stärkste zuerst; schon verglichene nur mit Notiz', () => {
+    const e: Entry = {
+      id: 'e9',
+      trackerId: t.id,
+      timestamp: at(15, 20),
+      values: { [kopf.id]: 0.5, [bauch.id]: 1 },
+      symptomDetails: { [kopf.id]: { note: 'pochend, rechts hinter dem Auge, seit dem Mittagessen am Bildschirm' } },
+    };
+    expect(savedSummary([t], e)).toEqual(['Bauchschmerz leicht', 'Kopfschmerz sehr leicht', '„pochend, rechts hinter dem Auge, seit…“']);
+    expect(savedSummary([t], e, [kopf.id])).toEqual(['Bauchschmerz leicht', 'Kopfschmerz: „pochend, rechts hinter dem Auge, seit…“']);
+    expect(savedSummary([t], { ...e, values: {}, symptomDetails: undefined })).toEqual([]);
+  });
+  it('shortNote kürzt an einer Wortgrenze', () => {
+    expect(shortNote('kurz')).toBe('kurz');
+    expect(shortNote('eins zwei drei vier', 12)).toBe('eins zwei…');
   });
 });

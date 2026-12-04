@@ -31,6 +31,8 @@ import { EntryDayProvider } from '../../components/entryContext';
 import { mainTracker as findMainTracker } from '../../core/diary/mainTracker';
 import { RunningActivityBar } from '../activity/RunningActivityBar';
 import { ACTIVITY_COLOR } from '../../core/diary/activities';
+import { savedSummary } from '../../core/diary/complaintNotes';
+import { draftKey, readDraft, writeDraft } from '../../core/diary/drafts';
 
 
 export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
@@ -239,7 +241,10 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const h = now.getHours();
   const today = day;
   const checks = dayCheckins(tracker, data.entries, today);
-  const [tab, setTab] = useState<Tab>(() => (isToday ? defaultCheckin(h, checks) : 'morning'));
+  // HEUTE-2: der gewählte Reiter (mit seinem Entwurf) kommt nach Verlauf, ‹ › oder einer Unterseite wieder
+  const tabKey = draftKey('tab', day, '', tracker.id);
+  const [tab, setTab] = useState<Tab>(() => readDraft<Tab>(tabKey) ?? (isToday ? defaultCheckin(h, checks) : 'morning'));
+  useEffect(() => writeDraft(tabKey, tab), [tabKey, tab]);
   /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
   const [editing, setEditing] = useState<Entry | null>(null);
   const [saved, setSaved] = useState<SavedNote | null>(null);
@@ -312,7 +317,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
     body = (
       <div className="cp-done">
         <SavedCard
-          saved={{ ...saved, rest: [] }}
+          // EINTRAG-6: was eingetragen wurde, mit den eigenen Worten (gekürzt) – nicht nur „Gespeichert“
+          saved={{ ...saved, rest: savedSummary(data.trackers, saved.entry, saved.changes.map((c) => c.field.id), data.bodyFeatures) }}
           undone={undone}
           today={today}
           onClose={() => setSaved(null)}

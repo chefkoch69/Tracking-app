@@ -1,8 +1,10 @@
+import { complaintWord } from '../analysis/curveSummary';
 import { cleanDetail, cleanNote } from '../body/anamnesis';
 import { complaintLevel, observationLabel } from '../body/complaints';
 import { polarityOf, severity } from '../fields/fieldTypes';
 import { entryDay } from '../model/dates';
 import type { Entry, SymptomDetail, Tracker } from '../model/types';
+import { symptomWord } from './feedback';
 
 /**
  * D-031: eigene Worte je Beschwerde. Eine Notiz je Beschwerde und Eintrag – bei Tagebuch-Beschwerden
@@ -106,4 +108,35 @@ export function dayComplaintNotes(entries: Entry[], trackers: Tracker[], day: st
 /** Neueste Notiz eines Tages zu einer Beschwerde (für die Zeile „Beschwerden“ auf Heute). */
 export function latestNote(moments: DayComplaintMoment[] | undefined): string | undefined {
   return moments?.find((m) => m.note)?.note;
+}
+
+/** Notiz für eine kurze Zeile: höchstens `max` Zeichen, an einer Wortgrenze mit „…“ gekürzt. */
+export function shortNote(note: string, max = 40): string {
+  const t = note.trim().replace(/\s+/g, ' ');
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > max * 0.5 ? cut.slice(0, at) : cut).replace(/[,;:.\s]+$/, '')}…`;
+}
+
+/**
+ * EINTRAG-6: Was nach dem Speichern in der Bestätigung steht – die Beschwerden des Eintrags (stärkste zuerst)
+ * mit ihren eigenen Worten, gekürzt: „Kopfschmerz sehr leicht · „pochend, rechts hinter …“ · Bauchschmerz leicht“.
+ * Beschwerden, die die Rückmeldung schon mit früher vergleicht (`compared`, Feld-IDs), stehen nur mit ihrer Notiz da
+ * („Kopfschmerz: „…““).
+ * Wörtlich, ohne Deutung (D-009).
+ */
+export function savedSummary(trackers: Tracker[], entry: Entry, compared: Iterable<string> = [], custom: CustomFeatures = []): string[] {
+  const skip = new Set(compared);
+  const tracker = trackers.find((t) => t.id === entry.trackerId);
+  const out: string[] = [];
+  for (const c of [...complaintsInEntry(trackers, entry, custom)].sort((a, b) => b.strength - a.strength)) {
+    const id = c.target.kind === 'field' ? c.target.fieldId : undefined;
+    const f = id ? tracker?.fields.find((x) => x.id === id) : undefined;
+    const shown = !id || !skip.has(id);
+    if (shown) out.push(`${c.label} ${f ? symptomWord(f, c.level) : complaintWord(c.level)}`);
+    // ohne eigene Zeile davor steht der Name an der Notiz – sonst läse sie sich wie die der Beschwerde davor
+    if (c.note) out.push(shown ? `„${shortNote(c.note)}“` : `${c.label}: „${shortNote(c.note)}“`);
+  }
+  return out;
 }
