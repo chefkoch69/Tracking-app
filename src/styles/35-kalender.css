@@ -101,6 +101,8 @@ html.dv-dragging, html.dv-dragging body { overscroll-behavior: none; }
 .qa-sheet .qa-input { display: contents; }
 .qa-sheet .qa-input > * { flex-shrink: 0; }
 .qa-point { display: block; font-size: 0.86rem; font-weight: 650; }
+/* #76 §3-6 / §3-5: „eingetragen wird jetzt“ bzw. Zeitumstellung – wie der Zukunfts-Hinweis (.qa-future) */
+.qa-now, .qa-dst { display: block; font-size: 0.86rem; font-weight: 650; color: var(--text); background: var(--warn-bg); border-left: 4px solid var(--warn); padding: 0.35rem 0.6rem; border-radius: 10px; }
 /* #76 §3-2: Kalenderdatum und Tag, zu dem der Entwurf zählt (Nacht, Vorabend) */
 .qa-day { display: block; font-size: 0.86rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 

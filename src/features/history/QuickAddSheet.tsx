@@ -124,13 +124,13 @@ export function QuickAddSheet({ tracker, day, pageDay = day, draft, notAfterNow 
           <input type="time" aria-label="Uhrzeit" value={clock} max={nowMax} onChange={(e) => setTime(e.target.value)} />
         </label>
       )}
-      {!activity && tappedLater && draft.atNow && (
-        <small className="qa-future qa-now" role="status">
+      {!activity && tappedLater && draft.atNow && !future && (
+        <small className="qa-now" role="status">
           Später als jetzt geht nicht – eingetragen wird jetzt ({valid}).
         </small>
       )}
       {!activity && dst && dst.at === draft.start && (
-        <small className="qa-future qa-dst" role="status">
+        <small className="qa-dst" role="status">
           {dst.text}
         </small>
       )}
