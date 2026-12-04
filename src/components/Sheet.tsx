@@ -49,7 +49,8 @@ export function Sheet({ title, icon, color, onClose, children, doneLabel = 'Fert
       {modal && <div className="sheet-backdrop" onClick={onClose} aria-hidden />}
       <div className="sheet" role="dialog" aria-modal={modal ? 'true' : undefined} aria-label={title} style={{ '--cat': color } as React.CSSProperties}>
         <div className="sheet-grab" aria-hidden />
-        <header className="sheet-head">
+        {/* ohne Symbol bzw. mit Zusatz-Knöpfen eigene Spalten – sonst rutscht ✕ in die Mitte oder aus dem Bild */}
+        <header className={`sheet-head ${icon ? '' : 'no-icon'} ${head ? 'has-head' : ''}`}>
           {icon && (
             <span className="sheet-icon">
               <Doodle name={icon} size={24} />

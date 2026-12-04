@@ -13,6 +13,13 @@ import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { ActivitySheet } from '../activity/ActivitySheet';
 
+/** Kurzer Titel – der Eintrag steht darunter ohnehin ganz („Skifahren“, „Kopfschmerz +2“). */
+function shortTitle(item: TimelineItem): string {
+  if (item.kind === 'activity') return item.headline.split(' · ')[0];
+  if (item.complaints.length) return `${item.complaints[0].label}${item.complaints.length > 1 ? ` +${item.complaints.length - 1}` : ''}`;
+  return item.headline.length > 28 ? `${item.headline.slice(0, 26).trimEnd()}…` : item.headline;
+}
+
 const keyOf = (t: NoteTarget) => (t.kind === 'field' ? `f|${t.fieldId}` : `b|${t.index}`);
 
 /**
@@ -63,7 +70,7 @@ export function TimelineItemSheet({ item, onClose, onEdit }: { item: TimelineIte
   if (activity) return <ActivitySheet tracker={tracker} entry={entry} onClose={onClose} />;
 
   return (
-    <Sheet title={`${formatClock(new Date(entry.timestamp))} · ${item.headline}`} color={item.color} onClose={close} hideFoot className="tl-sheet">
+    <Sheet title={`${formatClock(new Date(entry.timestamp))} · ${shortTitle(item)}`} color={item.color} onClose={close} hideFoot className="tl-sheet">
       <ul className="entry-list tl-entry">
         <EntryRow tracker={tracker} entry={entry} />
       </ul>

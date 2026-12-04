@@ -143,8 +143,12 @@ for (const width of [390, 375]) {
       await page.goto('/#/verlauf/tag?d=2026-12-01');
       // Kopfschmerz antippen → Fenster, Notiz ändern
       await item(page, 'Kopfschmerz mittel').getByRole('button').click();
-      const sheet = page.getByRole('dialog', { name: /^14:05 · Kopfschmerz mittel/ });
+      const sheet = page.getByRole('dialog', { name: /^14:05 · Kopfschmerz$/ });
       await expect(sheet).toBeVisible();
+      // T5: ✕ rechts oben und ganz im Bild (auch bei kurzem Titel nicht in der Mitte)
+      const x = (await sheet.locator('.sheet-x').boundingBox())!;
+      expect(x.x + x.width).toBeLessThanOrEqual(width);
+      expect(x.x).toBeGreaterThan(width - 80);
       await sheet.getByRole('button', { name: /Notiz zu Kopfschmerz: beim Bücken schlimmer – ändern/ }).click();
       await sheet.getByLabel('Notiz zu Kopfschmerz').fill('beim Bücken und Husten schlimmer');
       await sheet.getByRole('button', { name: 'Fertig' }).first().click();
@@ -168,6 +172,8 @@ for (const width of [390, 375]) {
 
       // Skifahren antippen → Bearbeiten öffnet das Aktivitäts-Formular im Fenster
       await item(page, 'Skifahren').getByRole('button').click();
+      const skiX = (await page.getByRole('dialog', { name: /^10:00 · Skifahren$/ }).locator('.sheet-x').boundingBox())!;
+      expect(skiX.x + skiX.width).toBeLessThanOrEqual(width);
       await page.getByRole('dialog').getByRole('button', { name: 'Bearbeiten', exact: true }).click();
       await expect(page.getByRole('form', { name: 'Aktivität ändern' })).toBeVisible();
     });
@@ -201,6 +207,15 @@ for (const width of [390, 375]) {
       await page.locator('.dv-head').dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: head.x + 60, clientY: head.y + 20 }] });
       await page.locator('.dv-head').dispatchEvent('touchend', { changedTouches: [{ identifier: 1, clientX: head.x + 260, clientY: head.y + 24 }] });
       await expect(page).toHaveURL(/d=2026-11-30$/);
+      // T4: auch auf dem Raster selbst – nach links = Tag danach; senkrecht ändert nichts
+      const grid = (await lanes(page).boundingBox())!;
+      const gy = Math.max(grid.y, 300) + 40;
+      await lanes(page).dispatchEvent('touchstart', { touches: [{ identifier: 2, clientX: grid.x + 30, clientY: gy }] });
+      await lanes(page).dispatchEvent('touchend', { changedTouches: [{ identifier: 2, clientX: grid.x + 30, clientY: gy + 200 }] });
+      await expect(page).toHaveURL(/d=2026-11-30$/);
+      await lanes(page).dispatchEvent('touchstart', { touches: [{ identifier: 3, clientX: grid.x + grid.width - 30, clientY: gy }] });
+      await lanes(page).dispatchEvent('touchend', { changedTouches: [{ identifier: 3, clientX: grid.x + grid.width - 230, clientY: gy + 10 }] });
+      await expect(page).toHaveURL(/d=2026-12-01$/);
       await page.getByRole('button', { name: 'Heute', exact: true }).click();
       await expect(page).toHaveURL(/d=2026-12-02$/);
     });
