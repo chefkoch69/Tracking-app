@@ -110,23 +110,30 @@ test.describe('375 px', () => {
   });
 });
 
-test('Tastatur: „Speichern“ rückt über die Tastatur, Fenster bleiben sichtbar (GLOBAL-7)', async ({ page }) => {
-  await startDiary(page);
-  await page.locator('.cp-chip', { hasText: 'Essen' }).first().click();
-  const field = page.locator('.composer').locator('textarea, input[type="text"], input:not([type])').first();
-  await field.click();
-  await field.fill('Apfel');
-  await expect(page.locator('body')).toHaveClass(/typing/);
-  const save = page.locator('.mc-save').first();
-  await expect(save).toBeVisible();
-  // Tastatur nachstellen: 336 px verdeckt (wie am iPhone); app/viewport.ts setzt sonst denselben Wert
-  await page.evaluate(() => document.documentElement.style.setProperty('--kb-inset', '336px'));
-  // wie iOS: das Feld wird über die Tastatur gerollt (oberes Drittel des sichtbaren Bereichs)
-  await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120));
-  await nextFrames(page);
-  const r = (await save.boundingBox())!;
-  expect(r.y + r.height).toBeLessThanOrEqual(844 - 336 + 1);
-  await page.evaluate(() => document.documentElement.style.removeProperty('--kb-inset'));
+test.describe('iPhone SE mit Tastatur', () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test('Tastatur: „Speichern“ rückt über die Tastatur (GLOBAL-7)', async ({ page }) => {
+    await startDiary(page);
+    await page.locator('.cp-chip', { hasText: 'Essen' }).first().click();
+    const field = page.locator('.composer').locator('textarea, input[type="text"], input:not([type])').first();
+    await field.click();
+    await field.fill('Apfel');
+    await expect(page.locator('body')).toHaveClass(/typing/);
+    const save = page.locator('.mc-save').first();
+    await expect(save).toBeVisible();
+    // Tastatur nachstellen: 300 px verdeckt; app/viewport.ts setzt am Gerät denselben Wert aus visualViewport.
+    // Wie iOS: das Feld wird nach oben in den sichtbaren Bereich gerollt.
+    await page.evaluate(() => document.documentElement.style.setProperty('--kb-inset', '300px'));
+    await field.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 60));
+    await nextFrames(page);
+    const r = (await save.boundingBox())!;
+    expect(r.y + r.height).toBeLessThanOrEqual(667 - 300 + 1);
+    // ohne Tastatur wieder an ihrem Platz
+    await page.evaluate(() => document.documentElement.style.removeProperty('--kb-inset'));
+    await nextFrames(page);
+    expect((await save.boundingBox())!.y + r.height).toBeGreaterThan(667 - 300 + 1);
+  });
 });
 
 test.describe('Bewegung reduzieren', () => {
