@@ -6,7 +6,7 @@ import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
-import { TIME_CHOICES } from '../entry/EntryPage';
+import { TIME_CHOICES, WhenSelect } from '../entry/EntryPage';
 import { useEntryTime } from '../../components/entryContext';
 
 /**
@@ -38,16 +38,7 @@ export function FieldsCard({ tracker, labels, event, onSaved, hint }: { tracker:
       {hint && <p className="muted small">{hint}</p>}
       <FieldRows fields={fields} values={vals} onChange={(f, v) => setVals((s) => ({ ...s, [f.id]: v }))} />
       <div className="mc-save">
-        <label className="mc-when">
-          <span className="sr-only">Zeitpunkt</span>
-          <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
-            {TIME_CHOICES.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <WhenSelect value={timeKey} onChange={setTimeKey} />
         <button type="button" className="btn primary" disabled={!filled.length && !event} onClick={save}>
           {filled.length ? `Speichern (${filled.length})` : 'Speichern'}
         </button>

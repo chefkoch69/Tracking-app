@@ -11,7 +11,7 @@ import { AnamnesisEditor } from '../../components/AnamnesisEditor';
 import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
-import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, nextHint } from '../entry/EntryPage';
+import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, WhenSelect, nextHint } from '../entry/EntryPage';
 import { EntryDayProvider, useEntryDay, useEntryTime } from '../../components/entryContext';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 import { CHECKIN_EXTRAS, EVENING_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
@@ -306,16 +306,7 @@ export function MomentCard({
 
           <div className="mc-save">
             {!editing && (
-            <label className="mc-when">
-              <span className="sr-only">Zeitpunkt</span>
-              <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
-                {TIME_CHOICES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <WhenSelect value={timeKey} onChange={setTimeKey} />
             )}
             {filled.length > 0 && !editing && (
               <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); setToilet(false); setBlocksKey((k) => k + 1); }}>

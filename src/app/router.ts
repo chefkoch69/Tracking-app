@@ -6,7 +6,7 @@ export type Route =
   | { name: 'edit'; id: string }
   | { name: 'tracker'; id: string; view?: string }
   | { name: 'entry'; id: string; entryId?: string; date?: string }
-  | { name: 'data'; sub?: 'tage' }
+  | { name: 'data'; sub?: 'tage' | 'tag'; day?: string; entry?: string }
   | { name: 'now'; talk?: boolean; moment?: string; at?: string }
   | { name: 'try' }
   | { name: 'body'; region?: string; feature?: string }
@@ -23,7 +23,15 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'new') return { name: 'new' };
   // E2: ein Tag aus dem Verlauf öffnet „Heute“ an diesem Tag (Mein Tag); alte Links /data?d= ebenso.
   // D-028: „Verlauf“ ist der zweite Reiter; #/verlauf ist ein lesbarer Name für #/data.
-  if (parts[0] === 'data' || parts[0] === 'verlauf') return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : parts[1] === 'tage' ? { name: 'data', sub: 'tage' } : { name: 'data' };
+  if (parts[0] === 'data' || parts[0] === 'verlauf') {
+    // D-032: 24-Stunden-Ansicht eines Tages (#/verlauf/tag?d=…&e=…) – vor der alten ?d=-Regel prüfen
+    if (parts[1] === 'tag') {
+      const d = params.get('d');
+      const e = params.get('e');
+      return { name: 'data', sub: 'tag', ...(d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? { day: d } : {}), ...(e ? { entry: e } : {}) };
+    }
+    return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : parts[1] === 'tage' ? { name: 'data', sub: 'tage' } : { name: 'data' };
+  }
   if (parts[0] === 'now') return { name: 'now', talk: parts[1] === 'talk', moment: params.get('m') ?? undefined, at: params.get('at') ?? undefined };
   if (parts[0] === 'try') return { name: 'try' };
   // D-028: 3D-Ansicht (aus Verlauf › Am Körper); alte Links (#/body?v=vorgeschichte) öffnen sie einfach.
@@ -49,6 +57,9 @@ export function parseRoute(hash: string): Route {
   }
   return { name: 'dashboard', day: /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') ?? '') ? params.get('d')! : undefined };
 }
+
+/** D-032: Pfad der 24-Stunden-Ansicht eines Tages (optional mit einem Eintrag, der hervorgehoben wird). */
+export const dayViewPath = (day: string, entryId?: string) => `/verlauf/tag?d=${day}${entryId ? `&e=${encodeURIComponent(entryId)}` : ''}`;
 
 /** Arzttermin; mit „blatt“ das Blatt für den Arzt (Zeitraum, Drucken, Teilen). */
 function doctorRoute(sub: string | undefined): Route {

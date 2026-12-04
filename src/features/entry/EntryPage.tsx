@@ -48,7 +48,7 @@ import { cleanDetail } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { GetUpControl } from '../today/GetUpControl';
 import { mayEstimateWake } from '../../core/diary/getUp';
-import { EntryDayProvider, useEntryDay } from '../../components/entryContext';
+import { EntryDayProvider, useEntryClock, useEntryDay } from '../../components/entryContext';
 import { dayWord, valueWord, whenText } from '../../core/diary/whenText';
 import { FieldInput } from '../../components/fieldInputs';
 import { LevelButtons } from '../../components/LevelButtons';
@@ -102,6 +102,32 @@ export const TIME_CHOICES = [
   { key: '60', label: 'vor 1 Std', minutes: 60 },
   { key: '120', label: 'vor 2 Std', minutes: 120 },
 ] as const;
+
+/**
+ * Zeitpunkt in der Speichern-Leiste: „Jetzt / vor 15 Min …“ – oder, wenn eine feste Uhrzeit gilt
+ * (Tipp in der 24-Stunden-Ansicht, D-032), nur „um 14:15“.
+ */
+export function WhenSelect({ value, onChange }: { value: string; onChange: (key: string) => void }) {
+  const clock = useEntryClock();
+  if (clock)
+    return (
+      <span className="mc-when mc-at" aria-label={`Zeitpunkt: um ${clock}`}>
+        um {clock}
+      </span>
+    );
+  return (
+    <label className="mc-when">
+      <span className="sr-only">Zeitpunkt</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {TIME_CHOICES.map((c) => (
+          <option key={c.key} value={c.key}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 /** Nach dem Speichern: was sich verändert hat und ein Anstoß für den nächsten Eintrag. */
 export interface SavedInfo {
@@ -189,7 +215,8 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
     else if (initial && momentByKey(initial)) setMoment(momentByKey(initial)!.key);
   }, [talk, initial]);
   const [timeKey, setTimeKey] = useState<string>(at ? 'custom' : 'now');
-  const [custom, setCustom] = useState(() => (at && /^\d{4}-\d{2}-\d{2}$/.test(at) ? `${at}T12:00` : toLocalInput(new Date())));
+  // D-032: `at` ist ein Tag (dann 12 Uhr) oder Tag mit Uhrzeit (YYYY-MM-DDTHH:MM, aus der 24-Stunden-Ansicht)
+  const [custom, setCustom] = useState(() => (at && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) ? at : at && /^\d{4}-\d{2}-\d{2}$/.test(at) ? `${at}T12:00` : toLocalInput(new Date())));
   const [saved, setSaved] = useState<SavedInfo | null>(null);
   const [undone, setUndone] = useState(false);
   const [showMore, setShowMore] = useState(false);

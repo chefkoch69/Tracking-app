@@ -19,7 +19,7 @@ import { SYMPTOM_LIBRARY } from '../../core/diary/library';
 import { useEntryDay, useEntryTime } from '../../components/entryContext';
 import { MIDDAY_EXTRAS, extraFields, mergeExtras, wasToilet, withExtraValues } from '../../core/diary/extras';
 import { entriesOf } from '../../core/analysis/analytics';
-import { TIME_CHOICES, nextHint } from '../entry/EntryPage';
+import { TIME_CHOICES, WhenSelect, nextHint } from '../entry/EntryPage';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
@@ -294,16 +294,7 @@ export function QuickCheck({
       {(editing || count > 0 || moodOnly) && (
         <div className={`mc-save qc-actions ${moodOnly ? 'mood-only' : ''}`}>
           {!editing && !moodOnly && (
-            <label className="mc-when">
-              <span className="sr-only">Zeitpunkt</span>
-              <select value={timeKey} onChange={(e) => setTimeKey(e.target.value)}>
-                {TIME_CHOICES.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <WhenSelect value={timeKey} onChange={setTimeKey} />
           )}
           {editing && onCancel && (
             <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>
