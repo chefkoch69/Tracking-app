@@ -108,7 +108,7 @@ export function dayFieldValue(f: FieldDef, dayEntries: Entry[], daily?: Entry): 
 // ---------------------------------------------------------------------------
 // Tagesrhythmus: Beschwerden und Ereignisse eines Tages auf einer Zeitachse
 
-export type EventKind = 'meal' | 'drink' | 'med' | 'rest' | 'wake' | 'move' | 'other';
+export type EventKind = 'meal' | 'drink' | 'med' | 'rest' | 'wake' | 'move' | 'toilet' | 'other';
 
 export interface RhythmPoint {
   entryId: string;
@@ -147,6 +147,7 @@ function eventKind(text: string, field: FieldDef): EventKind {
   if (/aufgestanden|aufstehen/.test(s)) return 'wake';
   if (/geschlafen|schlaf|pause|hingelegt|nap/.test(s)) return 'rest';
   if (/bewegung|sport|spazier|training|gelaufen/.test(s)) return 'move';
+  if (/toilette|stuhlgang|klo\b/.test(s)) return 'toilet';
   return 'other';
 }
 
