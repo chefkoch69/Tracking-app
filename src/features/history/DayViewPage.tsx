@@ -517,6 +517,13 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
 
   /** #76 §2-2: der gerade angelegte Eintrag, wie er direkt nach dem Speichern im Speicher steht */
   const added = useRef<{ id: string; saved?: Entry } | null>(null);
+  // IDs, die es schon gab, als der Entwurf aufging: „Beenden“ einer laufenden Aktivität im Formular meldet einen
+  // vorhandenen Eintrag zurück – dafür kein „Eingetragen · Rückgängig“, das sonst einen alten Eintrag löschen könnte
+  const idsAtDraft = useRef<Set<string> | null>(null);
+  const draftOpen = !!draft;
+  useEffect(() => {
+    idsAtDraft.current = draftOpen ? new Set(dataRef.current.entries.map((x) => x.id)) : null;
+  }, [draftOpen]);
   useEffect(() => {
     const a = added.current;
     if (a && !a.saved) a.saved = data.entries.find((e) => e.id === a.id);
@@ -678,6 +685,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
             dropDraft();
             showNew.current = e.id;
             setHighlight(e.id);
+            if (idsAtDraft.current?.has(e.id) ?? true) return;
             // #76 §2-2: „Eingetragen · 18:30 · Rückgängig“ – entfernt denselben Eintrag, solange er unverändert ist
             // so, wie ihn der Speicher abgelegt hat (mit `updatedAt`) – steht er schon im letzten Stand, gleich merken, sonst beim nächsten
             added.current = { id: e.id, saved: dataRef.current.entries.find((x) => x.id === e.id) };
