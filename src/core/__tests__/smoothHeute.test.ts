@@ -68,3 +68,46 @@ describe('Smooth Heute: „zuletzt …“ mit Wort und Tag (HEUTE-9)', () => {
     expect(valueWord(f('Schlafqualität'), 1)).not.toMatch(/\d/);
   });
 });
+
+describe('Smooth Heute: Tagesverlauf zeigt Toilette mit eigenem Symbol (HEUTE-11)', () => {
+  it('Toilette ist ein eigenes Ereignis, nicht „sonstiges“', async () => {
+    const { dayRhythm } = await import('../diary/feedback');
+    const t = { ...tpl(), id: 't' } as unknown as Tracker;
+    const ev = t.fields.find((f) => f.label === 'Was ist passiert?')!.id;
+    const bauch = t.fields.find((f) => f.label === 'Bauchschmerz')!.id;
+    const entries: Entry[] = [
+      { id: 'a', trackerId: 't', timestamp: new Date(2026, 11, 2, 9, 0).toISOString(), values: { [bauch]: 1 } },
+      { id: 'b', trackerId: 't', timestamp: new Date(2026, 11, 2, 10, 0).toISOString(), values: { [ev]: ['Toilette'] } },
+      { id: 'c', trackerId: 't', timestamp: new Date(2026, 11, 2, 11, 0).toISOString(), values: { [bauch]: 2 } },
+    ];
+    const r = dayRhythm(t, entries, new Date(2026, 11, 2));
+    expect(r.events.map((e) => e.kind)).toContain('toilet');
+  });
+});
+
+describe('Smooth Heute: Beschwerden nach Art getrennt (HEUTE-14)', () => {
+  it('Schmerzen, Kälte und Allgemeines getrennt; Kälte aus Tagebuch und Körperkarte in einer Zeile', async () => {
+    const { groupComplaints, complaintKind } = await import('../diary/complaintGroups');
+    const lines = [
+      { fieldId: 'f-bauch', label: 'Bauchschmerz', level: 2 },
+      { fieldId: 'f-kalt', label: 'Kälteempfinden', level: 2 },
+      { fieldId: 'body:hand-r:kaelte', label: 'Hand rechts · Kälte', level: 1 },
+      { fieldId: 'f-muede', label: 'Müdigkeit', level: 1 },
+      { fieldId: 'body:knie-r:schmerz', label: 'Knie rechts · Schmerz', level: 1 },
+      { fieldId: 'body:nacken:verspannung', label: 'Nacken · Verspannt / steif', level: 0.5 },
+    ];
+    expect(complaintKind(lines[2])).toBe('cold');
+    const g = groupComplaints(lines, { coldPlaces: ['Hände', 'Füße'] });
+    expect(g.map((x) => x.title)).toEqual(['Schmerzen', 'Kälte', 'Allgemein', 'Am Körper']);
+    expect(g[0].items.map((x) => x.label)).toEqual(['Bauchschmerz', 'Knie rechts · Schmerz']);
+    expect(g[1].items).toEqual([{ fieldId: 'kind:cold', label: 'Kälte · Hände, Füße, Hand rechts', level: 2 }]);
+    expect(g[2].items.map((x) => x.label)).toEqual(['Müdigkeit']);
+  });
+
+  it('nur eine Kälte-Zeile behält ihr Feld; ohne Kälte keine Kälte-Gruppe', async () => {
+    const { groupComplaints } = await import('../diary/complaintGroups');
+    const one = groupComplaints([{ fieldId: 'f-kalt', label: 'Kälteempfinden', level: 1 }], { coldPlaces: ['Füße'] });
+    expect(one).toEqual([{ kind: 'cold', title: 'Kälte', items: [{ fieldId: 'f-kalt', label: 'Kälte · Füße', level: 1 }] }]);
+    expect(groupComplaints([{ fieldId: 'f', label: 'Übelkeit', level: 1 }]).map((x) => x.kind)).toEqual(['general']);
+  });
+});

@@ -28,6 +28,7 @@ import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
 import { openCompose } from './compose';
+import { groupComplaints } from '../../core/diary/complaintGroups';
 import { fieldByLabel, normLabel } from '../../core/fields/labels';
 
 /**
@@ -278,6 +279,27 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
     .flatMap((e) => e.body!.map((o, i) => ({ key: `${e.id}-${i}`, entryId: e.id, o })));
   const bodyText = (o: (typeof bodyToday)[number]['o']) =>
     `${regionName(o.region)} · ${featureLabel(o.feature, data.bodyFeatures)}${typeof o.score === 'number' ? ` ${o.score}/10` : ''}`;
+  /** Zeilen fürs Beschwerden-Fenster: Körperstellen und Tagebuch-Felder, nach Art gruppiert */
+  const woKalt = byLabel('Wo kalt?');
+  const coldAt = woKalt && Array.isArray(d.value(woKalt)) ? (d.value(woKalt) as string[]) : [];
+  const symGroups = groupComplaints(
+    [
+      ...bodyToday.map((b) => {
+        const sev = (b.o.score ?? (b.o.level ?? 1) * 3) / 10;
+        return {
+          key: b.key,
+          fieldId: `body:${b.o.region}:${b.o.feature}`,
+          label: `${regionName(b.o.region)} · ${featureLabel(b.o.feature, data.bodyFeatures)}`,
+          word: typeof b.o.score === 'number' ? `${b.o.score}/10` : '',
+          extra: b.o.quality?.length ? b.o.quality.join(', ') : '',
+          level: sev * 3,
+          sev,
+        };
+      }),
+      ...withValue.map((f) => ({ key: f.id, fieldId: f.id, label: f.label, word: symptomWord(f, d.value(f) as number), extra: '', level: d.value(f) as number, sev: (d.value(f) as number) / 3 })),
+    ],
+    { coldPlaces: coldAt },
+  );
   const flowAt = day === diaryDay(new Date()) ? undefined : new Date(parseDayKey(day).getTime() + 12 * 3600e3).toISOString();
 
   // --- Einflüsse: alles, was an diesem Tag passiert ist (aus allen Einträgen)
@@ -392,27 +414,21 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         ) : (
         <>
         <button type="button" className="btn primary big sym-add" onClick={() => setBodyFlow({})}>＋ Beschwerde am Körper</button>
-        {bodyToday.length > 0 && (
-          <ul className="sym-body-list">
-            {bodyToday.map((b) => (
-              <li key={b.key}>
-                <span className="sym-body-dot" style={{ background: severityColor((b.o.score ?? (b.o.level ?? 1) * 3) / 10) }} />
-                {bodyText(b.o)}
-                {b.o.quality?.length ? <small className="muted"> · {b.o.quality.join(', ')}</small> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-        {withValue.length > 0 && (
-          <ul className="sym-body-list">
-            {withValue.map((f) => (
-              <li key={f.id}>
-                <span className="sym-body-dot" style={{ background: severityColor((d.value(f) as number) / 3) }} />
-                {symText(f)}
-              </li>
-            ))}
-          </ul>
-        )}
+        {/* HEUTE-14: nach Art getrennt wie auf „Heute“ – Kälte aus Tagebuch und Körperkarte in einer Zeile */}
+        {symGroups.map((g) => (
+          <div key={g.kind} className="sym-group">
+            {symGroups.length > 1 && <h4 className="sym-group-title">{g.title}</h4>}
+            <ul className="sym-body-list">
+              {g.items.map((it) => (
+                <li key={it.key}>
+                  <span className="sym-body-dot" style={{ background: severityColor(it.sev) }} />
+                  {it.label} {it.word}
+                  {it.extra ? <small className="muted"> · {it.extra}</small> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         {!withValue.length && !bodyToday.length && <p className="muted">{answered.length ? (isToday ? 'Heute keine Beschwerden eingetragen.' : 'An diesem Tag keine Beschwerden eingetragen.') : 'Noch nichts eingetragen.'}</p>}
         <button
           type="button"
