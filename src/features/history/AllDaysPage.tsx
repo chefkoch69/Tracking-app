@@ -1,9 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { navigate } from '../../app/router';
 import { healthWithManual } from '../../core/analysis/manualHealth';
-import { recentDays } from '../../core/analysis/verlauf';
+import { entriesByDay, recentDays } from '../../core/analysis/verlauf';
 import { daySummary, type DaySummary } from '../../core/diary/feedback';
-import { diaryDay, entryDay } from '../../core/model/dates';
+import { diaryDay } from '../../core/model/dates';
 import type { Entry } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { DayRow, monthTitle } from './DayRow';
@@ -12,18 +12,6 @@ import { readMemory, useScrollReturn, writeMemory } from './viewMemory';
 /** Smooth: 30 Tage je Schritt (früher 14) – ein Jahr in wenigen Schritten, die meist von selbst laden. */
 const STEP = 30;
 const KEY = 'verlauf:tage';
-
-/** Einträge je Tagebuch-Tag – einmal für alle Tage statt je Tag über alle Einträge. */
-function entriesByDay(entries: Entry[]): Map<string, Entry[]> {
-  const out = new Map<string, Entry[]>();
-  for (const e of entries) {
-    const k = entryDay(e.timestamp);
-    const list = out.get(k);
-    if (list) list.push(e);
-    else out.set(k, [e]);
-  }
-  return out;
-}
 
 const NONE: Entry[] = [];
 

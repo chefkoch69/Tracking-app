@@ -177,6 +177,31 @@ describe('Worker: frühere Fassung wiederherstellen (R2-06, #20)', () => {
   });
 });
 
+describe('Worker: neue Angaben (D-030 Aktivität, D-031 Notiz je Beschwerde) bleiben erhalten', () => {
+  it('PUT → GET → zweite Fassung → wiederherstellen: Aktivität und Notizen unverändert (synthetisch)', async () => {
+    const e = await env();
+    const path = 'entries/2026-W49';
+    const first = {
+      week: '2026-W49',
+      items: {
+        a1: { id: 'a1', trackerId: 't1', timestamp: '2026-12-02T09:00:00.000Z', values: { ev: ['Bewegung'] }, activity: { name: 'Skifahren', minutes: 180, effort: 'hard', place: 'outdoor', note: 'Neuschnee' } },
+        a2: { id: 'a2', trackerId: 't1', timestamp: '2026-12-03T09:00:00.000Z', values: {}, activity: { name: 'Spazieren', ongoing: true } },
+        k1: { id: 'k1', trackerId: 't1', timestamp: '2026-12-03T13:00:00.000Z', values: { kopf: 0.5 }, symptomDetails: { kopf: { worse: ['Bücken'], note: 'beim Bücken schlimmer' } } },
+        b1: { id: 'b1', trackerId: 't1', timestamp: '2026-12-03T15:00:00.000Z', values: {}, body: [{ region: 'knie-l', feature: 'schmerz', level: 2, note: 'beim Treppensteigen' }] },
+      },
+    };
+    expect((await call(e, 'PUT', `/api/doc?path=${path}&rev=0`, first)).body).toEqual({ ok: true, rev: 1 });
+    expect((await call(e, 'GET', '/api/docs')).body.docs[path]).toEqual(first);
+    const second = { week: '2026-W49', items: { ...first.items, a2: { ...first.items.a2, activity: { name: 'Spazieren', minutes: 45 } } } };
+    expect((await call(e, 'PUT', `/api/doc?path=${path}&rev=1`, second)).body).toEqual({ ok: true, rev: 2 });
+    expect((await call(e, 'GET', '/api/docs')).body.docs[path].items.a2.activity).toEqual({ name: 'Spazieren', minutes: 45 });
+    const list = await call(e, 'GET', `/api/doc/versions?path=${path}`);
+    expect(list.body.versions).toHaveLength(1);
+    expect((await call(e, 'POST', `/api/doc/restore?path=${path}&id=${list.body.versions[0].id}&rev=2`)).body).toMatchObject({ ok: true, rev: 3 });
+    expect((await call(e, 'GET', '/api/docs')).body.docs[path]).toEqual(first);
+  });
+});
+
 describe('Worker: Verlauf behält zusätzlich die letzte Fassung je Tag (V-16)', () => {
   it('40 Fassungen an mehreren Tagen: letzte 30 plus die Tagesletzte jedes Tags der letzten 30 Tage', async () => {
     const e = await env();

@@ -4,6 +4,7 @@ import { observationLevel, observationsOf, ownTrackers, type Observation } from 
 import { regionName } from '../body/regions';
 import { addDays, dayKey, entryDay, parseDayKey } from '../model/dates';
 import type { AppData, Onset, Tracker } from '../model/types';
+import { isActivityOnly } from './activities';
 import { moodScoreOf } from './mood';
 import { symptomFields } from './moments';
 
@@ -49,7 +50,8 @@ export function complaintLevelsByDay(tracker: Tracker, entries: AppData['entries
   const ids = new Set([...main, ...more].map((f) => f.id));
   const out = new Map<string, Record<string, number>>();
   for (const e of entries) {
-    if (e.trackerId !== tracker.id) continue;
+    // D-030: ein Tag nur mit einer Aktivität ist kein „eingetragen, keine Beschwerden“
+    if (e.trackerId !== tracker.id || isActivityOnly(e)) continue;
     const k = entryDay(e.timestamp);
     let rec = out.get(k);
     if (!rec) out.set(k, (rec = {}));

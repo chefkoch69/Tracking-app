@@ -38,3 +38,24 @@ describe('Nachfrage-Hinweis nur für heute (Review D-025)', () => {
     expect(isCurrentDiaryDay(new Date(2026, 11, 3, 5, 0), new Date(2026, 11, 3, 3, 0))).toBe(false);
   });
 });
+
+describe('Feste Uhrzeit beim Eintragen (D-032, für die Tagesansicht)', () => {
+  const now = new Date(2026, 11, 4, 15, 30);
+  it('14:15 an einem früheren Tag', () => {
+    const t = entryTime('2026-12-01', 'meal', 0, now, '14:15');
+    expect([t.getFullYear(), t.getMonth(), t.getDate(), t.getHours(), t.getMinutes()]).toEqual([2026, 11, 1, 14, 15]);
+  });
+  it('01:30 gehört zum nächsten Kalendertag, aber zum gewählten Tagebuch-Tag', () => {
+    const t = entryTime('2026-12-01', undefined, 0, now, '01:30');
+    expect([t.getDate(), t.getHours(), t.getMinutes()]).toEqual([2, 1, 30]);
+    expect(diaryDay(t)).toBe('2026-12-01');
+  });
+  it('heute mit Uhrzeit: die Uhrzeit gilt, nicht jetzt', () => {
+    const t = entryTime(null, 'symptom', 0, now, '09:05');
+    expect([t.getDate(), t.getHours(), t.getMinutes()]).toEqual([4, 9, 5]);
+    expect(entryTime(diaryDay(now), undefined, 0, now, '09:05').getTime()).toBe(t.getTime());
+  });
+  it('ungültige Uhrzeit wird ignoriert', () => {
+    expect(entryTime(null, undefined, 0, now, '25:00').getTime()).toBe(now.getTime());
+  });
+});

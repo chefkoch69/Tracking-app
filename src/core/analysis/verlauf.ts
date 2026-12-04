@@ -3,6 +3,7 @@ import { featureLabel } from '../body/features';
 import { observationsOf } from '../body/observations';
 import { regionName } from '../body/regions';
 import { symptomWord } from '../diary/feedback';
+import { isActivityOnly } from '../diary/activities';
 import { mainTracker } from '../diary/mainTracker';
 import { moodFromScore } from '../diary/mood';
 import { polarityOf } from '../fields/fieldTypes';
@@ -111,6 +112,8 @@ export function verlaufIndex(data: AppData, from: string, to: string): VerlaufIn
     if (rough < looseFrom || rough > looseTo) continue;
     const k = entryDay(e.timestamp);
     if (k < from || k > to) continue;
+    // D-030: nur eine Aktivität macht keinen Tag „eingetragen ohne Beschwerden“
+    if (isActivityOnly(e)) continue;
     const d = dayOf(k);
     d.tracked = true;
     for (const f of fields.get(t.id) ?? []) {
@@ -249,6 +252,18 @@ export function complaintStrips(index: VerlaufIndex, end: string, length: number
 // ---------------------------------------------------------------------------
 // Letzte Tage
 
+/** Einträge je Tagebuch-Tag – einmal für alle Tage statt je Tag über alle Einträge (Alle Tage, Tagesansicht). */
+export function entriesByDay(entries: Entry[]): Map<string, Entry[]> {
+  const out = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const k = entryDay(e.timestamp);
+    const list = out.get(k);
+    if (list) list.push(e);
+    else out.set(k, [e]);
+  }
+  return out;
+}
+
 /** Die letzten `n` Tage mit Einträgen oder Tageswerten bis `end`, neueste zuerst. */
 export function recentDays(data: AppData, end: string, n?: number): string[] {
   const ids = new Set(data.trackers.filter((t) => !t.archived).map((t) => t.id));
@@ -336,8 +351,10 @@ export function complaintDetail(data: AppData, key: string, end: string, length:
         const v = e.values[f.id];
         if (typeof v !== 'number' || v <= (f.config.min ?? 0)) continue;
         info ??= { key, label: f.label };
-        moments.push({ entryId: e.id, day: entryDay(e.timestamp), timestamp: e.timestamp, level: v, text: symptomWord(f, v) });
         const det = e.symptomDetails?.[f.id];
+        // D-031: eigene Worte zur Beschwerde, wie bei Stellen am Körper
+        const note = det?.note?.trim();
+        moments.push({ entryId: e.id, day: entryDay(e.timestamp), timestamp: e.timestamp, level: v, text: symptomWord(f, v), ...(note ? { note } : {}) });
         worse.push(det?.worse);
         better.push(det?.better);
       }
