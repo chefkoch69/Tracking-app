@@ -12,8 +12,9 @@ export const ENERGY_LEVELS = [
   { value: 5, label: 'voll' },
 ];
 import { SearchOrCreate } from '../../components/SearchOrCreate';
-import { MOOD_COLORS, MOOD_WORD, faceOf, moodScoreOf } from '../../core/diary/mood';
-import { dayFieldValue, symptomWord } from '../../core/diary/feedback';
+import { MOOD_COLORS, MOOD_WORD, faceOf, momentMood, momentMoodPatch, moodScoreOf } from '../../core/diary/mood';
+import { MoodFeelings } from './MoodFeelings';
+import { MOODS, dayFieldValue, symptomWord } from '../../core/diary/feedback';
 import { BodyFlow } from '../body/BodyFlow';
 import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
@@ -221,6 +222,35 @@ export function EnergyPanel({ day }: { day: string }) {
   );
 }
 
+/**
+ * Stimmung des Tages im eigenen Fenster – wie Energie und Schlaf (HEUTE-6): Mittag, Abend und Gefühle.
+ * Dieselben Werte wie bei „Mittag“ und „Abend“ unter „Eintragen“.
+ */
+export function MoodPanel({ day, morning }: { day: string; morning?: string }) {
+  const { data, dispatch } = useStore();
+  const note = data.days?.[day];
+  const levels = MOODS.map((m) => ({ value: m.value, label: m.label }));
+  const isToday = day === diaryDay(new Date());
+  const evening = momentMood(note, 'evening');
+  const showEvening = evening !== undefined || !isToday || new Date().getHours() >= 17;
+  return (
+    <div className="mood-panel">
+      {morning && <p className="muted small">Beim Aufstehen: {morning}</p>}
+      <div className="field quick-field">
+        <label>{isToday ? 'Wie geht’s dir?' : 'Wie ging es dir?'}</label>
+        <LevelButtons label="Wie geht’s dir?" size="big" levels={levels} polarity="higher-better" value={momentMood(note, 'midday')} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'midday', v) })} />
+      </div>
+      {showEvening && (
+        <div className="field quick-field">
+          <label>Wie war der Tag insgesamt?</label>
+          <LevelButtons label="Wie war der Tag?" size="big" levels={levels} polarity="higher-better" value={evening} onChange={(v) => dispatch({ type: 'day/update', date: day, patch: momentMoodPatch(data.days?.[day], 'evening', v) })} />
+        </div>
+      )}
+      <MoodFeelings day={day} />
+    </div>
+  );
+}
+
 export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   const { data, dispatch } = useStore();
   const d = useDaily(tracker, day);
@@ -338,12 +368,11 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
         title="Stimmung"
         filled={moodFace !== undefined}
         color={moodFace ? MOOD_COLORS[moodFace] : undefined}
-        open={false}
-        onToggle={() => undefined}
-        onOpen={() => openCompose('mood')}
+        open={open.includes('mood')}
+        onToggle={() => toggle('mood')}
         summary={moodScore || morningText ? [...(moodScore ? [note?.moodMidday !== undefined && note?.moodEvening !== undefined ? `Mittag ${MOOD_WORD(note.moodMidday * 2)} · Abend ${MOOD_WORD(note.moodEvening * 2)}` : MOOD_WORD(moodScore), ...(note?.feelings ?? []), ...(note?.moodNote ? [note.moodNote] : [])] : []), morningText].filter(Boolean).join(' · ') : 'Antippen zum Eintragen'}
       >
-        {null}
+        <MoodPanel day={day} morning={morningText.replace(/^morgens /, '')} />
       </DayCard>,
 
       <DayCard
