@@ -6,7 +6,7 @@ export type Route =
   | { name: 'edit'; id: string }
   | { name: 'tracker'; id: string; view?: string }
   | { name: 'entry'; id: string; entryId?: string; date?: string }
-  | { name: 'data' }
+  | { name: 'data'; sub?: 'tage' }
   | { name: 'now'; talk?: boolean; moment?: string; at?: string }
   | { name: 'try' }
   | { name: 'body'; region?: string; feature?: string }
@@ -22,7 +22,7 @@ export function parseRoute(hash: string): Route {
   const parts = path.split('/').filter(Boolean);
   if (parts[0] === 'new') return { name: 'new' };
   // E2: ein Tag aus dem Verlauf öffnet „Heute“ an diesem Tag (Mein Tag); alte Links /data?d= ebenso.
-  if (parts[0] === 'data') return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : { name: 'data' };
+  if (parts[0] === 'data') return params.get('d') ? { name: 'dashboard', day: params.get('d')! } : parts[1] === 'tage' ? { name: 'data', sub: 'tage' } : { name: 'data' };
   if (parts[0] === 'now') return { name: 'now', talk: parts[1] === 'talk', moment: params.get('m') ?? undefined, at: params.get('at') ?? undefined };
   if (parts[0] === 'try') return { name: 'try' };
   // D-028: die Vorgeschichte ist ausgeblendet – alte Links (#/body?v=vorgeschichte) öffnen einfach „Körper“.

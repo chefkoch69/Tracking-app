@@ -39,7 +39,6 @@
 
 /* ---------- E2: Verlauf – drei feste Kurven und Tage als Zeilen ---------- */
 .curves { display: flex; flex-direction: column; gap: 0.55rem; }
-.curve-hint { margin: 0; padding: 0.55rem 0.75rem; border-radius: 12px; background: color-mix(in srgb, #E9C35A 18%, var(--soft-card, #fff)); font-size: 0.88rem; }
 .curve { display: flex; flex-direction: column; gap: 0.15rem; }
 .curve-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
 .curve-head small { color: var(--soft-muted, #6b7390); font-weight: 700; }

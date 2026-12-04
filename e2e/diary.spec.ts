@@ -12,7 +12,7 @@ test('Stress erzählen, speichern und im Eintrag bearbeiten', async ({ page }) =
 
   // E2: Verlauf → Tag antippen öffnet „Mein Tag“ dieses Tages
   await page.getByRole('link', { name: 'Verlauf' }).click();
-  await page.getByRole('region', { name: 'Tage', exact: true }).getByRole('button', { name: /Heute/ }).click();
+  await page.getByRole('region', { name: 'Letzte Tage' }).getByRole('button', { name: /Heute/ }).click();
   const myDay = page.locator('section.my-day');
   await myDay.getByRole('button', { name: /Stress – bearbeiten/ }).click();
   const stress = page.getByRole('checkbox', { name: 'Stress erlebt' });
@@ -332,7 +332,7 @@ test('E1: Schlaf, Beschwerden und Stimmung nutzen dieselbe Skala-Taste', async (
   await expect(page.getByRole('button', { name: /Wie geht’s dir gerade\? \(optional\)/ })).toHaveCount(0);
 });
 
-test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf „Heute“', async ({ page }) => {
+test('E2/D-028: Verlauf zeigt einen früheren Tag im Kalender und in „Letzte Tage“ und öffnet ihn auf „Heute“', async ({ page }) => {
   await startDiary(page);
   // synthetisch: vor drei Tagen Stimmung „schlecht“ und eine Beschwerde
   await editData(page, (data) => {
@@ -347,11 +347,11 @@ test('E2: Verlauf zeigt drei feste Kurven und öffnet einen früheren Tag auf �
   });
   await page.goto('/#/data');
   await page.reload();
-  const curves = page.getByRole('region', { name: 'Die letzten 30 Tage' });
-  for (const label of ['Befinden', 'Beschwerden', 'Schlaf']) await expect(curves.getByRole('img', { name: new RegExp(`^${label}:`) })).toBeVisible();
-  await expect(curves).toContainText('Noch 6 Tage mit Einträgen');
+  // Kalender: Farbe und Wort fürs Befinden, Streifen für die Beschwerde
+  await expect(page.getByRole('region', { name: 'Wie es mir ging' }).getByRole('gridcell', { name: /^So\., 29\.11\.: schlecht$/ })).toHaveClass(/mood/);
+  await expect(page.getByRole('region', { name: 'Beschwerden' }).getByRole('button', { name: /^Bauchschmerz: an 1 Tag/ })).toBeVisible();
   // Tageszeile: Befinden als Wort, Beschwerde mit Punkten (●●● = mittel)
-  const row = page.getByRole('region', { name: 'Tage', exact: true }).getByRole('button').first();
+  const row = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-day').first();
   await expect(row).toContainText('schlecht');
   await expect(row).not.toContainText('sehr schlecht');
   await expect(row.locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(3);

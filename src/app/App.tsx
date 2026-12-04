@@ -12,6 +12,7 @@ import { DOCTOR_PATH, goBack, navigate, useRoute, type Route } from './router';
 import { TabBar, TopNav, useTypingClass } from './Nav';
 import { SETTINGS_TITLES } from '../features/settings/titles';
 import { HistoryPage } from '../features/history/HistoryPage';
+import { AllDaysPage } from '../features/history/AllDaysPage';
 import { BodyPage } from '../features/body/BodyPage';
 import { useAutoUpgrade } from '../platform/autoUpgrade';
 import { useHealthInbox } from '../platform/healthInbox';
@@ -110,7 +111,8 @@ export function App() {
         page = <ImpactsPage />;
         break;
       case 'data':
-        page = <HistoryPage />;
+        // D-028: „Alle Tage“ ist eine Unterseite des Verlaufs
+        page = route.sub === 'tage' ? <AllDaysPage /> : <HistoryPage />;
         break;
       case 'health':
         page = <HealthImportPage payload={route.payload} />;
@@ -166,7 +168,7 @@ function subPage(route: Route, trackerName?: string): { title: string; backLabel
     case 'entry':
       return { title: route.entryId ? 'Eintrag bearbeiten' : 'Neuer Eintrag', backLabel: 'Zurück', fallback: '/' };
     case 'data':
-      return null;
+      return route.sub === 'tage' ? { title: 'Alle Tage', backLabel: 'Zurück', fallback: '/data' } : null;
     case 'tracker':
       return { title: trackerName ?? 'Tracker', backLabel: 'Zurück', fallback: '/settings/tracker' };
     case 'edit':

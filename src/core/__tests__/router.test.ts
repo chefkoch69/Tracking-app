@@ -23,6 +23,9 @@ describe('parseRoute', () => {
     expect(parseRoute('#/data')).toEqual({ name: 'data' });
     expect(parseRoute('#/data?d=2026-03-28')).toEqual({ name: 'dashboard', day: '2026-03-28' });
     expect(parseRoute('#/trends')).toEqual({ name: 'data' });
+    // D-028: „Alle Tage“ als Unterseite des Verlaufs
+    expect(parseRoute('#/data/tage')).toEqual({ name: 'data', sub: 'tage' });
+    expect(parseRoute('#/data/unsinn')).toEqual({ name: 'data' });
   });
 
   it('festgehalten: /data?d= prüft das Datum NICHT (anders als die Startseite)', () => {

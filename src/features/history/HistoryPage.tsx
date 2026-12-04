@@ -1,387 +1,280 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { withHealth } from '../../core/diary/health';
-import { healthWithManual } from '../../core/analysis/manualHealth';
-import { complaintSummary, complaintWord, moodSummary, moodWord } from '../../core/analysis/curveSummary';
-import { computeInsights } from '../../core/analysis/insights';
-import { CURVE_MIN_DAYS, curveAverage, dailyCurves } from '../../core/analysis/curves';
-import { daySummary, insightReadiness, MOODS, type DaySummary } from '../../core/diary/feedback';
-import { moodColor, symptomColor } from '../../components/Curve';
-import { addDays, dayKey, formatDay, parseDayKey, entryDay, diaryDay } from '../../core/model/dates';
-import { fmtLevel } from '../../core/fields/fieldTypes';
-import type { Tracker } from '../../core/model/types';
-import { useStore } from '../../state/store';
-import { InsightList, InsightReadiness } from './Insights';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { navigate } from '../../app/router';
-import { Doodle } from '../../components/Doodle';
-import { WeekReviewCard } from './WeekReviewCard';
-import type { TrendTone } from '../../components/TrendChart';
+import { moodColor } from '../../components/Curve';
+import { complaintWord } from '../../core/analysis/curveSummary';
+import { healthWithManual } from '../../core/analysis/manualHealth';
+import {
+  VERLAUF_RANGES,
+  calendarWeeks,
+  complaintStrips,
+  moodCounts,
+  recentDays,
+  verlaufIndex,
+  type CalendarCell,
+  type ComplaintStrip,
+  type VerlaufIndex,
+  type VerlaufRange,
+} from '../../core/analysis/verlauf';
+import { daySummary, MOODS } from '../../core/diary/feedback';
+import { fmtLevel } from '../../core/fields/fieldTypes';
+import { addDays, dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
+import { useStore } from '../../state/store';
+import { CHANGE_TEXT, ComplaintSheet } from './ComplaintSheet';
+import { DayRow } from './DayRow';
+import { StripCells } from './StripCells';
+import { readMemory, useScrollReturn, writeMemory } from './viewMemory';
 
-const TrendChart = lazy(() => import('../../components/TrendChart'));
+const KEY = 'verlauf:ansicht';
+/** So viele Beschwerden stehen gleich da, der Rest hinter „Alle … zeigen“. */
+const STRIPS_SHOWN = 8;
+const RANGE_LABEL: Record<VerlaufRange, string> = { '4w': '4 Wochen', '3m': '3 Monate' };
 
-const DAYS = 14;
-const RANGES = [7, 30, 90] as const;
-
-/** Farbe fürs Befinden 1–5 und für eine Beschwerde 0–3 – dieselbe Leiter wie überall (E1). */
-/** Punkte wie auf den Skala-Tasten: ½ = ●, 1 = ●●, 2 = ●●●, 3 = ●●●● */
-const dotsOf = (v: number) => (v <= 0 ? 0 : v < 1 ? 1 : Math.min(4, Math.round(v) + 1));
-
-function dayTitle(key: string): string {
-  const today = diaryDay(new Date());
-  // „Gestern“ ist der Tagebuch-Tag davor (der Tag beginnt um 4 Uhr) – nicht der Kalendertag
-  const y = dayKey(addDays(parseDayKey(today), -1));
-  if (key === today) return 'Heute';
-  if (key === y) return 'Gestern';
-  // kurz, damit die Zeile auf dem Handy nicht umbricht
-  return parseDayKey(key).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+interface Memory {
+  range: VerlaufRange;
+  day?: string;
 }
-
-/** Was der Verlauf sich merkt, damit „Zurück“ von einem Tag wieder genau hierher führt (nur in diesem Tab). */
-interface ViewState {
-  view: 'days' | 'month';
-  range: (typeof RANGES)[number];
-  month: number;
-  days: number;
-  /** nur nach „Tag öffnen“: Scrollposition für die Rückkehr */
-  scrollY?: number;
-}
-const STATE_KEY = 'verlauf:ansicht';
-function readState(): ViewState | null {
-  try {
-    const s = JSON.parse(sessionStorage.getItem(STATE_KEY) ?? 'null') as ViewState | null;
-    return s && (s.view === 'days' || s.view === 'month') && RANGES.includes(s.range) ? s : null;
-  } catch {
-    return null;
-  }
-}
-function writeState(s: ViewState) {
-  try {
-    sessionStorage.setItem(STATE_KEY, JSON.stringify(s));
-  } catch {
-    /* privater Modus: dann eben ohne Merken */
-  }
-}
-/** zuletzt gezeigte Ansicht – wird beim Öffnen eines Tages mit der Scrollposition gespeichert */
-let current: ViewState | null = null;
-
-/** Tag antippen → „Heute“ an diesem Tag (Mein Tag), dort auch nachtragen. */
-const openDay = (k: string) => {
-  if (current) writeState({ ...current, scrollY: window.scrollY });
-  navigate(k === diaryDay(new Date()) ? '/' : `/?d=${k}`);
-};
+const validMemory = (s: Memory) => s.range in VERLAUF_RANGES;
 
 /**
- * Verlauf (V2, Bauplan 2.2): Kopf mit Zeitraum 7/30/90 Tage, Kurven (uPlot), „Was auffällt“ (höchstens 3),
- * montags der Wochenrückblick, darunter Tage oder Monat. Tabelle & Export liegen unter Mehr › Daten & Sicherung (D-028).
+ * Verlauf (D-028 Schritt 3): Zeitraum 4 Wochen | 3 Monate, Kalender nach Befinden (Tag antippen →
+ * Tag darunter mit „Öffnen“), Beschwerden als Streifen (antippen → Einzelheiten), die letzten
+ * drei Tage und „Alle Tage“. Keine Sätze oben, nur gezählt. Tabelle & Export: Mehr › Daten & Sicherung.
  */
 export function HistoryPage() {
   const { data } = useStore();
-  const [saved] = useState(readState);
-  const [view, setView] = useState<'days' | 'month'>(saved?.view ?? 'days');
-  // ältere Tage und Scrollposition nur bei der Rückkehr von einem Tag (dann ist scrollY gesetzt)
-  const [days, setDays] = useState(saved?.scrollY !== undefined ? Math.max(DAYS, saved.days) : DAYS);
-  const [month, setMonth] = useState(saved?.month ?? 0);
-  const trackers = data.trackers.filter((t) => !t.archived);
-  // Schlaf von Hand zählt wie in den Kurven (FB-06)
-  const health = useMemo(() => healthWithManual(data.health, data.days), [data.health, data.days]);
+  const [saved] = useState(() => readMemory<Memory>(KEY, validMemory));
+  const [range, setRange] = useState<VerlaufRange>(saved?.range ?? '4w');
+  const [day, setDay] = useState<string | undefined>(saved?.day);
+  const [open, setOpen] = useState<string | null>(null);
+  const today = diaryDay(new Date());
+  const length = VERLAUF_RANGES[range];
+  // ein Durchgang über alle Einträge für Zeitraum und Zeitraum davor
+  const index = useMemo(() => verlaufIndex(data, dayKey(addDays(parseDayKey(today), -2 * length + 1)), today), [data, today, length]);
+  const weeks = useMemo(() => calendarWeeks(index, today, length), [index, today, length]);
+  const strips = useMemo(() => complaintStrips(index, today, length), [index, today, length]);
+  const recent = useMemo(() => recentDays(data, today, 3), [data, today]);
 
-  const keys = [...new Set([...data.entries.map((e) => entryDay(e.timestamp)), ...Object.keys(data.days ?? {})])].sort().reverse();
-  const summaries = keys.slice(0, days).map((k) => daySummary(trackers, data.entries, k, health, data.days));
-
-  const [range, setRange] = useState<(typeof RANGES)[number]>(saved?.range ?? 30);
-  current = { view, range, month, days };
   useEffect(() => {
     // eine noch nicht angewendete Scrollposition bleibt erhalten (die Seite kann beim Zurück zweimal aufgebaut werden)
-    const pending = readState()?.scrollY;
-    writeState({ view, range, month, days, ...(pending !== undefined ? { scrollY: pending } : {}) });
-  }, [view, range, month, days]);
-  useEffect(() => {
-    const y = saved?.scrollY;
-    if (y === undefined) return;
-    // nach dem Zeichnen der Kurven und Tage an dieselbe Stelle zurück: so lange versuchen, bis die Seite
-    // hoch genug ist (höchstens 3,5 s) – und sofort aufhören, wenn man selbst scrollt
-    let stop = false;
-    // angewendet oder aufgegeben: Position vergessen, damit sie nicht später noch einmal greift
-    const done = () => {
-      const cur = readState();
-      if (cur && cur.scrollY !== undefined) writeState({ view: cur.view, range: cur.range, month: cur.month, days: cur.days });
-    };
-    const quit = () => { stop = true; done(); };
-    const until = Date.now() + 3500;
-    const tick = () => {
-      if (stop) return;
-      window.scrollTo(0, y);
-      if (Math.abs(window.scrollY - y) > 2 && Date.now() < until) timer = window.setTimeout(tick, 60);
-      else done();
-    };
-    let timer = window.setTimeout(tick, 0);
-    window.addEventListener('touchstart', quit, { passive: true });
-    window.addEventListener('wheel', quit, { passive: true });
-    return () => {
-      stop = true;
-      window.clearTimeout(timer);
-      window.removeEventListener('touchstart', quit);
-      window.removeEventListener('wheel', quit);
-    };
-  }, [saved]);
-  // Montags: Rückblick auf die ganze letzte Woche (Mo–So) statt auf den einen Montag
-  const todayKey = diaryDay(new Date());
-  const monday = parseDayKey(todayKey).getDay() === 1;
-  const lastSunday = useMemo(() => addDays(parseDayKey(todayKey), -1), [todayKey]);
+    const pending = readMemory<Memory>(KEY, () => true)?.scrollY;
+    writeMemory(KEY, { range, ...(day ? { day } : {}), ...(pending !== undefined ? { scrollY: pending } : {}) });
+  }, [range, day]);
+  useScrollReturn(KEY, saved?.scrollY);
 
+  /** Tag öffnen → „Heute“ an diesem Tag (Mein Tag), dort auch nachtragen. */
+  const openDay = (k: string) => {
+    writeMemory(KEY, { range, ...(day ? { day } : {}), scrollY: window.scrollY });
+    navigate(k === today ? '/' : `/?d=${k}`);
+  };
+
+  const empty = !recent.length;
   return (
-    <div className="page history">
+    <div className="page history vl2">
       <header className="page-head vl-head">
         <h1>Verlauf</h1>
         <div className="seg small" role="tablist" aria-label="Zeitraum">
-          {RANGES.map((r) => (
+          {(Object.keys(VERLAUF_RANGES) as VerlaufRange[]).map((r) => (
             <button key={r} role="tab" aria-selected={range === r} className={range === r ? 'active' : ''} onClick={() => setRange(r)}>
-              {r} T
+              {RANGE_LABEL[r]}
             </button>
           ))}
         </div>
       </header>
 
-      {monday && <WeekReviewCard now={lastSunday} title="Letzte Woche" />}
-      <CurvesCard key={range} range={range} allTracked={keys.length} />
-      <NoticeCard />
-
-      <div className="seg view-switch" role="tablist" aria-label="Ansicht">
-        <button role="tab" aria-selected={view === 'days'} className={view === 'days' ? 'active' : ''} onClick={() => setView('days')}>Tage</button>
-        <button role="tab" aria-selected={view === 'month'} className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}>Monat</button>
-      </div>
-
-      {view === 'month' && <MonthView trackers={trackers} health={health} offset={month} setOffset={setMonth} />}
-
-      {view === 'days' &&
-        (!summaries.length ? (
-          <div className="card empty">
-            <div className="empty-icon">📓</div>
-            <p>Noch keine Einträge. Was du auf „Heute“ einträgst, steht hier – Tag für Tag.</p>
-            <button className="btn primary" onClick={() => navigate('/')}>Zu „Heute“</button>
-          </div>
-        ) : (
-          <section className="card vl-list" aria-label="Tage">
-            {summaries.map((s) => (
-              <DayRow key={s.date} s={s} />
-            ))}
-            {keys.length > summaries.length && (
-              <button className="btn ghost show-more" onClick={() => setDays((d) => d + DAYS)}>Ältere Tage anzeigen</button>
-            )}
+      {empty ? (
+        <div className="card empty">
+          <div className="empty-icon">📓</div>
+          <p>Noch keine Einträge. Was du auf „Heute“ einträgst, steht hier – Tag für Tag.</p>
+          <button className="btn primary" onClick={() => navigate('/')}>Zu „Heute“</button>
+        </div>
+      ) : (
+        <>
+          <CalendarCard weeks={weeks} index={index} today={today} length={length} day={day} setDay={setDay} onOpen={openDay} />
+          <StripsCard key={range} strips={strips} length={length} onOpen={setOpen} />
+          <section className="card vl-recent" aria-label="Letzte Tage">
+            <div className="section-head">
+              <h2>Letzte Tage</h2>
+            </div>
+            <RecentDays keys={recent} onOpen={openDay} />
+            <button type="button" className="btn ghost vl-all-link" onClick={() => navigate('/data/tage')}>
+              Alle Tage ›
+            </button>
           </section>
-        ))}
+        </>
+      )}
+      <button type="button" className="card vl-link" onClick={() => navigate('/wirkungen')}>
+        <span>Was tritt zusammen auf? · Wirkungen</span>
+        <span aria-hidden>›</span>
+      </button>
+
+      {open && (
+        <ComplaintSheet
+          complaintKey={open}
+          end={today}
+          length={length}
+          index={index}
+          cells={strips.find((s) => s.key === open)?.cells ?? []}
+          onClose={() => setOpen(null)}
+          onOpenDay={(k) => {
+            setOpen(null);
+            openDay(k);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/**
- * V2 – Kurven über 7/30/90 Tage (uPlot): Befinden, Beschwerden (stärkste oder einzeln), Schlaf,
- * Energie und Schritte (wenn vorhanden). Antippen zeigt den Tag in allen Kurven; „Tag öffnen“ springt hin.
- */
-function CurvesCard({ range, allTracked }: { range: number; allTracked: number }) {
-  const { data } = useStore();
-  const end = diaryDay(new Date());
-  const c = useMemo(() => dailyCurves(data, end, range), [data, end, range]);
-  const [complaint, setComplaint] = useState<string | null>(null);
-  const [idx, setIdx] = useState<number | null>(null);
-  // Hinweis nur, solange es insgesamt noch zu wenige Tage gibt – nicht wegen einer Lücke in 7 Tagen
-  const missing = Math.max(0, CURVE_MIN_DAYS - Math.max(c.tracked, allTracked));
-  const sym = complaint ? c.complaints.find((x) => x.label === complaint)?.values ?? c.symptoms : c.symptoms;
-  const avg = (v: (number | null)[]) => curveAverage(v);
-  const h = (n: number | null) => (n === null ? '–' : `${fmtLevel(Math.round(n * 10) / 10)} h`);
-  type Row = { key: string; label: string; values: (number | null)[]; min: number; max: number; tone: TrendTone; summary: string; at: (v: number) => string; extra?: React.ReactNode };
-  const rows: Row[] = [
-    { key: 'mood', label: 'Befinden', values: c.mood, min: 1, max: 5, tone: 'good-high', summary: moodSummary(c.mood), at: moodWord },
-    {
-      key: 'sym',
-      label: complaint ?? 'Beschwerden',
-      values: sym,
-      min: 0,
-      max: 3,
-      tone: 'good-low',
-      summary: complaintSummary(sym),
-      at: complaintWord,
-      extra:
-        c.complaints.length > 0 ? (
-          <div className="chips vl-complaints" role="group" aria-label="Beschwerde wählen">
-            <button type="button" className={`chip small ${complaint === null ? 'active' : ''}`} aria-pressed={complaint === null} onClick={() => setComplaint(null)}>
-              stärkste
-            </button>
-            {c.complaints.map((x) => (
-              <button key={x.label} type="button" className={`chip small ${complaint === x.label ? 'active' : ''}`} aria-pressed={complaint === x.label} onClick={() => setComplaint(x.label)}>
-                {x.label}
-              </button>
-            ))}
-          </div>
-        ) : null,
-    },
-    { key: 'sleep', label: 'Schlaf', values: c.sleep, min: 0, max: 10, tone: 'neutral', summary: avg(c.sleep) === null ? 'noch keine Werte' : `Ø ${h(avg(c.sleep))}`, at: (v) => h(v) },
-  ];
-  if (c.energy.some((v) => v !== null)) rows.push({ key: 'energy', label: 'Energie', values: c.energy, min: 1, max: 5, tone: 'good-high', summary: `Ø ${fmtLevel(Math.round((avg(c.energy) ?? 0) * 10) / 10)} von 5`, at: (v) => `${fmtLevel(v)}/5` });
-  if (c.steps.some((v) => v !== null)) {
-    const top = Math.max(10000, ...c.steps.filter((v): v is number => v !== null));
-    rows.push({ key: 'steps', label: 'Schritte', values: c.steps, min: 0, max: top, tone: 'neutral', summary: `Ø ${Math.round(avg(c.steps) ?? 0).toLocaleString('de-DE')}`, at: (v) => Math.round(v).toLocaleString('de-DE') });
-  }
-  const day = idx !== null ? c.days[idx] : null;
+const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const MONTH_SHORT = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { month: 'short' }).replace('.', '');
+
+/** Kalender: Farbe = Befinden (rot schlecht → grün gut), gestreift = kein Befinden eingetragen. */
+function CalendarCard({ weeks, index, today, length, day, setDay, onOpen }: {
+  weeks: CalendarCell[][];
+  index: VerlaufIndex;
+  today: string;
+  length: number;
+  day?: string;
+  setDay: (d: string | undefined) => void;
+  onOpen: (d: string) => void;
+}) {
+  const counts = moodCounts(index, today, length);
+  const sel = day && weeks.some((w) => w.some((c) => c.date === day && c.inRange)) ? day : undefined;
   return (
-    <section className="card curves vl-curves" aria-label={`Die letzten ${range} Tage`}>
+    <section className="card vl-cal-card" aria-label="Wie es mir ging">
       <div className="section-head">
-        <h2>Letzte {range} Tage</h2>
-        <small className="muted">
-          {c.tracked} {c.tracked === 1 ? 'Tag' : 'Tage'} mit Einträgen
-        </small>
+        <h2>Wie es mir ging</h2>
+        <small className="muted">Tag antippen</small>
       </div>
-      {missing > 0 && (
-        <p className="curve-hint">
-          Noch {missing} {missing === 1 ? 'Tag' : 'Tage'} mit Einträgen, dann zeigen die Kurven deine Entwicklung.
-        </p>
-      )}
-      <div className="vl-readout" aria-live="polite">
-        {day ? (
-          <>
-            <b>{parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })}</b>
-            <span>
-              {rows
-                .map((r) => (r.values[idx!] === null ? null : `${r.label} ${r.at(r.values[idx!]!)}`))
-                .filter(Boolean)
-                .join(' · ') || 'kein Eintrag'}
-            </span>
-            <button type="button" className="btn small" onClick={() => openDay(day)}>
-              Tag öffnen ›
-            </button>
-          </>
-        ) : (
-          <span className="muted small">Tippe in eine Kurve, um einen Tag zu sehen.</span>
-        )}
-      </div>
-      {rows.map((r) => (
-        <div key={r.key} className="vl-curve">
-          <div className="curve-head">
-            <b>{r.label}</b>
-            <small>{r.summary}</small>
-          </div>
-          {r.extra}
-          <Suspense fallback={<div className="trend-chart loading" style={{ height: 84 }} />}>
-            <TrendChart days={c.days} values={r.values} min={r.min} max={r.max} tone={r.tone} label={r.label} onIndex={(i) => i !== null && setIdx(i)} />
-          </Suspense>
+      <div className={`vl-cal ${length > 40 ? 'long' : ''}`} role="grid" aria-label="Kalender">
+        <div className="vl-cal-row vl-cal-wd" role="row">
+          {WEEKDAYS.map((d) => (
+            <b key={d} role="columnheader">{d}</b>
+          ))}
         </div>
-      ))}
-    </section>
-  );
-}
-
-/** „Was auffällt“: höchstens drei Beobachtungen – alle weiteren unter Mehr › Wirkungen. */
-function NoticeCard() {
-  const { data } = useStore();
-  const insights = useMemo(() => {
-    const all = withHealth(data);
-    return computeInsights(all.trackers, all.entries, new Date()).slice(0, 3);
-  }, [data]);
-  return (
-    <section className="card vl-notice" aria-label="Was auffällt">
-      <div className="section-head">
-        <h2>Was auffällt</h2>
-        <small className="muted">Beobachtungen, keine Ursachen</small>
-      </div>
-      {insights.length > 0 ? <InsightList insights={insights} showTracker grouped /> : <InsightReadiness readiness={insightReadiness(data.trackers, data.entries, new Date())} />}
-      <div className="vl-notice-links">
-        <button type="button" className="btn ghost small" onClick={() => navigate('/wirkungen')}>
-          Alle Wirkungen ›
-        </button>
-      </div>
-    </section>
-  );
-}
-
-/** Ein Tag als Zeile: Farbe und Gesicht = Befinden, Punkte = Beschwerden (wie auf den Tasten). */
-function DayRow({ s }: { s: DaySummary }) {
-  const shown = s.symptoms.slice(0, 3);
-  const style = (s.mood ? { '--mood': moodColor(s.mood) } : {}) as CSSProperties;
-  return (
-    <button className={`vl-day ${s.mood ? 'has-mood' : ''}`} style={style} onClick={() => openDay(s.date)}>
-      <span className="vl-face" aria-hidden>
-        {s.mood ? <Doodle name={`face${s.mood}`} size={28} /> : <i className="vl-face-empty" />}
-      </span>
-      <span className="vl-main">
-        <span className="vl-top">
-          <b>{dayTitle(s.date)}</b>
-          <small className="muted">
-            {[s.mood && MOODS[s.mood - 1]?.label, s.sleepHours !== undefined && `☾ ${fmtLevel(Math.round(s.sleepHours * 10) / 10)} h`].filter(Boolean).join(' · ')}
-          </small>
-        </span>
-        {shown.length > 0 ? (
-          <span className="vl-syms">
-            {shown.map((x, i) => {
-              const sym = (
-                <span key={x.label} className="vl-sym" style={{ '--lv': symptomColor(x.value) } as CSSProperties}>
-                  <span className="lv-dots" aria-hidden>
-                    {Array.from({ length: dotsOf(x.value) }, (_, k) => (
-                      <i key={k} className="lv-dot" />
-                    ))}
-                  </span>
-                  {x.label}
-                </span>
-              );
-              // „+N“ bricht nicht allein in eine eigene Zeile um, sondern bleibt bei der letzten Beschwerde
-              if (i < shown.length - 1 || s.symptoms.length <= 3) return sym;
+        {weeks.map((w) => (
+          <div className="vl-cal-row" role="row" key={w[0].date}>
+            {w.map((c) => {
+              if (!c.inRange && !c.future) return <span key={c.date} className="vl-cal-cell out" role="gridcell" aria-hidden />;
+              const n = Number(c.date.slice(8));
+              const label = `${parseDayKey(c.date).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })}: ${c.mood ? MOODS[c.mood - 1].label : c.tracked ? 'ohne Befinden' : 'nichts eingetragen'}`;
               return (
-                <span key={x.label} className="vl-sym-tail">
-                  {sym}
-                  <span className="vl-sym more">+{s.symptoms.length - 3}</span>
-                </span>
+                <button
+                  key={c.date}
+                  type="button"
+                  role="gridcell"
+                  className={`vl-cal-cell ${c.future ? 'future' : c.mood ? 'mood' : 'none'} ${c.date === today ? 'today' : ''} ${sel === c.date ? 'sel' : ''}`}
+                  style={c.mood ? ({ '--mood': moodColor(c.mood) } as CSSProperties) : undefined}
+                  disabled={c.future}
+                  aria-label={c.future ? undefined : label}
+                  aria-selected={sel === c.date}
+                  onClick={() => setDay(sel === c.date ? undefined : c.date)}
+                >
+                  {c.monthStart && <small>{MONTH_SHORT(c.date)}</small>}
+                  {n}
+                </button>
               );
             })}
-          </span>
-        ) : (
-          s.entries > 0 && <span className="vl-ok">✓ ohne Beschwerden</span>
-        )}
-        {s.note && <small className="vl-note">„{s.note}“</small>}
-      </span>
-      <span className="vl-chev" aria-hidden>›</span>
-    </button>
+          </div>
+        ))}
+      </div>
+      <p className="vl-cal-legend" aria-label="Tage im Zeitraum">
+        <span><i className="good" />{counts.good} gut</span>
+        <span><i className="okay" />{counts.okay} okay</span>
+        <span><i className="bad" />{counts.bad} schlecht</span>
+        <span><i className="none" />{counts.none} ohne</span>
+      </p>
+      {sel && <SelectedDay day={sel} onOpen={onOpen} />}
+    </section>
   );
 }
 
-/** Monatskalender: Farbe = Befinden (sonst stärkste Beschwerde), gleiche Farben wie überall. */
-function MonthView({ trackers, health, offset, setOffset }: { trackers: Tracker[]; health: ReturnType<typeof healthWithManual>; offset: number; setOffset: (f: (o: number) => number) => void }) {
+/** Der angetippte Tag direkt unter dem Kalender – mit „Öffnen“. */
+function SelectedDay({ day, onOpen }: { day: string; onOpen: (d: string) => void }) {
   const { data } = useStore();
-  const now = new Date();
-  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const lead = (first.getDay() + 6) % 7;
-  const today = diaryDay(now);
-  const cells = Array.from({ length: count }, (_, i) => dayKey(new Date(first.getFullYear(), first.getMonth(), i + 1)));
+  const s = useMemo(() => {
+    const trackers = data.trackers.filter((t) => !t.archived);
+    return daySummary(trackers, data.entries, day, healthWithManual(data.health, data.days), data.days, data.bodyFeatures);
+  }, [data, day]);
+  const title = parseDayKey(day).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+  const lines = [
+    s.symptoms.slice(0, 4).map((x) => `${x.label} ${complaintWord(x.value)}`).join(' · '),
+    s.sleepHours !== undefined ? `${fmtLevel(Math.round(s.sleepHours * 100) / 100)} h Schlaf` : '',
+  ].filter(Boolean);
   return (
-    <section className="card month-card">
-      <div className="month-head">
-        <button className="btn ghost small icon-btn" onClick={() => setOffset((o) => o - 1)} aria-label="Vorheriger Monat">‹</button>
-        <strong>{first.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}</strong>
-        <button className="btn ghost small icon-btn" disabled={offset >= 0} onClick={() => setOffset((o) => o + 1)} aria-label="Nächster Monat">›</button>
-      </div>
-      <div className="month-grid">
-        {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => (
-          <small key={d} className="mg-wd">{d}</small>
+    <div className="vl-dayline" aria-live="polite">
+      <span>
+        <b>
+          {title}
+          {s.mood ? ` · ${MOODS[s.mood - 1].label}` : ''}
+        </b>
+        {lines.map((l) => (
+          <small key={l} className="muted">{l}</small>
         ))}
-        {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
-        {cells.map((k) => {
-          const s = daySummary(trackers, data.entries, k, health, data.days);
-          const has = s.entries > 0 || s.mood !== undefined;
-          const bg = s.mood ? moodColor(s.mood) : s.worst ? symptomColor(s.worst.value) : undefined;
-          return (
-            <button
-              key={k}
-              className={`mg-day ${k === today ? 'today' : ''} ${has ? 'has' : ''} ${bg ? 'tinted' : ''}`}
-              disabled={k > today}
-              style={bg ? { background: bg } : undefined}
-              onClick={() => openDay(k)}
-              aria-label={`${formatDay(parseDayKey(k))}${s.mood ? `, ${MOODS[s.mood - 1].label}` : ''}${s.worst ? `, ${s.worst.label} ${s.worst.text}` : ''}`}
-            >
-              <span>{Number(k.slice(8))}</span>
-              {s.mood && <i aria-hidden><Doodle name={`face${s.mood}`} size={14} /></i>}
-            </button>
-          );
-        })}
+        {s.note && <small className="muted">„{s.note}“</small>}
+        {!s.entries && !s.mood && !s.note && <small className="muted">Nichts eingetragen</small>}
+      </span>
+      <button type="button" className="btn small" onClick={() => onOpen(day)}>
+        Öffnen ›
+      </button>
+    </div>
+  );
+}
+
+/** Beschwerden als Streifen: häufigste zuerst, ▲▼ erst ab 3 Tagen Unterschied zum Zeitraum davor. */
+function StripsCard({ strips, length, onOpen }: { strips: ComplaintStrip[]; length: number; onOpen: (key: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? strips : strips.slice(0, STRIPS_SHOWN);
+  const span = length === 28 ? '4 Wochen' : '3 Monaten';
+  return (
+    <section className="card vl-strips" aria-label="Beschwerden">
+      <div className="section-head">
+        <h2>Beschwerden</h2>
+        {strips.length > 0 && <small className="muted">antippen für Einzelheiten</small>}
       </div>
-      <p className="muted small">Farbe: wie der Tag war (rot schlecht → grün gut). Ohne Stimmung: stärkste Beschwerde.</p>
+      {strips.length === 0 ? (
+        <p className="muted">Keine Beschwerden in den letzten {span}.</p>
+      ) : (
+        <>
+          {shown.map((s) => (
+            <button key={s.key} type="button" className="vl-strip" onClick={() => onOpen(s.key)} aria-label={`${s.label}${s.tag ? ` · ${s.tag}` : ''}: an ${s.days} ${s.days === 1 ? 'Tag' : 'Tagen'}${s.change ? `, ${CHANGE_TEXT[s.change].slice(2)}` : ''}`}>
+              <span className="vl-strip-top">
+                <span className="vl-strip-name">
+                  {s.label}
+                  {s.tag && <span className="vl-tag">{s.tag}</span>}
+                </span>
+                <span className="vl-strip-count">
+                  <em>{s.days} {s.days === 1 ? 'Tag' : 'Tage'}</em>
+                  {s.change && <span className={`vl-pill ${s.change}`}>{CHANGE_TEXT[s.change]}</span>}
+                </span>
+              </span>
+              <StripCells cells={s.cells} label={s.label} />
+            </button>
+          ))}
+          {strips.length > STRIPS_SHOWN && (
+            <button type="button" className="btn ghost small vl-strips-more" onClick={() => setAll((a) => !a)}>
+              {all ? 'Weniger zeigen' : `Alle ${strips.length} Beschwerden zeigen`}
+            </button>
+          )}
+          <p className="vl-note-small">Farbe = Stärke am Tag · ▲▼ gegenüber den {span} davor (erst ab 3 Tagen Unterschied)</p>
+        </>
+      )}
     </section>
+  );
+}
+
+function RecentDays({ keys, onOpen }: { keys: string[]; onOpen: (d: string) => void }) {
+  const { data } = useStore();
+  const summaries = useMemo(() => {
+    const trackers = data.trackers.filter((t) => !t.archived);
+    const health = healthWithManual(data.health, data.days);
+    return keys.map((k) => daySummary(trackers, data.entries, k, health, data.days, data.bodyFeatures));
+  }, [data, keys]);
+  return (
+    <div className="vl-list" aria-label="Tage">
+      {summaries.map((s) => (
+        <DayRow key={s.date} s={s} onOpen={onOpen} />
+      ))}
+    </div>
   );
 }
