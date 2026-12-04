@@ -9,10 +9,33 @@ import { entryTime, resolveEntryDay } from '../core/diary/entryTime';
 const EntryDayContext = createContext<string | null>(null);
 const EntryClockContext = createContext<string | undefined>(undefined);
 
-export function EntryDayProvider({ day, clock, children }: { day: string | null; clock?: string; children: ReactNode }) {
+/**
+ * D-034 (optional): Entwurf aus der Tagesansicht mit Beginn und Länge. Das Aktivitäts-Formular übernimmt
+ * Beginn und Dauer daraus und meldet Änderungen zurück (der Entwurf im Raster wächst mit) – in beide Richtungen.
+ */
+export interface EntryDraft {
+  /** Beginn „HH:MM“ */
+  start: string;
+  /** Länge in Minuten; fehlt = ohne Dauer */
+  minutes?: number;
+  onChange(start: string, minutes: number | undefined): void;
+}
+const EntryDraftContext = createContext<EntryDraft | undefined>(undefined);
+
+export function EntryDayProvider({ day, clock, draft, children }: { day: string | null; clock?: string; draft?: EntryDraft; children: ReactNode }) {
   // Ein innerer Tag ohne eigene Uhrzeit übernimmt die Uhrzeit von außen (z. B. MomentCard im Fenster der Tagesansicht)
   const outerClock = useContext(EntryClockContext);
-  return createElement(EntryDayContext.Provider, { value: day }, createElement(EntryClockContext.Provider, { value: clock ?? outerClock }, children));
+  // ein innerer Tag ohne Entwurf hat auch keinen (z. B. eine vorhandene Aktivität im Fenster)
+  return createElement(
+    EntryDayContext.Provider,
+    { value: day },
+    createElement(EntryDraftContext.Provider, { value: draft }, createElement(EntryClockContext.Provider, { value: clock ?? outerClock }, children)),
+  );
+}
+
+/** Entwurf mit Länge aus der Tagesansicht (D-034), sonst undefined. */
+export function useEntryDraft(): EntryDraft | undefined {
+  return useContext(EntryDraftContext);
 }
 
 /** Der Tagebuch-Tag, in den gerade eingetragen wird. */

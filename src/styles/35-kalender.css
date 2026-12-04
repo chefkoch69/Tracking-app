@@ -1,0 +1,121 @@
+/* =========================================================
+   D-034 Tagesansicht ziehen (wie Google Calendar): Entwurf mit Länge, Griffe, schwebende Kopie,
+   Zeit-Blase, Linie beim Einrasten, kleines Fenster unten, Rückgängig-Leiste.
+   Nur Variablen für Farben (hell D-022, dunkel über dieselben Namen); Kategorie als --cat.
+   ========================================================= */
+
+/* Beim Ziehen kein Gummiband-Effekt (iOS) – die Seite selbst bleibt rollbar (kein overflow:hidden, iOS springt sonst) */
+html.dv-dragging, html.dv-dragging body { overscroll-behavior: none; }
+
+/* Gedrückt halten öffnet kein Menü und markiert keinen Text */
+.dv-lanes .dv-card, .dv-lanes .dv-handle, .dv-draft {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+/* Ausgewählter Eintrag, Griffe und Entwurf ziehen sofort (kein Scrollen auf ihnen) */
+.dv-item.sel .dv-card, .dv-handle, .dv-draft { touch-action: none; }
+
+/* Ausgewählt: Rahmen, über den anderen */
+.dv-item.sel { z-index: 5; }
+.dv-item.sel .dv-card { outline: 2px solid var(--cat, var(--primary)); outline-offset: 1px; box-shadow: var(--shadow-lg); }
+.dv-item.strip.sel { pointer-events: none; }
+
+/* Griffe: sichtbar 12 px, Tippfläche 44 px (oben links, unten rechts wie Google Calendar) */
+.dv-handle {
+  position: absolute; z-index: 6; width: 44px; height: 44px;
+  display: grid; place-items: center; pointer-events: auto; cursor: ns-resize;
+}
+.dv-handle i {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--soft-card, var(--surface)); border: 2.5px solid var(--cat, var(--primary));
+  box-shadow: 0 1px 3px rgba(31, 43, 77, 0.25);
+}
+.dv-handle.top { top: -22px; left: 6px; }
+.dv-handle.bottom { bottom: -22px; right: 6px; }
+.dv-item.strip .dv-handle { left: 0; right: auto; }
+
+/* Das Original bleibt blass stehen, die Kopie schwebt in voller Breite */
+.dv-item.lifted .dv-card { opacity: 0.35; border-style: dashed; box-shadow: none; }
+.dv-item.lifted.strip .dv-strip-bg { opacity: 0.35; }
+.dv-lift {
+  left: 2px; right: 2px; z-index: 20; pointer-events: none;
+  transform: scale(1.02); transform-origin: center top;
+}
+.dv-lift .dv-card { box-shadow: 0 10px 26px rgba(31, 43, 77, 0.28); background: color-mix(in srgb, var(--cat, #8a8fa8) 26%, var(--soft-card, var(--surface))); }
+@media (prefers-reduced-motion: reduce) { .dv-lift { transform: none; } }
+
+/* Linie an der eingerasteten Uhrzeit (über Raster und Stunden-Spalte), Stunde links fett */
+.dv-tick { position: absolute; left: -48px; right: 0; height: 0; border-top: 1px solid var(--primary); z-index: 21; pointer-events: none; }
+.dv-hour-label.on { font-weight: 900; color: var(--text); }
+
+/* Zeit-Blase links über der Stunden-Spalte */
+.dv-bubble {
+  position: absolute; left: -46px; z-index: 22; pointer-events: none;
+  transform: translateY(calc(-100% - 4px));
+  max-width: calc(100vw - 2rem); padding: 0.25rem 0.6rem; border-radius: 999px;
+  background: var(--primary); color: var(--on-primary, #fff);
+  font-size: 0.82rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px rgba(31, 43, 77, 0.25);
+}
+.dv-bubble.below { transform: translateY(4px); }
+
+/* Entwurf: gestrichelt, neutral – nach der Wahl in der Farbe der Art */
+.dv-draft {
+  position: absolute; left: 2px; right: 2px; z-index: 8;
+  display: flex; align-items: flex-start; padding: 0.35rem 0.6rem;
+  border: 2px dashed var(--cat, var(--primary)); border-radius: 10px;
+  background: color-mix(in srgb, var(--cat, var(--primary)) 14%, var(--soft-card, var(--surface)));
+  color: var(--text); cursor: grab;
+}
+.dv-draft.point { align-items: center; }
+.dv-draft-label { font-size: 0.86rem; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.dv-draft .dv-handle.bottom { right: auto; left: 50%; transform: translateX(-50%); }
+
+/* Leerer Tag (§9): Hinweis an fester Stelle, nie auf der Jetzt-Linie */
+.dv-lanes .dv-empty { position: absolute; left: 0.5rem; right: calc(44px + 0.5rem); top: 4rem; margin: 0 auto; }
+
+/* Kleines Fenster unten (Entwurf bleibt darüber sichtbar); nach der Wahl der Art größer */
+.qa-sheet.is-peek .sheet { max-height: min(34vh, 290px); min-height: 230px; }
+@media (max-height: 700px) { .qa-sheet.is-peek .sheet { min-height: 0; max-height: 236px; } }
+.qa-sheet.is-peek.qa-open .sheet { max-height: min(72vh, 640px); min-height: 0; }
+.qa-sheet .sheet-head { padding-top: 0.35rem; padding-bottom: 0.45rem; }
+.qa-sheet .sheet-head h2 { font-size: 1.08rem; font-variant-numeric: tabular-nums; }
+/* Platz unter dem Raster, damit auch ein später Entwurf über das Fenster gerollt werden kann */
+.dv-page.has-peek { padding-bottom: 72vh; }
+
+/* Arten als EINE Chip-Zeile (seitlich wischen) */
+.qa-sheet .qa-kinds {
+  display: flex; flex-wrap: nowrap; gap: 0.45rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  margin: 0 -1.1rem; padding: 0.15rem 1.1rem 0.4rem; scroll-padding-inline: 1.1rem;
+}
+.qa-sheet .qa-kinds::-webkit-scrollbar { display: none; }
+.qa-sheet .qa-kind { flex: none; min-height: 48px; padding: 0 0.85rem; border-radius: 999px; font-size: 0.95rem; white-space: nowrap; }
+.qa-sheet .qa-kind.wide { grid-column: auto; min-height: 48px; padding: 0 1.1rem; font-size: 1rem; }
+.qa-sheet .qa-kind.suggest { border-width: 2.5px; border-color: var(--cat); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cat) 22%, transparent); }
+.qa-point { display: block; font-size: 0.86rem; font-weight: 650; }
+
+/* Uhrzeit im Fenster eines Eintrags (zugänglicher Weg ohne Ziehen) */
+.tl-time { display: grid; gap: 0.45rem; margin: 0 0 0.8rem; padding: 0.6rem 0.7rem; border-radius: 14px; background: var(--surface-2); }
+.tl-time-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; font-weight: 700; }
+.tl-time-row label { display: inline-flex; align-items: center; gap: 0.4rem; }
+.tl-time-row input { min-height: 44px; font-size: 1rem; min-width: 6.6rem; }
+.tl-time-row .tl-running { min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); }
+.tl-dur { color: var(--muted); font-weight: 700; }
+.tl-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.tl-steps > span { min-width: 6.2rem; font-weight: 700; font-size: 0.92rem; color: var(--muted); }
+.tl-steps .btn { min-height: 44px; min-width: 44px; }
+.tl-time-note { font-size: 0.86rem; font-weight: 650; }
+.tl-time-hint { font-size: 0.82rem; }
+
+/* Rückgängig: fest über der Tab-Leiste (bzw. über dem kleinen Fenster), im Fenster an Ort und Stelle */
+.undo-bar {
+  position: fixed; z-index: 210; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--nav-space, 70px) + 12px);
+  display: flex; align-items: center; gap: 0.6rem; min-height: 52px; padding: 0.35rem 0.4rem 0.35rem 0.9rem;
+  border-radius: 16px; background: var(--text); color: var(--bg, #fff);
+  box-shadow: var(--shadow-lg); font-weight: 700; font-size: 0.92rem;
+}
+.undo-bar .undo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.undo-bar .undo-btn { min-height: 44px; flex: none; background: var(--surface); color: var(--primary); border-color: transparent; font-weight: 800; }
+.undo-bar.inline { position: static; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: none; }
+.undo-bar.inline .undo-btn { background: var(--surface-2); }
+.undo-bar.done { justify-content: center; }

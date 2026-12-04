@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { NoteLine } from '../../components/NoteLine';
 import { askConfirm } from '../../components/confirm';
-import { useEntryClock, useEntryDay } from '../../components/entryContext';
+import { useEntryClock, useEntryDay, useEntryDraft } from '../../components/entryContext';
 import {
   DURATION_CHIPS,
   EFFORTS,
@@ -51,10 +51,13 @@ export function ActivityForm({
   const now = new Date();
   const ctxDay = useEntryDay();
   const ctxClock = useEntryClock();
+  // D-034: Entwurf aus der Tagesansicht – Beginn und Dauer kommen daraus und gehen dorthin zurück
+  const ctxDraft = useEntryDraft();
+  const draft = entry ? undefined : ctxDraft;
   const day = entry ? entryDay(entry.timestamp) : ctxDay;
   const a = entry?.activity;
   const startDefault = useMemo(
-    () => formatClock(entry ? new Date(entry.timestamp) : defaultActivityStart(ctxDay, new Date(), ctxClock)),
+    () => (draft ? draft.start : formatClock(entry ? new Date(entry.timestamp) : defaultActivityStart(ctxDay, new Date(), ctxClock))),
     // nur beim Öffnen
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -65,9 +68,11 @@ export function ActivityForm({
   const [start, setStart] = useState(startDefault);
   /** Beginn von Hand geändert – dann rechnet die Dauer ihn nicht mehr um (T6) */
   const [startTouched, setStartTouched] = useState(false);
-  const [mode, setMode] = useState<DurMode>(a?.minutes ? (DURATION_CHIPS.includes(a.minutes) ? 'chip' : 'until') : a?.ongoing ? 'ongoing' : null);
-  const [minutes, setMinutes] = useState<number | undefined>(a?.minutes);
-  const [until, setUntil] = useState(() => (entry && a?.minutes && !DURATION_CHIPS.includes(a.minutes) ? formatClock(new Date(new Date(entry.timestamp).getTime() + a.minutes * 60000)) : ''));
+  const initMinutes = a?.minutes ?? draft?.minutes;
+  const initStart = entry ? new Date(entry.timestamp) : draft ? clockOnDiaryDay(day, draft.start) : null;
+  const [mode, setMode] = useState<DurMode>(initMinutes ? (DURATION_CHIPS.includes(initMinutes) ? 'chip' : 'until') : a?.ongoing ? 'ongoing' : null);
+  const [minutes, setMinutes] = useState<number | undefined>(initMinutes);
+  const [until, setUntil] = useState(() => (initStart && initMinutes && !DURATION_CHIPS.includes(initMinutes) ? formatClock(new Date(initStart.getTime() + initMinutes * 60000)) : ''));
   const [effort, setEffort] = useState<ActivityEffort | undefined>(a?.effort);
   const [place, setPlace] = useState<ActivityPlace | undefined>(a?.place);
   const [note, setNote] = useState(a?.note ?? '');
@@ -94,6 +99,31 @@ export function ActivityForm({
   // „läuft noch“ nur heute und wenn der Beginn nicht in der Zukunft liegt
   const canOngoing = isToday && !!startAt && startAt.getTime() <= now.getTime();
   const untilMinutes = mode === 'until' && startAt && until ? minutesBetween(startAt, until) : null;
+  /** gewählte Dauer (für den Entwurf im Raster) */
+  const effMinutes = mode === 'chip' ? minutes : mode === 'until' ? untilMinutes ?? undefined : undefined;
+  /** D-034: Änderung im Formular → Entwurf im Raster */
+  const sendDraft = (s: string, m: number | undefined) => {
+    if (draft && /^\d{2}:\d{2}$/.test(s)) draft.onChange(s, m);
+  };
+  /** D-034: Entwurf im Raster gezogen → Formular (Dauer als Knopf oder „bis …“) */
+  useEffect(() => {
+    if (!draft) return;
+    if (draft.start !== start) setStart(draft.start);
+    const m = draft.minutes;
+    if (m === effMinutes) return;
+    if (m === undefined) {
+      if (mode === 'chip' || mode === 'until') setMode(null);
+      setMinutes(undefined);
+    } else if (DURATION_CHIPS.includes(m)) {
+      setMode('chip');
+      setMinutes(m);
+    } else {
+      setMode('until');
+      setUntil(formatClock(new Date(clockOnDiaryDay(day, draft.start).getTime() + m * 60000)));
+    }
+    // nur wenn sich der Entwurf ändert
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft?.start, draft?.minutes]);
   /**
    * T6: heute neu eingetragen, ohne feste Uhrzeit (nicht aus der Tagesansicht) und Beginn nicht angefasst:
    * eine gewählte Dauer heißt „gerade zu Ende“ – der Beginn rückt zurück (3 Std um 15:00 → ab 12:00).
@@ -264,6 +294,7 @@ export function ActivityForm({
           onChange={(e) => {
             setStartTouched(true);
             setStart(e.target.value);
+            sendDraft(e.target.value, effMinutes);
           }}
         />
       </div>
@@ -283,6 +314,7 @@ export function ActivityForm({
                   setMode(on ? null : 'chip');
                   setMinutes(on ? undefined : m);
                   pickDuration(on ? undefined : m);
+                  sendDraft(start, on ? undefined : m);
                 }}
               >
                 {durationText(m)}
@@ -296,6 +328,9 @@ export function ActivityForm({
             onClick={() => {
               setMode(mode === 'until' ? null : 'until');
               pickDuration(undefined);
+              // D-034: „bis …“ beginnt beim Ende des Entwurfs (die Länge bleibt)
+              if (mode !== 'until' && draft && startAt && effMinutes) setUntil(formatClock(new Date(startAt.getTime() + effMinutes * 60000)));
+              else if (mode === 'until') sendDraft(start, undefined);
             }}
           >
             bis …
@@ -308,6 +343,7 @@ export function ActivityForm({
               onClick={() => {
                 setMode(mode === 'ongoing' ? null : 'ongoing');
                 pickDuration(undefined);
+                sendDraft(start, undefined);
               }}
             >
               läuft noch
@@ -317,7 +353,16 @@ export function ActivityForm({
         {mode === 'until' && (
           <div className="act-until">
             <label htmlFor="act-until">bis</label>
-            <input id="act-until" type="time" value={until} onChange={(e) => setUntil(e.target.value)} />
+            <input
+              id="act-until"
+              type="time"
+              value={until}
+              onChange={(e) => {
+                setUntil(e.target.value);
+                const m = startAt && e.target.value ? minutesBetween(startAt, e.target.value) : null;
+                if (m !== null) sendDraft(start, m);
+              }}
+            />
             {untilMinutes !== null && <small className="muted">= {durationText(untilMinutes)}</small>}
           </div>
         )}
