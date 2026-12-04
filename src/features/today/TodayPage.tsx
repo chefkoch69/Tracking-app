@@ -32,7 +32,7 @@ import { mainTracker as findMainTracker } from '../../core/diary/mainTracker';
 import { RunningActivityBar } from '../activity/RunningActivityBar';
 import { ACTIVITY_COLOR } from '../../core/diary/activities';
 import { savedSummary } from '../../core/diary/complaintNotes';
-import { draftKey, readDraft, writeDraft } from '../../core/diary/drafts';
+import { draftKey, readDraft, resumeTab, writeDraft } from '../../core/diary/drafts';
 
 
 export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
@@ -241,9 +241,10 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   const h = now.getHours();
   const today = day;
   const checks = dayCheckins(tracker, data.entries, today);
-  // HEUTE-2: der gewählte Reiter (mit seinem Entwurf) kommt nach Verlauf, ‹ › oder einer Unterseite wieder
+  // HEUTE-2: der gewählte Reiter kommt nach Verlauf, ‹ › oder einer Unterseite wieder – R-1: aber nur, solange
+  // darin etwas angefangen und sein Moment offen ist; sonst der nächste offene Moment nach der Tageszeit
   const tabKey = draftKey('tab', day, '', tracker.id);
-  const [tab, setTab] = useState<Tab>(() => readDraft<Tab>(tabKey) ?? (isToday ? defaultCheckin(h, checks) : 'morning'));
+  const [tab, setTab] = useState<Tab>(() => resumeTab(readDraft<Tab>(tabKey), day, tracker.id, checks) ?? (isToday ? defaultCheckin(h, checks) : 'morning'));
   useEffect(() => writeDraft(tabKey, tab), [tabKey, tab]);
   /** Eintrag, der gerade in der Karte geändert wird (Morgen/Mittag/Abend oder gerade gespeichert). */
   const [editing, setEditing] = useState<Entry | null>(null);

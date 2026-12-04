@@ -29,3 +29,20 @@ export function hasContent(x: unknown): boolean {
   if (typeof x === 'object') return Object.values(x as Record<string, unknown>).some(hasContent);
   return true;
 }
+
+/** Schlüssel des Entwurfs hinter einem Reiter von „Eintragen“ (Morgen/Abend: Moment-Karte, Mittag/Beschwerde: Kacheln). */
+export function tabDraftKey(tab: string, day: string, trackerId: string): string | null {
+  if (tab === 'morning' || tab === 'evening') return draftKey('mc', day, tab, trackerId);
+  if (tab === 'midday' || tab === 'symptom') return draftKey('qc', day, tab, trackerId);
+  return null;
+}
+
+/**
+ * R-1 (HEUTE-2): Der gemerkte Reiter kommt nur zurück, solange in ihm etwas angefangen ist und sein Moment
+ * noch offen ist. Sonst `undefined` – dann wählt „Heute“ wie immer den nächsten offenen Moment nach der
+ * Tageszeit (12:30 nach dem Morgen: Mittag).
+ */
+export function resumeTab<T extends string>(remembered: T | undefined, day: string, trackerId: string, done: Partial<Record<string, unknown>>): T | undefined {
+  if (!remembered || done[remembered]) return undefined;
+  return readDraft(tabDraftKey(remembered, day, trackerId)) !== undefined ? remembered : undefined;
+}
