@@ -647,5 +647,50 @@ for (const [width, height] of [
       await page.waitForTimeout(100);
       expect(local((await entryById(page, 'kz-kopf')).timestamp)).toBe('14:15');
     });
+
+    test('24 (#76 T05): Skifahren – Rückgängig nach Ende ziehen bzw. Beenden hält spätere Bearbeitungen', async ({ page }) => {
+      await startDiary(page);
+      await seed(page, ['ski']);
+      await page.goto('/#/verlauf/tag?d=2026-12-01');
+      await scrollTo(page, 11);
+      const ski = item(page, 'Skifahren');
+      const box = (await ski.boundingBox())!;
+      const from = { x: box.x + box.width / 2, y: box.y + box.height - 8 };
+      await drag(page, from, { x: from.x, y: from.y + 0.5 * HOUR });
+      await expect.poll(async () => (await entryById(page, 'kz-ski')).activity.minutes).toBe(210);
+      const bar = page.locator('.undo-bar');
+      await expect(bar).toContainText('Skifahren: bis 13:30 · 3½ Std');
+      await ski.getByRole('button').first().click();
+      const sheet = page.getByRole('dialog', { name: /Skifahren/ });
+      await sheet.getByRole('button', { name: 'Um 15 Minuten später' }).click();
+      await expect.poll(async () => local((await entryById(page, 'kz-ski')).timestamp)).toBe('10:15');
+      await sheet.getByRole('button', { name: 'Schließen' }).click();
+      await expect(sheet).toHaveCount(0);
+      await bar.getByRole('button', { name: 'Rückgängig' }).click();
+      await expect(bar).toContainText('Inzwischen geändert – nicht zurückgenommen');
+      await page.waitForTimeout(100);
+      expect(local((await entryById(page, 'kz-ski')).timestamp)).toBe('10:15');
+      expect((await entryById(page, 'kz-ski')).activity).toEqual({ name: 'Skifahren', minutes: 210, effort: 'hard' });
+
+      // Beenden, danach im Fenster 15 Min früher: „Rückgängig“ beim Beenden schreibt nichts darüber
+      await editData(page, (data, { tracker, fieldId }) => {
+        data.entries.push({ id: 'kz-walk', trackerId: tracker.id, timestamp: new Date(2026, 11, 2, 13, 0).toISOString(), values: { [fieldId('Was ist passiert?')]: ['Bewegung'] }, activity: { name: 'Spazieren', ongoing: true } });
+      });
+      await page.reload();
+      await page.goto('/#/verlauf/tag?d=2026-12-02');
+      await item(page, 'Spazieren').getByRole('button').first().click();
+      const s2 = page.getByRole('dialog', { name: /Spazieren/ });
+      await s2.getByRole('button', { name: 'Beenden', exact: true }).click();
+      await expect.poll(async () => (await entryById(page, 'kz-walk')).activity.minutes).toBe(120);
+      const ended = s2.locator('.tl-ended');
+      await expect(ended).toContainText('Spazieren beendet');
+      await s2.getByRole('button', { name: 'Um 15 Minuten früher' }).click();
+      await expect.poll(async () => local((await entryById(page, 'kz-walk')).timestamp)).toBe('12:45');
+      await ended.getByRole('button', { name: 'Rückgängig' }).click();
+      await expect(s2.locator('.tl-time-note')).toHaveText('Inzwischen geändert – nicht zurückgenommen');
+      await page.waitForTimeout(100);
+      expect((await entryById(page, 'kz-walk')).activity).toEqual({ name: 'Spazieren', minutes: 120 });
+      expect(local((await entryById(page, 'kz-walk')).timestamp)).toBe('12:45');
+    });
   });
 }

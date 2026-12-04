@@ -63,7 +63,7 @@ export function TimelineItemSheet({ item, onClose, onEdit, onDeleted }: {
     return complaintWord(c.level);
   };
   /** R-5: „✓ … beendet · Rückgängig“ nach „Beenden“ – wie die Läuft-Leiste auf „Heute“ (HEUTE-6) */
-  const [ended, setEnded] = useState<{ name: string; dur: string; activity: NonNullable<Entry['activity']> } | null>(null);
+  const [ended, setEnded] = useState<{ name: string; dur: string; before: Entry; after: Entry } | null>(null);
 
   /** Eintrag mit den getippten Notizen (mehrere im selben Eintrag nacheinander angewendet) */
   const withNotes = (e: Entry, only?: string): Entry => {
@@ -266,8 +266,11 @@ export function TimelineItemSheet({ item, onClose, onEdit, onDeleted }: {
             type="button"
             className="btn small act-run-end"
             onClick={() => {
-              // nur das Ende zurücknehmen – Notizen, die inzwischen dazukamen, bleiben
-              dispatch({ type: 'entry/save', entry: { ...entry, activity: ended.activity } });
+              // nur das Ende zurücknehmen – Notizen, die inzwischen dazukamen, bleiben; #76 T05: nicht über
+              // eine spätere Zeitänderung (z. B. danach „‹ früher“) hinweg
+              const back = undoTimes(dataRef.current.entries.find((e) => e.id === ended.after.id), ended.after, ended.before);
+              if (typeof back === 'string') setTimeNote({ text: back, error: true });
+              else dispatch({ type: 'entry/save', entry: back });
               setEnded(null);
             }}
           >
@@ -301,7 +304,7 @@ export function TimelineItemSheet({ item, onClose, onEdit, onDeleted }: {
               const noted = flush() ?? entry;
               const next = finishActivity(noted, new Date());
               dispatch({ type: 'entry/save', entry: next });
-              setEnded({ name: entry.activity?.name ?? 'Aktivität', dur: durationText(next.activity?.minutes ?? 0), activity: noted.activity! });
+              setEnded({ name: entry.activity?.name ?? 'Aktivität', dur: durationText(next.activity?.minutes ?? 0), before: noted, after: next });
             }}
           >
             Beenden
