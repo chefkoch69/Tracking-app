@@ -7,7 +7,7 @@ import { activityEnd, activityIcon, activityText, ACTIVITY_COLOR, noBreakDuratio
 import { complaintsInEntry } from './complaintNotes';
 import { MOODS } from './feedback';
 import { UP_LABEL, lieMinutes, minutesText } from './getUp';
-import { momentMood } from './mood';
+import { momentFeelings, momentMood } from './mood';
 import { CHECKINS } from './moments';
 import { entryStory } from './story';
 
@@ -366,10 +366,12 @@ export function itemOfEntry(
     headline = complaints.map((c) => `${c.label} ${c.word}`).join(', ');
   }
   const mood = kind === 'midday' || kind === 'evening' ? momentMood(ctx.day, kind) : undefined;
+  // D-038: die Gefühle des eigenen Moments (Mittag bzw. Abend), nicht die des ganzen Tages
+  const feelings = kind === 'midday' || kind === 'evening' ? momentFeelings(ctx.day, kind).join(', ') : '';
   const icon = kind === 'activity' ? activityIcon(entry.activity?.name) : CHECKIN_ICON[kind] ?? story.icon;
   const strength = complaints.length ? Math.max(...complaints.map((c) => c.strength)) : undefined;
   // Fakten ohne Beschwerden (die stehen als Punkte da); Körper-Zeilen nur, wenn sie nicht schon Beschwerden sind
-  const facts = [...(complaints.length ? [] : story.body), ...story.facts];
+  const facts = [...(complaints.length ? [] : story.body), ...story.facts, ...(feelings ? [feelings] : [])];
   const notes = complaints.filter((c) => c.note).map((c) => `${c.label}: „${c.note}“`);
   // TAG-9: schmale Karte – Beschwerde nur mit Namen (Stärke zeigt der Punkt), Essen/Medizin nur das Was
   let short: string | undefined;
@@ -380,6 +382,7 @@ export function itemOfEntry(
   const aria = [
     `${clockText(t)} ${kind === 'complaint' || kind === 'body' ? headline : `${headline}${complaints.length ? ` · ${complaints.map((c) => `${c.label} ${c.word}`).join(', ')}` : ''}`}`,
     mood ? `Befinden ${MOODS[mood - 1]?.label}` : '',
+    feelings ? `Gefühle ${feelings}` : '',
     ongoing ? 'läuft noch' : '',
     notes.length ? `Notiz: ${notes.join('; ')}` : '',
     story.note ? `„${story.note}“` : '',
