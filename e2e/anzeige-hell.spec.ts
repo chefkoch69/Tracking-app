@@ -50,6 +50,8 @@ test('Helles Design: Nebentext, Knöpfe, Skala, Datumsfelder und Chips gut lesba
 
   // Beschwerde genauer › Seit wann › Datum: helles Farbschema, damit die Symbole sichtbar sind
   await log.getByRole('button', { name: /^Kopfschmerz/ }).first().click();
+  // AUSKLAPPEN-6: „… – genauer“ öffnet sich nicht mehr von selbst – antippen
+  await log.locator('.qc-details-head').first().click();
   const anam = page.locator('.anam').first();
   await expect(anam).toBeVisible();
   await anam.getByRole('group', { name: 'Seit wann' }).getByRole('button', { name: 'Datum' }).click();

@@ -92,7 +92,8 @@ test('Verlauf: Kalender, Tag antippen, Streifen, Einzelheiten, „Heute wieder�
   await sheet.getByRole('button', { name: 'Rückgängig' }).click();
   expect((await stored(page)).entries.length).toBe(before);
   await sheet.getByRole('button', { name: 'Heute wieder eintragen: mittel' }).click();
-  await sheet.getByRole('button', { name: 'Fertig' }).click();
+  // AUSKLAPPEN-10: unter „Alle Einträge“ steht unten „Nur die letzten drei“ – schließen mit ✕
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(strips.getByRole('button', { name: /^Knie rechts · Schmerz: an 8 Tagen/ })).toBeVisible();
 

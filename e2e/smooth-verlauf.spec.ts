@@ -187,18 +187,21 @@ test('Lange Listen: Jahreszahl bei Tagen aus dem Vorjahr, Monatsüberschriften, 
   await startDiary(page);
   await seedYear(page);
 
-  // Einzelheiten: „Alle N Einträge“ – erst der Zeitraum nach Monaten, dann „Ältere (vor dem Zeitraum)“
+  // Einzelheiten: „Alle N Einträge“ – erst der Zeitraum nach Monaten und Tagen, dann „Ältere (vor dem Zeitraum)“;
+  // AUSKLAPPEN-10: zuerst 30 Tage, weitere mit „Ältere Tage zeigen“
   await page.getByRole('region', { name: 'Beschwerden' }).getByRole('button', { name: /^Nacken · Verspannt/ }).click();
   const sheet = page.getByRole('dialog', { name: /Nacken/ });
   await sheet.getByRole('button', { name: /^Alle \d+ Einträge$/ }).click();
   await expect(sheet.locator('.vl-month').first()).toHaveText('Dezember 2026');
   await expect(sheet.getByRole('heading', { name: 'Ältere (vor dem Zeitraum)' })).toBeVisible();
+  const older = sheet.getByRole('button', { name: /^Ältere Tage zeigen/ });
+  for (let i = 0; i < 20 && (await older.count()); i++) await older.click();
   // Tage aus 2025 tragen die Jahreszahl
-  await expect(sheet.locator('.vl-moments b', { hasText: /\.25$/ }).first()).toBeAttached();
+  await expect(sheet.locator('.vl-dayhead', { hasText: /\.25$/ }).first()).toBeAttached();
   await expect(sheet.locator('.vl-month', { hasText: 'Dezember 2025' })).toHaveCount(1);
   await sheet.locator('.vl-older').scrollIntoViewIfNeeded();
   await shot(sheet, 'after-sheet-aeltere');
-  await sheet.getByRole('button', { name: 'Fertig', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Schließen' }).click();
 
   // Alle Tage: 30 Tage, dann lädt das Ende der Liste von selbst nach – bis zum Vorjahr
   await page.goto('/#/data/tage');

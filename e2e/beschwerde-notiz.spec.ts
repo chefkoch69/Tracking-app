@@ -24,8 +24,17 @@ for (const width of [390, 375]) {
       await l.getByRole('button', { name: 'Kopfschmerz', exact: true }).click();
       const add = l.getByRole('button', { name: 'Notiz zu Kopfschmerz hinzufügen' });
       await expect(add).toBeVisible();
-      // die Zeile bleibt beim Öffnen an ihrem Platz (D-033)
-      const before = (await add.boundingBox())!.y;
+      // die Zeile bleibt beim Öffnen an ihrem Platz (D-033) – erst messen, wenn sie ruhig steht
+      // (kurz nach dem Antippen der Kachel wird die Zeile „… – genauer“ ins Bild geholt, AUSKLAPPEN-6)
+      let before = Number.NaN;
+      await expect
+        .poll(async () => {
+          const y = (await add.boundingBox())!.y;
+          const still = Math.abs(y - before) < 1;
+          before = y;
+          return still;
+        }, { intervals: [1200, 300, 300] })
+        .toBe(true);
       await add.click();
       const area = l.getByLabel('Notiz zu Kopfschmerz');
       await expect(area).toBeFocused();
