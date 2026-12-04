@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useLayoutEffect, useState } from 'react';
+import { restoreScroll } from './keepInView';
 
 export type Route =
   | { name: 'dashboard'; day?: string }
@@ -70,27 +71,96 @@ function doctorRoute(sub: string | undefined): Route {
 export const DOCTOR_PATH = '/mehr/arzt';
 
 export function navigate(path: string) {
+  remember();
   window.location.hash = path;
 }
 
+/**
+ * Adresse ersetzen statt eine neue Seite anzulegen (z. B. Tag wechseln): „Zurück“ führt dann weiter
+ * dorthin, woher man kam, und die Liste der besuchten Seiten bleibt richtig.
+ */
+export function replacePath(path: string) {
+  if (norm(window.location.hash) === norm(`#${path}`)) return;
+  replacing = true;
+  window.location.replace(`#${path}`);
+}
+
+/* ---------- Besuchte Seiten und ihre Scrollposition (AUSKLAPPEN-1) ---------- */
+
+/** '', '#', '#/' sind dieselbe Seite (Heute). */
+const norm = (hash: string) => hash.replace(/^#\/?/, '');
 /** Besuchte Seiten seit dem Start der App – damit „Zurück“ weiß, ob es ein Zurück gibt. */
-const visited: string[] = [typeof window === 'undefined' ? '' : window.location.hash];
-function track(hash: string) {
-  if (visited.length > 1 && visited[visited.length - 2] === hash) visited.pop();
-  else if (visited[visited.length - 1] !== hash) visited.push(hash);
+const visited: string[] = [typeof window === 'undefined' ? '' : norm(window.location.hash)];
+/** Zuletzt gesehene Scrollposition je besuchter Seite (gleiche Reihenfolge wie `visited`). */
+const positions: number[] = [0];
+let replacing = false;
+/** Zwischen Seitenwechsel und wiederhergestellter Position zählt Scrollen nicht für die neue Seite. */
+let settling = false;
+/** Ziel für die nächste Seite: gemerkte Position beim Zurückgehen, sonst oben. */
+let target: { y: number; back: boolean } = { y: 0, back: false };
+
+function remember() {
+  if (!settling && typeof window !== 'undefined') positions[positions.length - 1] = window.scrollY;
+}
+
+function track(hash: string): 'back' | 'forward' | 'same' {
+  const h = norm(hash);
+  if (replacing) {
+    replacing = false;
+    visited[visited.length - 1] = h;
+    positions[positions.length - 1] = 0;
+    return 'forward';
+  }
+  if (visited.length > 1 && visited[visited.length - 2] === h) {
+    visited.pop();
+    positions.pop();
+    return 'back';
+  }
+  if (visited[visited.length - 1] !== h) {
+    visited.push(h);
+    positions.push(0);
+    return 'forward';
+  }
+  return 'same';
+}
+
+if (typeof window !== 'undefined') {
+  // Die App stellt Positionen selbst wieder her – sonst rollt der Browser beim Zurück auf eine Seite,
+  // die noch gar nicht steht, und die App danach wieder nach oben („man ist irgendwo“).
+  try {
+    window.history.scrollRestoration = 'manual';
+  } catch {
+    /* ältere Browser */
+  }
+  window.addEventListener('scroll', remember, { passive: true });
+}
+
+/** Kam man gerade per „Zurück“ auf diese Seite? Dann stellt der Router die alte Position wieder her. */
+export function cameBack(): boolean {
+  return target.back;
 }
 
 /** Zurück zur vorherigen Seite – oder zur übergeordneten, wenn die App hier gestartet wurde. */
 export function goBack(fallback: string) {
+  remember();
   if (visited.length > 1) window.history.back();
   else navigate(fallback);
+}
+
+/** Gibt es eine vorherige Seite in der App (für einen „‹ Zurück“-Knopf)? */
+export function canGoBack(): boolean {
+  return visited.length > 1;
 }
 
 export function useRoute(): Route {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
     const on = () => {
-      track(window.location.hash);
+      const move = track(window.location.hash);
+      if (move !== 'same') {
+        target = move === 'back' ? { y: positions[positions.length - 1] ?? 0, back: true } : { y: 0, back: false };
+        settling = true;
+      }
       // Smooth (MEHR-2): als Übergang – die bisherige Seite bleibt stehen, bis eine nachgeladene Seite
       // bereit ist, statt ~300 ms eine leere Seite („Lädt …“) zu zeigen.
       startTransition(() => setRoute(parseRoute(window.location.hash)));
@@ -98,9 +168,18 @@ export function useRoute(): Route {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  // erst nach oben, wenn die neue Seite steht – sonst springt die alte Seite kurz nach oben
+  // erst wenn die neue Seite steht: vorwärts nach oben, zurück an die gemerkte Stelle
+  // (sonst springt die alte Seite kurz nach oben)
   useLayoutEffect(() => {
-    window.scrollTo(0, 0);
+    const { y } = target;
+    if (y > 0) {
+      restoreScroll(y, () => {
+        settling = false;
+      });
+    } else {
+      window.scrollTo(0, 0);
+      settling = false;
+    }
   }, [route]);
   return route;
 }

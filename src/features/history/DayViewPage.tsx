@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dayViewPath, goBack, navigate } from '../../app/router';
+import { cameBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
 import { Doodle } from '../../components/Doodle';
 import { Sheet } from '../../components/Sheet';
 import { useDaySwipe } from '../../components/useDaySwipe';
@@ -83,7 +83,7 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
   /** Tag wechseln: Adresse ersetzen (Zurück führt weiter zum Verlauf), keine Zukunft. */
   const goDay = (k: string) => {
     if (k > today || k === day) return;
-    window.location.replace(`#${dayViewPath(k)}`);
+    replacePath(dayViewPath(k));
   };
   const shift = (n: number) => goDay(dayKey(addDays(parseDayKey(day), n)));
   const swipe = useDaySwipe(shift);
@@ -95,6 +95,8 @@ export function DayViewPage({ day: wanted, entryId }: { day?: string; entryId?: 
   const tlRef = useRef(tl);
   tlRef.current = tl;
   useEffect(() => {
+    // per „Zurück“ hierher: der Router stellt die alte Stelle wieder her (AUSKLAPPEN-1)
+    if (cameBack()) return;
     const saved = readMemory<{ day: string }>(KEY, (m) => m.day === day);
     const target = (): number | null => {
       const grid = gridRef.current;

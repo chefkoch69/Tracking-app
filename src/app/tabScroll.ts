@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { scrollBehavior } from './motion';
 import { parseRoute, type Route } from './router';
+import { restoreScroll } from './keepInView';
 
 /**
  * Smooth (GLOBAL-8): Reiter wie unter iOS gewohnt.
@@ -64,30 +65,6 @@ function onHashChange() {
   viaTab = false;
 }
 
-/** Position wiederherstellen, sobald die Seite hoch genug ist; eigenes Scrollen bricht ab. */
-function restore(y: number) {
-  let stop = false;
-  const quit = () => {
-    stop = true;
-  };
-  const until = Date.now() + 1500;
-  let timer = 0;
-  const tick = () => {
-    if (stop) return cleanup();
-    window.scrollTo(0, y);
-    if (Math.abs(window.scrollY - y) > 2 && Date.now() < until) timer = window.setTimeout(tick, 50);
-    else cleanup();
-  };
-  const cleanup = () => {
-    window.clearTimeout(timer);
-    window.removeEventListener('touchstart', quit);
-    window.removeEventListener('wheel', quit);
-  };
-  window.addEventListener('touchstart', quit, { passive: true });
-  window.addEventListener('wheel', quit, { passive: true });
-  tick();
-}
-
 /** In App nach useRoute aufrufen: setzt die Position nach dem Rendern der neuen Seite. */
 export function useTabScroll(route: Route) {
   useEffect(() => {
@@ -102,6 +79,6 @@ export function useTabScroll(route: Route) {
     if (pending === null || !tabRootOf(route)) return;
     const y = pending;
     pending = null;
-    if (y > 0) restore(y);
+    if (y > 0) restoreScroll(y);
   }, [route]);
 }
