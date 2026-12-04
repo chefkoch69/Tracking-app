@@ -53,7 +53,7 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   await page.locator('.tabbar').getByRole('link', { name: 'Verlauf' }).click();
   await page.getByRole('region', { name: 'Am Körper' }).getByRole('button', { name: '3D-Ansicht öffnen', exact: true }).click();
   // flache Figur (3D ist im Test-Browser ohne Grafik nicht zuverlässig)
-  const flat = page.getByRole('tab', { name: 'Flach' });
+  const flat = page.getByRole('button', { name: 'Flache Figur' });
   await flat.click({ timeout: 3000 }).catch(() => undefined);
   // K2: flache Karte zeigt vorne und hinten zugleich; Umschalter Vorne/Hinten gilt nur für 3D
   const figure = page.locator('.body-stage .body-figure');
@@ -72,10 +72,10 @@ test('Körperkarte zeigt vorhandene Beobachtungen auf der richtigen Seite', asyn
   expect(await cx(back.getByRole('button', { name: 'Kniekehle rechts' }))).toBeGreaterThan(await mid(back));
   await rightKnee.press('Enter');
   await expect(rightKnee).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.body-selection')).toHaveText('Knie rechts');
+  await expect(page.locator('.region-sheet .sheet-head h2')).toHaveText('Knie rechts');
   // kleine Stellen als Tipp-Punkte
   await back.getByRole('button', { name: 'Kreuzbein / Steiß' }).click();
-  await expect(page.locator('.body-selection')).toHaveText('Kreuzbein / Steiß');
+  await expect(page.locator('.region-sheet .sheet-head h2')).toHaveText('Kreuzbein / Steiß');
   await shot(page, 'k2-flach');
 });
 
@@ -98,7 +98,7 @@ test('Beschwerden-Karte: nur anzeigen, Körperstelle eintragen, sonst oben „Ei
   await expect(sheet.getByRole('radiogroup')).toHaveCount(0);
   await sheet.getByRole('button', { name: '＋ Beschwerde am Körper' }).click();
   await expect(page.getByRole('heading', { name: 'Wo genau?' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Flach' }).click({ timeout: 3000 }).catch(() => undefined);
+  await page.getByRole('button', { name: 'Flache Figur' }).click({ timeout: 3000 }).catch(() => undefined);
   await sheet.getByRole('button', { name: 'Knie rechts' }).press('Enter');
   await page.getByRole('button', { name: 'Weiter' }).click();
   await expect(page.getByRole('heading', { name: 'Was ist dort?' })).toBeVisible();

@@ -480,6 +480,7 @@ export default function Body3D({ fills = {}, selected, onPick, view = 'front', o
       invalidate();
     };
     const setRim = (color?: string) => {
+      el.dataset.rim = color ?? '';
       skin.uniforms.uRim.value.set(color ?? RIM);
       invalidate();
     };

@@ -4,6 +4,7 @@ import { kindFills, kindSummary, observationsOf, regionKinds, strengthOpacity, w
 import { KIND_GLOW, OTHER_GLOW, kindColor } from '../body/features';
 import { atlasStructureName, structureLabel } from '../body/atlasNames';
 import { regionBaseName, viewsOf } from '../body/regions';
+import { CAMERA_3D, fitCamera } from '../body/anchors3d';
 import type { BodyObservation, Entry, FieldValue } from '../model/types';
 
 // Nur synthetische Testdaten. Zeiten in Ortszeit – der Tagebuch-Tag beginnt um 4 Uhr.
@@ -124,5 +125,30 @@ describe('3D-Ansicht: Stellen', () => {
     expect(regionBaseName('zeh-2-l')).toBe('Zweiter Zeh');
     expect(regionBaseName('achillessehne-r')).toBe('Achillessehne');
     expect(regionBaseName('kopf')).toBe('Kopf');
+  });
+});
+
+describe('3D-Ansicht: Kamera passt die Figur zwischen die Knöpfe', () => {
+  const tan = Math.tan((CAMERA_3D.fov / 2) * Math.PI / 180);
+  /** Bildzeile (Pixel von oben) eines Punkts in Höhe y bei Blick von vorne */
+  const row = (y: number, h: number, fit: { far: number; centerY: number }) => h / 2 - ((y - fit.centerY) / (2 * fit.far * tan)) * h;
+
+  it('ohne Knöpfe (Vorschau) gilt der kleinste Abstand', () => {
+    expect(fitCamera(280).far).toBe(CAMERA_3D.far);
+  });
+
+  it('Kopf unter der Ansicht-Leiste, Füße über der Ebenen-Leiste – auch im kleinen Fenster (375 × 667)', () => {
+    for (const [h, top, bottom] of [[456, 60, 60], [360, 60, 60], [320, 60, 60], [267, 56, 56]]) {
+      const fit = fitCamera(h, top, bottom);
+      expect(row(CAMERA_3D.figTop, h, fit)).toBeGreaterThanOrEqual(top - 0.5);
+      expect(row(CAMERA_3D.figBottom, h, fit)).toBeLessThanOrEqual(h - bottom + 0.5);
+      expect(fit.far).toBeGreaterThanOrEqual(CAMERA_3D.far);
+    }
+  });
+
+  it('ungleiche Ränder verschieben die Figur in die Mitte des freien Bereichs', () => {
+    const fit = fitCamera(400, 100, 20);
+    const mid = (row(CAMERA_3D.figTop, 400, fit) + row(CAMERA_3D.figBottom, 400, fit)) / 2;
+    expect(mid).toBeCloseTo((100 + 400 - 20) / 2, 0);
   });
 });

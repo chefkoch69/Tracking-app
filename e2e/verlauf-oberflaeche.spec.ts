@@ -152,7 +152,7 @@ test('Zurück aus der 3D-Ansicht: der Verlauf steht wieder bei „Am Körper“,
     expect(y).toBeGreaterThan(200);
     await go();
     await expect(page).toHaveURL(/#\/body/);
-    await expect(page.locator('.backbar-title')).toHaveText('Körper · 3D');
+    await expect(page.locator('.backbar-title')).toHaveText('Am Körper');
     await page.locator('.backbar').getByRole('button', { name: /Zurück/ }).click();
     await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y - 60);

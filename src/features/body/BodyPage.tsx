@@ -280,20 +280,18 @@ function RegionSheet({ region, obs, period, pageRef, onChange, onClose, onAdd }:
       page.style.removeProperty('--region-sheet-h');
     };
   }, [pageRef]);
+  // Nur schieben, wenn die gewählte Stelle sonst unter dem Fenster läge – sonst bleibt die Figur ruhig stehen
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const sheet = sheetRef.current?.closest('.sheet');
-      const stage = pageRef.current?.querySelector('.body3d-stage, .body-figure');
-      if (!(sheet instanceof HTMLElement) || !stage) return;
-      const limit = window.innerHeight - sheet.offsetHeight - 8;
-      const box = stage.getBoundingClientRect();
-      let delta = Math.max(0, Math.min(box.bottom - limit, box.top - 8));
-      const lab = pageRef.current?.querySelector('.body3d-label:not([hidden])');
-      if (lab) delta = Math.max(delta, lab.getBoundingClientRect().bottom + 48 - limit);
+      const spot = pageRef.current?.querySelector('.body3d-label:not([hidden]), .body-figure .bf-region.on');
+      if (!(sheet instanceof HTMLElement) || !spot) return;
+      const limit = window.innerHeight - sheet.offsetHeight - 12;
+      const delta = spot.getBoundingClientRect().bottom + 40 - limit;
       if (delta > 1) window.scrollBy({ top: delta, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
     return () => cancelAnimationFrame(id);
-  }, [pageRef]);
+  }, [pageRef, region]);
 
   return (
     <Sheet
