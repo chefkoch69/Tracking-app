@@ -13,7 +13,7 @@ import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
-import { conditionMet, fmtLevel, formatValue, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
+import { conditionMet, fmtLevel, formatValue, isAnswered, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
 import { extraSymptomTiles, lastValueBefore, mergeQuickValues } from '../../core/diary/quickEntry';
 import type { SavedNote } from './MomentCard';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
@@ -174,7 +174,7 @@ export function QuickCheck({
   // Nach dem Speichern starten die Blöcke wieder zugeklappt
   const [blocksKey, setBlocksKey] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
-  const extraFilled = extraDefs.filter((f) => !isEmptyValue(extra[f.id]) && extra[f.id] !== false);
+  const extraFilled = extraDefs.filter((f) => isAnswered(extra[f.id]));
   const extraErrors = validateValues(extraFilled, extra);
   const extraCount = extraFilled.length + (toilet ? 1 : 0);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
@@ -309,7 +309,7 @@ export function QuickCheck({
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
         const open = openId === f.id;
         const summary = [
-          ...ds.filter((d) => !isEmptyValue(details[d.id]) && details[d.id] !== false).map((d) => formatValue(d, details[d.id])),
+          ...ds.filter((d) => isAnswered(details[d.id])).map((d) => formatValue(d, details[d.id])),
           ...detailParts({ ...more[f.id], note: undefined }, refDate),
         ].join(' · ');
         return (

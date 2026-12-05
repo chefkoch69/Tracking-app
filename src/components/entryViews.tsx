@@ -18,7 +18,8 @@ export function ValuePills({ tracker, entry, limit, hideNone = true, words = fal
   // Werte auf „keine“ blähen die Anzeige auf – sie stehen bei Bedarf in einer eigenen Zeile.
   const filled = tracker.fields.filter(
     (f) =>
-      !isEmptyValue(entry.values[f.id]) && !(f.type === 'text' && f.config.multiline) && entry.values[f.id] !== false &&
+      // K4: „nein“ (false) wird gezeigt, eine fehlende Antwort nicht
+      !isEmptyValue(entry.values[f.id]) && !(f.type === 'text' && f.config.multiline) &&
       !(hideNone && isNone(f, entry.values[f.id])),
   );
   const shown = limit ? filled.slice(0, limit) : filled;
@@ -37,7 +38,7 @@ export function ValuePills({ tracker, entry, limit, hideNone = true, words = fal
                   ? scaleWord(f, v)
                   : formatShort(f, v)
                 : f.type === 'checkbox'
-                  ? '✓'
+                  ? v === true ? '✓' : 'nein'
                   : isTimeRange(v) && rangeMinutes(v) !== null
                     ? formatDuration(rangeMinutes(v)!)
                     : formatValue(f, v)}

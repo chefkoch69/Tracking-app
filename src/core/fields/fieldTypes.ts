@@ -28,6 +28,19 @@ export interface FieldTypeSpec {
   categories(field: FieldDef, value: FieldValue): string[];
 }
 
+/**
+ * K4 (D-039 (9)): Ist die Frage beantwortet? Ein ausdrückliches „nein“ (false) zählt – nur leer (null, undefined, '',
+ * [], Zeitraum ohne Angaben) heißt „nicht beantwortet“. Alte false-Werte bleiben so „nein“.
+ */
+export function isAnswered(v: FieldValue | undefined): boolean {
+  return !isEmptyValue(v);
+}
+
+/** Beantwortete Felder (Bedingungen wie „nur wenn die Beschwerde angegeben ist“ beachtet) – zählt für „Speichern (n)“. */
+export function answeredFields(fields: FieldDef[], values: Record<string, FieldValue | undefined>, all: FieldDef[] = fields): FieldDef[] {
+  return fields.filter((f) => isAnswered(values[f.id]) && conditionMet(f, all, values));
+}
+
 export function isEmptyValue(v: FieldValue | undefined): boolean {
   if (isTimeRange(v)) return !v.from && !v.to;
   return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
@@ -234,7 +247,8 @@ export const FIELD_TYPES: Record<FieldType, FieldTypeSpec> = {
     categorical: true,
     defaultAggregation: 'sum',
     defaultConfig: () => ({}),
-    emptyValue: () => false,
+    // K4 (D-039 (9)): ohne Antwort leer (null) – nicht „Nein“. Ein angetipptes „nein“ wird als false gespeichert.
+    emptyValue: () => null,
     validate: (_f, v) => (typeof v === 'boolean' ? null : 'Ungültiger Wert.'),
     format: (_f, v) => (v === true ? 'Ja' : v === false ? 'Nein' : '–'),
     toNumber: (_f, v) => (typeof v === 'boolean' ? (v ? 1 : 0) : null),

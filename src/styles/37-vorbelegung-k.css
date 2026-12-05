@@ -19,3 +19,6 @@
 
 /* K3: Vorschläge in Listen-Feldern (Essen, Trinken, Medikamente) */
 .list-text .chips.suggest .chip { min-height: 44px; }
+
+/* K4: Ja/Nein als zwei Chips – keiner gewählt, solange nichts angetippt ist */
+.chips.yes-no .chip { min-height: 44px; min-width: 4.5rem; justify-content: center; }

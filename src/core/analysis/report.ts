@@ -5,7 +5,7 @@ import { regionLabel } from '../fields/bodyMaps';
 import { regionName } from '../body/regions';
 import { featureLabel } from '../body/features';
 import { addDays, dayKey, formatClock, parseDayKey, entryDay } from '../model/dates';
-import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isEmptyValue, isOpenRange, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
+import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isAnswered, isEmptyValue, isOpenRange, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { questionList } from '../diary/feedback';
 import type { DayNote, Entry, FieldDef, HealthDay, LabValue, Profile, Tracker } from '../model/types';
 
@@ -56,7 +56,8 @@ export function entryColumns(tracker: Tracker, entries: Entry[]): ReportColumn[]
 
 /** Tageswert eines Feldes aus mehreren Einträgen eines Tages. */
 export function dayValue(f: FieldDef, es: Entry[]): string {
-  const vals = es.map((e) => e.values[f.id]).filter((v) => !isEmptyValue(v) && v !== false);
+  // K4: ein ausdrückliches „nein“ zählt als Angabe (Arztblatt: „nein“ statt leer)
+  const vals = es.map((e) => e.values[f.id]).filter((v) => isAnswered(v));
   if (!vals.length) return '';
   const spec = fieldSpec(f);
   switch (f.type) {
@@ -83,7 +84,7 @@ export function dayValue(f: FieldDef, es: Entry[]): string {
       return v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
     }
     case 'checkbox':
-      return vals.some((v) => v === true) ? '✓' : '';
+      return vals.some((v) => v === true) ? '✓' : vals.some((v) => v === false) ? 'nein' : '';
     case 'bodymap':
       return [...new Set(vals.flatMap((v) => (Array.isArray(v) ? v : [])))].sort().join(', ');
     case 'multiselect':
@@ -312,7 +313,7 @@ export function reportDetailLines(
       const es = entriesOf(t, allEntries).filter((e) => entryDay(e.timestamp) === k);
       for (const e of es) {
         const parts = t.fields
-          .filter((f) => !isEmptyValue(e.values[f.id]) && e.values[f.id] !== false)
+          .filter((f) => isAnswered(e.values[f.id]))
           .map((f) => {
             const v = e.values[f.id];
             if (f.type === 'scale' && typeof v === 'number') {

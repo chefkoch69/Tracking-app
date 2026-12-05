@@ -238,5 +238,71 @@ for (const width of [390, 375]) {
       await wheel.fill('07:45');
       await expect(suggest(page).first()).toHaveText('＋ Müsli');
     });
+
+    // ---------- K4: Ja/Nein ohne Antwort ist nicht „Nein“ ----------
+
+    test('K4 „Alles“: ja/nein ohne Vorauswahl, „nein“ zählt und wird gespeichert, ohne Tipp nichts', async ({ page }) => {
+      await startDiary(page, NOW);
+      await editData(page, (data, { tracker }) => {
+        tracker.fields.push({ id: 'fx-walk', type: 'checkbox', label: 'Draußen spazieren gewesen', config: {} });
+      });
+      await page.goto('/#/now?m=all');
+      await page.reload();
+      const yn = page.getByRole('radiogroup', { name: 'Draußen spazieren gewesen' });
+      await expect(yn.getByRole('radio')).toHaveText(['ja', 'nein']);
+      for (const r of await yn.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
+      await expect(page.locator('.quick-count')).toHaveText('Tippe an, was zutrifft');
+      await bigTargets(yn);
+      await yn.getByRole('radio', { name: 'nein' }).tap();
+      await expect(yn.getByRole('radio', { name: 'nein' })).toHaveAttribute('aria-checked', 'true');
+      await expect(page.locator('.quick-count')).toHaveText('1 Angabe');
+      // ein zweiter Tipp nimmt die Antwort zurück
+      await yn.getByRole('radio', { name: 'nein' }).tap();
+      await expect(page.locator('.quick-count')).toHaveText('Tippe an, was zutrifft');
+      await yn.getByRole('radio', { name: 'nein' }).tap();
+      expect(await noSideScroll(page)).toBe(true);
+      await shot(page, `vorbelegung-k4-${width}`);
+      await page.locator('.quick-save button[type=submit]').click();
+      const e = (await stored(page)).entries.at(-1);
+      expect(e.values).toEqual({ 'fx-walk': false });
+    });
+
+    test('K4 Formular: alte Werte true/false/fehlend lesen sich als ja/nein/unbeantwortet; ohne Tipp wird kein „nein“ gespeichert', async ({ page }) => {
+      await startDiary(page, NOW);
+      await editData(page, (data) => {
+        data.trackers.push({
+          id: 'sleep-k4', name: 'Schlaf-Test', icon: '😴', color: '#5f3dc4', createdAt: new Date().toISOString(),
+          fields: [
+            { id: 'k4-woke', type: 'checkbox', label: 'Nachts aufgewacht', config: {} },
+            { id: 'k4-hours', type: 'number', label: 'Schlafdauer', config: { min: 0, max: 24 } },
+          ],
+          schedule: { mode: 'none' }, views: ['history'],
+        });
+        const ts = (d: number) => new Date(2026, 11, d, 7, 30).toISOString();
+        data.entries.push(
+          { id: 'old-yes', trackerId: 'sleep-k4', timestamp: ts(1), values: { 'k4-woke': true } },
+          { id: 'old-no', trackerId: 'sleep-k4', timestamp: ts(2), values: { 'k4-woke': false, 'k4-hours': 7 } },
+          { id: 'old-none', trackerId: 'sleep-k4', timestamp: ts(2), values: { 'k4-hours': 6 } },
+        );
+      });
+      const radios = (page: Page) => page.getByRole('radiogroup', { name: 'Nachts aufgewacht' }).getByRole('radio');
+      const checked = async (page: Page) => (await radios(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-checked'))));
+      for (const [id, want] of [['old-yes', ['true', 'false']], ['old-no', ['false', 'true']], ['old-none', ['false', 'false']]] as const) {
+        await page.goto(`/#/t/sleep-k4/entry/${id}`);
+        await page.reload();
+        await expect(radios(page)).toHaveCount(2);
+        expect(await checked(page)).toEqual(want);
+      }
+      // alten Eintrag ohne Antwort speichern: es kommt kein „nein“ dazu
+      await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+      const none = (await stored(page)).entries.find((x: { id: string }) => x.id === 'old-none');
+      expect(none.values).toEqual({ 'k4-hours': 6 });
+      // alten „nein“-Eintrag speichern: „nein“ bleibt
+      await page.goto('/#/t/sleep-k4/entry/old-no');
+      await page.reload();
+      await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+      const no = (await stored(page)).entries.find((x: { id: string }) => x.id === 'old-no');
+      expect(no.values).toEqual({ 'k4-woke': false, 'k4-hours': 7 });
+    });
   });
 }

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { useKeepInView } from '../../app/keepInView';
 import { entriesOf } from '../../core/analysis/analytics';
-import { conditionMet, FIELD_TYPES, formatValue, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
+import { answeredFields, conditionMet, FIELD_TYPES, formatValue, isAnswered, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
 import { entryFeedback, type ValueChange } from '../../core/diary/feedback';
 import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
@@ -111,7 +111,8 @@ export function MomentCard({
   /** Letzter Wert vor diesem Zeitpunkt (nicht aus späteren Tagen beim Nachtragen). */
   const last = (f: FieldDef) => lastValueBefore(entries, f.id, refDate);
 
-  const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
+  // K4: ein angetipptes „nein“ zählt als Antwort
+  const filled = answeredFields(visible, values);
   const errors = validateValues(filled, values);
   // Abends zählt „Wie war dein Tag insgesamt?“ mit (steht beim Tag, nicht im Eintrag) – damit lässt sich Abend auch damit allein speichern.
   // D-038: nur die Abend-Stimmung – die vom Mittag macht den Abend nicht „ausgefüllt“
@@ -181,7 +182,7 @@ export function MomentCard({
     list.map((f) => {
       const on = typeof values[f.id] === 'number' && (values[f.id] as number) > 0;
       const ds = on ? detailsOf(tracker, f).filter((d) => conditionMet(d, tracker.fields, values)) : [];
-      const dsFilled = ds.filter((d) => !isEmptyValue(values[d.id]) && values[d.id] !== false);
+      const dsFilled = ds.filter((d) => isAnswered(values[d.id]));
       // offen, wenn angetippt – oder wenn eine genauere Angabe einen Fehler hat (sonst hielte „Speichern“ still an)
       const open = moreFor === f.id || ds.some((d) => !!errors[d.id]);
       const summary = [...dsFilled.map((d) => formatValue(d, values[d.id])), ...detailParts({ ...sym[f.id], note: undefined }, refDate)].join(' · ');

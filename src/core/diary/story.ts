@@ -1,5 +1,5 @@
 import { detailParts, observationDetails } from '../body/anamnesis';
-import { formatValue, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
+import { formatValue, isAnswered, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText, symptomWord } from './feedback';
 import { valueWord } from './whenText';
@@ -184,7 +184,8 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string;
   const up = byLabel(tracker, UP_LABEL);
   const lie = up && typeof v[up.id] === 'string' ? lieMinutes(ctx.wake, v[up.id] as string) : null;
   const facts = tracker.fields
-    .filter((f: FieldDef) => !used.has(f.id) && !isEmptyValue(v[f.id]) && v[f.id] !== false)
+    // K4: ein ausdrückliches „nein“ steht im Satz („Gelesen: Nein“), eine fehlende Antwort nicht
+    .filter((f: FieldDef) => !used.has(f.id) && isAnswered(v[f.id]))
     .flatMap((f) => {
       // Skalen als Wort wie auf den Tasten („Schlaf: gut“) – nicht „4 (gut)“
       const x = v[f.id];

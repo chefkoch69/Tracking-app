@@ -439,12 +439,21 @@ function MultiSelectInput({ field, value, onChange, id }: InputProps) {
   );
 }
 
-function CheckboxInput({ value, onChange, id }: InputProps) {
+/**
+ * Ja/Nein-Frage, K4 (D-039 (9)): zwei Chips „ja“ und „nein“, keiner gewählt, solange man nichts antippt –
+ * eine fehlende Antwort sieht nicht aus wie „nein“. „nein“ wird als false gespeichert, ein zweiter Tipp auf die
+ * gewählte Antwort nimmt sie zurück (wieder unbeantwortet). Alte false-Werte lesen sich als „nein“.
+ */
+function CheckboxInput({ field, value, onChange, id }: InputProps) {
+  const pick = (v: boolean) => onChange(value === v ? null : v);
   return (
-    <label className="switch">
-      <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
-      <span>{value === true ? 'Ja' : 'Nein'}</span>
-    </label>
+    <div className="chips yes-no" id={id} role="radiogroup" aria-label={field.label}>
+      {([[true, 'ja'], [false, 'nein']] as const).map(([v, label]) => (
+        <button key={label} type="button" role="radio" aria-checked={value === v} className={`chip ${value === v ? 'active' : ''}`} onClick={() => pick(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 

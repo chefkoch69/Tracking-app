@@ -1,4 +1,4 @@
-import { isEmptyValue } from '../fields/fieldTypes';
+import { isAnswered } from '../fields/fieldTypes';
 import type { FieldDef, FieldValue, Tracker } from '../model/types';
 import { fieldByLabel, normLabel } from '../fields/labels';
 import { momentByKey, symptomFields, withEvent, type Moment } from './moments';
@@ -44,7 +44,8 @@ const LABELS: Record<Exclude<ExtraKey, 'symptom'>, string[]> = {
 /** Ereignisse, die nur aus einem Zusatz-Block kommen – beim Ändern werden sie neu bestimmt. */
 const BLOCK_EVENTS = ['gegessen', 'getrunken', MED.event!, TOILET_EVENT];
 
-const filled = (v: FieldValue | undefined) => !isEmptyValue(v) && v !== false;
+/** K4: ein ausdrückliches „nein“ zählt als Angabe */
+const filled = (v: FieldValue | undefined) => isAnswered(v);
 const same = (a: string, b: string) => normLabel(a) === normLabel(b);
 const eventField = (t: Tracker) => t.fields.find((f) => f.type === 'multiselect' && same(f.label, 'Was ist passiert?'));
 
