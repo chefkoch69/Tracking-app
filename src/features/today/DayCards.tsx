@@ -30,6 +30,8 @@ import { DashboardCards } from './DashboardCards';
 import { openCompose } from './compose';
 import { groupComplaints } from '../../core/diary/complaintGroups';
 import { patchDaily, sleepValue, writeSleepValue } from '../../core/diary/lastNight';
+import { lastHint, presetFor, recentValues, startFor } from '../../core/fields/presets';
+import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { fieldByLabel, normLabel } from '../../core/fields/labels';
 
 /**
@@ -517,7 +519,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           )}
           <ul className="measure-list">
             {measureFields.map((f) => (
-              <MeasureRow key={f.id} field={f} value={d.value(f)} onSave={(v) => d.set({ [f.id]: v })} />
+              <MeasureRow key={f.id} field={f} value={d.value(f)} day={day} onSave={(v) => d.set({ [f.id]: v })} />
             ))}
           </ul>
           {measureFields.some(fromTimed) && <p className="muted small">Werte mit Uhrzeit (Messen) änderst du unter „Mein Tag“.</p>}
@@ -552,16 +554,37 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   return <DashboardCards cards={cards} primaryTrackerId={tracker.id} day={day} />;
 }
 
-/** Messwert als Listenzeile: Name + Einheit links, Wert oder gestricheltes „＋“ rechts (FB-08). */
-function MeasureRow({ field, value, onSave }: { field: FieldDef; value: FieldValue | undefined; onSave: (v: FieldValue | undefined) => void }) {
+/**
+ * Messwert als Listenzeile: Name + Einheit links, Wert oder gestricheltes „＋“ rechts (FB-08).
+ * D-039 (N5): Das leere Feld zeigt „zuletzt 72,4 kg · gestern“ nur als grauen Platzhalter; −/+ beginnen beim letzten
+ * eigenen Wert vor diesem Tag, sonst beim typischen Wert (presets.ts). Gespeichert wird nur, was getippt wurde.
+ */
+function MeasureRow({ field, value, day, onSave }: { field: FieldDef; value: FieldValue | undefined; day: string; onSave: (v: FieldValue | undefined) => void }) {
+  const { data } = useStore();
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(typeof value === 'number' ? String(value) : '');
+  const preset = presetFor(field);
+  const isToday = day === diaryDay(new Date());
+  // Bezug: heute jetzt, an einem früheren Tag das Ende dieses Tagebuch-Tags
+  const ref = isToday ? new Date() : clockOnDiaryDay(day, '03:59');
+  const recent = preset && edit ? recentValues(data.entries, field.id, ref) : [];
+  const last = recent.find((r) => typeof r.v === 'number');
+  const { min, max, step, unit: u } = field.config;
+  const start = preset ? startFor(preset, { isToday, now: new Date(), recent: recent.map((r) => r.v), min, max }) : undefined;
   const commit = () => {
     const n = Number(v.replace(',', '.'));
     onSave(v.trim() === '' || Number.isNaN(n) ? undefined : n);
     setEdit(false);
   };
-  const unit = field.config.unit ?? '';
+  const bump = (d: number) => {
+    const cur = Number(v.replace(',', '.'));
+    const base = v.trim() !== '' && !Number.isNaN(cur) ? cur : typeof start === 'number' ? start : min ?? 0;
+    let n = Math.round((base + d * (step ?? 1)) * 1000) / 1000;
+    if (min !== undefined) n = Math.max(min, n);
+    if (max !== undefined) n = Math.min(max, n);
+    setV(String(n));
+  };
+  const unit = u ?? '';
   return (
     <li className="measure-row">
       <span className="measure-name">
@@ -569,17 +592,35 @@ function MeasureRow({ field, value, onSave }: { field: FieldDef; value: FieldVal
         {unit && <small className="muted">{unit}</small>}
       </span>
       {edit ? (
-        <input
-          className="measure-input"
-          type="text"
-          inputMode="decimal"
-          autoFocus
-          aria-label={`${field.label}${unit ? ` in ${unit}` : ''}`}
-          value={v}
-          onChange={(e) => setV(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-        />
+        <span
+          className="measure-edit"
+          onBlur={(e) => {
+            // −/+ halten den Fokus in der Zeile – gespeichert wird erst, wenn sie verlassen wird
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit();
+          }}
+        >
+          {preset && (
+            <button type="button" className="sr-btn" aria-label={`${field.label} weniger`} onMouseDown={(e) => e.preventDefault()} onClick={() => bump(-1)}>
+              −
+            </button>
+          )}
+          <input
+            className="measure-input"
+            type="text"
+            inputMode="decimal"
+            autoFocus
+            aria-label={`${field.label}${unit ? ` in ${unit}` : ''}`}
+            placeholder={last && typeof last.v === 'number' ? lastHint(last.v, last.t, unit || undefined, { day, isToday }) : undefined}
+            value={v}
+            onChange={(e) => setV(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && commit()}
+          />
+          {preset && (
+            <button type="button" className="sr-btn" aria-label={`${field.label} mehr`} onMouseDown={(e) => e.preventDefault()} onClick={() => bump(1)}>
+              +
+            </button>
+          )}
+        </span>
       ) : typeof value === 'number' ? (
         <button type="button" className="measure-value" aria-label={`${field.label} ${fmtLevel(value)} ändern`} onClick={() => { setV(String(value)); setEdit(true); }}>
           {fmtLevel(value)} <small>{unit}</small>

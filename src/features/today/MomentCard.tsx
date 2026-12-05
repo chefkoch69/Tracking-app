@@ -12,7 +12,7 @@ import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, WakeControl, nextHint } from '../entry/EntryPage';
-import { WhenSelect, useWhen } from '../entry/WhenSelect';
+import { WhenSelect, useWhen, type WhenState } from '../entry/WhenSelect';
 import { EntryDayProvider, useEntryClock, useEntryDay } from '../../components/entryContext';
 import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { lastValueBefore } from '../../core/diary/quickEntry';
@@ -22,6 +22,10 @@ import { GetUpControl } from './GetUpControl';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
+import { ALARM_LABEL, alarmFor, type AlarmInfo } from '../../core/diary/lastNight';
+import { normLabel } from '../../core/fields/labels';
+import { diaryDay } from '../../core/model/dates';
+import { FieldInput } from '../../components/fieldInputs';
 
 export interface SavedNote {
   entry: Entry;
@@ -47,6 +51,7 @@ export function MomentCard({
   bare = false,
   entry: editing,
   onCancel,
+  when: sharedWhen,
 }: {
   tracker: Tracker;
   momentKey: MomentKey;
@@ -65,6 +70,8 @@ export function MomentCard({
   entry?: Entry;
   /** Bearbeiten abbrechen – Knopf in der Speichern-Leiste */
   onCancel?: () => void;
+  /** N6: Zeitpunkt von außen (Essen/Medizin: dieselbe Zeit wie die Favoriten-Chips) */
+  when?: WhenState;
 }) {
   const { data, dispatch } = useStore();
   const m = momentByKey(momentKey)!;
@@ -95,7 +102,8 @@ export function MomentCard({
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
   const today = useEntryDay();
   // F2: Zeitpunkt aus der Speichern-Leiste – heute „Jetzt / vor … / um …“, beim Nachtragen sichtbar „um 21:00“
-  const when = useWhen(momentKey);
+  const ownWhen = useWhen(momentKey);
+  const when = sharedWhen ?? ownWhen;
 
   // Bezug für „zuletzt …“ und „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“
   // oder ein früherer Tag beim Nachtragen) – beim Ändern der Zeitpunkt des Eintrags.
@@ -250,6 +258,16 @@ export function MomentCard({
                     {symptomRows([f])}
                   </div>
                 );
+              // N2: Wecker steht schon beim Abend davor – nur anzeigen und dort ändern, kein zweites leeres Feld
+              if (m.key === 'morning' && normLabel(f.label) === normLabel(ALARM_LABEL) && isEmptyValue(values[f.id])) {
+                const alarm = alarmFor(tracker, today, data.entries);
+                if (alarm?.source === 'evening')
+                  return (
+                    <div key={f.id} className="mc-field-wrap">
+                      <AlarmLine field={f} alarm={alarm} day={today} />
+                    </div>
+                  );
+              }
               // Morgens gleich nach dem Befinden (und den Gefühlen): die Energie des Tages (Rückmeldung 02.12.)
               const energy = m.key === 'morning' && f.label === 'Gefühle beim Aufstehen' ? <DayEnergyControl key="energy" day={today} /> : null;
               if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) {
@@ -370,5 +388,40 @@ export function MomentCard({
       )}
       {open && body}
     </section>
+  );
+}
+
+/**
+ * N2 (D-039 (6)): Morgens steht der Wecker vom Abend davor nur als Zeile „Wecker (gestern Abend gestellt): 06:30 · Ändern“.
+ * „Ändern“ ändert den Abend-Eintrag – wie die Schlaf-Karte; ✕ nimmt ihn dort heraus (dann fragt der Morgen wieder).
+ */
+function AlarmLine({ field, alarm, day }: { field: FieldDef; alarm: AlarmInfo; day: string }) {
+  const { dispatch } = useStore();
+  const [edit, setEdit] = useState(false);
+  const when = day === diaryDay(new Date()) ? 'gestern Abend gestellt' : 'am Abend davor gestellt';
+  const change = (v: FieldValue) => {
+    if (!alarm.entry) return;
+    const values = { ...alarm.entry.values };
+    if (isEmptyValue(v)) delete values[field.id];
+    else values[field.id] = v;
+    dispatch({ type: 'entry/save', entry: { ...alarm.entry, values } });
+  };
+  return (
+    <div className="field quick-field alarm-from-evening">
+      <div className="alarm-line">
+        <span>
+          Wecker ({when}): <b>{alarm.value}</b>
+        </span>
+        <button type="button" className="btn ghost small" aria-expanded={edit} onClick={() => setEdit((x) => !x)}>
+          {edit ? 'Fertig' : 'Ändern'}
+        </button>
+      </div>
+      {edit && (
+        <>
+          <label htmlFor={`alarm-${field.id}`} className="sr-only">Wecker am Abend davor</label>
+          <FieldInput id={`alarm-${field.id}`} field={field} value={alarm.value} onChange={change} />
+        </>
+      )}
+    </div>
   );
 }
