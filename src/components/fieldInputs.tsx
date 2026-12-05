@@ -272,9 +272,15 @@ export function TapTimeInput({
         type="time"
         aria-label={label}
         value={value}
-        onPointerDown={() => {
+        onPointerDown={(e) => {
           down.current = true;
           began.current = false;
+          // Fokus kann das Layout verschieben (Tastatur, body.typing) – das Loslassen gehört trotzdem zu diesem Feld
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            /* ohne Capture: click setzt den Startwert */
+          }
         }}
         onPointerCancel={() => {
           down.current = false;

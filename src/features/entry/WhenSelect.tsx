@@ -43,10 +43,11 @@ export function useWhen(kind?: string): WhenState {
   const fixed = useEntryClock();
   const now = new Date();
   const isToday = day === diaryDay(now);
-  const [state, setState] = useState<{ day: string; when: When }>(() => ({ day, when: defaultWhen(kind, isToday) }));
-  // anderer Tag (z. B. im selben Fenster gewechselt): wieder von vorn
-  const when = state.day === day ? state.when : defaultWhen(kind, isToday);
-  const set = (w: When) => setState({ day, when: w });
+  const [state, setState] = useState<{ day: string; kind?: string; when: When }>(() => ({ day, kind, when: defaultWhen(kind, isToday) }));
+  // anderer Tag oder andere Art (z. B. vom Morgen zu „Medizin“ gewechselt): wieder von vorn –
+  // sonst gälte beim Nachtragen die übliche Zeit des Morgens (08:00) still auch für ein Ereignis
+  const when = state.day === day && state.kind === kind ? state.when : defaultWhen(kind, isToday);
+  const set = (w: When) => setState({ day, kind, when: w });
   const at = whenDate(day, when, now, fixed);
   const future = !!at && !fixed && isFuture(at, now);
   const start = () => {
@@ -64,7 +65,7 @@ export function useWhen(kind?: string): WhenState {
     fixed,
     when,
     set,
-    reset: () => setState({ day, when: defaultWhen(kind, isToday) }),
+    reset: () => setState({ day, kind, when: defaultWhen(kind, isToday) }),
     at,
     future,
     ready: !!at && !future,
