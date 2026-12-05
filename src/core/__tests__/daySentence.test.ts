@@ -25,6 +25,16 @@ describe('D-037: ein Satz je Tag', () => {
     expect(s.empty).toBe(true);
   });
 
+  it('Tag nur mit Gefühlen oder Stimmung je Moment ist nicht leer (D-038)', () => {
+    for (const day of [{ feelingsEvening: ['ruhig'] }, { feelingsMidday: ['müde'] }, { feelings: ['müde'] }, { moodEvening: 3 }, { moodMidday: 4 }]) {
+      const s = sentence([], '2026-12-03', { days: { '2026-12-03': day } });
+      expect(s.empty).toBe(false);
+      expect(s.text).not.toBe(`${NO_ENTRIES}.`);
+    }
+    // nur „Tag abgeschlossen“ bleibt leer
+    expect(sentence([], '2026-12-03', { days: { '2026-12-03': { closed: true } } }).empty).toBe(true);
+  });
+
   it('Schlaf, stärkste Beschwerde mit Tageszeit, Verlauf – höchstens 3 Teilsätze in fester Reihenfolge', () => {
     const es = [
       entry(at(3, 8), { Bauchschmerz: 0 }),

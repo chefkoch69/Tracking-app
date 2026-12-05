@@ -1,6 +1,7 @@
 import { polarityOf, severity } from '../fields/fieldTypes';
 import { scaleWord } from '../fields/scaleWord';
 import { entryDay } from '../model/dates';
+import { isEmptyDayNote } from '../model/dayNote';
 import type { DayNote, Entry, FieldDef, HealthDay, Tracker } from '../model/types';
 import { durationText } from './activities';
 import { bodyComplaintsOf } from '../body/complaints';
@@ -84,7 +85,8 @@ export function daySentence(input: DaySentenceInput, date: string, today?: strin
   const ids = new Set(trackers.map((t) => t.id));
   const es = input.entries.filter((e) => ids.has(e.trackerId) && entryDay(e.timestamp) === date).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
   const note = input.days?.[date];
-  const hasDayValues = !!note && (note.mood !== undefined || note.moodScore !== undefined || note.energy !== undefined || note.sleepHours !== undefined || !!note.note?.trim());
+  // Alles, was am Tag gespeichert ist, zählt – auch Stimmung je Moment und Gefühle (D-023, D-038); nur „Tag abgeschlossen“ allein nicht
+  const hasDayValues = !!note && !isEmptyDayNote({ ...note, closed: undefined });
   const healthSleep = input.health?.[date]?.sleepHours;
   const hours = typeof healthSleep === 'number' ? healthSleep : typeof note?.sleepHours === 'number' ? note.sleepHours : undefined;
 
