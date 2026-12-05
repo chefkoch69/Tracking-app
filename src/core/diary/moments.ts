@@ -307,3 +307,9 @@ export const checkinForHour = (h: number): CheckinKey => (h >= 4 && h < 11 ? 'mo
  */
 export const defaultCheckin = (h: number, done: Partial<Record<CheckinKey, unknown>>): CheckinKey =>
   !done.morning && h >= 4 && h < 15 ? 'morning' : checkinForHour(h);
+
+/**
+ * N7 – Nachtragen eines früheren Tags: der erste noch offene Moment (Morgen, dann Mittag, dann Abend).
+ * Ist alles erledigt, der Morgen.
+ */
+export const firstOpenMoment = (done: Partial<Record<CheckinKey, unknown>>): CheckinKey => CHECKINS.find((c) => !done[c.key])?.key ?? 'morning';
