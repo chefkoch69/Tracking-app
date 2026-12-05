@@ -270,7 +270,7 @@ export function recentDays(data: AppData, end: string, n?: number): string[] {
   const ids = new Set(data.trackers.filter((t) => !t.archived).map((t) => t.id));
   const keys = new Set<string>();
   for (const e of data.entries) if (ids.has(e.trackerId)) keys.add(entryDay(e.timestamp));
-  for (const [k, d] of Object.entries(data.days ?? {})) if (moodOfDay(d) !== undefined || dayHasValues(d) || d.feelings?.length) keys.add(k);
+  for (const [k, d] of Object.entries(data.days ?? {})) if (moodOfDay(d) !== undefined || dayHasValues(d) || d.feelings?.length || d.feelingsMidday?.length || d.feelingsEvening?.length) keys.add(k);
   const sorted = [...keys].filter((k) => k <= end).sort().reverse();
   return n === undefined ? sorted : sorted.slice(0, n);
 }

@@ -62,6 +62,12 @@ describe('Tabelle & Export: Körperkarte und Tageswerte (Durchsicht 23)', () => 
     // ältere Tage mit Stimmung 1–5: nur das Wort, keine erfundene 1–10-Zahl
     expect(dayValues({ mood: 2 })).toEqual([{ field: 'Stimmung', value: 'schlecht' }]);
     expect(dayValues({ closed: true })).toEqual([]);
+    // D-038: Gefühle je Moment; die alte Tagesliste bleibt „Gefühle“ (keine erfundene Tageszeit)
+    expect(dayValues({ moodMidday: 4, moodEvening: 3, mood: 3, feelingsMidday: ['ruhig'], feelingsEvening: ['gereizt', 'müde'] })).toEqual([
+      { field: 'Stimmung', value: 'okay' },
+      { field: 'Gefühle Mittag', value: 'ruhig' },
+      { field: 'Gefühle Abend', value: 'gereizt, müde' },
+    ]);
     const csv = exportLongCsv([{ kind: 'day', date: '2026-12-01', values }]);
     expect(csv).toContain('01.12.2026;;Tageswerte;Stimmung;gut (7/10)');
     // Semikolon im Text wird sauber in Anführungszeichen gesetzt

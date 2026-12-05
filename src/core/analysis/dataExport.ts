@@ -43,7 +43,10 @@ export function dayValues(d: DayNote | undefined): LabeledValue[] {
   const out: LabeledValue[] = [];
   const score = moodScoreOf(d);
   if (score !== undefined) out.push({ field: 'Stimmung', value: typeof d.moodScore === 'number' ? `${MOOD_WORD(score)} (${fmtLevel(score)}/10)` : MOOD_WORD(score) });
+  // D-038: alte Tagesliste unverändert als „Gefühle“ – ihr wird beim Export keine Tageszeit erfunden
   if (d.feelings?.length) out.push({ field: 'Gefühle', value: d.feelings.join(', ') });
+  if (d.feelingsMidday?.length) out.push({ field: 'Gefühle Mittag', value: d.feelingsMidday.join(', ') });
+  if (d.feelingsEvening?.length) out.push({ field: 'Gefühle Abend', value: d.feelingsEvening.join(', ') });
   if (d.moodNote?.trim()) out.push({ field: 'Notiz zur Stimmung', value: d.moodNote.trim() });
   if (typeof d.energy === 'number') out.push({ field: 'Energie', value: `${fmtLevel(d.energy)} von 5` });
   if (typeof d.sleepHours === 'number') out.push({ field: 'Schlaf (von Hand)', value: `${fmtLevel(d.sleepHours)} h` });

@@ -188,6 +188,25 @@ describe('Karten: Art, Text, Aktivitäten', () => {
     const bare = buildDayTimeline(input([evening], { health, days: { [D2]: { moodEvening: 1 } } }), D2, NOW).items.find((x) => x.id === 'ev')!;
     expect(bare.mood).toBeUndefined();
   });
+  it('D-038: Mittag und Abend zeigen die Gefühle ihres eigenen Moments', () => {
+    const midday = entry('mi', ts(1, 13), { 'Was ist passiert?': ['Mittags-Check'] });
+    const evening = entry('ab', ts(1, 21), { 'Was ist passiert?': ['schlafen gegangen'] });
+    const days = { [DAY]: { moodMidday: 4, moodEvening: 3, mood: 3, feelingsMidday: ['ruhig'], feelingsEvening: ['gereizt', 'müde'] } };
+    const items = buildDayTimeline(input([midday, evening], { days }), DAY, NOW).items;
+    const mi = items.find((x) => x.id === 'mi')!;
+    const ab = items.find((x) => x.id === 'ab')!;
+    expect(mi).toMatchObject({ kind: 'midday', mood: 4 });
+    expect(mi.facts).toContain('ruhig');
+    expect(mi.facts.join(' ')).not.toContain('gereizt');
+    expect(mi.aria).toContain('Gefühle ruhig');
+    expect(ab).toMatchObject({ kind: 'evening', mood: 3 });
+    expect(ab.facts).toContain('gereizt, müde');
+    expect(ab.facts.join(' ')).not.toContain('ruhig');
+    // alte Tagesliste: beim Mittag
+    const old = buildDayTimeline(input([midday, evening], { days: { [DAY]: { mood: 4, feelings: ['müde'] } } }), DAY, NOW).items;
+    expect(old.find((x) => x.id === 'mi')!.facts).toContain('müde');
+    expect(old.find((x) => x.id === 'ab')!.facts).not.toContain('müde');
+  });
   it('Tageswerte-Einträge stehen nicht auf der Achse, nur als Leiste oben', () => {
     const daily = entry('d', ts(1, 12), { Kopfschmerz: 1 }, { daily: true });
     const tl = buildDayTimeline(input([daily]), DAY, NOW);

@@ -3,9 +3,9 @@ import { Doodle } from '../../components/Doodle';
 import { revealBelow, useKeepInView, visibleArea } from '../../app/keepInView';
 import { MOODS, entryFeedback } from '../../core/diary/feedback';
 import { MoodFeelings } from './MoodFeelings';
-import { momentMood, momentMoodPatch } from '../../core/diary/mood';
+import { momentFeelings, momentMood, momentMoodPatch, moodMomentAt } from '../../core/diary/mood';
 import { LevelButtons } from '../../components/LevelButtons';
-import { detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
+import { dayCheckins, detailsOf, momentByKey, questionFor, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, SymptomDetail, Tracker } from '../../core/model/types';
 import { AnamnesisEditor } from '../../components/AnamnesisEditor';
@@ -47,7 +47,7 @@ const next = (v: number | undefined) => (v === undefined ? STEPS[0] : STEPS.find
 const stepOf = (v: number) => STEPS.filter((s) => s <= v).length;
 
 /**
- * „Jetzt“: Stimmung (ein Tipp speichert sie für den Tag) und Beschwerde-Kacheln.
+ * „Jetzt“: Stimmung (ein Tipp speichert sie beim Tag – Mittag oder, nach der Uhrzeit, Abend) und Beschwerde-Kacheln.
  * Jeder Tipp auf eine Kachel = eine Stufe stärker. Details (z. B. die Bauch-Karte)
  * erscheinen sofort unter den Kacheln, sobald eine Beschwerde gewählt ist.
  */
@@ -68,7 +68,6 @@ export function QuickCheck({
   const { data, dispatch } = useStore();
   const today = useEntryDay();
   const entryAt = useEntryTime();
-  const mood = momentMood(data.days?.[today], 'midday');
   // HEUTE-2: Angefangenes (Stufen, Angaben, Notizen) überlebt einen Wechsel von Reiter, Moment oder Tag
   const fixedClock = useEntryClock();
   const dKey = editing || fixedClock ? null : draftKey('qc', today, momentKey ?? 'symptom', tracker.id);
@@ -99,6 +98,13 @@ export function QuickCheck({
   const [timeKey, setTimeKey] = useState<string>('now');
   const minutesAgo = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
   const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey ?? 'symptom', minutesAgo);
+  /**
+   * T1 (Rückmeldung 04.12.): Mittag trägt die Mittag-Stimmung ein. Eine Beschwerde gehört zur Stimmung ihrer Uhrzeit –
+   * abends zum Abend; so steht dort nie die Stimmung mit den Gefühlen vom Mittag vorausgewählt (#76 §1).
+   */
+  const moodMoment = momentKey === 'midday' ? 'midday' : moodMomentAt(refDate, dayCheckins(tracker, data.entries, today).evening?.timestamp);
+  const moodWhen = moodMoment === 'evening' ? 'am Abend' : 'am Mittag';
+  const mood = momentMood(data.days?.[today], moodMoment);
   /** Welcher Detail-Bereich offen ist – immer nur einer, die anderen sind eingeklappt. */
   const [openId, setOpenId] = useState<string | null>(null);
   const revealTimer = useRef(0);
@@ -246,8 +252,8 @@ export function QuickCheck({
       <div className="qc-row-head">
         <span className="qc-label">Stimmung</span>
       </div>
-      <LevelButtons label="Wie geht’s dir?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: today, patch: momentMoodPatch(data.days?.[today], 'midday', v) })} />
-      {mood !== undefined && <MoodFeelings day={today} compact />}
+      <LevelButtons label="Wie geht’s dir?" size="big" levels={MOODS.map((m) => ({ value: m.value, label: m.label }))} polarity="higher-better" value={mood} onChange={(v) => dispatch({ type: 'day/update', date: today, patch: momentMoodPatch(data.days?.[today], moodMoment, v) })} />
+      {(mood !== undefined || momentFeelings(data.days?.[today], moodMoment).length > 0) && <MoodFeelings day={today} moment={moodMoment} compact />}
     </>
   );
   const count = chosen.length + extraCount;
@@ -356,7 +362,7 @@ export function QuickCheck({
               setMoodOpen((o) => !o);
             }}
           >
-            <span className="qc-details-title">Stimmung dazu</span>
+            <span className="qc-details-title">Stimmung {moodWhen}</span>
             {!moodOpen && <small className="qc-details-sum qc-mood-sum">{mood !== undefined ? MOODS.find((m) => m.value === mood)?.label : 'freiwillig'}</small>}
             <span className={`mc-chev ${moodOpen ? 'open' : ''}`} aria-hidden>›</span>
           </button>

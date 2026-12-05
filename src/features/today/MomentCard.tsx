@@ -16,6 +16,7 @@ import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickFiel
 import { EntryDayProvider, useEntryClock, useEntryDay, useEntryTime } from '../../components/entryContext';
 import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { lastValueBefore } from '../../core/diary/quickEntry';
+import { momentMood } from '../../core/diary/mood';
 import { CHECKIN_EXTRAS, EVENING_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
 import { mayEstimateWake } from '../../core/diary/getUp';
 import { GetUpControl } from './GetUpControl';
@@ -106,7 +107,8 @@ export function MomentCard({
   const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
   const errors = validateValues(filled, values);
   // Abends zählt „Wie war dein Tag insgesamt?“ mit (steht beim Tag, nicht im Eintrag) – damit lässt sich Abend auch damit allein speichern.
-  const dayMood = m.key === 'evening' && data.days?.[today]?.mood !== undefined;
+  // D-038: nur die Abend-Stimmung – die vom Mittag macht den Abend nicht „ausgefüllt“
+  const dayMood = m.key === 'evening' && momentMood(data.days?.[today], 'evening') !== undefined;
   const count = filled.length + (dayMood ? 1 : 0) + (withExtras && toilet ? 1 : 0);
   const set = (f: FieldDef, v: FieldValue) => setValues((s) => ({ ...s, [f.id]: v }));
   const dirty = filled.length > 0 || toilet || hasContent(Object.values(sym).map((d) => d.note));

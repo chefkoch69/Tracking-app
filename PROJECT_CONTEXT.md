@@ -146,7 +146,7 @@ Health, Wetter), `src/features/` (ein Ordner je Bereich: `today`, `entry`, `hist
 - `Entry`: id, trackerId, timestamp (ISO), `values: Record<fieldId, FieldValue>`, `body?: BodyObservation[]`, `flare?`, `daily?` (Tageswerte).
 - `BodyObservation`: region, feature, level (0,5–3), score (0–10), quality[], context[], with[], note.
 - `HealthDay`: wake, sleepStart, sleepHours, steps, restingHr, hrv, activeKcal, exerciseMin, weight, bodyFat, source.
-- `DayNote`: mood (1–5; Tageswert = Abend, sonst Mittag, D-023), moodScore (1–10), moodMidday, moodEvening, feelings, note, energy, sleepHours, strength, closed. Alle Felder optional.
+- `DayNote`: mood (1–5; Tageswert = Abend, sonst Mittag, D-023), moodScore (1–10), moodMidday, moodEvening, feelingsMidday, feelingsEvening (Gefühle je Moment, D-038), feelings (alt: ganzer Tag, wird beim ersten Ändern dem Moment zugeordnet), note, energy, sleepHours, strength, closed. Alle Felder optional.
 
 Maßgeblich sind `src/core/model/types.ts` und [ARCHITECTURE.md](project-docs/ARCHITECTURE.md) (Daten, stabile IDs, Umgebungen); hier nur der Überblick.
 

@@ -53,7 +53,7 @@ const FULL = {
   profile: { name: 'Test Person', birthdate: '1980-01-01', appointment: '2026-04-10', appointmentWith: 'Hausarzt', questions: 'Frage A\nFrage B', questionsDone: ['Frage A'], summary: 'Kurztext', summaryFrom: '2026-03-01', summaryTo: '2026-03-31' },
   health: { '2026-03-28': { date: '2026-03-28', wake: '06:45', sleepStart: '23:10', sleepHours: 7.5, steps: 8000, restingHr: 58, hrv: 42, activeKcal: 400, exerciseMin: 30, weight: 70, bodyFat: 20, source: 'manual' } },
   experiments: [{ id: 'x1', title: 'Weniger Kaffee', category: 'Ernährung', status: 'running', startedAt: '2026-03-01', verdict: 'unclear', note: 'n', createdAt: '2026-02-28T10:00:00.000Z' }],
-  days: { '2026-03-28': { mood: 4, moodScore: 7, moodMidday: 3, moodEvening: 4, feelings: ['ruhig'], moodNote: 'm', note: 'Testtag', energy: 3, sleepHours: 7, strength: { stress: 2 }, closed: true } },
+  days: { '2026-03-28': { mood: 4, moodScore: 7, moodMidday: 3, moodEvening: 4, feelings: ['ruhig'], feelingsMidday: ['müde'], feelingsEvening: ['gereizt'], moodNote: 'm', note: 'Testtag', energy: 3, sleepHours: 7, strength: { stress: 2 }, closed: true } },
   bodyFavorites: [{ region: 'knie-l', feature: 'schmerz' }],
   bodyFeatures: [{ id: 'eigen-1', label: 'Ziehen' }],
   weather: { '2026-03-28': { date: '2026-03-28', tmax: 14, tmin: 4, pressure: 1012, pressureDelta: -6, precip: 1.2, humidity: 70 } },

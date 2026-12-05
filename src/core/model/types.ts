@@ -300,8 +300,12 @@ export interface DayNote {
   moodMidday?: number;
   /** Stimmung am Abend 1–5 („Wie war dein Tag insgesamt?“); Tageswert `mood` = Abend, sonst Mittag */
   moodEvening?: number;
-  /** Gefühle zur Stimmung, z. B. „müde“, „ruhig“ */
+  /** alt: Gefühle als eine Liste für den ganzen Tag; wird beim ersten Ändern ihrem Moment zugeordnet (D-038) */
   feelings?: string[];
+  /** Gefühle zur Mittag-Stimmung, z. B. „müde“, „ruhig“ (D-038) */
+  feelingsMidday?: string[];
+  /** Gefühle zur Abend-Stimmung (D-038) */
+  feelingsEvening?: string[];
   /** Notiz zur Stimmung */
   moodNote?: string;
   note?: string;
