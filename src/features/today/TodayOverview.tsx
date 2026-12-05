@@ -15,6 +15,7 @@ import { useStore } from '../../state/store';
 import { openCompose } from './compose';
 import { EnergyPanel, SleepPanel } from './DayCards';
 import { Sheet } from '../../components/Sheet';
+import { LastNightProvider } from '../../components/entryContext';
 
 /** Wörter für Körper-Beschwerden ohne eigenes Feld (gleiche Stufen wie die Beschwerde-Felder). */
 const LEVEL_WORD: Record<string, string> = { '0.5': 'sehr leicht', '1': 'leicht', '2': 'mittel', '3': 'stark' };
@@ -117,7 +118,10 @@ export function TodayOverview({ tracker, day, isToday, part }: { tracker: Tracke
       </div>
       {sheet === 'sleep' && (
         <Sheet title="Schlaf (letzte Nacht)" icon="moon" color="#8C9BE0" onClose={() => setSheet(null)}>
-          <SleepPanel tracker={tracker} day={day} />
+          {/* D-039: Handy/Wecker hier gehören zur letzten Nacht – kein „jetzt“ */}
+          <LastNightProvider day={day}>
+            <SleepPanel tracker={tracker} day={day} />
+          </LastNightProvider>
         </Sheet>
       )}
       {sheet === 'energy' && (

@@ -27,7 +27,7 @@ import { DOCTOR_PATH, canGoBack, dayViewPath, goBack, navigate, replacePath } fr
 import { useKeepInView } from '../../app/keepInView';
 import { EntryRow } from '../../components/EntryRow';
 import { WeekReviewCard } from '../history/WeekReviewCard';
-import { EntryDayProvider } from '../../components/entryContext';
+import { EntryDayProvider, LastNightProvider } from '../../components/entryContext';
 import { mainTracker as findMainTracker } from '../../core/diary/mainTracker';
 import { RunningActivityBar } from '../activity/RunningActivityBar';
 import { ACTIVITY_COLOR } from '../../core/diary/activities';
@@ -162,7 +162,12 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
                   <h3 className="my-day-sub">Tageswerte</h3>
                   <FoldToggle open={valuesOpen} onToggle={toggleValues} label="Tageswerte" />
                 </div>
-                {valuesOpen && <DayCards key={day} tracker={mainTracker} day={day} />}
+                {/* D-039: in den Tageswerten stehen Handy/Wecker nur in „Schlaf (letzte Nacht)“ – sie gehören zum Vorabend */}
+                {valuesOpen && (
+                  <LastNightProvider day={day}>
+                    <DayCards key={day} tracker={mainTracker} day={day} />
+                  </LastNightProvider>
+                )}
               </>
             )}
           </section>

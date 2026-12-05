@@ -1,6 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
 import { useEntryDay } from './entryContext';
+import { useEntryMoment, useRecentValues } from './entryPreset';
+import { clockOf, lastHint, nowAllowed, presetFor, recentChips, startFor } from '../core/fields/presets';
 import { BODY_MAPS } from '../core/fields/bodyMaps';
 import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, withLevels, polarityOf } from '../core/fields/fieldTypes';
 import { useDragReorder } from '../features/builder/useDragReorder';
@@ -46,14 +48,22 @@ interface ConfigProps {
 function NumberInput({ field, value, onChange, id }: InputProps) {
   const { min, max, step, unit } = field.config;
   const num = typeof value === 'number' ? value : null;
+  // D-039: das erste +/− beginnt beim eigenen letzten Wert (vor dem Eintragszeitpunkt), sonst beim typischen Wert
+  const preset = presetFor(field);
+  const at = useEntryMoment(preset);
+  const recent = useRecentValues(preset ? field.id : undefined, at.ref);
+  const last = recent.find((r) => typeof r.v === 'number');
+  const start = preset ? startFor(preset, { isToday: at.isToday, now: at.now, recent: recent.map((r) => r.v), min, max }) : undefined;
   const bump = (d: number) => {
     const s = step ?? 1;
-    let n = Math.round(((num ?? min ?? 0) + d * s) * 1000) / 1000;
+    const base = num ?? (typeof start === 'number' ? start : min ?? 0);
+    let n = Math.round((base + d * s) * 1000) / 1000;
     if (min !== undefined) n = Math.max(min, n);
     if (max !== undefined) n = Math.min(max, n);
     onChange(n);
   };
   return (
+    <>
     <div className="number-input">
       <button type="button" className="btn ghost" onClick={() => bump(-1)} aria-label="weniger">−</button>
       <input
@@ -69,6 +79,11 @@ function NumberInput({ field, value, onChange, id }: InputProps) {
       <button type="button" className="btn ghost" onClick={() => bump(1)} aria-label="mehr">+</button>
       {unit && <span className="unit">{unit}</span>}
     </div>
+      {/* nur ein grauer Hinweis, kein Wert: gespeichert wird erst, was man tippt */}
+      {preset && num === null && last && (
+        <small className="muted number-last">{lastHint(last.v as number, last.t, unit, at)}</small>
+      )}
+    </>
   );
 }
 
@@ -87,7 +102,9 @@ function ScaleInput({ field, value, onChange, id }: InputProps) {
 
 function TimeRangeInput({ value, onChange, id }: InputProps) {
   const v = isTimeRange(value) ? value : { from: '', to: '' };
-  const now = () => new Date().toTimeString().slice(0, 5);
+  const now = () => clockOf(new Date());
+  // D-039: „jetzt“ nur am heutigen Tag – beim Nachtragen wäre es eine falsche Uhrzeit
+  const showNow = nowAllowed(undefined, useEntryMoment());
   const d = rangeMinutes(v);
   const { data, dispatch } = useStore();
   const day = useEntryDay();
@@ -105,14 +122,14 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
         <small>von</small>
         <span className="inline">
           <input type="time" value={v.from} onChange={(e) => onChange({ ...v, from: e.target.value })} />
-          <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, from: now() })}>jetzt</button>
+          {showNow && <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, from: now() })}>jetzt</button>}
         </span>
       </label>
       <label>
         <small>bis</small>
         <span className="inline">
           <input type="time" value={v.to} onChange={(e) => onChange({ ...v, to: e.target.value })} />
-          <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, to: now() })}>jetzt</button>
+          {showNow && <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, to: now() })}>jetzt</button>}
         </span>
       </label>
       {d !== null && <span className="pill">Dauer {formatDuration(d)}</span>}
@@ -164,22 +181,89 @@ function BodyMapInput({ field, value, onChange, id }: InputProps) {
   );
 }
 
-/** Uhrzeit mit „jetzt“ – für Dinge wie „Handy weggelegt um“ oder „Wecker gestellt auf“. */
-function TimeInput({ value, onChange, id }: InputProps) {
+/**
+ * Uhrzeit – z. B. „Handy weggelegt um“ oder „Wecker gestellt auf“ (D-039).
+ * - Ein **Tipp** auf das leere Feld setzt den Startwert (Wecker 08:00, Handy abends jetzt, sonst der eigene
+ *   letzte Wert): iOS öffnet das Rad bei diesem Wert und setzt beim Öffnen ohnehin eine Uhrzeit. Der Wert
+ *   ist danach sichtbar eingetragen und mit ✕ entfernbar. Ohne Tipp wird nichts gesetzt.
+ *   Gesetzt wird beim Loslassen (pointerup), nicht beim Aufsetzen: Beginnt mit dem Finger ein Wischen,
+ *   folgt nur pointercancel und das Feld bleibt leer. Auf iOS kommt pointerup vor dem Fokus, das Rad
+ *   öffnet also beim Startwert. Ohne Zeiger (Bildschirmleser, Tastatur-Enter) setzt `click`, mit der
+ *   Tastatur ↑/↓. Fokus allein setzt nichts – auch nicht, wenn die App ein Feld selbst fokussiert.
+ * - „jetzt“ nur, wenn es stimmen kann: heute und zur passenden Tageszeit, nie beim Nachtragen, nie beim
+ *   Wecker, nie in der Schlaf-Karte für die letzte Nacht.
+ * - Chips „06:30 wie zuletzt“ nur aus eigenen Werten, genau wie eingetragen.
+ */
+function TimeInput({ field, value, onChange, id }: InputProps) {
   const v = typeof value === 'string' ? value : '';
-  const now = () => {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const preset = presetFor(field);
+  const at = useEntryMoment(preset);
+  const { data } = useStore();
+  const recent = useRecentValues(preset ? field.id : undefined, at.ref);
+  const showNow = nowAllowed(preset, at);
+  const chips = preset ? recentChips(preset, recent.map((r) => r.v)) : [];
+  /** Zeiger liegt auf dem Feld (pointerdown ohne pointercancel) */
+  const down = useRef(false);
+  /** Startwert schon gesetzt – click nach pointerup setzt nicht ein zweites Mal */
+  const began = useRef(false);
+  const begin = () => {
+    if (v || !preset || began.current) return false;
+    const s = startFor(preset, { isToday: at.isToday, now: new Date(), recent: recent.map((r) => r.v), wake: data.health?.[at.day]?.wake });
+    if (typeof s !== 'string') return false;
+    began.current = true;
+    onChange(s);
+    return true;
   };
   return (
     <div className="time-input">
-      <input id={id} type="time" value={v} onChange={(e) => onChange(e.target.value)} />
-      <button type="button" className="chip small" onClick={() => onChange(now())}>jetzt</button>
+      <input
+        id={id}
+        type="time"
+        value={v}
+        onPointerDown={() => {
+          down.current = true;
+          began.current = false;
+        }}
+        onPointerCancel={() => {
+          down.current = false;
+        }}
+        onPointerUp={() => {
+          if (down.current) begin();
+          down.current = false;
+        }}
+        onClick={() => {
+          begin();
+        }}
+        onKeyDown={(e) => {
+          if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && begin()) e.preventDefault();
+        }}
+        onChange={(e) => {
+          if (!e.target.value) began.current = false;
+          onChange(e.target.value);
+        }}
+      />
+      {/* ✕ direkt neben der Uhrzeit: ein angetippter Startwert ist sofort wieder entfernbar */}
       {v && (
-        <button type="button" className="chip small" onClick={() => onChange('')} aria-label="Uhrzeit entfernen">
+        <button
+          type="button"
+          className="chip small time-clear"
+          onClick={() => {
+            began.current = false;
+            onChange('');
+          }}
+          aria-label="Uhrzeit entfernen"
+        >
           ✕
         </button>
       )}
+      {showNow && (
+        <button type="button" className="chip small" onClick={() => onChange(clockOf(new Date()))}>jetzt</button>
+      )}
+      {chips.map((c) => (
+        <button key={c} type="button" className={`chip small ${v === c ? 'active' : ''}`} aria-pressed={v === c} onClick={() => onChange(String(c))}>
+          {c} wie zuletzt
+        </button>
+      ))}
     </div>
   );
 }
