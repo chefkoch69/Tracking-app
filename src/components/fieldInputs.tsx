@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
 import { useEntryDay } from './entryContext';
-import { useEntryMoment, useRecentValues } from './entryPreset';
+import { useEntryMoment, useRecentValues, useWakeStart } from './entryPreset';
 import { clockOf, lastHint, nowAllowed, presetFor, recentChips, startFor } from '../core/fields/presets';
 import { BODY_MAPS } from '../core/fields/bodyMaps';
 import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, withLevels, polarityOf } from '../core/fields/fieldTypes';
@@ -110,10 +110,15 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
   const day = useEntryDay();
   const wake = data.health?.[day]?.wake;
   const [askWake, setAskWake] = useState(false);
-  const [wakeDraft, setWakeDraft] = useState('07:00');
+  // F3: dasselbe Rad wie „Wann bist du aufgewacht?“ – Wecker vom Vorabend, letzte Aufwachzeit, sonst 07:00
+  const wakeStart = useWakeStart(day);
+  const [wakeDraft, setWakeDraft] = useState('');
   const useWake = () => {
     if (wake) onChange({ ...v, from: wake });
-    else setAskWake(true);
+    else {
+      setWakeDraft(wakeStart());
+      setAskWake(true);
+    }
   };
   return (
     <div className="timerange-wrap">
@@ -202,24 +207,71 @@ function TimeInput({ field, value, onChange, id }: InputProps) {
   const recent = useRecentValues(preset ? field.id : undefined, at.ref);
   const showNow = nowAllowed(preset, at);
   const chips = preset ? recentChips(preset, recent.map((r) => r.v)) : [];
+  const start = () => {
+    if (!preset) return undefined;
+    const s = startFor(preset, { isToday: at.isToday, now: new Date(), recent: recent.map((r) => r.v), wake: data.health?.[at.day]?.wake });
+    return typeof s === 'string' ? s : undefined;
+  };
+  return (
+    <div className="time-input">
+      <TapTimeInput id={id} value={v} onChange={onChange} start={start} />
+      {showNow && (
+        <button type="button" className="chip small" onClick={() => onChange(clockOf(new Date()))}>jetzt</button>
+      )}
+      {chips.map((c) => (
+        <button key={c} type="button" className={`chip small ${v === c ? 'active' : ''}`} aria-pressed={v === c} onClick={() => onChange(String(c))}>
+          {c} wie zuletzt
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Uhrzeitfeld nach D-039 (1): Ein **Tipp** auf das leere Feld setzt den Startwert (`start()`), sichtbar und mit ✕
+ * entfernbar. Gesetzt wird beim Loslassen (pointerup); Wischen (pointercancel) und Fokus allein setzen nichts.
+ * Ohne Zeiger (Bildschirmleser, Enter) setzt `click`, mit der Tastatur ↑/↓. Gemeinsam für Feld-Uhrzeiten,
+ * Aufwachzeit (F3), Aufstehzeit (N4) und „um …“ in der Speichern-Leiste (F2).
+ */
+export function TapTimeInput({
+  id,
+  value,
+  onChange,
+  start,
+  label,
+  clearLabel = 'Uhrzeit entfernen',
+  clearable = true,
+}: {
+  id?: string;
+  value: string;
+  onChange: (v: string) => void;
+  /** Startwert beim ersten Tipp auf das leere Feld (undefined = nichts setzen) */
+  start?: () => string | undefined;
+  /** Name für Bildschirmleser, wenn kein <label> auf das Feld zeigt */
+  label?: string;
+  clearLabel?: string;
+  /** ✕ zeigen (z. B. nicht bei einem Wert vom Armband) */
+  clearable?: boolean;
+}) {
   /** Zeiger liegt auf dem Feld (pointerdown ohne pointercancel) */
   const down = useRef(false);
   /** Startwert schon gesetzt – click nach pointerup setzt nicht ein zweites Mal */
   const began = useRef(false);
   const begin = () => {
-    if (v || !preset || began.current) return false;
-    const s = startFor(preset, { isToday: at.isToday, now: new Date(), recent: recent.map((r) => r.v), wake: data.health?.[at.day]?.wake });
-    if (typeof s !== 'string') return false;
+    if (value || !start || began.current) return false;
+    const s = start();
+    if (!s) return false;
     began.current = true;
     onChange(s);
     return true;
   };
   return (
-    <div className="time-input">
+    <>
       <input
         id={id}
         type="time"
-        value={v}
+        aria-label={label}
+        value={value}
         onPointerDown={() => {
           down.current = true;
           began.current = false;
@@ -243,7 +295,7 @@ function TimeInput({ field, value, onChange, id }: InputProps) {
         }}
       />
       {/* ✕ direkt neben der Uhrzeit: ein angetippter Startwert ist sofort wieder entfernbar */}
-      {v && (
+      {value && clearable && (
         <button
           type="button"
           className="chip small time-clear"
@@ -251,20 +303,12 @@ function TimeInput({ field, value, onChange, id }: InputProps) {
             began.current = false;
             onChange('');
           }}
-          aria-label="Uhrzeit entfernen"
+          aria-label={clearLabel}
         >
           ✕
         </button>
       )}
-      {showNow && (
-        <button type="button" className="chip small" onClick={() => onChange(clockOf(new Date()))}>jetzt</button>
-      )}
-      {chips.map((c) => (
-        <button key={c} type="button" className={`chip small ${v === c ? 'active' : ''}`} aria-pressed={v === c} onClick={() => onChange(String(c))}>
-          {c} wie zuletzt
-        </button>
-      ))}
-    </div>
+    </>
   );
 }
 

@@ -48,10 +48,12 @@ import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { GetUpControl } from '../today/GetUpControl';
-import { mayEstimateWake } from '../../core/diary/getUp';
 import { EntryDayProvider, useEntryClock, useEntryDay } from '../../components/entryContext';
 import { dayWord, valueWord, whenText } from '../../core/diary/whenText';
-import { FieldInput } from '../../components/fieldInputs';
+import { FieldInput, TapTimeInput } from '../../components/fieldInputs';
+import { useEntryMoment, useWakeStart } from '../../components/entryPreset';
+import { clockOf, nowAllowed } from '../../core/fields/presets';
+import { WAKE_PRESET, clearedWake } from '../../core/diary/wake';
 import { LevelButtons } from '../../components/LevelButtons';
 import { navigate } from '../../app/router';
 import { ValuePills } from '../../components/entryViews';
@@ -256,10 +258,7 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
     const ts = timeFor(new Date());
     const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values: vals, ...(symptomDetails && Object.keys(symptomDetails).length ? { symptomDetails } : {}) };
     dispatch({ type: 'entry/save', entry });
-    const key = dayKey(ts);
-    const woke = Object.values(vals).some((v) => Array.isArray(v) && v.some((x) => x.toLowerCase() === 'aufgestanden'));
-    // D-026: mit Aufstehzeit keine Aufwachzeit aus der Speicherzeit schätzen (sie läge nach dem Aufstehen)
-    if (woke && mayEstimateWake(tracker, vals) && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
+    // F3 (D-039 (5)): keine Aufwachzeit aus der Speicherzeit – sie steht nur da, wenn man sie wählt oder das Armband sie liefert
     const changes = entryFeedback(tracker, [...data.entries, entry], entry);
     const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
     const rest = tracker.fields
@@ -570,24 +569,41 @@ export function QuickField({ field: f, label, value, prev, error, onChange }: { 
   );
 }
 
-/** Aufwachzeit: aus Apple Health (Amazfit) übernommen oder selbst eintragen. */
+/**
+ * Aufwachzeit: aus Apple Health (Amazfit) übernommen oder selbst eintragen.
+ * F3 (D-039 (5)): Sie steht nur da, wenn das Armband sie liefert oder man sie selbst wählt – beim Speichern des
+ * Morgens wird nichts mehr geschätzt. Ein Tipp auf das leere Feld setzt den Startwert (Wecker vom Vorabend, letzte
+ * Aufwachzeit, sonst 07:00), „jetzt“ nur heute vor 10 Uhr, ✕ entfernt eine selbst eingetragene Zeit.
+ */
 export function WakeControl({ day }: { day: string }) {
   const { data, dispatch } = useStore();
   const h = data.health?.[day];
+  const fromBand = h?.source === 'health';
+  const start = useWakeStart(day);
+  const at = useEntryMoment(WAKE_PRESET);
+  const showNow = nowAllowed(WAKE_PRESET, { isToday: at.isToday && at.day === day, hour: at.hour });
+  const set = (v: string) => {
+    if (!v) {
+      const cleared = clearedWake(h);
+      if (cleared) dispatch({ type: 'health/upsert', days: [cleared] });
+      return;
+    }
+    dispatch({ type: 'health/upsert', days: [{ date: day, wake: v, source: fromBand ? 'health' : 'manual' }] });
+  };
   return (
     <div className="field quick-field wake-control">
       <div className="quick-label">
         <label htmlFor="wake-time">Wann bist du aufgewacht?</label>
-        {h?.wake && <small className="muted">{h.source === 'health' ? 'aus Apple Health' : 'selbst eingetragen'}{h.sleepHours ? ` · ${fmtLevel(h.sleepHours)} h Schlaf` : ''}</small>}
+        {h?.wake && <small className="muted">{fromBand ? 'aus Apple Health' : 'selbst eingetragen'}{h.sleepHours ? ` · ${fmtLevel(h.sleepHours)} h Schlaf` : ''}</small>}
       </div>
       <div className="time-input">
-        <input
-          id="wake-time"
-          type="time"
-          value={h?.wake ?? ''}
-          onChange={(e) => e.target.value && dispatch({ type: 'health/upsert', days: [{ date: day, wake: e.target.value, source: h?.source === 'health' ? 'health' : 'manual' }] })}
-        />
-        {!h?.wake && <small className="muted">Kommt automatisch vom Armband, sobald Apple Health verbunden ist.</small>}
+        <TapTimeInput id="wake-time" value={h?.wake ?? ''} onChange={set} start={start} clearable={!fromBand} clearLabel="Aufwachzeit entfernen" />
+        {showNow && (
+          <button type="button" className="chip small" onClick={() => set(clockOf(new Date()))}>
+            jetzt
+          </button>
+        )}
+        {!h?.wake && <small className="muted">Noch offen – antippen zum Wählen. Kommt automatisch vom Armband, sobald Apple Health verbunden ist.</small>}
       </div>
     </div>
   );

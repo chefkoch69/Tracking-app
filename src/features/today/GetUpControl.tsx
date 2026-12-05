@@ -59,14 +59,9 @@ export function GetUpControl({
           <div className="quick-label">
             <label htmlFor={`gu-${up.id}`}>{questionFor(up.label).ask}</label>
           </div>
-          <div className="time-input">
-            <input id={`gu-${up.id}`} type="time" value={upValue} onChange={(e) => onChange(up, e.target.value)} />
-            {upValue && (
-              <button type="button" className="chip small" onClick={() => onChange(up, '')} aria-label="Aufstehzeit entfernen">
-                ✕
-              </button>
-            )}
-          </div>
+          {/* N4 (D-039): ein Tipp auf das leere Feld startet bei Aufwachzeit + 10 Min, sonst heute vor 10 Uhr jetzt,
+              sonst bei der letzten eigenen Aufstehzeit, sonst 07:30 (presets.ts); ✕ entfernt die Zeit */}
+          <FieldInput id={`gu-${up.id}`} field={up} value={upValue || null} onChange={(v) => onChange(up, typeof v === 'string' ? v : '')} />
           {wake ? (
             <div className="chips getup-steps" role="group" aria-label="Nach dem Aufwachen">
               {UP_STEPS.map((s) => {

@@ -104,12 +104,6 @@ export function upTimeOf(t: Tracker, values: Record<string, FieldValue>): string
 }
 
 /**
- * Darf beim Speichern die Aufwachzeit aus der Speicherzeit geschätzt werden? Nur ohne Aufstehzeit –
- * sonst läge die geschätzte Aufwachzeit nach dem Aufstehen und die Liegedauer wäre ungültig (D-026).
- */
-export const mayEstimateWake = (t: Tracker, values: Record<string, FieldValue>): boolean => upTimeOf(t, values) === null;
-
-/**
  * Liegedauer je Tagebuch-Tag (Minuten) – aus „Aufgestanden um“ der Einträge und der Aufwachzeit des Tages.
  * „ja, sofort“ (ohne Aufstehzeit) zählt als 0 Minuten, wenn der Tag eine Aufwachzeit hat – sonst fehlten
  * genau die guten Tage und der Durchschnitt wäre zu hoch. Eine angegebene Aufstehzeit geht vor.

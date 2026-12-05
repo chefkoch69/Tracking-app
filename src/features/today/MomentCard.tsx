@@ -2,7 +2,6 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { useKeepInView } from '../../app/keepInView';
 import { entriesOf } from '../../core/analysis/analytics';
-import { dayKey, formatClock } from '../../core/model/dates';
 import { conditionMet, FIELD_TYPES, formatValue, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
 import { entryFeedback, type ValueChange } from '../../core/diary/feedback';
 import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
@@ -18,7 +17,6 @@ import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/dr
 import { lastValueBefore } from '../../core/diary/quickEntry';
 import { momentMood } from '../../core/diary/mood';
 import { CHECKIN_EXTRAS, EVENING_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
-import { mayEstimateWake } from '../../core/diary/getUp';
 import { GetUpControl } from './GetUpControl';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
@@ -154,9 +152,7 @@ export function MomentCard({
     const entry: Entry = Object.keys(sd).length ? { ...rest, symptomDetails: sd } : rest;
     dispatch({ type: 'entry/save', entry });
     writeDraft(dKey, undefined);
-    const key = dayKey(ts);
-    // Aufwachzeit nur aus der Speicherzeit schätzen, wenn auch keine Aufstehzeit angegeben ist (sonst stimmte die Liegedauer nicht)
-    if (m.wake && !editing && mayEstimateWake(tracker, vals) && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
+    // F3 (D-039 (5)): keine Aufwachzeit aus der Speicherzeit – sie steht nur da, wenn man sie wählt oder das Armband sie liefert
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, vals) : null });
     setValues(empty());
     setTimeKey('now');
