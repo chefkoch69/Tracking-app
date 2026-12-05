@@ -28,7 +28,7 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
     const entry: Entry = {
       id: uid(),
       trackerId: tracker.id,
-      timestamp: when.at!.toISOString(),
+      timestamp: (when.atSave() ?? when.at)!.toISOString(),
       values: { [field.id]: chosen.join(', '), ...(helped && helpedField ? { [helpedField.id]: helped } : {}) },
     };
     dispatch({ type: 'entry/save', entry });

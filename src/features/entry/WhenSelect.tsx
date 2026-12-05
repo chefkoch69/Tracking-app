@@ -4,7 +4,7 @@ import { TapTimeInput } from '../../components/fieldInputs';
 import { isFoodField } from '../../core/analysis/foodGroups';
 import { entryTime } from '../../core/diary/entryTime';
 import { mainTracker } from '../../core/diary/mainTracker';
-import { WHEN_CHOICES, atStart, defaultWhen, isFuture, needsClock, whenDate, type When } from '../../core/diary/when';
+import { WHEN_CHOICES, atStart, defaultWhen, isFuture, needsClock, whenDate, whenSaveDate, type When } from '../../core/diary/when';
 import { diaryDay } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 
@@ -21,8 +21,10 @@ export interface WhenState {
   set(w: When): void;
   /** Nach dem Speichern: wieder „Jetzt“ bzw. die übliche Zeit des Moments */
   reset(): void;
-  /** Zeitpunkt zum Speichern – null, solange eine Uhrzeit fehlt */
+  /** Zeitpunkt beim letzten Zeichnen (Anzeige, Bezug) – null, solange eine Uhrzeit fehlt */
   at: Date | null;
+  /** Zeitpunkt zum Speichern, beim Tipp berechnet („Jetzt“ = jetzt, auch nach 04:00) – null, solange eine Uhrzeit fehlt */
+  atSave(): Date | null;
   /** Gewählte Uhrzeit liegt nach jetzt (gesperrt, mit Hinweis) */
   future: boolean;
   /** Kann gespeichert werden? */
@@ -67,6 +69,7 @@ export function useWhen(kind?: string): WhenState {
     set,
     reset: () => setState({ day, kind, when: defaultWhen(kind, isToday) }),
     at,
+    atSave: () => whenSaveDate(day, when, new Date(), fixed),
     future,
     ready: !!at && !future,
     ref: at ?? entryTime(day, kind, 0, now, fixed),

@@ -26,7 +26,7 @@ export function FieldsCard({ tracker, kind, labels, event, onSaved, hint }: { tr
     const values: Record<string, FieldValue> = Object.fromEntries(filled);
     const ev = tracker.fields.find((f) => f.label === 'Was ist passiert?');
     if (event && ev) values[ev.id] = [event];
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: when.at!.toISOString(), values };
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: (when.atSave() ?? when.at)!.toISOString(), values };
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: [], hint: null });
     setVals({});

@@ -201,7 +201,7 @@ export function QuickCheck({
       entry = { ...rest, values: vals, ...sd };
     } else {
       const vals = addExtras(m ? withEvent(tracker, m, raw) : raw);
-      entry = { id: uid(), trackerId: tracker.id, timestamp: when.at!.toISOString(), values: vals, ...sd };
+      entry = { id: uid(), trackerId: tracker.id, timestamp: (when.atSave() ?? when.at)!.toISOString(), values: vals, ...sd };
     }
     dispatch({ type: 'entry/save', entry });
     // gespeichert: der Entwurf ist erledigt (die Karte verschwindet gleich, ein Effekt liefe nicht mehr)

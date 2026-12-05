@@ -60,6 +60,17 @@ export function whenDate(day: string, when: When, now: Date, fixedClock?: string
   return new Date(now.getTime() - c.minutes * 60000);
 }
 
+/**
+ * Zeitpunkt beim Tipp auf „Speichern“: „Jetzt“ und „vor … Min“ zählen ab `now` (dem Moment des Tipps), auch wenn
+ * seit dem letzten Neuzeichnen 04:00 vorbei ist – dann gehört der Eintrag zum neuen Tagebuch-Tag. „um …“ und eine
+ * feste Uhrzeit wie {@link whenDate}.
+ */
+export function whenSaveDate(day: string, when: When, now: Date, fixedClock?: string): Date | null {
+  if ((fixedClock && CLOCK.test(fixedClock)) || when.key === 'at') return whenDate(day, when, now, fixedClock);
+  const c = WHEN_CHOICES.find((x) => x.key === when.key) ?? WHEN_CHOICES[0];
+  return new Date(now.getTime() - c.minutes * 60000);
+}
+
 /** Liegt der Zeitpunkt in der Zukunft? (dieselbe Minute wie jetzt zählt noch als jetzt) */
 export function isFuture(at: Date, now: Date): boolean {
   return Math.floor(at.getTime() / 60000) > Math.floor(now.getTime() / 60000);

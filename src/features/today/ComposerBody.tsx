@@ -115,8 +115,9 @@ function QuickFavorites({ tracker, tab, favs, when }: { tracker: Tracker; tab: C
   }, [done, changing]);
 
   const store = (f: Favorite) => {
-    if (!when.at || !when.ready) return;
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: when.at.toISOString(), values: favoriteValues(tracker, f) };
+    const at = when.atSave();
+    if (!at || !when.ready) return;
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: at.toISOString(), values: favoriteValues(tracker, f) };
     dispatch({ type: 'entry/save', entry });
     setDone({ entry, key: keyOf(f), text: f.text, tapped: performance.now() });
     setChanging(false);

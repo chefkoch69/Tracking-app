@@ -142,7 +142,7 @@ export function MomentCard({
       revealFirstError(formRef.current);
       return;
     }
-    const ts = when.at!;
+    const ts = (when.atSave() ?? when.at)!;
     const shown = new Set(visible.map((f) => f.id));
     // Beim Bearbeiten: alle Angaben stehen im Formular-Zustand; ausgeblendete Felder bleiben unverändert.
     const kept = editing ? Object.fromEntries(Object.entries(editing.values).filter(([id]) => !shown.has(id))) : {};

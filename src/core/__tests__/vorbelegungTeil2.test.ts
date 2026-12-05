@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atStart, defaultWhen, isFuture, mealSlot, momentClock, needsClock, savedAtText, whenDate } from '../diary/when';
+import { atStart, defaultWhen, isFuture, mealSlot, momentClock, needsClock, savedAtText, whenDate, whenSaveDate } from '../diary/when';
 import { WAKE_PRESET, clearedWake, lastWakeBefore } from '../diary/wake';
 import { firstOpenMoment } from '../diary/moments';
 import { PRESETS, nowAllowed, startFor } from '../fields/presets';
@@ -155,5 +155,19 @@ describe('N7: firstOpenMoment – beim Nachtragen der erste offene Moment', () =
     expect(firstOpenMoment({ morning: {}, midday: {} })).toBe('evening');
     expect(firstOpenMoment({ midday: {} })).toBe('morning');
     expect(firstOpenMoment({ morning: {}, midday: {}, evening: {} })).toBe('morning');
+  });
+});
+
+describe('Review: whenSaveDate – „Jetzt“ und „vor … Min“ gelten beim Speichern', () => {
+  it('über 04:00: der Tag beim letzten Neuzeichnen (04.12.) zählt nicht, gespeichert wird jetzt', () => {
+    const now = new Date(2026, 11, 5, 4, 0, 5);
+    expect(whenSaveDate(TODAY, { key: 'now' }, now)).toEqual(now);
+    expect(whenSaveDate(TODAY, { key: '15' }, now)).toEqual(new Date(2026, 11, 5, 3, 45, 5));
+  });
+  it('„um …“ und feste Uhrzeit bleiben am gewählten Tag, fehlende Uhrzeit bleibt null', () => {
+    const now = at(5, 4, 1);
+    expect(whenSaveDate(PAST, { key: 'at', clock: '14:00' }, now)).toEqual(at(3, 14));
+    expect(whenSaveDate(PAST, { key: 'at' }, now)).toBeNull();
+    expect(whenSaveDate(PAST, { key: 'now' }, now, '09:15')).toEqual(at(3, 9, 15));
   });
 });

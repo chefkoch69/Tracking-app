@@ -450,6 +450,19 @@ for (const width of [390, 375]) {
       expect(e.timestamp).toBe(iso('2026-12-04T08:00:00'));
     });
 
+    test('„Jetzt“ gilt beim Tipp auf „Speichern“, nicht beim letzten Neuzeichnen (auch über 04:00)', async ({ page }) => {
+      await startDiary(page, '2026-12-05T03:59:45+01:00');
+      const l = log(page);
+      await l.locator('.cp-chip', { hasText: 'Beschwerde' }).click();
+      await l.getByRole('button', { name: 'Kopfschmerz' }).click();
+      // 20 s später, ohne weitere Eingabe
+      await page.clock.setFixedTime(new Date('2026-12-05T04:00:05+01:00'));
+      await bar(page).getByRole('button', { name: /^Speichern/ }).click();
+      await expect(l.getByRole('status')).toContainText('Gespeichert · 04:00');
+      const [e] = await storedEntries(page);
+      expect(e.timestamp).toBe(iso('2026-12-05T04:00:05'));
+    });
+
     test('N7: beim Nachtragen öffnet der erste offene Moment', async ({ page }) => {
       await startDiary(page, EVENING);
       await seed(page, [{ id: 'mo', at: [2026, 11, 3, 8, 0], values: { 'Was ist passiert?': ['aufgestanden'] } }]);
