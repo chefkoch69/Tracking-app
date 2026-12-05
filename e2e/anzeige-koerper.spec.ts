@@ -51,7 +51,10 @@ test('Beschwerde-Ablauf: Ziffern lesbar, Knöpfe passen, Leiste sitzt auf der Re
   // Ziffern 0–10 (vorher 1,8–2,6:1) – mindestens 4,5:1, auch die gewählte
   const keys = flow.locator('.bfl-score-nums .sr-btn');
   await expect(keys).toHaveCount(11);
-  for (let i = 0; i < 11; i++) expect(await contrast(keys.nth(i)), `Taste ${10 - i}`).toBeGreaterThanOrEqual(4.5);
+  // D-035: 0 (keine) links, 10 rechts
+  await expect(keys.first()).toHaveText(/^0/);
+  await expect(keys.last()).toHaveText(/^10/);
+  for (let i = 0; i < 11; i++) expect(await contrast(keys.nth(i)), `Taste ${i}`).toBeGreaterThanOrEqual(4.5);
   // Zurück · Speichern · Überspringen: jede Beschriftung passt in ihre Form
   for (const b of await flow.locator('.bfl-actions .btn').all()) expect(await fits(b), await b.innerText()).toBe(true);
   await flow.getByRole('button', { name: '5', exact: true }).click();

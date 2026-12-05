@@ -254,7 +254,7 @@ function HistoryRow({ o, open, onToggle, onRemove }: { o: Observation; open: boo
         {featureLabel(o.feature, data.bodyFeatures)}
       </span>
       {strength && (
-        // Stärke-Farbe wie überall (D-021): rot = stark … grün = keine
+        // Stärke-Farbe wie überall (D-035): grün = keine … rot = stark
         <b className="rs-strength" style={{ '--c': level !== undefined ? severityColor(level / 3) : undefined } as React.CSSProperties}>{strength}</b>
       )}
       {details.length > 0 && <small className="rs-details">{details.join(' · ')}</small>}

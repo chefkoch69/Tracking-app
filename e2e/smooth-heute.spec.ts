@@ -91,7 +91,16 @@ test.describe('375 × 667', () => {
     const sizes: number[][] = [];
     for (let i = 0; i < 3; i++) {
       await page.getByRole('button', { name: 'Tag davor' }).click();
-      sizes.push([(await head.boundingBox())!.height, (await heading.boundingBox())!.height, (await log(page).boundingBox())!.y]);
+      // die Karte wird je Tag neu aufgebaut – erst messen, wenn sie wieder steht, und alles in einem Zug
+      // (drei einzelne boundingBox-Aufrufe trafen gelegentlich den Neuaufbau und lieferten null)
+      await expect(heading).toHaveText('Nachtragen');
+      sizes.push(
+        await page.evaluate(() => {
+          const h = document.querySelector('.today-head')!.getBoundingClientRect();
+          const region = document.querySelector('[aria-label="Eintragen mit Uhrzeit"]')!;
+          return [h.height, region.querySelector('.cp-title')!.getBoundingClientRect().height, region.getBoundingClientRect().y];
+        }),
+      );
     }
     for (const [h] of sizes) expect(Math.abs(h - before)).toBeLessThan(1);
     expect(new Set(sizes.map((s) => Math.round(s[1])).concat()).size).toBe(1);

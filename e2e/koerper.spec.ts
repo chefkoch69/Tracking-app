@@ -65,8 +65,8 @@ test('D-028: Verlauf › Am Körper (Tage je Stelle, 3D-Vorschau) → Stelle in 
   await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
   await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
   await expect(flow).toContainText('Schritt 3 von 3');
-  // 10 … 0: stark links, keine rechts (D-021)
-  await expect(flow.getByRole('group', { name: 'Stärke von 10 bis 0' }).getByRole('button')).toHaveText(['10', '9', '8', '7', '6', '5', '4', '3', '2', '1', '0']);
+  // 0 … 10: keine links, stark rechts (D-035)
+  await expect(flow.getByRole('group', { name: 'Stärke von 0 bis 10' }).getByRole('button')).toHaveText(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
   await flow.getByRole('button', { name: '6', exact: true }).click();
   await expect(flow.getByRole('button', { name: /Mehr Angaben/ })).toHaveAttribute('aria-expanded', 'false');
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -377,6 +377,8 @@ test('Durchsicht/D-028: Am Körper – Tagebuch-Tag, Stärke 0, Reihenfolge, Art
   await page.locator('.tabbar').getByRole('link', { name: 'Verlauf' }).click();
   const card = page.getByRole('region', { name: 'Am Körper' });
   const rows = card.getByRole('listitem');
+  // D-037: „Am Körper“ steht unter „Letzte Tage“ – die Figur lädt erst, wenn sie ins Bild kommt
+  await card.scrollIntoViewIfNeeded();
 
   // 4 Wochen: sechs Stellen an je einem Tag. Smooth: Arten getrennt – Beschwerden (je 3) und Kälte, der Rest „und 1 weitere“.
   // Die Wade (0/10) und der Beispiel-Tracker (Hände) zählen nicht; die Füße kommen aus dem Tagebuch (kurz vor 4 Uhr = gestern).
@@ -482,7 +484,7 @@ test('Durchsicht: Beschwerde-Ablauf – 3 Schritte, Stärke neutral, Figur in de
   await flow.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText(/Gespeichert um/)).toBeVisible();
 
-  // gleiche Stärke = gleiche Farbe im Ablauf und im Fenster der Stelle (D-021); die Figur zeigt die Art (D-029)
+  // gleiche Stärke = gleiche Farbe im Ablauf und im Fenster der Stelle (D-035); die Figur zeigt die Art (D-029)
   const badge = page.locator('.rs-history .rs-strength').first();
   await expect(badge).toHaveText('5/10');
   expect(await badge.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(flowColor);

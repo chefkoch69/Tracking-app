@@ -91,7 +91,7 @@ function MoreSection({ title, value, children }: { title: string; value?: string
 
 /**
  * D-028 Schritt 4: Eine Beschwerde am Körper in 3 Schritten – Wo (Tipp in der 3D-Figur, auch
- * Knochen oder Muskel) · Was · Wie stark (10 … 0, schlecht links, D-021) – dann „Speichern“.
+ * Knochen oder Muskel) · Was · Wie stark (0 … 10, gut links, D-035) – dann „Speichern“.
  * Alles Weitere (Bauchfelder, Gefühl, seit wann, Verlauf, schlimmer/besser, Ausstrahlung,
  * Begleitbeschwerden, Schub) steht unter „＋ Mehr Angaben“ auf demselben Blatt. Die Notiz (D-031)
  * steht gleich unter der Stärke.
@@ -326,10 +326,10 @@ export function BodyFlow({
             {/* Farbe über --c: im hellen Design als Fläche hinter dunkler Zahl (22-c-koerper.css) */}
             <b style={score ? ({ '--c': SCORE_COLOR(score) } as React.CSSProperties) : undefined}>{score ?? '–'}/10</b>
           </div>
-          {/* wie überall: schlecht (stark) links, gut (keine) rechts (D-021). Smooth: die Worte stehen
-              in den Tasten „10“ und „0“ selbst – so passen sie bei jedem Umbruch zur richtigen Zahl. */}
-          <div className="bfl-score-nums" role="group" aria-label="Stärke von 10 bis 0">
-            {Array.from({ length: 11 }, (_, i) => 10 - i).map((n) => (
+          {/* wie überall: gut (keine) links, schlecht (stark) rechts (D-035). Smooth: die Worte stehen
+              in den Tasten „0“ und „10“ selbst – so passen sie bei jedem Umbruch zur richtigen Zahl. */}
+          <div className="bfl-score-nums" role="group" aria-label="Stärke von 0 bis 10">
+            {Array.from({ length: 11 }, (_, i) => i).map((n) => (
               <button
                 key={n}
                 type="button"

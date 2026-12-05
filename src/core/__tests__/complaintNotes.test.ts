@@ -108,8 +108,8 @@ describe('EINTRAG-6: Bestätigung nach dem Speichern', () => {
       values: { [kopf.id]: 0.5, [bauch.id]: 1 },
       symptomDetails: { [kopf.id]: { note: 'pochend, rechts hinter dem Auge, seit dem Mittagessen am Bildschirm' } },
     };
-    expect(savedSummary([t], e)).toEqual(['Bauchschmerz leicht', 'Kopfschmerz sehr leicht', '„pochend, rechts hinter dem Auge, seit…“']);
-    expect(savedSummary([t], e, [kopf.id])).toEqual(['Bauchschmerz leicht', 'Kopfschmerz: „pochend, rechts hinter dem Auge, seit…“']);
+    expect(savedSummary([t], e)).toEqual(['Bauchschmerz: leicht ✓', 'Kopfschmerz: sehr leicht ✓', '„pochend, rechts hinter dem Auge, seit…“']);
+    expect(savedSummary([t], e, [kopf.id])).toEqual(['Bauchschmerz: leicht ✓', 'Kopfschmerz: „pochend, rechts hinter dem Auge, seit…“']);
     expect(savedSummary([t], { ...e, values: {}, symptomDetails: undefined })).toEqual([]);
   });
   it('shortNote kürzt an einer Wortgrenze', () => {

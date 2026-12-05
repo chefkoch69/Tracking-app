@@ -7,6 +7,7 @@ import {
   VERLAUF_RANGES,
   calendarWeeks,
   complaintStrips,
+  dayKeysBack,
   moodCounts,
   recentDays,
   verlaufIndex,
@@ -16,6 +17,7 @@ import {
   type VerlaufRange,
 } from '../../core/analysis/verlauf';
 import { daySummary, MOODS } from '../../core/diary/feedback';
+import { daySentence } from '../../core/diary/daySentence';
 import { addDays, dayKey, diaryDay, parseDayKey } from '../../core/model/dates';
 import { useStore } from '../../state/store';
 import { BodyCard } from './BodyCard';
@@ -28,6 +30,8 @@ const KEY = 'verlauf:ansicht';
 /** So viele Beschwerden stehen gleich da, der Rest hinter „Alle … zeigen“. */
 const STRIPS_SHOWN = 8;
 const RANGE_LABEL: Record<VerlaufRange, string> = { '4w': '4 Wochen', '3m': '3 Monate' };
+/** D-037: so viele Tage stehen unter „Letzte Tage“ (neuester oben, auch Tage ohne Einträge). */
+const RECENT_DAYS = 7;
 
 interface Memory {
   range: VerlaufRange;
@@ -37,8 +41,9 @@ const validMemory = (s: Memory) => s.range in VERLAUF_RANGES;
 
 /**
  * Verlauf (D-028 Schritt 3): Übersicht | Tag (D-032), Zeitraum 4 Wochen | 3 Monate im Kalender, Kalender nach Befinden
- * (Tag antippen → Tag darunter mit „Tag ansehen“ und „In Heute bearbeiten“), Beschwerden als Streifen (antippen → Einzelheiten), „Am Körper“ mit
- * 3D-Vorschau und „3D-Ansicht öffnen“ (Schritt 4), die letzten drei Tage und „Alle Tage“. Keine Sätze oben, nur gezählt. Tabelle & Export: Mehr › Daten & Sicherung.
+ * (Tag antippen → Tag darunter mit „Tag ansehen“ und „In Heute bearbeiten“), dann „Letzte Tage“: 7 Tage mit je einem
+ * Satz (D-037), Beschwerden als Streifen (antippen → Einzelheiten), darunter „Am Körper“ mit 3D-Vorschau und
+ * „3D-Ansicht öffnen“ (Schritt 4) und „Alle Tage“. Tabelle & Export: Mehr › Daten & Sicherung.
  */
 export function HistoryPage() {
   const { data } = useStore();
@@ -52,7 +57,8 @@ export function HistoryPage() {
   const index = useMemo(() => verlaufIndex(data, dayKey(addDays(parseDayKey(today), -2 * length + 1)), today), [data, today, length]);
   const weeks = useMemo(() => calendarWeeks(index, today, length), [index, today, length]);
   const strips = useMemo(() => complaintStrips(index, today, length), [index, today, length]);
-  const recent = useMemo(() => recentDays(data, today, 3), [data, today]);
+  const hasAny = useMemo(() => recentDays(data, today, 1).length > 0, [data, today]);
+  const recent = useMemo(() => dayKeysBack(today, RECENT_DAYS).reverse(), [today]);
 
   useEffect(() => {
     // eine noch nicht angewendete Scrollposition bleibt erhalten (die Seite kann beim Zurück zweimal aufgebaut werden)
@@ -71,7 +77,7 @@ export function HistoryPage() {
   /** D-032: Tag als 24-Stunden-Ansicht öffnen (optional mit einem Eintrag, der hervorgehoben wird). */
   const viewDay = (k: string, entryId?: string) => leave(dayViewPath(k, entryId));
 
-  const empty = !recent.length;
+  const empty = !hasAny;
   return (
     <div className="page history vl2">
       <header className="page-head vl-head">
@@ -114,17 +120,18 @@ export function HistoryPage() {
               </div>
             }
           />
-          <StripsCard key={range} strips={strips} length={length} onOpen={setOpen} />
-          <BodyCard end={today} length={length} range={range} onOpen={leave} />
+          {/* D-037: die letzten 7 Tage mit je einem Satz – gleich unter dem Kalender */}
           <section className="card vl-recent" aria-label="Letzte Tage">
             <div className="section-head">
               <h2>Letzte Tage</h2>
             </div>
-            <RecentDays keys={recent} onOpen={viewDay} />
+            <RecentDays keys={recent} today={today} onOpen={viewDay} />
             <button type="button" className="btn ghost vl-all-link" onClick={() => leave('/data/tage')}>
               Alle Tage ›
             </button>
           </section>
+          <StripsCard key={range} strips={strips} length={length} onOpen={setOpen} />
+          <BodyCard end={today} length={length} range={range} onOpen={leave} />
         </>
       )}
       <button type="button" className="card vl-link" onClick={() => leave('/wirkungen')}>
@@ -153,7 +160,7 @@ export function HistoryPage() {
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const MONTH_SHORT = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { month: 'short' }).replace('.', '');
 
-/** Kalender: Farbe = Befinden (rot schlecht → grün gut), gestreift = kein Befinden eingetragen. */
+/** Kalender: Farbe = Befinden (grün gut … rot schlecht), gestreift = kein Befinden eingetragen. */
 function CalendarCard({ weeks, index, today, length, day, setDay, onView, onEdit, rangeSwitch }: {
   weeks: CalendarCell[][];
   index: VerlaufIndex;
@@ -218,7 +225,7 @@ function CalendarCard({ weeks, index, today, length, day, setDay, onView, onEdit
           </div>
         ))}
       </div>
-      {/* Smooth: Farben der Legende = Farben der Tage (gut: sehr gut + gut, schlecht: mies + sehr schlecht) */}
+      {/* D-035: Legende gut → schlecht (links gut). Farben der Legende = Farben der Tage (gut: sehr gut + gut, schlecht: mies + sehr schlecht) */}
       <p className="vl-cal-legend" aria-label="Tage im Zeitraum">
         <span><i style={swatch(5, 4)} />{counts.good} gut</span>
         <span><i style={swatch(3)} />{counts.okay} okay</span>
@@ -319,17 +326,20 @@ function StripsCard({ strips, length, onOpen }: { strips: ComplaintStrip[]; leng
   );
 }
 
-function RecentDays({ keys, onOpen }: { keys: string[]; onOpen: (d: string) => void }) {
+function RecentDays({ keys, today, onOpen }: { keys: string[]; today: string; onOpen: (d: string) => void }) {
   const { data } = useStore();
-  const summaries = useMemo(() => {
+  const rows = useMemo(() => {
     const trackers = data.trackers.filter((t) => !t.archived);
     const health = healthWithManual(data.health, data.days);
-    return keys.map((k) => daySummary(trackers, data.entries, k, health, data.days, data.bodyFeatures));
-  }, [data, keys]);
+    return keys.map((k) => ({
+      s: daySummary(trackers, data.entries, k, health, data.days, data.bodyFeatures),
+      sentence: daySentence({ trackers, entries: data.entries, health: data.health, days: data.days }, k, today),
+    }));
+  }, [data, keys, today]);
   return (
     <div className="vl-list" aria-label="Tage">
-      {summaries.map((s) => (
-        <DayRow key={s.date} s={s} onOpen={onOpen} />
+      {rows.map(({ s, sentence }) => (
+        <DayRow key={s.date} s={s} sentence={sentence} onOpen={onOpen} />
       ))}
     </div>
   );

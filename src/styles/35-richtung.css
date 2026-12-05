@@ -1,0 +1,13 @@
+/* =========================================================
+   D-035: Hinweis „Neu: gut links, schlecht rechts“ auf Heute (bis 3× oder „Verstanden“).
+   Hell (D-022) über die --soft-* Farben; Tippfläche mindestens 44 px.
+   ========================================================= */
+.direction-hint { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "text ok" "scale ok"; gap: 0.35rem 0.8rem; align-items: center; padding: 0.75rem 0.9rem; }
+.direction-hint .dh-text { grid-area: text; margin: 0; font-size: 1rem; }
+.direction-hint .dh-scale { grid-area: scale; display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--soft-muted, #6b7390); }
+.direction-hint .dh-scale i { flex: 1; height: 10px; border-radius: 99px; min-width: 60px; }
+.direction-hint .dh-ok { grid-area: ok; min-height: 44px; min-width: 44px; }
+
+/* D-035: kleine Tasten (Morgen, Abend, Erzählen) – Wörter an den Enden darunter, gut links */
+.cs-scale { display: flex; flex-direction: column; gap: 2px; }
+.cs-ends { display: flex; justify-content: space-between; gap: 0.4rem; font-size: 0.72rem; line-height: 1.1; color: var(--muted); padding: 0 2px; }

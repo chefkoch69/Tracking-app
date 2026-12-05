@@ -59,12 +59,13 @@ test('Letzte Tage und Streifen: Schlaf von Hand, Farben wie die Tasten, Tage ohn
   await openVerlauf(page);
 
   const rows = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-day');
-  // Schlaf von Hand steht auch in der Liste (#25)
-  await expect(rows.nth(0)).toContainText('☾ 7,3 h');
-  await expect(rows.nth(2)).toContainText('☾ 6,5 h');
-  // „leicht“ ist gelb wie auf den Tasten (#26) – in der Zeile und im Streifen
-  const leicht = rows.nth(0).locator('.vl-sym', { hasText: 'Bauchschmerz' });
-  expect(await leicht.evaluate((el) => getComputedStyle(el).getPropertyValue('--lv').trim().toLowerCase())).toBe('#e9c35a');
+  // D-037: 7 Tage mit Satz; Schlaf von Hand steht auch im Satz (#25), auf halbe Stunden gerundet
+  await expect(rows).toHaveCount(7);
+  await expect(rows.nth(0).locator('.vl-sentence')).toHaveText('Gut geschlafen (7½ h), Kopfschmerz mittags mittel (+3 weitere).');
+  await expect(rows.nth(2).locator('.vl-sentence')).toContainText('Geschlafen (6½ h)');
+  // die Lücke (vor 3 Tagen) steht ehrlich als „Keine Einträge.“ da
+  await expect(rows.nth(3).locator('.vl-sentence')).toHaveText('Keine Einträge.');
+  // „leicht“ ist gelb wie auf den Tasten (#26) – im Streifen
   const strip = page.getByRole('region', { name: 'Beschwerden' }).locator('.vl-strip', { hasText: 'Übelkeit' });
   await expect(strip.locator('.vl-cells i.on')).toHaveCount(6);
   expect(await strip.locator('.vl-cells i.on').last().evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(233, 195, 90)');
@@ -82,18 +83,26 @@ test('Wirkungen: Richtung als Wort, Prozent in einer Zeile, Fragezeichen nicht a
   const days: Day[] = [];
   for (let o = 0; o < 20; o++) {
     const ibu = o % 2 === 0;
-    days.push({ o, mood: 3, values: { Bauchschmerz: ibu ? 2 : 1, ...(ibu ? { Medikamente: 'Ibuprofen 400' } : {}) } });
+    // synthetisch: an Bauch-Tagen „Milchreis“ – und ein Bedarfsmittel, das nie als Einfluss erscheinen darf (D-036)
+    days.push({ o, mood: 3, values: { Bauchschmerz: ibu ? 2 : 1, ...(ibu ? { 'Was gegessen?': 'Milchreis', Medikamente: 'Mittel X' } : {}) } });
   }
   await seed(page, days);
   await page.goto('/#/wirkungen');
   await page.reload();
   await page.locator('.imp-question select[aria-label="Worauf"]').selectOption({ label: 'Bauchschmerz' });
-  const row = page.locator('.imp-row', { hasText: 'Ibuprofen 400' });
+  await expect(page.locator('.imp-row', { hasText: 'Mittel X' })).toHaveCount(0);
+  const row = page.locator('.imp-row', { hasText: 'Milchreis' });
   await expect(row).toBeVisible();
   const pct = row.locator('.imp-row-head b');
   // „−30 %“ las sich wie „30 % weniger Schmerz“ (#9)
   await expect(pct).toHaveText(/^\d+ % schlechter$/);
   await expect(row).toContainText('mehr Bauchschmerz');
+  await expect(row).toContainText('Hinweis, kein Beweis');
+  // D-035: „schlechter“ wächst von der Mitte nach rechts (rot)
+  const bar = row.locator('.imp-bar i.bad');
+  const track = (await row.locator('.imp-bar').boundingBox())!;
+  const fill = (await bar.boundingBox())!;
+  expect(fill.x).toBeGreaterThanOrEqual(track.x + track.width / 2 - 2);
   // in einer Zeile (#39)
   const lh = parseFloat(await pct.evaluate((el) => getComputedStyle(el).lineHeight)) || 24;
   expect((await pct.boundingBox())!.height).toBeLessThan(lh * 1.5);

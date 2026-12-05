@@ -10,6 +10,7 @@ import { slotKey } from '../../core/diary/schedule';
 import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { DayRhythmChart } from '../../components/DayRhythm';
+import { DirectionHint } from '../../components/DirectionHint';
 import { appointmentLabel, dayRhythm, daysUntil, questionList } from '../../core/diary/feedback';
 import { experimentDay } from '../../core/diary/experiments';
 import { type SavedNote } from './MomentCard';
@@ -140,6 +141,8 @@ export function TodayPage({ initialDay }: { initialDay?: string } = {}) {
 
         <TodayOverview part="tiles" tracker={mainTracker} day={day} isToday={isToday} />
 
+        {/* D-035: Gewöhnung an „gut links, schlecht rechts“ – über der ersten Skala, bis 3× oder [Verstanden] */}
+        {isToday && mainTracker?.quick && <DirectionHint />}
         {mainTracker?.quick && <LogCard key={`log-${day}`} tracker={mainTracker} now={now} day={day} isToday={isToday} checks={dayCheckins(mainTracker, data.entries, day)} />}
         {isToday && mainTracker && !mainTracker.quick && <FollowUpCard tracker={mainTracker} />}
 

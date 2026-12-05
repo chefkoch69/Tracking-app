@@ -1,7 +1,7 @@
 # Verbindliches Design – „Mein Befinden“
 
 Es gilt **eine** Vorgabe: das **helle Design (D-022, 02.12.)** nach dem Bild des Eigentümers und die
-**Richtungsregel für Bewertungen (D-021)**. Frühere Fassungen (Nacht-Design D-016, erste Festlegung D-006,
+**Richtungsregel für Bewertungen (D-035, ersetzt D-021)**. Frühere Fassungen (Nacht-Design D-016, erste Festlegung D-006,
 geplanter Dunkelmodus) stehen nur noch in [archiv/DESIGN-alt.md](archiv/DESIGN-alt.md) und gelten nicht mehr.
 
 Neue Oberflächen halten sich an diese Regeln. Abweichungen nur nach Rücksprache mit dem Eigentümer.
@@ -32,11 +32,14 @@ Anpassungen je Bereich in `22-b-heute.css` bis `22-e-arzt-mehr.css`.
 
 ## 2. Bausteine
 
-- **Bewertungen (D-021):** überall dieselbe Richtung – **links schlecht (rot), rechts gut (grün)**. Befinden
-  (Stimmung, Schlaf, Energie): „sehr schlecht … sehr gut“ mit Gesichtern; Beschwerden: „stark … keine“ mit
-  Punkten; Stärke 0–10 am Körper: 10 links, 0 rechts. Farbleiter `#E06A78` → `#EE9A6B` → `#E9C35A` →
-  `#8DBA5E` → `#4FAF92` (`LEVEL_COLORS` in `src/core/fields/levelLook.ts`), neutrale Skalen `#7A86A8`.
-  Nur die Darstellung folgt der Richtung, gespeicherte Werte bleiben gleich.
+- **Bewertungen (D-035, ersetzt D-021):** überall dieselbe Richtung – **links gut (grün), rechts schlecht (rot)**.
+  Befinden (Stimmung, Schlaf, Energie): „sehr gut … sehr schlecht“ mit Gesichtern; Beschwerden: „keine … stark“
+  mit Punkten; Stärke 0–10 am Körper: 0 links, 10 rechts; Wirkungsbalken: „besser“ nach links, „schlechter“
+  nach rechts; Legenden gut → schlecht. Unter jeder Taste das Wort (kleine Tasten: die Wörter der Enden).
+  Angezeigte Farben links → rechts `#4FAF92` → `#8DBA5E` → `#E9C35A` → `#EE9A6B` → `#E06A78`
+  (`LEVEL_COLORS` in `src/core/fields/levelLook.ts` ist schlecht → gut gespeichert), neutrale Skalen `#7A86A8`
+  ohne Richtung. Punkte in Kacheln zeigen nur die Menge. Nur die Darstellung folgt der Richtung, gespeicherte
+  Werte bleiben gleich.
 - **Skala-Tasten** (`LevelButtons`, `17-skala.css`): gleich große Tasten mit Kante, leicht in der Stufen-Farbe
   getönt. Gewählt = Taste in der Stufen-Farbe gefüllt, Schrift dunkel `#141b33` (auf allen Stufen mindestens 4,7:1).
 - **Tageskarte:** runder Symbolkreis links (leer: grau mit „+“, ausgefüllt: Kategoriefarbe), Titel fett,
