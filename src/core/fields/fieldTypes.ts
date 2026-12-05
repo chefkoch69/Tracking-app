@@ -36,6 +36,15 @@ export function isAnswered(v: FieldValue | undefined): boolean {
   return !isEmptyValue(v);
 }
 
+/**
+ * K4 (Review): Steht ein Wert in Zusammenfassungen (Tagessatz, Arztblatt, Verlauf-Pills, Tabelle)? Wie vor K4 ohne false:
+ * das alte Formular speicherte jeden nicht angetippten Schalter als false, ein altes false heißt also meist „nicht
+ * beantwortet“ (D-039 (9)) – ein neues „nein“ ist davon nicht zu unterscheiden. Formular und Zählen nutzen {@link isAnswered}.
+ */
+export function shownInSummary(v: FieldValue | undefined): boolean {
+  return !isEmptyValue(v) && v !== false;
+}
+
 /** Beantwortete Felder (Bedingungen wie „nur wenn die Beschwerde angegeben ist“ beachtet) – zählt für „Speichern (n)“. */
 export function answeredFields(fields: FieldDef[], values: Record<string, FieldValue | undefined>, all: FieldDef[] = fields): FieldDef[] {
   return fields.filter((f) => isAnswered(values[f.id]) && conditionMet(f, all, values));
@@ -112,7 +121,10 @@ export function isTimeRange(v: unknown): v is TimeRange {
 }
 
 /** Dauer eines Zeitraums in Minuten (über Mitternacht möglich). */
-/** K2: Zeitraum mit Beginn, aber ohne Ende – „hält noch an“ (so gespeichert wie ein leeres „bis“). */
+/**
+ * K2: Zeitraum mit Beginn, aber ohne Ende – Chip „hält noch an“ oder „bis“ offen gelassen (beides gleich gespeichert,
+ * deshalb neutral angezeigt: „ab 21:00“).
+ */
 export function isOpenRange(r: TimeRange): boolean {
   return TIME_RE.test(r.from) && !r.to;
 }
@@ -283,12 +295,13 @@ export const FIELD_TYPES: Record<FieldType, FieldTypeSpec> = {
     defaultAggregation: 'sum',
     defaultConfig: () => ({ unit: 'min' }),
     emptyValue: () => ({ from: '', to: '' }),
-    // K2 (D-039): ein „von“ ohne „bis“ heißt „hält noch an“ (Chip) – gültig, aber ohne Dauer (toNumber null)
+    // K2 (D-039): ein „von“ ohne „bis“ (Chip „hält noch an“) – gültig, aber ohne Dauer (toNumber null)
     validate: (_f, v) =>
       isTimeRange(v) && (rangeMinutes(v) !== null || isOpenRange(v)) ? null : 'Bitte Beginn und Ende angeben.',
     format: (_f, v) => {
       if (!isTimeRange(v)) return '–';
-      if (isOpenRange(v)) return `ab ${v.from} (hält noch an)`;
+      // Review K2: neutral – ob „hält noch an“ angetippt oder „bis“ offen gelassen wurde, ist nicht gespeichert
+      if (isOpenRange(v)) return `ab ${v.from}`;
       const d = rangeMinutes(v);
       return d === null ? '–' : `${v.from}–${v.to} (${formatDuration(d)})`;
     },

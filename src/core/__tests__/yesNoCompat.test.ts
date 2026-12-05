@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answeredFields, conditionMet, FIELD_TYPES, fieldSpec, formatShort, formatValue, isAnswered, validateValues } from '../fields/fieldTypes';
 import { TEMPLATES, makeField, trackerFromTemplate } from '../fields/templates';
 import { entryStory } from '../diary/story';
-import { dayValue } from '../analysis/report';
+import { dayValue, reportDetailLines } from '../analysis/report';
 import { exportCsv, normalize } from '../model/storage';
 import { emptyData } from '../model/storage';
 import type { Entry, FieldValue } from '../model/types';
@@ -10,8 +10,10 @@ import type { Entry, FieldValue } from '../model/types';
 /**
  * K4 (D-039 (9)) – Kompatibilität alter Ja/Nein-Werte. Früher war ein unbeantworteter Schalter false („Nein“) und
  * false zählte nicht als ausgefüllt. Jetzt ist unbeantwortet leer (null) und ein angetipptes „nein“ (false) zählt.
- * Alte Daten (true, false, fehlend) werden unverändert gelesen: false bleibt „Nein“, fehlend bleibt unbeantwortet.
- * Nur synthetische Daten.
+ * Alte Daten (true, false, fehlend) werden unverändert gelesen: false bleibt im Formular „nein“, fehlend bleibt unbeantwortet.
+ * Review: Das alte Formular „Alles“/Tracker speicherte jeden nicht angetippten Schalter als false – ein altes false heißt
+ * deshalb meist „nicht beantwortet“. Zusammenfassungen (Tagessatz, Arztblatt, Verlauf, Tabelle) zeigen false deshalb wie
+ * bisher nicht; ein neues „nein“ ist davon nicht zu unterscheiden und steht dort ebenfalls nicht. Nur synthetische Daten.
  */
 const t = trackerFromTemplate(TEMPLATES.find((x) => x.key === 'sleep')!);
 const woke = t.fields.find((f) => f.label === 'Nachts aufgewacht')!;
@@ -62,13 +64,17 @@ describe('Ja/Nein: alte Werte lesen (K4)', () => {
     expect(conditionMet(detail, [woke, detail], {})).toBe(false);
   });
 
-  it('Tagessatz und Arztblatt: „Nein“ steht da, fehlend nicht', () => {
-    expect(entryStory(t, old.no).facts).toContain('Nachts wach: Nein');
+  it('Tagessatz und Arztblatt lesen sich wie vor K4: „Ja“ steht da, false und fehlend nicht (kein „nein“ für Ungefragtes)', () => {
     expect(entryStory(t, old.yes).facts).toContain('Nachts wach: Ja');
+    expect(entryStory(t, old.no).facts.join(' ')).not.toContain('Nachts wach');
     expect(entryStory(t, old.none).facts.join(' ')).not.toContain('Nachts wach');
-    expect(dayValue(woke, [old.no])).toBe('nein');
+    expect(dayValue(woke, [old.no])).toBe('');
     expect(dayValue(woke, [old.yes, old.no])).toBe('✓');
     expect(dayValue(woke, [old.none])).toBe('');
+    const lines = (e: Entry) => reportDetailLines([t], [e], undefined, '2026-12-01', '2026-12-05').join('\n');
+    expect(lines(old.yes)).toContain('Nachts aufgewacht');
+    expect(lines(old.no)).not.toContain('Nachts aufgewacht');
+    expect(lines(old.no)).not.toMatch(/nein/i);
   });
 
   it('Export (CSV): Ja · Nein · leer', () => {

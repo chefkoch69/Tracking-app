@@ -5,7 +5,7 @@ import { regionLabel } from '../fields/bodyMaps';
 import { regionName } from '../body/regions';
 import { featureLabel } from '../body/features';
 import { addDays, dayKey, formatClock, parseDayKey, entryDay } from '../model/dates';
-import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isAnswered, isEmptyValue, isOpenRange, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
+import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isEmptyValue, isOpenRange, shownInSummary, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { questionList } from '../diary/feedback';
 import type { DayNote, Entry, FieldDef, HealthDay, LabValue, Profile, Tracker } from '../model/types';
 
@@ -56,8 +56,8 @@ export function entryColumns(tracker: Tracker, entries: Entry[]): ReportColumn[]
 
 /** Tageswert eines Feldes aus mehreren Einträgen eines Tages. */
 export function dayValue(f: FieldDef, es: Entry[]): string {
-  // K4: ein ausdrückliches „nein“ zählt als Angabe (Arztblatt: „nein“ statt leer)
-  const vals = es.map((e) => e.values[f.id]).filter((v) => isAnswered(v));
+  // K4 (Review): false steht nicht auf dem Arztblatt – alte false-Werte sind meist ungefragt (shownInSummary)
+  const vals = es.map((e) => e.values[f.id]).filter((v) => shownInSummary(v));
   if (!vals.length) return '';
   const spec = fieldSpec(f);
   switch (f.type) {
@@ -71,8 +71,8 @@ export function dayValue(f: FieldDef, es: Entry[]): string {
     }
     case 'timerange': {
       const mins = vals.map((v) => (isTimeRange(v) ? spec.toNumber(f, v) : null)).filter((n): n is number => n !== null);
-      // K2: „von“ ohne „bis“ = „hält noch an“ – ohne Dauer, aber nicht verschwiegen
-      const ranges = vals.filter(isTimeRange).map((r) => (isOpenRange(r) ? `ab ${r.from} (hält noch an)` : `${r.from}–${r.to}`));
+      // K2: „von“ ohne „bis“ – ohne Dauer, aber nicht verschwiegen; neutral „ab 21:00“ (wie formatValue)
+      const ranges = vals.filter(isTimeRange).map((r) => (isOpenRange(r) ? `ab ${r.from}` : `${r.from}–${r.to}`));
       if (!mins.length) return ranges.join(', ');
       return vals.length === 1 ? ranges[0] : `${ranges.join(', ')} (Σ ${formatDuration(aggregate(mins, 'sum'))})`;
     }
@@ -84,7 +84,7 @@ export function dayValue(f: FieldDef, es: Entry[]): string {
       return v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
     }
     case 'checkbox':
-      return vals.some((v) => v === true) ? '✓' : vals.some((v) => v === false) ? 'nein' : '';
+      return vals.some((v) => v === true) ? '✓' : '';
     case 'bodymap':
       return [...new Set(vals.flatMap((v) => (Array.isArray(v) ? v : [])))].sort().join(', ');
     case 'multiselect':
@@ -313,7 +313,7 @@ export function reportDetailLines(
       const es = entriesOf(t, allEntries).filter((e) => entryDay(e.timestamp) === k);
       for (const e of es) {
         const parts = t.fields
-          .filter((f) => isAnswered(e.values[f.id]))
+          .filter((f) => shownInSummary(e.values[f.id]))
           .map((f) => {
             const v = e.values[f.id];
             if (f.type === 'scale' && typeof v === 'number') {
