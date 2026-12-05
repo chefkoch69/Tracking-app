@@ -35,7 +35,7 @@ export function moodScoreOf(note?: DayNote): number | undefined {
 }
 
 export const MOOD_WORD = (score: number) =>
-  // E1/D-021: dieselben Wörter wie auf den Stimmungs-Tasten und bei Schlaf/Befinden (sehr schlecht … sehr gut)
+  // E1/D-035: dieselben Wörter wie auf den Stimmungs-Tasten und bei Schlaf/Befinden (sehr gut … sehr schlecht)
   score <= 2 ? 'sehr schlecht' : score <= 4 ? 'schlecht' : score <= 6 ? 'okay' : score <= 8 ? 'gut' : 'sehr gut';
 
 /** Gefühle zum Antippen – gut, neutral, schwer. */

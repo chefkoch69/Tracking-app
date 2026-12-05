@@ -193,7 +193,9 @@ describe('Verlauf und Wirkungen', () => {
     ]);
     const labels = factorsOf([t], xs, {}).map((x) => x.label);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels).toEqual(expect.arrayContaining(['Toilette', 'Medikament genommen', 'Als Erstes: Toilette', 'Als Erstes: Medikament genommen']));
+    expect(labels).toEqual(expect.arrayContaining(['Toilette', 'Als Erstes: Toilette']));
+    // D-036: „Medikament genommen“ ist eine Behandlung, kein Einfluss
+    expect(labels.some((l) => /medikament/i.test(l))).toBe(false);
   });
 });
 

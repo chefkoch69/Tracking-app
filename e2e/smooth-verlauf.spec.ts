@@ -106,7 +106,7 @@ test('Eintragen am Körper: „Zurück“ oben schließt nur das Eintragen, frag
   await page.getByRole('button', { name: '＋ Neu eintragen' }).click();
   await flow.getByRole('button', { name: 'Schmerz', exact: true }).click();
   await expect(flow.getByRole('heading', { name: 'Wie stark?' })).toBeVisible();
-  // 10 … 0: die Worte stehen in den Tasten selbst (nicht unter 4 bzw. weit rechts von 0)
+  // 0 … 10 (D-035): die Worte stehen in den Tasten selbst (nicht unter 4 bzw. weit rechts von 0)
   const ten = flow.getByRole('button', { name: '10 – sehr stark' });
   const zero = flow.getByRole('button', { name: '0 – keine' });
   await expect(ten).toBeVisible();

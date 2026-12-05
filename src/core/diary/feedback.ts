@@ -47,7 +47,7 @@ export function entryFeedback(tracker: Tracker, entries: Entry[], entry: Entry, 
   return out;
 }
 
-/** Übliche Wörter für die Stärke einer Beschwerde (D-021: „stark … keine“). */
+/** Übliche Wörter für die Stärke einer Beschwerde (D-035: „keine … stark“). */
 const SYMPTOM_WORDS: Record<string, string> = { '0': 'keine', '0.5': 'sehr leicht', '1': 'leicht', '2': 'mittel', '3': 'stark' };
 
 const isSymptom = (f: FieldDef) => f.type === 'scale' && polarityOf(f) === 'higher-worse';
@@ -263,7 +263,7 @@ export function questionList(text: string | undefined): string[] {
 // ---------------------------------------------------------------------------
 // Tagesübersicht (Tagebuch)
 
-/** D-021: dieselben Wörter wie bei Schlaf und Befinden (sehr schlecht … sehr gut). */
+/** D-035: dieselben Wörter wie bei Schlaf und Befinden (angezeigt sehr gut … sehr schlecht; Werte 1 = sehr schlecht … 5 = sehr gut). */
 export const MOODS = [
   { value: 1, icon: '😣', label: 'sehr schlecht' },
   { value: 2, icon: '🙁', label: 'schlecht' },

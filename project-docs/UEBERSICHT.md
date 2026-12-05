@@ -13,7 +13,7 @@ Ein Tagebuch für chronische Beschwerden hat genau eine Aufgabe: **Wie ging es m
 | # | Fähigkeit | Warum | In der App |
 |---|---|---|---|
 | 1 | **Schnell eintragen** (unter 1 Minute am Tag) | Wenn Eintragen nervt, gibt es nichts auszuwerten. | Heute → Eintragen |
-| 2 | **Ein Maß fürs Befinden** – immer gleich dargestellt | Nur gleiche Skalen lassen sich vergleichen und merken. | ✅ E1 (eine Skala-Taste); Richtung links schlecht, rechts gut (D-021) |
+| 2 | **Ein Maß fürs Befinden** – immer gleich dargestellt | Nur gleiche Skalen lassen sich vergleichen und merken. | ✅ E1 (eine Skala-Taste); Richtung links gut (grün), rechts schlecht (rot) (D-035, ersetzt D-021) |
 | 3 | **Ereignisse mit Uhrzeit**: Beschwerde, Essen, Medizin, Toilette, Messwert | Zusammenhänge entstehen aus der zeitlichen Reihenfolge. | Zwischendurch ✅ |
 | 4 | **Die Tagebuchseite**: alles vom Tag, in Reihenfolge | Erinnern und Korrigieren. | Heute → Mein Tag |
 | 5 | **Zurückblättern**: Tage als Liste oder Kalender, auf einen Blick farbig | „Wie war die letzte Woche?“ | Verlauf (E2) |
@@ -105,6 +105,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 
 | Schritt | Was | Fertig, wenn … |
 |---|---|---|
+| **R5-17** | **Richtung umdrehen (PR 1 des Bauplans „Reden statt Formulare“):** überall gut links (grün), schlecht rechts (rot); Hinweis zur Umstellung; Wirkungen ohne Medikamente/Maßnahmen; im Verlauf 7 letzte Tage mit je einem Satz (D-035–D-037). Branch `claude/richtung`, wird erst nach dem Kalender-PR (D-034, R5-16) geöffnet | Eigentümer sieht auf dem Handy: grün links, rot rechts; Verlauf zeigt 7 Tage mit Satz; Medikamente stehen nicht mehr als Einfluss |
 | **S1** | **Eine Stil-Datei** `src/styles/app.css` statt gut 30 Schichten, ohne sichtbare Änderung (Paket B14: erst Bild-Sicherheitsnetz bei 390 px, dann tote Regeln, dann zusammenführen) | Bildvergleich aller Seiten vorher/nachher unverändert |
 | **Sicherheitsnetz** | R1-08 CI als Merge-Bedingung · R2-07 feste Feld-Schlüssel · R2-05 wöchentlicher Export nach außen · R2-04 Health-Eingang härten ([Roadmap](ROADMAP.md)) | je eigener Test; Export und Wiederherstellung mit synthetischen Daten geprüft |
 | **Tor G1** | Etappe 2 abnehmen (erst Erklärung an den Eigentümer, Masterplan 0.4) | Eigentümer gibt frei |
@@ -112,7 +113,7 @@ Foto-Erkennung von Befunden in der App ist **nicht geplant** (ein falsch gelesen
 | F1 | **Armband/Fitness** (z. B. Amazfit): Schlaf und Fitness übernehmen | kommt mit Etappe 3c (native App) |
 
 **Seit 02.12. gilt außerdem** (Entscheidungen in [DECISIONS.md](DECISIONS.md)):
-- **D-021** eine Richtung für jede Bewertung: links schlecht (rot), rechts gut (grün), auch Beschwerden und die Körper-Stärke 10 … 0. Nur die Darstellung, gespeicherte Werte bleiben.
+- ~~**D-021** links schlecht, rechts gut~~ – **ersetzt durch D-035 (04.12.):** links gut (grün), rechts schlecht (rot), Beschwerden „keine … stark“, Körper-Stärke 0 … 10. Nur die Darstellung, gespeicherte Werte bleiben. Dazu **D-036** (Wirkungen ohne Medikamente und Maßnahmen, „Hinweis, kein Beweis“) und **D-037** (ein Satz je Tag im Verlauf, 7 letzte Tage).
 - **D-022** helles Design nach dem Bild des Eigentümers; ersetzt das Nacht-Design (D-016). Es gibt keinen Dunkelmodus; dunkel bleibt nur die 3D-Bühne. Verbindlich: [DESIGN.md](DESIGN.md).
 - **D-023** Stimmung Mittag und Abend getrennt, „stark“ statt „schwer“, Kälte nicht mehr als Begleitbeschwerde am Körper.
 - **D-030–D-033 (04.12., Branch `claude/tagesplan`, Teil 1):** „Aktivität“ eintragen (z. B. Skifahren mit Dauer, „läuft noch“ mit „Beenden“) und „＋ Notiz“ bei jeder Beschwerde, auch später ergänzbar; Aufklappen ohne Springen begonnen. Teil 2: **24-Stunden-Tagesansicht** im Verlauf (D-032) – Verlauf › „Tag“, alles automatisch zur Uhrzeit, freie Stelle antippen zum Eintragen (z. B. Skifahren 10–13 Uhr). Teil 3: **Aufklappen ohne Springen überall (D-033)** – der angetippte Knopf bleibt stehen, neuer Inhalt beginnt im Bild, „Zurück“ führt an die alte Stelle (auch auf „Heute“). Teil 4 (Feinschliff nach der Durchsicht, R5-15): die Tagesansicht öffnet beim Aufwachen und behält beim Tagwechsel die Uhrzeit, schmale Streifen nur bei echter Überlappung; „Beenden“ zeigt kurz „✓ beendet · Rückgängig“; Notizen haben „Notiz speichern“; Angefangenes bleibt beim Wechseln von Reiter oder Seite. Noch offen: Aktivitäten und eigene Worte im Arztbericht und in der CSV.

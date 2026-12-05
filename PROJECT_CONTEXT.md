@@ -189,7 +189,7 @@ Maßgeblich sind `src/core/model/types.ts` und [ARCHITECTURE.md](project-docs/AR
 
 - **Sprache:** durchgehend Deutsch, natürliche Fragen („Wie stark?“), kurze Texte.
 - **Leitlinie:** wenig Energie nötig. Ein Tipp statt Formular, Details nur auf Wunsch, große Tippflächen (≥ 44 px), Hinweise wie „Weiß heißt nur ‚nichts eingetragen‘“.
-- **Verbindliches Aussehen:** [project-docs/DESIGN.md](project-docs/DESIGN.md) – helles Design (D-022) und eine Richtung für jede Bewertung: links schlecht (rot), rechts gut (grün) (D-021). Die Werte dort sind maßgeblich, hier steht nur der Überblick.
+- **Verbindliches Aussehen:** [project-docs/DESIGN.md](project-docs/DESIGN.md) – helles Design (D-022) und eine Richtung für jede Bewertung: links gut (grün), rechts schlecht (rot) (D-035, ersetzt D-021). Die Werte dort sind maßgeblich, hier steht nur der Überblick.
 - **Schriften:** *Shantell Sans* (Handschrift) für Überschriften, Knöpfe, Reiter und Chips, *Nunito* für Fließtext.
 - **Symbole:** eigene „Doodle“-SVG-Icons (`components/Doodle.tsx`), keine Emoji-Abhängigkeit im Kern.
 - **Stil-Ebenen** (`src/styles`, Reihenfolge in `index.css`; spätere Dateien überschreiben frühere): Tokens → Layout → Controls → … → `10-soft.css` (weiße Karten, Tab-Leiste) → … → `18-nacht.css` (altes Nacht-Design, greift nicht mehr) → **`20-hell.css`** (helles Design: Kopfband Violett → Blau, helle Fläche, dunkle 3D-Bühne, Druck) → `21-*.css` (Durchsichten je Bereich) → `22-*.css` (Lesbarkeit und Anzeige je Bereich).

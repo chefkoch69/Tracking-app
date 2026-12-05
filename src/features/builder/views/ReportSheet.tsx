@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { frequencies } from '../../../core/analysis/analytics';
 import { BODY_MAPS } from '../../../core/fields/bodyMaps';
-import { fmtLevel, isEmptyValue, scaleLevels } from '../../../core/fields/fieldTypes';
+import { fmtLevel, isEmptyValue, polarityOf, scaleLevels } from '../../../core/fields/fieldTypes';
 import { dayColumns, entryColumns, type ReportColumn } from '../../../core/analysis/report';
 import type { Entry, FieldDef, Tracker } from '../../../core/model/types';
 import { BodyMapSvg } from '../../../components/BodyMap';
@@ -102,7 +102,8 @@ export function ReportSheet({ tracker, entries, mode }: { tracker: Tracker; entr
               <ul>
                 {f.description?.startsWith('Stärkegrade')
                   ? f.description.replace('Stärkegrade: ', '').split(' · ').map((l) => <li key={l}>{l}</li>)
-                  : scaleLevels(f.config).map((l) => <li key={l.value}>{fmtLevel(l.value)} = {l.label || '–'}</li>)}
+                  : // D-035: gut zuerst (bei „höher = besser“ also von oben nach unten)
+                    (polarityOf(f) === 'higher-better' ? [...scaleLevels(f.config)].reverse() : scaleLevels(f.config)).map((l) => <li key={l.value}>{fmtLevel(l.value)} = {l.label || '–'}</li>)}
               </ul>
             </div>
           ))}

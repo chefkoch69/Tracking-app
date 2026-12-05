@@ -81,7 +81,7 @@ Regeln:
 
 ## Wirkungen, Wetter, Was hilft (seit Nov. 2026)
 
-- **Design:** helles Design (D-022) mit Kopfband Violett → Blau, weißen Karten und Handschrift-Überschriften; Bewertungen links schlecht (rot), rechts gut (grün) (D-021). Verbindlich: [project-docs/DESIGN.md](project-docs/DESIGN.md).
+- **Design:** helles Design (D-022) mit Kopfband Violett → Blau, weißen Karten und Handschrift-Überschriften; Bewertungen links gut (grün), rechts schlecht (rot) (D-035). Verbindlich: [project-docs/DESIGN.md](project-docs/DESIGN.md).
 - **Körper Schritt für Schritt** (`features/body/BodyFlow.tsx`): Wo → Was → Stärke 0–10 → Schmerzart → Wann/Auslöser → Begleitbeschwerden → Notiz + „Schub“. 3D-Figur (Oberfläche, Knochen, Muskeln; D-010) und flache Figur vorne und hinten nebeneinander (D-019). Zeitraffer über 12 Wochen.
 - **Wirkungen** (`core/analysis/impacts.ts`, `#/wirkungen`): Tage mit vs. ohne Faktor, selber/nächster Tag, % der Skala, Anzahl Tage, „noch unsicher“ unter 5 Tagen. Liste und Raster. Faktoren: Essen (+Gruppen), Medikamente, Maßnahmen, Auswahlfelder, Schlaf/Schritte/HRV, Wetter.
 - **Wetter** (`platform/weather.ts`): Open-Meteo, Ort auf 0,1° gerundet, höchstens alle 6 h; Luftdruck-Änderung zum Vortag.

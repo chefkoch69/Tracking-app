@@ -74,7 +74,7 @@ Mehr ───┬─ Arzttermin ────────────► Termin �
 - **Helles Design (D-022, ersetzt das dunkle D-016):** Fläche `#f1f2f9`, weiße Karten mit weichem Schatten,
   Kopfband Violett `#5559c6` → Blau `#6fa0de`, Schrift dunkelblau `#1f2b4d`, Überschriften in Handschrift
   (Shantell Sans), Fließtext Nunito. Werte und Dateien: [DESIGN.md](DESIGN.md).
-- Bewertungen: links schlecht (rot), rechts gut (grün) (D-021, `levelLook.ts`).
+- Bewertungen: links gut (grün), rechts schlecht (rot) (D-035 ersetzt D-021, `levelLook.ts`).
 - Ausnahmen: die 3D-Bühne bleibt dunkel; Druck und Export schwarz auf weiß.
 - **Eine** Stil-Datei `src/styles/app.css` mit Abschnitten (Grundlagen · Rahmen · Bausteine · Seiten) ist das
   Ziel von **S1**; das ist noch **offen** (heute gut 30 Dateien in `src/styles/`, Reihenfolge in `index.css`).

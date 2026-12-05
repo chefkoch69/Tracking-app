@@ -16,6 +16,7 @@ import {
   scaleLevels,
   validateValues,
 } from '../../core/fields/fieldTypes';
+import { levelLooks } from '../../core/fields/levelLook';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { MoodFeelings } from '../today/MoodFeelings';
 import { ENERGY_LEVELS } from '../today/DayCards';
@@ -668,6 +669,8 @@ export function CompactScale({ field, value, prev, onChange }: { field: FieldDef
   const before = prev && typeof prev.v === 'number' ? prev.v : null;
   const diff = cur !== null && before !== null ? cur - before : null;
   const refDay = useEntryDay();
+  const looks = levelLooks(levels, polarityOf(field));
+  const ends = looks.length > 1 && looks[0].goodness !== null ? [looks[0].label, looks[looks.length - 1].label] : null;
   return (
     <div className="cs-row">
       <div className="cs-label">
@@ -678,7 +681,16 @@ export function CompactScale({ field, value, prev, onChange }: { field: FieldDef
         </small>
       </div>
       <div className="cs-steps">
-        <LevelButtons size="compact" label={field.label} levels={levels} polarity={polarityOf(field)} value={cur ?? undefined} onChange={(v) => onChange(v ?? null)} />
+        <div className="cs-scale">
+          <LevelButtons size="compact" label={field.label} levels={levels} polarity={polarityOf(field)} value={cur ?? undefined} onChange={(v) => onChange(v ?? null)} />
+          {/* D-035: die Wörter an den Enden unter den kleinen Tasten – „keine … stark“, gut links */}
+          {ends && (
+            <span className="cs-ends" aria-hidden>
+              <span>{ends[0]}</span>
+              <span>{ends[1]}</span>
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );

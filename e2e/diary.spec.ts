@@ -361,11 +361,11 @@ test('E2/D-028/D-032: Verlauf zeigt einen früheren Tag im Kalender und in „Le
   // Kalender: Farbe und Wort fürs Befinden, Streifen für die Beschwerde
   await expect(page.getByRole('region', { name: 'Wie es mir ging' }).getByRole('gridcell', { name: /^So\., 29\.11\.: schlecht$/ })).toHaveClass(/mood/);
   await expect(page.getByRole('region', { name: 'Beschwerden' }).getByRole('button', { name: /^Bauchschmerz: an 1 Tag/ })).toBeVisible();
-  // Tageszeile: Befinden als Wort, Beschwerde mit Punkten (●●● = mittel)
-  const row = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-day').first();
+  // Tageszeile (D-037): Befinden als Wort und Farbbalken, darunter der Tagessatz
+  const row = page.getByRole('region', { name: 'Letzte Tage' }).locator('.vl-day', { hasText: 'So., 29.11.' });
   await expect(row).toContainText('schlecht');
   await expect(row).not.toContainText('sehr schlecht');
-  await expect(row.locator('.vl-sym').first().locator('.lv-dot')).toHaveCount(3);
+  await expect(row.locator('.vl-sentence')).toHaveText('Bauchschmerz mittags mittel.');
   await row.click();
   // D-032: die Tageszeile öffnet die 24-Stunden-Ansicht; Mein Tag dort führt auf „Heute“ an diesem Tag
   await expect(page).toHaveURL(/#\/verlauf\/tag\?d=2026-11-29$/);

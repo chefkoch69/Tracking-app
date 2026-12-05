@@ -226,6 +226,8 @@ for (const size of SIZES) {
 
     test('T7: Zwischendurch-Knöpfe bleiben stehen – vom Formular höchstens der Anfang ins Bild', async ({ page }) => {
       await startDiary(page);
+      // D-035: der Hinweis „gut links, schlecht rechts“ ist hier schon weggeklickt (wie nach 3× Öffnen)
+      await page.getByRole('button', { name: 'Verstanden' }).click();
       const l = log(page);
       for (const name of ['Aktivität', 'Essen', 'Medizin', 'Toilette', 'Messen']) {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));

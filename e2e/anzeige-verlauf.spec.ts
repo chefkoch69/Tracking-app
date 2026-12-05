@@ -104,14 +104,15 @@ test('Wochenrückblick: gleich viele Tage, andere Stärke heißt „stärker“ 
   expect(await contrast(page, '.wk-symptoms li.better b', '.wk-symptoms li.better')).toBeGreaterThanOrEqual(4.5);
 });
 
-test('Verlauf › Letzte Tage: „+N“ bleibt in der Zeile der letzten Beschwerde', async ({ page }) => {
+test('Verlauf › Alle Tage: „+N“ bleibt in der Zeile der letzten Beschwerde', async ({ page }) => {
   await startDiary(page);
   await editData(page, (data) => {
     const t = data.trackers[0];
     const scales = t.fields.filter((f: { type: string }) => f.type === 'scale').slice(0, 8);
     data.entries = [{ id: 'viele', trackerId: t.id, timestamp: new Date().toISOString(), values: Object.fromEntries(scales.map((f: { id: string }) => [f.id, 2])) }];
   });
-  await page.goto('/#/data');
+  // D-037: „Letzte Tage“ zeigt einen Satz statt Punkten – die Punkte-Zeile steht unter „Alle Tage“
+  await page.goto('/#/data/tage');
   await page.reload();
 
   const more = page.locator('.vl-day .vl-sym.more').first();
