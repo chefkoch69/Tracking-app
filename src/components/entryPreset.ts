@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
-import { isLiveEntry, recentValues, type InputPreset } from '../core/fields/presets';
+import { isLiveEntry, recentValues, startFor, type InputPreset } from '../core/fields/presets';
+import { alarmFor } from '../core/diary/lastNight';
+import { mainTracker } from '../core/diary/mainTracker';
+import { WAKE_PRESET, lastWakeBefore } from '../core/diary/wake';
 import type { FieldValue } from '../core/model/types';
 import { useStore } from '../state/store';
 import { useEntryAt, useEntryClock, useEntryDay, useEntryTime, useNightOf } from './entryContext';
@@ -29,4 +32,19 @@ export function useRecentValues(fieldId: string | undefined, ref: Date): { v: Fi
   // auf die Minute genau – sonst rechnete jedes Neuzeichnen neu
   const minute = Math.floor(ref.getTime() / 60000);
   return useMemo(() => (fieldId ? recentValues(data.entries, fieldId, new Date(minute * 60000)) : []), [data.entries, fieldId, minute]);
+}
+
+/**
+ * F3: Startwert des Rads „Wann bist du aufgewacht?“ für den Tag `day` – Wecker vom Vorabend (über `alarmFor`),
+ * sonst die letzte Aufwachzeit davor, sonst 07:00. Nur der Startpunkt, gespeichert wird erst nach einem Tipp.
+ */
+export function useWakeStart(day: string): () => string {
+  const { data } = useStore();
+  return () => {
+    const t = mainTracker(data.trackers);
+    const alarm = t ? alarmFor(t, day, data.entries)?.value : undefined;
+    const last = lastWakeBefore(data.health, day);
+    const s = startFor(WAKE_PRESET, { isToday: false, now: new Date(), recent: last ? [last] : [], alarm });
+    return typeof s === 'string' ? s : '07:00';
+  };
 }

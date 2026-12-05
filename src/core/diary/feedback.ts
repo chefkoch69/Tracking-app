@@ -4,6 +4,7 @@ import { aggregationOf, fieldSpec, fmtLevel, isEmptyValue, listItems, itemName, 
 import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
 import { bodyComplaintsOf } from '../body/complaints';
 import { dayActivities, isActivityOnly } from './activities';
+import { isEveningNightField } from './lastNight';
 
 /**
  * Rückmeldungen rund ums Eintragen: Was hat sich seit dem letzten Mal verändert,
@@ -81,9 +82,11 @@ export function levelText(f: FieldDef, v: number): string {
  * Tageswert eines Felds: der Tageseintrag zuerst, sonst die Einträge mit Uhrzeit –
  * Skalen: höchster Wert; Messwerte und Zahlen: wie im Verlauf zusammengefasst;
  * Auswahl: die letzte Angabe; Mehrfachauswahl: alles Genannte.
+ * „Handy weggelegt“ im Tageseintrag gehört zur Nacht davor (Schlaf-Karte, D-039 (6), F5) und zählt nicht als Wert
+ * dieses Tags – dafür gibt es `eveningValue` in `lastNight.ts`.
  */
 export function dayFieldValue(f: FieldDef, dayEntries: Entry[], daily?: Entry): FieldValue | undefined {
-  const own = daily?.values[f.id];
+  const own = isEveningNightField(f) ? undefined : daily?.values[f.id];
   if (own !== undefined) return own;
   const vals = dayEntries
     .filter((e) => !e.daily && !isEmptyValue(e.values[f.id]))

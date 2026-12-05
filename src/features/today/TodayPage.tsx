@@ -21,7 +21,7 @@ import { DashboardCards } from './DashboardCards';
 import { TodayOverview } from './TodayOverview';
 import { regionName } from '../../core/body/regions';
 import { featureLabel } from '../../core/body/features';
-import { dayCheckins, defaultCheckin, type CheckinKey } from '../../core/diary/moments';
+import { dayCheckins, defaultCheckin, firstOpenMoment, type CheckinKey } from '../../core/diary/moments';
 import { FollowUpCard, SavedCard } from '../entry/EntryPage';
 import { useDueTrackers, useNow } from '../../platform/reminders';
 import { DOCTOR_PATH, canGoBack, dayViewPath, goBack, navigate, replacePath } from '../../app/router';
@@ -254,7 +254,8 @@ function TodayLog({ tracker, now, day, isToday, heading = 'Eintragen', status }:
   // Sonst der nächste offene Moment nach der Tageszeit.
   const tabKey = draftKey('tab', day, '', tracker.id);
   const [tab, setTab] = useState<Tab>(() => {
-    const due: Tab = isToday ? defaultCheckin(h, checks) : 'morning';
+    // N7: beim Nachtragen der erste offene Moment, nicht immer der Morgen
+    const due: Tab = isToday ? defaultCheckin(h, checks) : firstOpenMoment(checks);
     return resumeTab(readDraft<RememberedTab<Tab>>(tabKey), day, tracker.id, checks, Date.now(), due) ?? due;
   });
   // gemerkt mit der Zeit der Wahl (in `pick`) – nicht beim Verlassen: eine Stunden offene App zählt nicht als

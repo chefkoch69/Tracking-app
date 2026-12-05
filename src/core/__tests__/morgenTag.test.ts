@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
 import { applyUpgrades, hasUpgrades, templateUpgrades } from '../fields/trackerEdit';
 import { conditionMet } from '../fields/fieldTypes';
-import { DAY_KIND_OPTIONS, DAY_LABELS, FIRST_LABEL, FIRST_OPTIONS, GETUP_SOON, UP_LABEL, addMinutes, asksUpTime, lieByDay, lieMinutes, lieText, mayEstimateWake, minutesText } from '../diary/getUp';
+import { DAY_KIND_OPTIONS, DAY_LABELS, FIRST_LABEL, FIRST_OPTIONS, GETUP_SOON, UP_LABEL, addMinutes, asksUpTime, lieByDay, lieMinutes, lieText, minutesText } from '../diary/getUp';
 import { INFLUENCE_LIBRARY } from '../diary/library';
 import { normLabel } from '../fields/labels';
 import { parseSpeech } from '../diary/speech';
@@ -196,15 +196,6 @@ describe('Verlauf und Wirkungen', () => {
     expect(labels).toEqual(expect.arrayContaining(['Toilette', 'Als Erstes: Toilette']));
     // D-036: „Medikament genommen“ ist eine Behandlung, kein Einfluss
     expect(labels.some((l) => /medikament/i.test(l))).toBe(false);
-  });
-});
-
-describe('Aufwachzeit nicht aus der Speicherzeit schätzen, wenn eine Aufstehzeit angegeben ist', () => {
-  it('beide Formulare (Morgen-Karte und Eintragen-Seite) fragen dieselbe Regel', () => {
-    expect(mayEstimateWake(t, {})).toBe(true);
-    expect(mayEstimateWake(t, { [f('Gleich aufgestanden?').id]: GETUP_SOON })).toBe(true);
-    expect(mayEstimateWake(t, { [f(UP_LABEL).id]: '' })).toBe(true);
-    expect(mayEstimateWake(t, { [f(UP_LABEL).id]: '07:40' })).toBe(false);
   });
 });
 

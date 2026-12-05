@@ -19,6 +19,7 @@ import {
 import { levelLooks } from '../../core/fields/levelLook';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { MoodFeelings } from '../today/MoodFeelings';
+import { savedAtText } from '../../core/diary/when';
 import { ENERGY_LEVELS } from '../today/DayCards';
 import { momentFeelings, momentMood, momentMoodPatch } from '../../core/diary/mood';
 
@@ -48,10 +49,12 @@ import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { GetUpControl } from '../today/GetUpControl';
-import { mayEstimateWake } from '../../core/diary/getUp';
-import { EntryDayProvider, useEntryClock, useEntryDay } from '../../components/entryContext';
+import { EntryDayProvider, useEntryDay } from '../../components/entryContext';
 import { dayWord, valueWord, whenText } from '../../core/diary/whenText';
-import { FieldInput } from '../../components/fieldInputs';
+import { FieldInput, TapTimeInput } from '../../components/fieldInputs';
+import { useEntryMoment, useWakeStart } from '../../components/entryPreset';
+import { clockOf, nowAllowed } from '../../core/fields/presets';
+import { WAKE_PRESET, clearedWake } from '../../core/diary/wake';
 import { LevelButtons } from '../../components/LevelButtons';
 import { navigate } from '../../app/router';
 import { ValuePills } from '../../components/entryViews';
@@ -95,40 +98,14 @@ export function EntryPage({ talk, moment, at }: { talk?: boolean; moment?: strin
   return <MomentEntry key={tracker.id} tracker={tracker} talk={talk} initial={moment} at={at} />;
 }
 
-/** Schnelle Zeitwahl: die meisten Einträge passieren „jetzt“ oder kurz davor. */
-export const TIME_CHOICES = [
+/** Schnelle Zeitwahl der Seite „Eintragen“ (oben): die meisten Einträge passieren „jetzt“ oder kurz davor. Die Speichern-Leiste auf „Heute“ nutzt WhenSelect (F2). */
+const TIME_CHOICES = [
   { key: 'now', label: 'Jetzt', minutes: 0 },
   { key: '15', label: 'vor 15 Min', minutes: 15 },
   { key: '30', label: 'vor 30 Min', minutes: 30 },
   { key: '60', label: 'vor 1 Std', minutes: 60 },
   { key: '120', label: 'vor 2 Std', minutes: 120 },
 ] as const;
-
-/**
- * Zeitpunkt in der Speichern-Leiste: „Jetzt / vor 15 Min …“ – oder, wenn eine feste Uhrzeit gilt
- * (Tipp in der 24-Stunden-Ansicht, D-032), nur „um 14:15“.
- */
-export function WhenSelect({ value, onChange }: { value: string; onChange: (key: string) => void }) {
-  const clock = useEntryClock();
-  if (clock)
-    return (
-      <span className="mc-when mc-at" aria-label={`Zeitpunkt: um ${clock}`}>
-        um {clock}
-      </span>
-    );
-  return (
-    <label className="mc-when">
-      <span className="sr-only">Zeitpunkt</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {TIME_CHOICES.map((c) => (
-          <option key={c.key} value={c.key}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 /** Nach dem Speichern: was sich verändert hat und ein Anstoß für den nächsten Eintrag. */
 export interface SavedInfo {
@@ -256,10 +233,7 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
     const ts = timeFor(new Date());
     const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values: vals, ...(symptomDetails && Object.keys(symptomDetails).length ? { symptomDetails } : {}) };
     dispatch({ type: 'entry/save', entry });
-    const key = dayKey(ts);
-    const woke = Object.values(vals).some((v) => Array.isArray(v) && v.some((x) => x.toLowerCase() === 'aufgestanden'));
-    // D-026: mit Aufstehzeit keine Aufwachzeit aus der Speicherzeit schätzen (sie läge nach dem Aufstehen)
-    if (woke && mayEstimateWake(tracker, vals) && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
+    // F3 (D-039 (5)): keine Aufwachzeit aus der Speicherzeit – sie steht nur da, wenn man sie wählt oder das Armband sie liefert
     const changes = entryFeedback(tracker, [...data.entries, entry], entry);
     const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
     const rest = tracker.fields
@@ -570,24 +544,43 @@ export function QuickField({ field: f, label, value, prev, error, onChange }: { 
   );
 }
 
-/** Aufwachzeit: aus Apple Health (Amazfit) übernommen oder selbst eintragen. */
+/**
+ * Aufwachzeit: aus Apple Health (Amazfit) übernommen oder selbst eintragen.
+ * F3 (D-039 (5)): Sie steht nur da, wenn das Armband sie liefert oder man sie selbst wählt – beim Speichern des
+ * Morgens wird nichts mehr geschätzt. Ein Tipp auf das leere Feld setzt den Startwert (Wecker vom Vorabend, letzte
+ * Aufwachzeit, sonst 07:00), „jetzt“ nur heute vor 10 Uhr und nie bei einem Wert vom Armband, ✕ entfernt eine selbst
+ * eingetragene Zeit.
+ */
 export function WakeControl({ day }: { day: string }) {
   const { data, dispatch } = useStore();
   const h = data.health?.[day];
+  const fromBand = h?.source === 'health';
+  const start = useWakeStart(day);
+  const at = useEntryMoment(WAKE_PRESET);
+  // kein „jetzt“ bei einem Wert vom Armband: ein Tipp ersetzte ihn, und er stünde weiter als „aus Apple Health“ da
+  const showNow = !fromBand && nowAllowed(WAKE_PRESET, { isToday: at.isToday && at.day === day, hour: at.hour });
+  const set = (v: string) => {
+    if (!v) {
+      const cleared = clearedWake(h);
+      if (cleared) dispatch({ type: 'health/upsert', days: [cleared] });
+      return;
+    }
+    dispatch({ type: 'health/upsert', days: [{ date: day, wake: v, source: fromBand ? 'health' : 'manual' }] });
+  };
   return (
     <div className="field quick-field wake-control">
       <div className="quick-label">
         <label htmlFor="wake-time">Wann bist du aufgewacht?</label>
-        {h?.wake && <small className="muted">{h.source === 'health' ? 'aus Apple Health' : 'selbst eingetragen'}{h.sleepHours ? ` · ${fmtLevel(h.sleepHours)} h Schlaf` : ''}</small>}
+        {h?.wake && <small className="muted">{fromBand ? 'aus Apple Health' : 'selbst eingetragen'}{h.sleepHours ? ` · ${fmtLevel(h.sleepHours)} h Schlaf` : ''}</small>}
       </div>
       <div className="time-input">
-        <input
-          id="wake-time"
-          type="time"
-          value={h?.wake ?? ''}
-          onChange={(e) => e.target.value && dispatch({ type: 'health/upsert', days: [{ date: day, wake: e.target.value, source: h?.source === 'health' ? 'health' : 'manual' }] })}
-        />
-        {!h?.wake && <small className="muted">Kommt automatisch vom Armband, sobald Apple Health verbunden ist.</small>}
+        <TapTimeInput id="wake-time" value={h?.wake ?? ''} onChange={set} start={start} clearable={!fromBand} clearLabel="Aufwachzeit entfernen" />
+        {showNow && (
+          <button type="button" className="chip small" onClick={() => set(clockOf(new Date()))}>
+            jetzt
+          </button>
+        )}
+        {!h?.wake && <small className="muted">Noch offen – antippen zum Wählen. Kommt automatisch vom Armband, sobald Apple Health verbunden ist.</small>}
       </div>
     </div>
   );
@@ -613,14 +606,15 @@ export function LastMealLine({ tracker, entries, now }: { tracker: Tracker; entr
   );
 }
 
-/** `today` ist der Tagebuch-Tag der Seite: nach Mitternacht (bis 4 Uhr) gehört ein Eintrag noch zum Vortag – ohne Datum. */
+/** `today` ist der Tagebuch-Tag der Seite (Bezug für „besser als gestern“). Die Uhrzeit oben trägt ein Datum, wenn der Eintrag nicht zum heutigen Tagebuch-Tag gehört (nach Mitternacht bis 4 Uhr zählt noch der Vortag). */
 export function SavedCard({ saved, undone, today, onClose, onUndo, onEdit }: { saved: SavedInfo; undone: boolean; today: string; onClose: () => void; onUndo: () => void; onEdit: () => void }) {
   const ts = new Date(saved.entry.timestamp);
   return (
     <section className={`saved-card ${undone ? 'undone' : ''}`} role="status">
       <div className="saved-head">
         <span className="saved-check" aria-hidden>{undone ? '↺' : '✓'}</span>
-        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${formatClock(ts)}${entryDay(saved.entry.timestamp) !== today ? ` am ${ts.toLocaleDateString('de-DE')}` : ''}`}</strong>
+        {/* F2: an einem anderen Tag als heute immer mit Datum („14:00 am 03.12.“) – auch beim Nachtragen auf „Heute“ */}
+        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${savedAtText(ts, new Date())}`}</strong>
         <button className="btn ghost small icon-btn" onClick={onClose} aria-label="Rückmeldung schließen">✕</button>
       </div>
       {!undone && (

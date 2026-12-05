@@ -5,7 +5,7 @@ import { uid } from '../../core/model/id';
 import type { Entry, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
-import { useEntryTime } from '../../components/entryContext';
+import { WhenSelect, useWhen } from '../entry/WhenSelect';
 import { normLabel } from '../../core/fields/labels';
 import { helperItems } from '../../core/diary/extras';
 
@@ -14,7 +14,8 @@ const HELPED = ['ja, deutlich', 'etwas', 'nein', 'eher schlechter'];
 /** Was hast du gemacht, damit es dir besser geht? – und hat es geholfen? Auswertung je Maßnahme. */
 export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s: SavedNote) => void }) {
   const { dispatch } = useStore();
-  const entryAt = useEntryTime();
+  // N6/F2: „Was hilft“ mit Zeitwahl wie Essen und Medizin; beim Nachtragen erst die Uhrzeit wählen
+  const when = useWhen('help');
   const field = tracker.fields.find((f) => f.label === 'Maßnahmen');
   const helpedField = tracker.fields.find((f) => f.label === 'Hat es geholfen?');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -23,26 +24,30 @@ export function HelperCard({ tracker, onSaved }: { tracker: Tracker; onSaved: (s
   if (!field) return <p className="muted">Dieses Tagebuch hat kein Feld „Maßnahmen“.</p>;
 
   const save = () => {
-    if (!chosen.length) return;
+    if (!chosen.length || !when.ready) return;
     const entry: Entry = {
       id: uid(),
       trackerId: tracker.id,
-      timestamp: entryAt('help').toISOString(),
+      timestamp: (when.atSave() ?? when.at)!.toISOString(),
       values: { [field.id]: chosen.join(', '), ...(helped && helpedField ? { [helpedField.id]: helped } : {}) },
     };
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: [], hint: null });
     setChosen([]);
     setHelped(undefined);
+    when.reset();
   };
 
   return (
     <div className="helper-card" data-dirty={chosen.length ? 'true' : undefined}>
       <HelperPicker tracker={tracker} chosen={chosen} onChosen={setChosen} helped={helped} onHelped={setHelped} />
       {chosen.length > 0 && (
-        <button type="button" className="btn primary big" onClick={save}>
-          Speichern
-        </button>
+        <div className="mc-save">
+          <WhenSelect w={when} />
+          <button type="button" className="btn primary" disabled={!when.ready} onClick={save}>
+            Speichern
+          </button>
+        </div>
       )}
     </div>
   );

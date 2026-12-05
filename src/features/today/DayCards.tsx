@@ -20,15 +20,18 @@ import { featureLabel } from '../../core/body/features';
 import { regionName } from '../../core/body/regions';
 import { INFLUENCE_LIBRARY } from '../../core/diary/library';
 import { dayCheckins, questionFor } from '../../core/diary/moments';
-import { fmtLevel, formatValue, isEmptyValue, polarityOf, scaleLevels } from '../../core/fields/fieldTypes';
-import { addDays, dayKey, diaryDay, entryDay, parseDayKey } from '../../core/model/dates';
+import { fmtLevel, formatValue, polarityOf, scaleLevels } from '../../core/fields/fieldTypes';
+import { diaryDay, entryDay, parseDayKey } from '../../core/model/dates';
 import { uid } from '../../core/model/id';
-import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
+import type { FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { navigate } from '../../app/router';
 import { useStore } from '../../state/store';
 import { DashboardCards } from './DashboardCards';
 import { openCompose } from './compose';
 import { groupComplaints } from '../../core/diary/complaintGroups';
+import { patchDaily, sleepValue, writeSleepValue } from '../../core/diary/lastNight';
+import { lastHint, presetFor, recentValues, startFor } from '../../core/fields/presets';
+import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { fieldByLabel, normLabel } from '../../core/fields/labels';
 
 /**
@@ -44,16 +47,9 @@ export function useDaily(tracker: Tracker, day: string) {
   const entry = data.entries.find((e) => e.trackerId === tracker.id && e.daily && entryDay(e.timestamp) === day);
   const dayEntries = data.entries.filter((e) => e.trackerId === tracker.id && entryDay(e.timestamp) === day);
   const set = (patch: Record<string, FieldValue | undefined>) => {
-    const values: Record<string, FieldValue> = { ...(entry?.values ?? {}) };
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined || v === null || isEmptyValue(v)) delete values[k];
-      else values[k] = v;
-    }
-    if (!entry && !Object.keys(values).length) return;
-    const ts = day === diaryDay(new Date()) ? new Date() : new Date(parseDayKey(day).getTime() + 12 * 3600e3);
-    const next: Entry = entry ? { ...entry, values } : { id: uid(), trackerId: tracker.id, timestamp: ts.toISOString(), values, daily: true };
-    if (!Object.keys(values).length && entry && !entry.body?.length && !entry.flare) dispatch({ type: 'entry/delete', id: entry.id });
-    else dispatch({ type: 'entry/save', entry: next });
+    const c = patchDaily(tracker, data.entries, day, patch, new Date(), uid);
+    for (const id of c.remove) dispatch({ type: 'entry/delete', id });
+    for (const e of c.save) dispatch({ type: 'entry/save', entry: e });
   };
   /** Wert des Tages: Tageseintrag zuerst, sonst aus den Einträgen mit Uhrzeit (Skala: höchster, Messwert: wie im Verlauf, Auswahl: letzter). */
   const value = (f: FieldDef): FieldValue | undefined => dayFieldValue(f, dayEntries, entry);
@@ -118,36 +114,22 @@ export function ScaleRow({ field, value, onChange }: { field: FieldDef; value: F
 }
 
 const SLEEP_LABELS = ['Schlafqualität', 'Befinden beim Aufstehen', 'Gefühle beim Aufstehen', 'Nasenpflaster', 'Nase zu', 'Mund trocken', 'Nachts aufgewacht', 'Nachts aufs Klo', 'Wecker gestellt auf', 'Gleich aufgestanden?', 'Handy weggelegt um'];
-/** Gehört zum Abend davor (wird beim Schlafengehen gefragt). */
-const EVENING_LABELS = new Set(['handy weggelegt um']);
 
 /**
  * Schlaf der letzten Nacht: dieselben Angaben wie beim Check-in „Morgen“ (und „Handy weggelegt“ vom Abend davor).
  * Anzeigen und Ändern betreffen genau diesen Eintrag – kein zweiter, abweichender Wert im Tageseintrag.
- * Ohne Check-in bleibt es beim Tageseintrag.
+ * D-039 (6), F5: wohin geschrieben wird, entscheidet `sleepTarget` (core/diary/lastNight) – „Handy weggelegt“ ändert
+ * den Abend-Eintrag des Vortags; ohne ihn bleibt es im Tageseintrag dieses Morgens und zählt zum Vorabend.
  */
 export function useSleep(tracker: Tracker, day: string) {
   const { data, dispatch } = useStore();
   const d = useDaily(tracker, day);
   const fields = SLEEP_LABELS.map((l) => fieldByLabel(tracker, l)).filter((f): f is FieldDef => !!f);
-  const morning = dayCheckins(tracker, data.entries, day).morning;
-  const evening = dayCheckins(tracker, data.entries, dayKey(addDays(parseDayKey(day), -1))).evening;
-  const sourceOf = (f: FieldDef): Entry | undefined => {
-    if (EVENING_LABELS.has(normLabel(f.label))) return evening;
-    // Wecker: heute Morgen angegeben, sonst am Abend davor
-    if (normLabel(f.label) === 'wecker gestellt auf' && morning?.values[f.id] === undefined && evening?.values[f.id] !== undefined) return evening;
-    return morning;
-  };
-  const valueOf = (f: FieldDef): FieldValue | undefined => sourceOf(f)?.values[f.id] ?? d.entry?.values[f.id];
+  const valueOf = (f: FieldDef): FieldValue | undefined => sleepValue(tracker, f, day, data.entries);
   const change = (f: FieldDef, v: FieldValue | undefined) => {
-    const src = sourceOf(f);
-    if (!src) return d.set({ [f.id]: v });
-    const values = { ...src.values };
-    if (v === undefined || v === null || isEmptyValue(v)) delete values[f.id];
-    else values[f.id] = v;
-    dispatch({ type: 'entry/save', entry: { ...src, values } });
-    // alter Wert im Tageseintrag würde sonst widersprechen
-    if (d.entry?.values[f.id] !== undefined) d.set({ [f.id]: undefined });
+    const c = writeSleepValue(tracker, f, day, data.entries, v, new Date(), uid);
+    for (const id of c.remove) dispatch({ type: 'entry/delete', id });
+    for (const entry of c.save) dispatch({ type: 'entry/save', entry });
   };
   const sleepQ = fields.find((f) => normLabel(f.label) === 'schlafqualität');
   /** Schlafqualität für die Zusammenfassung – notfalls aus anderen Einträgen mit Uhrzeit */
@@ -537,7 +519,7 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
           )}
           <ul className="measure-list">
             {measureFields.map((f) => (
-              <MeasureRow key={f.id} field={f} value={d.value(f)} onSave={(v) => d.set({ [f.id]: v })} />
+              <MeasureRow key={f.id} field={f} value={d.value(f)} day={day} onSave={(v) => d.set({ [f.id]: v })} />
             ))}
           </ul>
           {measureFields.some(fromTimed) && <p className="muted small">Werte mit Uhrzeit (Messen) änderst du unter „Mein Tag“.</p>}
@@ -572,16 +554,37 @@ export function DayCards({ tracker, day }: { tracker: Tracker; day: string }) {
   return <DashboardCards cards={cards} primaryTrackerId={tracker.id} day={day} />;
 }
 
-/** Messwert als Listenzeile: Name + Einheit links, Wert oder gestricheltes „＋“ rechts (FB-08). */
-function MeasureRow({ field, value, onSave }: { field: FieldDef; value: FieldValue | undefined; onSave: (v: FieldValue | undefined) => void }) {
+/**
+ * Messwert als Listenzeile: Name + Einheit links, Wert oder gestricheltes „＋“ rechts (FB-08).
+ * D-039 (N5): Das leere Feld zeigt „zuletzt 72,4 kg · gestern“ nur als grauen Platzhalter; −/+ beginnen beim letzten
+ * eigenen Wert vor diesem Tag, sonst beim typischen Wert (presets.ts). Gespeichert wird nur, was getippt wurde.
+ */
+function MeasureRow({ field, value, day, onSave }: { field: FieldDef; value: FieldValue | undefined; day: string; onSave: (v: FieldValue | undefined) => void }) {
+  const { data } = useStore();
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(typeof value === 'number' ? String(value) : '');
+  const preset = presetFor(field);
+  const isToday = day === diaryDay(new Date());
+  // Bezug: heute jetzt, an einem früheren Tag das Ende dieses Tagebuch-Tags
+  const ref = isToday ? new Date() : clockOnDiaryDay(day, '03:59');
+  const recent = preset && edit ? recentValues(data.entries, field.id, ref) : [];
+  const last = recent.find((r) => typeof r.v === 'number');
+  const { min, max, step, unit: u } = field.config;
+  const start = preset ? startFor(preset, { isToday, now: new Date(), recent: recent.map((r) => r.v), min, max }) : undefined;
   const commit = () => {
     const n = Number(v.replace(',', '.'));
     onSave(v.trim() === '' || Number.isNaN(n) ? undefined : n);
     setEdit(false);
   };
-  const unit = field.config.unit ?? '';
+  const bump = (d: number) => {
+    const cur = Number(v.replace(',', '.'));
+    const base = v.trim() !== '' && !Number.isNaN(cur) ? cur : typeof start === 'number' ? start : min ?? 0;
+    let n = Math.round((base + d * (step ?? 1)) * 1000) / 1000;
+    if (min !== undefined) n = Math.max(min, n);
+    if (max !== undefined) n = Math.min(max, n);
+    setV(String(n));
+  };
+  const unit = u ?? '';
   return (
     <li className="measure-row">
       <span className="measure-name">
@@ -589,17 +592,35 @@ function MeasureRow({ field, value, onSave }: { field: FieldDef; value: FieldVal
         {unit && <small className="muted">{unit}</small>}
       </span>
       {edit ? (
-        <input
-          className="measure-input"
-          type="text"
-          inputMode="decimal"
-          autoFocus
-          aria-label={`${field.label}${unit ? ` in ${unit}` : ''}`}
-          value={v}
-          onChange={(e) => setV(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-        />
+        <span
+          className="measure-edit"
+          onBlur={(e) => {
+            // −/+ halten den Fokus in der Zeile – gespeichert wird erst, wenn sie verlassen wird
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit();
+          }}
+        >
+          {preset && (
+            <button type="button" className="sr-btn" aria-label={`${field.label} weniger`} onMouseDown={(e) => e.preventDefault()} onClick={() => bump(-1)}>
+              −
+            </button>
+          )}
+          <input
+            className="measure-input"
+            type="text"
+            inputMode="decimal"
+            autoFocus
+            aria-label={`${field.label}${unit ? ` in ${unit}` : ''}`}
+            placeholder={last && typeof last.v === 'number' ? lastHint(last.v, last.t, unit || undefined, { day, isToday }) : undefined}
+            value={v}
+            onChange={(e) => setV(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && commit()}
+          />
+          {preset && (
+            <button type="button" className="sr-btn" aria-label={`${field.label} mehr`} onMouseDown={(e) => e.preventDefault()} onClick={() => bump(1)}>
+              +
+            </button>
+          )}
+        </span>
       ) : typeof value === 'number' ? (
         <button type="button" className="measure-value" aria-label={`${field.label} ${fmtLevel(value)} ändern`} onClick={() => { setV(String(value)); setEdit(true); }}>
           {fmtLevel(value)} <small>{unit}</small>

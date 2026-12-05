@@ -2,7 +2,6 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Doodle } from '../../components/Doodle';
 import { useKeepInView } from '../../app/keepInView';
 import { entriesOf } from '../../core/analysis/analytics';
-import { dayKey, formatClock } from '../../core/model/dates';
 import { conditionMet, FIELD_TYPES, formatValue, isEmptyValue, polarityOf, validateValues } from '../../core/fields/fieldTypes';
 import { entryFeedback, type ValueChange } from '../../core/diary/feedback';
 import { detailsOf, fieldByLabel, momentByKey, symptomFields, withEvent, type MomentKey } from '../../core/diary/moments';
@@ -12,17 +11,21 @@ import { AnamnesisEditor } from '../../components/AnamnesisEditor';
 import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
-import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, WhenSelect, nextHint } from '../entry/EntryPage';
-import { EntryDayProvider, useEntryClock, useEntryDay, useEntryTime } from '../../components/entryContext';
+import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, WakeControl, nextHint } from '../entry/EntryPage';
+import { WhenSelect, useWhen, type WhenState } from '../entry/WhenSelect';
+import { EntryDayProvider, useEntryClock, useEntryDay } from '../../components/entryContext';
 import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 import { momentMood } from '../../core/diary/mood';
 import { CHECKIN_EXTRAS, EVENING_EXTRAS, mergeExtras, wasToilet } from '../../core/diary/extras';
-import { mayEstimateWake } from '../../core/diary/getUp';
 import { GetUpControl } from './GetUpControl';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
+import { ALARM_LABEL, alarmFor, type AlarmInfo } from '../../core/diary/lastNight';
+import { normLabel } from '../../core/fields/labels';
+import { diaryDay } from '../../core/model/dates';
+import { FieldInput } from '../../components/fieldInputs';
 
 export interface SavedNote {
   entry: Entry;
@@ -48,6 +51,7 @@ export function MomentCard({
   bare = false,
   entry: editing,
   onCancel,
+  when: sharedWhen,
 }: {
   tracker: Tracker;
   momentKey: MomentKey;
@@ -66,6 +70,8 @@ export function MomentCard({
   entry?: Entry;
   /** Bearbeiten abbrechen – Knopf in der Speichern-Leiste */
   onCancel?: () => void;
+  /** N6: Zeitpunkt von außen (Essen/Medizin: dieselbe Zeit wie die Favoriten-Chips) */
+  when?: WhenState;
 }) {
   const { data, dispatch } = useStore();
   const m = momentByKey(momentKey)!;
@@ -78,7 +84,6 @@ export function MomentCard({
   type Draft = { values: Record<string, FieldValue>; sym: Record<string, SymptomDetail>; toilet: boolean };
   const [draft] = useState(() => readDraft<Draft>(dKey));
   const [values, setValues] = useState<Record<string, FieldValue>>(() => (editing ? { ...empty(), ...editing.values } : draft ? { ...empty(), ...draft.values } : empty()));
-  const [timeKey, setTimeKey] = useState<string>('now');
   const [showMore, setShowMore] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
   const [showAllFields, setShowAllFields] = useState(false);
@@ -96,11 +101,13 @@ export function MomentCard({
   const formRef = useRef<HTMLFormElement>(null);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
   const today = useEntryDay();
-  const entryAt = useEntryTime();
+  // F2: Zeitpunkt aus der Speichern-Leiste – heute „Jetzt / vor … / um …“, beim Nachtragen sichtbar „um 21:00“
+  const ownWhen = useWhen(momentKey);
+  const when = sharedWhen ?? ownWhen;
 
   // Bezug für „zuletzt …“ und „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“
   // oder ein früherer Tag beim Nachtragen) – beim Ändern der Zeitpunkt des Eintrags.
-  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
+  const refDate = editing ? new Date(editing.timestamp) : when.ref;
   /** Letzter Wert vor diesem Zeitpunkt (nicht aus späteren Tagen beim Nachtragen). */
   const last = (f: FieldDef) => lastValueBefore(entries, f.id, refDate);
 
@@ -130,13 +137,12 @@ export function MomentCard({
   const stool = fieldByLabel(tracker, 'Stuhlgang');
 
   const save = () => {
-    if (!count) return;
+    if (!count || (!editing && !when.ready)) return;
     if (Object.keys(errors).length) {
       revealFirstError(formRef.current);
       return;
     }
-    const minutes = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
-    const ts = entryAt(momentKey, minutes);
+    const ts = (when.atSave() ?? when.at)!;
     const shown = new Set(visible.map((f) => f.id));
     // Beim Bearbeiten: alle Angaben stehen im Formular-Zustand; ausgeblendete Felder bleiben unverändert.
     const kept = editing ? Object.fromEntries(Object.entries(editing.values).filter(([id]) => !shown.has(id))) : {};
@@ -154,12 +160,10 @@ export function MomentCard({
     const entry: Entry = Object.keys(sd).length ? { ...rest, symptomDetails: sd } : rest;
     dispatch({ type: 'entry/save', entry });
     writeDraft(dKey, undefined);
-    const key = dayKey(ts);
-    // Aufwachzeit nur aus der Speicherzeit schätzen, wenn auch keine Aufstehzeit angegeben ist (sonst stimmte die Liegedauer nicht)
-    if (m.wake && !editing && mayEstimateWake(tracker, vals) && !data.health?.[key]?.wake) dispatch({ type: 'health/upsert', days: [{ date: key, wake: formatClock(ts), source: 'manual' }] });
+    // F3 (D-039 (5)): keine Aufwachzeit aus der Speicherzeit – sie steht nur da, wenn man sie wählt oder das Armband sie liefert
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, vals) : null });
     setValues(empty());
-    setTimeKey('now');
+    when.reset();
     setShowMore(false);
     setShowOptional(false);
     setShowExtra(false);
@@ -239,7 +243,8 @@ export function MomentCard({
             save();
           }}
         >
-          <EntryDayProvider day={today}>
+          {/* D-039: Bezugszeit für Startwerte und „jetzt“ ist der gewählte Zeitpunkt (bzw. der des Eintrags) */}
+          <EntryDayProvider day={today} at={editing ? editing.timestamp : when.at?.toISOString()}>
             {m.wake && <WakeControl day={today} />}
             {m.key === 'morning' && momentFields.some((x) => x.getUp) && <GetUpControl tracker={tracker} day={today} values={values} onChange={set} errors={errors} />}
             {m.key === 'evening' && <DayMoodControl day={today} />}
@@ -253,6 +258,16 @@ export function MomentCard({
                     {symptomRows([f])}
                   </div>
                 );
+              // N2: Wecker steht schon beim Abend davor – nur anzeigen und dort ändern, kein zweites leeres Feld
+              if (m.key === 'morning' && normLabel(f.label) === normLabel(ALARM_LABEL) && isEmptyValue(values[f.id])) {
+                const alarm = alarmFor(tracker, today, data.entries);
+                if (alarm?.source === 'evening')
+                  return (
+                    <div key={f.id} className="mc-field-wrap">
+                      <AlarmLine field={f} alarm={alarm} day={today} />
+                    </div>
+                  );
+              }
               // Morgens gleich nach dem Befinden (und den Gefühlen): die Energie des Tages (Rückmeldung 02.12.)
               const energy = m.key === 'morning' && f.label === 'Gefühle beim Aufstehen' ? <DayEnergyControl key="energy" day={today} /> : null;
               if (f.showIf && shown.some((x) => x.f.id === f.showIf!.fieldId)) {
@@ -342,7 +357,7 @@ export function MomentCard({
 
           <div className="mc-save">
             {!editing && (
-            <WhenSelect value={timeKey} onChange={setTimeKey} />
+            <WhenSelect w={when} />
             )}
             {filled.length > 0 && !editing && (
               <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); setToilet(false); setBlocksKey((k) => k + 1); }}>
@@ -354,7 +369,7 @@ export function MomentCard({
                 Abbrechen
               </button>
             )}
-            <button type="submit" className="btn primary" disabled={!count}>
+            <button type="submit" className="btn primary" disabled={!count || (!editing && !when.ready)}>
               {editing ? 'Speichern' : count ? `Speichern (${count})` : 'Speichern'}
             </button>
           </div>
@@ -373,5 +388,40 @@ export function MomentCard({
       )}
       {open && body}
     </section>
+  );
+}
+
+/**
+ * N2 (D-039 (6)): Morgens steht der Wecker vom Abend davor nur als Zeile „Wecker (gestern Abend gestellt): 06:30 · Ändern“.
+ * „Ändern“ ändert den Abend-Eintrag – wie die Schlaf-Karte; ✕ nimmt ihn dort heraus (dann fragt der Morgen wieder).
+ */
+function AlarmLine({ field, alarm, day }: { field: FieldDef; alarm: AlarmInfo; day: string }) {
+  const { dispatch } = useStore();
+  const [edit, setEdit] = useState(false);
+  const when = day === diaryDay(new Date()) ? 'gestern Abend gestellt' : 'am Abend davor gestellt';
+  const change = (v: FieldValue) => {
+    if (!alarm.entry) return;
+    const values = { ...alarm.entry.values };
+    if (isEmptyValue(v)) delete values[field.id];
+    else values[field.id] = v;
+    dispatch({ type: 'entry/save', entry: { ...alarm.entry, values } });
+  };
+  return (
+    <div className="field quick-field alarm-from-evening">
+      <div className="alarm-line">
+        <span>
+          Wecker ({when}): <b>{alarm.value}</b>
+        </span>
+        <button type="button" className="btn ghost small" aria-expanded={edit} onClick={() => setEdit((x) => !x)}>
+          {edit ? 'Fertig' : 'Ändern'}
+        </button>
+      </div>
+      {edit && (
+        <>
+          <label htmlFor={`alarm-${field.id}`} className="sr-only">Wecker am Abend davor</label>
+          <FieldInput id={`alarm-${field.id}`} field={field} value={alarm.value} onChange={change} />
+        </>
+      )}
+    </div>
   );
 }

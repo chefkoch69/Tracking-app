@@ -6,31 +6,31 @@ import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import type { SavedNote } from './MomentCard';
-import { TIME_CHOICES, WhenSelect } from '../entry/EntryPage';
-import { useEntryTime } from '../../components/entryContext';
+import { WhenSelect, useWhen } from '../entry/WhenSelect';
 
 /**
  * Kleines Formular für ein paar Felder (z. B. Toilette, Messwerte) – optional mit Ereignis.
  * Gespeichert wird über dieselbe Leiste wie bei Essen und Medizin: Zeitpunkt wählen, „Speichern“.
  */
-export function FieldsCard({ tracker, labels, event, onSaved, hint }: { tracker: Tracker; labels: string[]; event?: string; onSaved: (s: SavedNote) => void; hint?: string }) {
+export function FieldsCard({ tracker, kind, labels, event, onSaved, hint }: { tracker: Tracker; kind: string; labels: string[]; event?: string; onSaved: (s: SavedNote) => void; hint?: string }) {
   const { dispatch } = useStore();
-  const entryAt = useEntryTime();
+  // F2: beim Nachtragen (Toilette, Messen) erst die Uhrzeit wählen
+  const when = useWhen(kind);
   const fields = labels.map((l) => tracker.fields.find((f) => f.label === l)).filter((f): f is NonNullable<typeof f> => !!f);
   const [vals, setVals] = useState<Record<string, FieldValue>>({});
-  const [timeKey, setTimeKey] = useState<string>('now');
   const filled = Object.entries(vals).filter(([, v]) => !isEmptyValue(v) && v !== false);
   if (!fields.length) return <p className="muted">Diese Felder kommen mit dem nächsten Update deines Tagebuchs – einmal neu laden.</p>;
 
   const save = () => {
+    if (!when.ready) return;
     const values: Record<string, FieldValue> = Object.fromEntries(filled);
     const ev = tracker.fields.find((f) => f.label === 'Was ist passiert?');
     if (event && ev) values[ev.id] = [event];
-    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(undefined, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0).toISOString(), values };
+    const entry: Entry = { id: uid(), trackerId: tracker.id, timestamp: (when.atSave() ?? when.at)!.toISOString(), values };
     dispatch({ type: 'entry/save', entry });
     onSaved({ entry, changes: [], hint: null });
     setVals({});
-    setTimeKey('now');
+    when.reset();
   };
 
   return (
@@ -38,8 +38,8 @@ export function FieldsCard({ tracker, labels, event, onSaved, hint }: { tracker:
       {hint && <p className="muted small">{hint}</p>}
       <FieldRows fields={fields} values={vals} onChange={(f, v) => setVals((s) => ({ ...s, [f.id]: v }))} />
       <div className="mc-save">
-        <WhenSelect value={timeKey} onChange={setTimeKey} />
-        <button type="button" className="btn primary" disabled={!filled.length && !event} onClick={save}>
+        <WhenSelect w={when} />
+        <button type="button" className="btn primary" disabled={(!filled.length && !event) || !when.ready} onClick={save}>
           {filled.length ? `Speichern (${filled.length})` : 'Speichern'}
         </button>
       </div>
