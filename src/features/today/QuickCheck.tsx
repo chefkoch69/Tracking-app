@@ -169,7 +169,8 @@ export function QuickCheck({
   const [toilet, setToilet] = useState(() => draft?.toilet ?? (withExtras && !!editing && wasToilet(tracker, editing.values)));
   useEffect(() => {
     const d: Draft = { extras, levels, details, more, extra, toilet };
-    writeDraft(dKey, hasContent({ levels, more, extra, toilet }) ? d : undefined);
+    // K4: ein angetipptes „nein“ (false) ist auch eine Antwort, die der Entwurf behalten soll
+    writeDraft(dKey, hasContent({ levels, more, extra, toilet }) || Object.values(extra).some((v) => v === false) ? d : undefined);
   }, [dKey, extras, levels, details, more, extra, toilet]);
   // Nach dem Speichern starten die Blöcke wieder zugeklappt
   const [blocksKey, setBlocksKey] = useState(0);

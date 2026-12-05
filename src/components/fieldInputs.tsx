@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
 import { useEntryAt, useEntryClock, useEntryDay } from './entryContext';
 import { useEntryMoment, useRecentValues, useWakeStart } from './entryPreset';
@@ -122,6 +122,10 @@ function TimeRangeInput({ field, value, onChange, id }: InputProps) {
   /** „hält noch an“ angetippt – oder beim Öffnen schon so gespeichert (Bearbeiten) */
   const [ongoingTap, setOngoingTap] = useState(() => !!v.from && !v.to);
   const ongoing = ongoingTap && !!v.from && !v.to;
+  // „Speichern und weiter“ leert das Formular, ohne das Feld neu aufzubauen: ohne „von“ gilt auch „hält noch an“ nicht mehr
+  useEffect(() => {
+    if (!v.from) setOngoingTap(false);
+  }, [v.from]);
   const d = rangeMinutes(v);
   const { data, dispatch } = useStore();
   const day = useEntryDay();
