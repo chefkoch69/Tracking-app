@@ -11,8 +11,9 @@ import { AnamnesisEditor } from '../../components/AnamnesisEditor';
 import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
-import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, TIME_CHOICES, WakeControl, WhenSelect, nextHint } from '../entry/EntryPage';
-import { EntryDayProvider, useEntryClock, useEntryDay, useEntryTime } from '../../components/entryContext';
+import { CompactScale, DayEnergyControl, DayMoodControl, LastMealLine, QuickField, WakeControl, nextHint } from '../entry/EntryPage';
+import { WhenSelect, useWhen } from '../entry/WhenSelect';
+import { EntryDayProvider, useEntryClock, useEntryDay } from '../../components/entryContext';
 import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { lastValueBefore } from '../../core/diary/quickEntry';
 import { momentMood } from '../../core/diary/mood';
@@ -76,7 +77,6 @@ export function MomentCard({
   type Draft = { values: Record<string, FieldValue>; sym: Record<string, SymptomDetail>; toilet: boolean };
   const [draft] = useState(() => readDraft<Draft>(dKey));
   const [values, setValues] = useState<Record<string, FieldValue>>(() => (editing ? { ...empty(), ...editing.values } : draft ? { ...empty(), ...draft.values } : empty()));
-  const [timeKey, setTimeKey] = useState<string>('now');
   const [showMore, setShowMore] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
   const [showAllFields, setShowAllFields] = useState(false);
@@ -94,11 +94,12 @@ export function MomentCard({
   const formRef = useRef<HTMLFormElement>(null);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
   const today = useEntryDay();
-  const entryAt = useEntryTime();
+  // F2: Zeitpunkt aus der Speichern-Leiste – heute „Jetzt / vor … / um …“, beim Nachtragen sichtbar „um 21:00“
+  const when = useWhen(momentKey);
 
   // Bezug für „zuletzt …“ und „seit …“: derselbe Zeitpunkt, zu dem gespeichert wird (auch „vor 15 Min“
   // oder ein früherer Tag beim Nachtragen) – beim Ändern der Zeitpunkt des Eintrags.
-  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey, TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0);
+  const refDate = editing ? new Date(editing.timestamp) : when.ref;
   /** Letzter Wert vor diesem Zeitpunkt (nicht aus späteren Tagen beim Nachtragen). */
   const last = (f: FieldDef) => lastValueBefore(entries, f.id, refDate);
 
@@ -128,13 +129,12 @@ export function MomentCard({
   const stool = fieldByLabel(tracker, 'Stuhlgang');
 
   const save = () => {
-    if (!count) return;
+    if (!count || (!editing && !when.ready)) return;
     if (Object.keys(errors).length) {
       revealFirstError(formRef.current);
       return;
     }
-    const minutes = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
-    const ts = entryAt(momentKey, minutes);
+    const ts = when.at!;
     const shown = new Set(visible.map((f) => f.id));
     // Beim Bearbeiten: alle Angaben stehen im Formular-Zustand; ausgeblendete Felder bleiben unverändert.
     const kept = editing ? Object.fromEntries(Object.entries(editing.values).filter(([id]) => !shown.has(id))) : {};
@@ -155,7 +155,7 @@ export function MomentCard({
     // F3 (D-039 (5)): keine Aufwachzeit aus der Speicherzeit – sie steht nur da, wenn man sie wählt oder das Armband sie liefert
     onSaved({ entry, changes: entryFeedback(tracker, [...data.entries, entry], entry), hint: isCurrentDiaryDay(entry.timestamp) ? nextHint(tracker, vals) : null });
     setValues(empty());
-    setTimeKey('now');
+    when.reset();
     setShowMore(false);
     setShowOptional(false);
     setShowExtra(false);
@@ -235,7 +235,8 @@ export function MomentCard({
             save();
           }}
         >
-          <EntryDayProvider day={today}>
+          {/* D-039: Bezugszeit für Startwerte und „jetzt“ ist der gewählte Zeitpunkt (bzw. der des Eintrags) */}
+          <EntryDayProvider day={today} at={editing ? editing.timestamp : when.at?.toISOString()}>
             {m.wake && <WakeControl day={today} />}
             {m.key === 'morning' && momentFields.some((x) => x.getUp) && <GetUpControl tracker={tracker} day={today} values={values} onChange={set} errors={errors} />}
             {m.key === 'evening' && <DayMoodControl day={today} />}
@@ -338,7 +339,7 @@ export function MomentCard({
 
           <div className="mc-save">
             {!editing && (
-            <WhenSelect value={timeKey} onChange={setTimeKey} />
+            <WhenSelect w={when} />
             )}
             {filled.length > 0 && !editing && (
               <button type="button" className="btn ghost small" onClick={() => { setValues(empty()); setSym({}); setMoreFor(null); setToilet(false); setBlocksKey((k) => k + 1); }}>
@@ -350,7 +351,7 @@ export function MomentCard({
                 Abbrechen
               </button>
             )}
-            <button type="submit" className="btn primary" disabled={!count}>
+            <button type="submit" className="btn primary" disabled={!count || (!editing && !when.ready)}>
               {editing ? 'Speichern' : count ? `Speichern (${count})` : 'Speichern'}
             </button>
           </div>

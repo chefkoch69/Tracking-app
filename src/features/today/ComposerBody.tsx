@@ -65,8 +65,8 @@ export function ComposerBody({
       />
     );
   if (tab === 'help') return <HelperCard tracker={tracker} onSaved={onSaved} />;
-  if (tab === 'toilet') return <FieldsCard key="toilet" tracker={tracker} event={TOILET_EVENT} labels={TOILET_LABELS} hint={TOILET_HINT} onSaved={onSaved} />;
-  if (tab === 'measure') return <FieldsCard key="measure" tracker={tracker} labels={MEASURE_LABELS} hint={MEASURE_HINT} onSaved={onSaved} />;
+  if (tab === 'toilet') return <FieldsCard key="toilet" kind="toilet" tracker={tracker} event={TOILET_EVENT} labels={TOILET_LABELS} hint={TOILET_HINT} onSaved={onSaved} />;
+  if (tab === 'measure') return <FieldsCard key="measure" kind="measure" tracker={tracker} labels={MEASURE_LABELS} hint={MEASURE_HINT} onSaved={onSaved} />;
   return (
     <>
       {favFor.length > 0 && (

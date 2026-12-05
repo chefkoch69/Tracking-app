@@ -17,11 +17,12 @@ import { conditionMet, fmtLevel, formatValue, isEmptyValue, validateValues } fro
 import { extraSymptomTiles, lastValueBefore, mergeQuickValues } from '../../core/diary/quickEntry';
 import type { SavedNote } from './MomentCard';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
-import { useEntryClock, useEntryDay, useEntryTime } from '../../components/entryContext';
+import { useEntryClock, useEntryDay } from '../../components/entryContext';
 import { draftKey, hasContent, readDraft, writeDraft } from '../../core/diary/drafts';
 import { MIDDAY_EXTRAS, extraFields, mergeExtras, wasToilet, withExtraValues } from '../../core/diary/extras';
 import { entriesOf } from '../../core/analysis/analytics';
-import { TIME_CHOICES, WhenSelect, nextHint } from '../entry/EntryPage';
+import { nextHint } from '../entry/EntryPage';
+import { WhenSelect, useWhen } from '../entry/WhenSelect';
 import { ExtraBlocks, revealFirstError } from './ExtraBlocks';
 import { isCurrentDiaryDay } from '../../core/diary/entryTime';
 import { SymptomSearch } from './SymptomSearch';
@@ -67,7 +68,6 @@ export function QuickCheck({
 }) {
   const { data, dispatch } = useStore();
   const today = useEntryDay();
-  const entryAt = useEntryTime();
   // HEUTE-2: Angefangenes (Stufen, Angaben, Notizen) überlebt einen Wechsel von Reiter, Moment oder Tag
   const fixedClock = useEntryClock();
   const dKey = editing || fixedClock ? null : draftKey('qc', today, momentKey ?? 'symptom', tracker.id);
@@ -95,9 +95,11 @@ export function QuickCheck({
   // B3: seit wann, Verlauf, schlimmer/besser … je Beschwerde
   const [more, setMore] = useState<Record<string, SymptomDetail>>(() => draft?.more ?? editing?.symptomDetails ?? {});
   /** Zeitpunkt wie bei Morgen, Abend, Essen …: „Jetzt“, „vor 15 Min“ … (beim Ändern bleibt die Zeit) */
-  const [timeKey, setTimeKey] = useState<string>('now');
-  const minutesAgo = TIME_CHOICES.find((c) => c.key === timeKey)?.minutes ?? 0;
-  const refDate = editing ? new Date(editing.timestamp) : entryAt(momentKey ?? 'symptom', minutesAgo);
+  // F2: beim Nachtragen einer Beschwerde muss die Uhrzeit gewählt werden – keine erfundene 12:00
+  const when = useWhen(momentKey ?? 'symptom');
+  const refDate = editing ? new Date(editing.timestamp) : when.ref;
+  /** Neuer Eintrag ohne gültigen Zeitpunkt (Uhrzeit fehlt oder liegt in der Zukunft) */
+  const needTime = !editing && !when.ready;
   /**
    * T1 (Rückmeldung 04.12.): Mittag trägt die Mittag-Stimmung ein. Eine Beschwerde gehört zur Stimmung ihrer Uhrzeit –
    * abends zum Abend; so steht dort nie die Stimmung mit den Gefühlen vom Mittag vorausgewählt (#76 §1).
@@ -182,6 +184,7 @@ export function QuickCheck({
   const moodOnly = !editing && momentKey === 'midday' && mood !== undefined && chosen.length === 0 && extraCount === 0;
 
   const save = (raw: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {
+    if (needTime) return;
     if (Object.keys(extraErrors).length) {
       revealFirstError(rootRef.current);
       return;
@@ -198,7 +201,7 @@ export function QuickCheck({
       entry = { ...rest, values: vals, ...sd };
     } else {
       const vals = addExtras(m ? withEvent(tracker, m, raw) : raw);
-      entry = { id: uid(), trackerId: tracker.id, timestamp: entryAt(momentKey ?? 'symptom', minutesAgo).toISOString(), values: vals, ...sd };
+      entry = { id: uid(), trackerId: tracker.id, timestamp: when.at!.toISOString(), values: vals, ...sd };
     }
     dispatch({ type: 'entry/save', entry });
     // gespeichert: der Entwurf ist erledigt (die Karte verschwindet gleich, ein Effekt liefe nicht mehr)
@@ -209,7 +212,7 @@ export function QuickCheck({
     setMore({});
     setExtra({});
     setToilet(false);
-    setTimeKey('now');
+    when.reset();
     setBlocksKey((k) => k + 1);
     setPeek(null);
   };
@@ -297,7 +300,7 @@ export function QuickCheck({
 
       {/* „Keine Beschwerden“ bleibt eine eigene Wahl – direkt unter den Kacheln, ein Tipp speichert */}
       {!editing && chosen.length === 0 && (
-        <button type="button" className="btn big qc-good qc-none" onClick={allGood}>
+        <button type="button" className="btn big qc-good qc-none" onClick={allGood} disabled={needTime}>
           ✓ Keine Beschwerden
         </button>
       )}
@@ -387,7 +390,7 @@ export function QuickCheck({
 
       {/* Gleiche Leiste wie bei Morgen, Abend, Essen …: klebt unten über der Tab-Leiste,
           sobald es etwas zu speichern gibt */}
-      {(editing || count > 0 || moodOnly) && (
+      {(editing || count > 0 || moodOnly || needTime) && (
         <div className={`mc-save qc-actions ${moodOnly ? 'mood-only' : ''}`}>
           {peekField && (
             <button
@@ -404,7 +407,7 @@ export function QuickCheck({
             </button>
           )}
           {!editing && !moodOnly && (
-            <WhenSelect value={timeKey} onChange={setTimeKey} />
+            <WhenSelect w={when} />
           )}
           {editing && onCancel && (
             <button type="button" className="btn ghost small mc-cancel" onClick={onCancel}>
@@ -417,12 +420,17 @@ export function QuickCheck({
             </button>
           ) : count > 0 ? (
             // nur „Dazu eingetragen“ (z. B. Essen): speichern ohne Beschwerde
-            <button type="button" className="btn primary" onClick={chosen.length ? saveChosen : () => save({})}>
+            <button type="button" className="btn primary" disabled={needTime} onClick={chosen.length ? saveChosen : () => save({})}>
               Speichern ({count})
+            </button>
+          ) : !moodOnly ? (
+            // F2: beim Nachtragen erst die Uhrzeit wählen – die Leiste zeigt „um …“ schon vor der ersten Kachel
+            <button type="button" className="btn primary" disabled>
+              Speichern
             </button>
           ) : (
             // Mittag ist auch mit der Stimmung allein erledigt
-            <button type="button" className="btn primary" onClick={() => save({})}>
+            <button type="button" className="btn primary" disabled={needTime} onClick={() => save({})}>
               Nur Stimmung speichern
             </button>
           )}

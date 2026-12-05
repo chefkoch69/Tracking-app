@@ -19,6 +19,7 @@ import {
 import { levelLooks } from '../../core/fields/levelLook';
 import { FAVORITE_ICON, favoriteValues, favorites } from '../../core/diary/favorites';
 import { MoodFeelings } from '../today/MoodFeelings';
+import { savedAtText } from '../../core/diary/when';
 import { ENERGY_LEVELS } from '../today/DayCards';
 import { momentFeelings, momentMood, momentMoodPatch } from '../../core/diary/mood';
 
@@ -48,7 +49,7 @@ import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { GetUpControl } from '../today/GetUpControl';
-import { EntryDayProvider, useEntryClock, useEntryDay } from '../../components/entryContext';
+import { EntryDayProvider, useEntryDay } from '../../components/entryContext';
 import { dayWord, valueWord, whenText } from '../../core/diary/whenText';
 import { FieldInput, TapTimeInput } from '../../components/fieldInputs';
 import { useEntryMoment, useWakeStart } from '../../components/entryPreset';
@@ -97,40 +98,14 @@ export function EntryPage({ talk, moment, at }: { talk?: boolean; moment?: strin
   return <MomentEntry key={tracker.id} tracker={tracker} talk={talk} initial={moment} at={at} />;
 }
 
-/** Schnelle Zeitwahl: die meisten Einträge passieren „jetzt“ oder kurz davor. */
-export const TIME_CHOICES = [
+/** Schnelle Zeitwahl der Seite „Eintragen“ (oben): die meisten Einträge passieren „jetzt“ oder kurz davor. Die Speichern-Leiste auf „Heute“ nutzt WhenSelect (F2). */
+const TIME_CHOICES = [
   { key: 'now', label: 'Jetzt', minutes: 0 },
   { key: '15', label: 'vor 15 Min', minutes: 15 },
   { key: '30', label: 'vor 30 Min', minutes: 30 },
   { key: '60', label: 'vor 1 Std', minutes: 60 },
   { key: '120', label: 'vor 2 Std', minutes: 120 },
 ] as const;
-
-/**
- * Zeitpunkt in der Speichern-Leiste: „Jetzt / vor 15 Min …“ – oder, wenn eine feste Uhrzeit gilt
- * (Tipp in der 24-Stunden-Ansicht, D-032), nur „um 14:15“.
- */
-export function WhenSelect({ value, onChange }: { value: string; onChange: (key: string) => void }) {
-  const clock = useEntryClock();
-  if (clock)
-    return (
-      <span className="mc-when mc-at" aria-label={`Zeitpunkt: um ${clock}`}>
-        um {clock}
-      </span>
-    );
-  return (
-    <label className="mc-when">
-      <span className="sr-only">Zeitpunkt</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {TIME_CHOICES.map((c) => (
-          <option key={c.key} value={c.key}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 
 /** Nach dem Speichern: was sich verändert hat und ein Anstoß für den nächsten Eintrag. */
 export interface SavedInfo {
@@ -629,14 +604,15 @@ export function LastMealLine({ tracker, entries, now }: { tracker: Tracker; entr
   );
 }
 
-/** `today` ist der Tagebuch-Tag der Seite: nach Mitternacht (bis 4 Uhr) gehört ein Eintrag noch zum Vortag – ohne Datum. */
+/** `today` ist der Tagebuch-Tag der Seite (Bezug für „besser als gestern“). Die Uhrzeit oben trägt ein Datum, wenn der Eintrag nicht zum heutigen Tagebuch-Tag gehört (nach Mitternacht bis 4 Uhr zählt noch der Vortag). */
 export function SavedCard({ saved, undone, today, onClose, onUndo, onEdit }: { saved: SavedInfo; undone: boolean; today: string; onClose: () => void; onUndo: () => void; onEdit: () => void }) {
   const ts = new Date(saved.entry.timestamp);
   return (
     <section className={`saved-card ${undone ? 'undone' : ''}`} role="status">
       <div className="saved-head">
         <span className="saved-check" aria-hidden>{undone ? '↺' : '✓'}</span>
-        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${formatClock(ts)}${entryDay(saved.entry.timestamp) !== today ? ` am ${ts.toLocaleDateString('de-DE')}` : ''}`}</strong>
+        {/* F2: an einem anderen Tag als heute immer mit Datum („14:00 am 03.12.“) – auch beim Nachtragen auf „Heute“ */}
+        <strong>{undone ? 'Rückgängig gemacht – der Eintrag ist entfernt.' : `Gespeichert · ${savedAtText(ts, new Date())}`}</strong>
         <button className="btn ghost small icon-btn" onClick={onClose} aria-label="Rückmeldung schließen">✕</button>
       </div>
       {!undone && (
