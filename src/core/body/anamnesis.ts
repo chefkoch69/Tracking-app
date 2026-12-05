@@ -85,14 +85,14 @@ export function onsetChoiceLabels(ref: Date, now: Date): [OnsetChoice, string][]
 
 /**
  * Wie {@link onsetText}, aber beim Nachtragen ohne „heute“/„gestern“ (die meinten den Tag des Eintrags, nicht heute):
- * „seit Do 03.12. 21:00“ · „seit Vortag 02.12.“. Ältere Angaben wie bisher mit Datum.
+ * „seit Do 03.12. 21:00“ · „seit Mi 02.12.“ (Wochentag wie im Chip). Ältere Angaben wie bisher mit Datum.
  */
 export function onsetTextAt(o: Onset, ref: Date, now: Date): string {
   if (!isBackfill(ref, now)) return onsetText(o, ref);
   const n = onsetDays(o, ref);
   if (n > 1) return onsetText(o, ref);
   const at = o.time ? ` ${o.time}` : '';
-  const s = n <= 0 ? `seit ${wdDate(o.date)}${at}` : `seit Vortag ${ddmm(o.date)}${at}`;
+  const s = `seit ${wdDate(o.date)}${at}`;
   return o.mode ? `${s}, ${o.mode === 'sudden' ? 'plötzlich' : 'allmählich'}` : s;
 }
 
@@ -132,13 +132,17 @@ export function lastOnset(obs: { region: string; feature: string; timestamp: str
   return age <= 60 ? hit.onset : undefined;
 }
 
-/** Alle Angaben einer Beobachtung als kurze Teile in fester Reihenfolge (für Körper, Tag, Arztbericht). */
-export function observationDetails(o: BodyObservation, ref: Date): string[] {
+/**
+ * Alle Angaben einer Beobachtung als kurze Teile in fester Reihenfolge (für Körper, Tag, Arztbericht).
+ * `now` (K2, Review): mit angegeben steht „seit …“ beim Nachtragen mit Datum statt „seit gestern“ ({@link onsetTextAt}) –
+ * „gestern“ meinte den Tag des Eintrags und läse sich in der Karte oder der Tagesansicht wie gestern von heute aus.
+ */
+export function observationDetails(o: BodyObservation, ref: Date, now?: Date): string[] {
   const out: string[] = [];
   // Bauch: gewählte Felder im Schema 1–6 („Wo im Bauch?“)
   if (o.zones?.length) out.push(o.zones.map((z) => BODY_MAPS.abdomen.regions.find((r) => r.id === z)?.label ?? z).join(', '));
   if (o.quality?.length) out.push(o.quality.join(', '));
-  if (o.onset) out.push(onsetText(o.onset, ref));
+  if (o.onset) out.push(now ? onsetTextAt(o.onset, ref, now) : onsetText(o.onset, ref));
   if (o.context?.length) out.push(o.context.join(', '));
   if (o.pattern) {
     const p = PATTERNS.find((x) => x.id === o.pattern)!.label;
@@ -155,8 +159,8 @@ export function observationDetails(o: BodyObservation, ref: Date): string[] {
 }
 
 /** B3: Angaben zu einer Beschwerde ohne Körperstelle – gleiche Reihenfolge wie bei Körperstellen. */
-export function detailParts(d: SymptomDetail | undefined, ref: Date): string[] {
-  return d ? observationDetails({ region: '', feature: '', ...d }, ref) : [];
+export function detailParts(d: SymptomDetail | undefined, ref: Date, now?: Date): string[] {
+  return d ? observationDetails({ region: '', feature: '', ...d }, ref, now) : [];
 }
 
 /** Ist mindestens eine Angabe gemacht? Eine Notiz allein zählt auch (D-031). */

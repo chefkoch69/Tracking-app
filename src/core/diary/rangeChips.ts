@@ -39,9 +39,12 @@ const plus = (clock: string, min: number) => {
 /**
  * Wo die Räder „von“ bzw. „bis“ beim ersten Tipp beginnen (sichtbar gesetzt, mit ✕ entfernbar):
  * bei der Uhrzeit des Eintrags (`ref`). „bis“ liegt nie vor „von“ – sonst „von“ + 30 Min.
+ * Review (D-039 (7)): am heutigen Tag (`now` im selben Tagebuch-Tag) liegt „bis“ nie nach jetzt – dann kein Startwert
+ * (undefined; z. B. „von jetzt“, dann Tipp auf „bis“: die Beschwerde hält vermutlich noch an).
  */
-export function rangeWheelStart(which: 'from' | 'to', ref: Date, from?: string): string {
+export function rangeWheelStart(which: 'from' | 'to', ref: Date, from?: string, now?: Date): string | undefined {
   const own = formatClock(ref);
-  if (which === 'to' && from && CLOCK.test(from) && dayMinutes(own) <= dayMinutes(from)) return plus(from, 30);
-  return own;
+  const s = which === 'to' && from && CLOCK.test(from) && dayMinutes(own) <= dayMinutes(from) ? plus(from, 30) : own;
+  if (which === 'to' && now && diaryDay(now) === diaryDay(ref) && dayMinutes(s) > dayMinutes(formatClock(now))) return undefined;
+  return s;
 }

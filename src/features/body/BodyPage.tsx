@@ -245,7 +245,7 @@ function HistoryRow({ o, open, onToggle, onRemove }: { o: Observation; open: boo
   const { data } = useStore();
   const level = observationLevel(o);
   const strength = o.score !== undefined ? `${o.score}/10` : o.level !== undefined ? levelName(o.level) : undefined;
-  const details = observationDetails(o, new Date(o.timestamp));
+  const details = observationDetails(o, new Date(o.timestamp), new Date());
   const text = (
     <>
       <span className="rs-when">{when(o)}</span>

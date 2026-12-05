@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onsetChoiceLabels, onsetFrom, onsetTextAt } from '../body/anamnesis';
+import { detailParts, onsetChoiceLabels, onsetFrom, onsetTextAt } from '../body/anamnesis';
 import { rangeAgoChips, rangeWheelStart } from '../diary/rangeChips';
 
 // K2 (D-039): Beschwerde „Seit wann?“ und von–bis – beim Nachtragen nichts von heute. Nur synthetische Daten.
@@ -27,10 +27,21 @@ describe('„Seit wann?“: Beschriftung der Chips (K2)', () => {
   });
   it('Hinweis beim Nachtragen ohne „heute/gestern“', () => {
     expect(onsetTextAt({ date: '2026-12-03', time: '21:00' }, at(3, 21, 0), NOW)).toBe('seit Do 03.12. 21:00');
-    expect(onsetTextAt({ date: '2026-12-02', mode: 'sudden' }, at(3, 21, 0), NOW)).toBe('seit Vortag 02.12., plötzlich');
+    // Review: „seit Mi 02.12.“ (Wochentag wie im Chip) statt „seit Vortag 02.12.“
+    expect(onsetTextAt({ date: '2026-12-02', mode: 'sudden' }, at(3, 21, 0), NOW)).toBe('seit Mi 02.12., plötzlich');
     expect(onsetTextAt({ date: '2026-11-28' }, at(3, 21, 0), NOW)).toBe('seit 28.11. (5 Tage)');
     // heute wie bisher
     expect(onsetTextAt({ date: '2026-12-05', time: '14:00' }, at(5, 14, 30), NOW)).toBe('seit heute 14:00');
+  });
+});
+
+describe('Zusammenfassung der Angaben beim Nachtragen (Review K2)', () => {
+  it('Karte und Tagesansicht: mit `now` beim Nachtragen Datum statt „seit gestern“, heute wie bisher', () => {
+    const d = { onset: { date: '2026-12-03' } };
+    // 05.12. für den 04.12. nachgetragen: nicht „seit gestern“ (läse sich wie 04.12.)
+    expect(detailParts(d, at(4, 21, 45), NOW)).toEqual(['seit Do 03.12.']);
+    expect(detailParts(d, at(4, 21, 45))).toEqual(['seit gestern']);
+    expect(detailParts({ onset: { date: '2026-12-04' } }, at(5, 14, 0), NOW)).toEqual(['seit gestern']);
   });
 });
 
@@ -51,5 +62,15 @@ describe('von–bis: Chips und Startwerte (K2)', () => {
     expect(rangeWheelStart('to', at(3, 21, 0), '21:30')).toBe('22:00');
     // über Mitternacht: „von“ 23:00, Eintrag 00:30 → „bis“ beim Eintrag
     expect(rangeWheelStart('to', at(4, 0, 30), '23:00')).toBe('00:30');
+  });
+  it('heute nie in der Zukunft (Review): „von jetzt“ → „bis“ ohne Startwert; sonst wie bisher', () => {
+    const now = at(5, 14, 0);
+    expect(rangeWheelStart('to', now, '14:00', now)).toBeUndefined();
+    expect(rangeWheelStart('to', now, '13:50', now)).toBe('14:00');
+    expect(rangeWheelStart('to', now, '13:00', now)).toBe('14:00');
+    // gewählter Zeitpunkt vor 1 Std, „von“ 13:20 → „bis“ 13:50 liegt nicht in der Zukunft
+    expect(rangeWheelStart('to', at(5, 13, 0), '13:20', now)).toBe('13:50');
+    // Nachtragen (früherer Tag): unverändert
+    expect(rangeWheelStart('to', at(3, 21, 0), '21:30', now)).toBe('22:00');
   });
 });

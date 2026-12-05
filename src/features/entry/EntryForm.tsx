@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { dayKey, diaryDay, toLocalInput } from '../../core/model/dates';
+import { diaryDay, toLocalInput } from '../../core/model/dates';
 import { EntryDayProvider } from '../../components/entryContext';
 import { FIELD_TYPES, conditionMet, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
 import { questionFor } from '../../core/diary/moments';
@@ -35,22 +35,16 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
 
 /** Generisches Eingabeformular – vollständig aus der Feldkonfiguration erzeugt. */
 function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: Entry; date?: string }) {
-  const { data, dispatch } = useStore();
+  const { dispatch } = useStore();
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
     Object.fromEntries(
       tracker.fields.map((f) => {
         if (entry && f.id in entry.values) return [f.id, entry.values[f.id]];
-        // Zeitraum "seit dem Aufstehen": Beginn mit der Aufstehzeit des Tages vorbelegen.
-        const wake = data.health?.[date ?? dayKey(new Date())]?.wake;
-        if (!entry && f.type === 'timerange' && f.config.fromWake && wake) return [f.id, { from: wake, to: '' }];
+        // D-039 (1), Review K2: Zeitraum „seit dem Aufwachen“ (`fromWake`) wird nicht vorausgefüllt – die Aufwachzeit ist
+        // nur der Startwert des Rads „von“ (TimeRangeInput); sonst sähe ein ungefragter Wert wie eine Antwort aus.
         return [f.id, FIELD_TYPES[f.type].emptyValue(f)];
       }),
     ),
-  );
-  // D-039 (1), K2: der Beginn „seit dem Aufwachen“ ist nur vorgeschlagen – ein „von“ ohne „bis“ hieße jetzt „hält noch an“
-  // und würde sonst ungefragt gespeichert. Unverändert vorbelegte Zeiträume werden deshalb nicht gespeichert.
-  const [prefilled, setPrefilled] = useState<Set<string>>(
-    () => new Set(entry ? [] : tracker.fields.filter((f) => f.type === 'timerange' && f.config.fromWake && data.health?.[date ?? dayKey(new Date())]?.wake).map((f) => f.id)),
   );
   const [when, setWhen] = useState(() => {
     if (entry) return toLocalInput(new Date(entry.timestamp));
@@ -98,7 +92,7 @@ function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: E
       timestamp: entry && when === toLocalInput(new Date(entry.timestamp)) ? entry.timestamp : (Number.isNaN(ts.getTime()) ? new Date() : ts).toISOString(),
       // Werte entfernter Felder bleiben beim Bearbeiten erhalten.
       // Leere Angaben nicht mitspeichern (sonst stehen lauter leere Felder im Eintrag).
-      values: Object.fromEntries(Object.entries({ ...(entry?.values ?? {}), ...values }).filter(([id, v]) => !isEmptyValue(v as FieldValue) && !prefilled.has(id))),
+      values: Object.fromEntries(Object.entries({ ...(entry?.values ?? {}), ...values }).filter(([, v]) => !isEmptyValue(v as FieldValue))),
     };
     dispatch({ type: 'entry/save', entry: saved });
     if (again) {
@@ -173,7 +167,6 @@ function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: E
                           value={stressEvents ? events.filter((event) => event !== 'Stress') : values[f.id] ?? null}
                           onChange={(v) => {
                             setExpanded((previous) => ({ ...previous, [name]: true }));
-                            if (prefilled.has(f.id)) setPrefilled((p) => new Set([...p].filter((x) => x !== f.id)));
                             setValues((s) => ({ ...s, [f.id]: stressEvents && hasStress && Array.isArray(v) ? [...v, 'Stress'] : v }));
                           }}
                         />

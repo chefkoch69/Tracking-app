@@ -1,5 +1,5 @@
 import { detailParts, observationDetails } from '../body/anamnesis';
-import { formatValue, isAnswered, isEmptyValue, polarityOf, severity } from '../fields/fieldTypes';
+import { formatValue, isEmptyValue, polarityOf, severity, shownInSummary } from '../fields/fieldTypes';
 import type { Entry, FieldDef, Tracker } from '../model/types';
 import { levelText, symptomWord } from './feedback';
 import { valueWord } from './whenText';
@@ -83,7 +83,7 @@ const SHORT: Record<string, string> = {
  * `wake`: Aufwachzeit des Tages (Health oder selbst) – mit „Aufgestanden um“ steht dann auch die
  * Liegedauer da („30 Min liegen geblieben“, D-026). Sie wird berechnet, nicht gespeichert.
  */
-export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string; noNotes?: boolean } = {}): EntryStory {
+export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string; noNotes?: boolean; now?: Date } = {}): EntryStory {
   const v = entry.values;
   const used = new Set<string>();
   const evField = byLabel(tracker, 'Was ist passiert?');
@@ -142,14 +142,15 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string;
       });
     const sd = entry.symptomDetails?.[f.id];
     // EINTRAG-10: wo die Notizen gleich darunter stehen (Fenster der Tagesansicht), nicht doppelt zeigen
-    details.push(...detailParts(ctx.noNotes && sd ? { ...sd, note: undefined } : sd, new Date(entry.timestamp)));
+    // K2 (Review): mit `now` beim Nachtragen „seit Do 03.12.“ statt „seit gestern“
+    details.push(...detailParts(ctx.noNotes && sd ? { ...sd, note: undefined } : sd, new Date(entry.timestamp), ctx.now));
     symptoms.push({ label: f.label, value: x, level: severity(f, x) ?? 0, text: levelText(f, x), word: symptomWord(f, x), details });
   }
   symptoms.sort((a, b) => b.value - a.value);
   const body = (entry.body ?? []).map((o) => {
     const lvl = o.score !== undefined ? ` ${o.score}/10` : o.level !== undefined ? ` ${levelName(o.level)}` : '';
     const feat = FEATURES.find((f) => f.id === o.feature)?.label ?? o.feature.replace(/^eigen-/, '').replace(/-/g, ' ');
-    return [`${regionName(o.region)}: ${feat}${lvl}`, ...observationDetails(o, new Date(entry.timestamp))].join(' · ');
+    return [`${regionName(o.region)}: ${feat}${lvl}`, ...observationDetails(o, new Date(entry.timestamp), ctx.now)].join(' · ');
   });
   if (!titles.length && body.length) {
     icon = '🚶';
@@ -184,8 +185,8 @@ export function entryStory(tracker: Tracker, entry: Entry, ctx: { wake?: string;
   const up = byLabel(tracker, UP_LABEL);
   const lie = up && typeof v[up.id] === 'string' ? lieMinutes(ctx.wake, v[up.id] as string) : null;
   const facts = tracker.fields
-    // K4: ein ausdrückliches „nein“ steht im Satz („Gelesen: Nein“), eine fehlende Antwort nicht
-    .filter((f: FieldDef) => !used.has(f.id) && isAnswered(v[f.id]))
+    // K4 (Review): false steht wie bisher nicht im Satz – alte false-Werte sind meist ungefragt (shownInSummary)
+    .filter((f: FieldDef) => !used.has(f.id) && shownInSummary(v[f.id]))
     .flatMap((f) => {
       // Skalen als Wort wie auf den Tasten („Schlaf: gut“) – nicht „4 (gut)“
       const x = v[f.id];

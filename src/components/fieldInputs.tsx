@@ -107,17 +107,21 @@ function ScaleInput({ field, value, onChange, id }: InputProps) {
  * Zeitraum von–bis (Beschwerde), K2 (D-039):
  * - heute „jetzt“ und für „von“ „vor 30 Min · vor 1 Std · vor 2 Std“; beim Nachtragen nichts davon.
  * - Ein Tipp auf ein leeres Rad setzt die Uhrzeit des Eintrags (beim Nachtragen also nicht jetzt), „bis“ nie vor „von“.
- * - „hält noch an“: „bis“ bleibt leer – so wird es gespeichert (ein „von“ ohne „bis“ heißt „hält noch an“).
+ * - „hält noch an“: „bis“ bleibt leer – so wird es gespeichert. Der Chip ist erst gewählt, wenn man ihn antippt (ein nur
+ *   gesetztes „von“ sieht nicht wie eine Antwort zu „bis“ aus, D-039 (9)); heute liegt der Startwert von „bis“ nie nach jetzt.
  * - „seit dem Aufwachen“ fragt die Aufwachzeit mit dem Startwert aus F3 (Wecker vom Vorabend, letzte Aufwachzeit, 07:00).
+ *   Felder mit `fromWake`: das Rad „von“ startet bei der Aufwachzeit – nur Startwert, nichts vorausgefüllt (D-039 (1)).
  */
-function TimeRangeInput({ value, onChange, id }: InputProps) {
+function TimeRangeInput({ field, value, onChange, id }: InputProps) {
   const v = isTimeRange(value) ? value : { from: '', to: '' };
   const now = () => clockOf(new Date());
   // D-039: „jetzt“ und „vor …“ nur am heutigen Tag – beim Nachtragen wären es falsche Uhrzeiten
   const at = useEntryMoment();
   const showNow = nowAllowed(undefined, at);
   const ago = showNow ? rangeAgoChips(new Date()) : [];
-  const ongoing = !!v.from && !v.to;
+  /** „hält noch an“ angetippt – oder beim Öffnen schon so gespeichert (Bearbeiten) */
+  const [ongoingTap, setOngoingTap] = useState(() => !!v.from && !v.to);
+  const ongoing = ongoingTap && !!v.from && !v.to;
   const d = rangeMinutes(v);
   const { data, dispatch } = useStore();
   const day = useEntryDay();
@@ -139,7 +143,7 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
       <div className="tr-part" role="group" aria-label="von">
         <small aria-hidden>von</small>
         <span className="inline">
-          <TapTimeInput label="von" value={v.from} onChange={(x) => onChange({ ...v, from: x })} start={() => rangeWheelStart('from', at.ref)} clearLabel="Beginn entfernen" />
+          <TapTimeInput label="von" value={v.from} onChange={(x) => onChange({ ...v, from: x })} start={() => (field.config.fromWake && wake ? wake : rangeWheelStart('from', at.ref))} clearLabel="Beginn entfernen" />
         </span>
         {showNow && (
           <span className="chips tr-chips">
@@ -155,13 +159,22 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
       <div className="tr-part" role="group" aria-label="bis">
         <small aria-hidden>bis</small>
         <span className="inline">
-          <TapTimeInput label="bis" value={v.to} onChange={(x) => onChange({ ...v, to: x })} start={() => rangeWheelStart('to', at.ref, v.from)} clearLabel="Ende entfernen" />
+          <TapTimeInput label="bis" value={v.to} onChange={(x) => onChange({ ...v, to: x })} start={() => rangeWheelStart('to', at.ref, v.from, new Date())} clearLabel="Ende entfernen" />
         </span>
         {(showNow || v.from) && (
           <span className="chips tr-chips">
             {showNow && <button type="button" className="chip small" onClick={() => onChange({ ...v, to: now() })}>jetzt</button>}
             {v.from && (
-              <button type="button" className={`chip small ${ongoing ? 'active' : ''}`} aria-pressed={ongoing} onClick={() => onChange({ ...v, to: '' })}>
+              <button
+                type="button"
+                className={`chip small ${ongoing ? 'active' : ''}`}
+                aria-pressed={ongoing}
+                onClick={() => {
+                  // zweiter Tipp nimmt die Wahl zurück (gespeichert ist es dasselbe: „bis“ leer)
+                  setOngoingTap(!ongoing);
+                  if (!ongoing) onChange({ ...v, to: '' });
+                }}
+              >
                 hält noch an
               </button>
             )}

@@ -185,7 +185,7 @@ export function MomentCard({
       const dsFilled = ds.filter((d) => isAnswered(values[d.id]));
       // offen, wenn angetippt – oder wenn eine genauere Angabe einen Fehler hat (sonst hielte „Speichern“ still an)
       const open = moreFor === f.id || ds.some((d) => !!errors[d.id]);
-      const summary = [...dsFilled.map((d) => formatValue(d, values[d.id])), ...detailParts({ ...sym[f.id], note: undefined }, refDate)].join(' · ');
+      const summary = [...dsFilled.map((d) => formatValue(d, values[d.id])), ...detailParts({ ...sym[f.id], note: undefined }, refDate, new Date())].join(' · ');
       return (
         <div key={f.id} className="cs-block">
           <CompactScale field={f} value={values[f.id] ?? null} prev={last(f)} onChange={(v) => set(f, v)} />

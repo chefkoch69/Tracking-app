@@ -310,7 +310,7 @@ export function QuickCheck({
         const open = openId === f.id;
         const summary = [
           ...ds.filter((d) => isAnswered(details[d.id])).map((d) => formatValue(d, details[d.id])),
-          ...detailParts({ ...more[f.id], note: undefined }, refDate),
+          ...detailParts({ ...more[f.id], note: undefined }, refDate, new Date()),
         ].join(' · ');
         return (
           <div key={f.id} id={`qc-det-${f.id}`} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>
