@@ -220,7 +220,9 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
   const today = diaryDay(now);
   const todays = entries.filter((e) => entryDay(e.timestamp) === today).reverse();
   const rhythm = useMemo(() => dayRhythm(tracker, data.entries, parseDayKey(today)), [tracker, data.entries, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
+  // K3 (Review): zuerst, was es um den gewählten Zeitpunkt schon gab
+  const favClock = formatClock(when);
+  const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6, favClock), [tracker, data.entries, favClock]);
   const suggestion = suggestedMoment(tracker, data.entries, now);
 
   /** Letzter erfasster Wert je Feld – in den 24 h vor dem gewählten Zeitpunkt (nicht danach). */

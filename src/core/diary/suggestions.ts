@@ -48,6 +48,12 @@ const clockDistance = (a: number, b: number) => {
   return Math.min(d, 1440 - d);
 };
 
+/** Liegt `at` (Uhrzeit) höchstens `window` Minuten von `clock` („HH:MM“) entfernt, über Mitternacht gerechnet? */
+export function nearClock(at: Date, clock: string | undefined, window = SUGGEST_WINDOW_MIN): boolean {
+  const m = clock ? CLOCK.exec(clock) : null;
+  return !!m && clockDistance(minutesOfDay(at), Number(m[1]) * 60 + Number(m[2])) <= window;
+}
+
 /**
  * Vorschläge sortiert: zuerst alles, was es um `clock` („HH:MM“, ±{@link SUGGEST_WINDOW_MIN}) schon gab –
  * darin, was um diese Uhrzeit am häufigsten war –, danach der Rest nach Häufigkeit; bei Gleichstand das zuletzt
