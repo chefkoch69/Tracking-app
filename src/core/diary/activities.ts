@@ -336,3 +336,52 @@ export function endedNowStart(day: string, now: Date, minutes: number): Date | n
   d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
   return diaryDay(d) === day ? d : null;
 }
+
+/** K1: Dauer, mit der „bis …“ rechnet, wenn es von derselben Aktivität keine frühere Dauer gibt. */
+export const UNTIL_DEFAULT_MINUTES = 30;
+
+/**
+ * K1: Dauer der letzten Aktivität mit demselben Namen (Groß/Klein egal) vor `before`, in Minuten –
+ * nur abgeschlossene mit Dauer, keine laufenden. Ohne Namen oder ohne frühere Dauer: undefined.
+ */
+export function lastActivityMinutes(entries: Entry[], name: string | undefined, before: Date): number | undefined {
+  const key = normLabel(name ?? '');
+  if (!key) return undefined;
+  const end = before.getTime();
+  let best: { t: number; m: number } | undefined;
+  for (const e of entries) {
+    const a = e.activity;
+    if (!a?.minutes || a.minutes <= 0 || normLabel(a.name ?? '') !== key) continue;
+    const t = new Date(e.timestamp).getTime();
+    if (!(t < end)) continue;
+    if (!best || t > best.t) best = { t, m: a.minutes };
+  }
+  return best?.m;
+}
+
+/**
+ * K1 (D-039 (2)): Startwerte für „bis …“ – dieselbe Rechnung wie bei den Dauer-Knöpfen (T6, {@link endedNowStart}).
+ * - `auto` (heute, Beginn nicht angefasst, keine feste Uhrzeit): „bis …“ heißt „gerade zu Ende“ – Ende = jetzt,
+ *   Beginn = jetzt − Dauer (auf 5 Minuten abgerundet). Läge der Beginn vor 04:00, gilt der Fall ohne `auto`.
+ * - sonst (gewählter Beginn, früherer Tag, Bearbeiten): kein neuer Beginn; das Rad „bis“ startet bei Beginn + Dauer.
+ *   Heute liegt dieser Startwert nicht nach jetzt (ein Ende in der Zukunft ist fast nie gemeint), solange der Beginn
+ *   mindestens 5 Minuten zurückliegt.
+ * `minutes`: letzte Dauer derselben Aktivität ({@link lastActivityMinutes}), sonst {@link UNTIL_DEFAULT_MINUTES}.
+ * Ergebnis `start` nur, wenn sich der Beginn ändern soll; `until` „HH:MM“ – oder null ohne Beginn.
+ */
+export function untilPreset(
+  day: string,
+  now: Date,
+  opts: { start: Date | null; auto: boolean; minutes?: number },
+): { start?: Date; until: string } | null {
+  const m = opts.minutes && opts.minutes > 0 ? Math.min(opts.minutes, MAX_ACTIVITY_HOURS * 60) : UNTIL_DEFAULT_MINUTES;
+  if (opts.auto) {
+    const s = endedNowStart(day, now, m);
+    if (s) return { start: s, until: formatClock(now) };
+  }
+  if (!opts.start || !Number.isFinite(opts.start.getTime())) return null;
+  let end = new Date(opts.start.getTime() + m * 60000);
+  // heute nicht über jetzt hinaus – außer der Beginn liegt kaum vor jetzt (sonst stünde „bis“ auf dem Beginn)
+  if (day === diaryDay(now) && end.getTime() > now.getTime() && now.getTime() - opts.start.getTime() >= 5 * 60000) end = now;
+  return { until: formatClock(end) };
+}

@@ -15,10 +15,13 @@ import {
   durationText,
   endedNowStart,
   finishActivity,
+  lastActivityMinutes,
   minutesBetween,
   runningActivities,
+  untilPreset,
   withActivity,
 } from '../../core/diary/activities';
+import { TapTimeInput } from '../../components/fieldInputs';
 import { clockOnDiaryDay } from '../../core/diary/entryTime';
 import { normLabel } from '../../core/fields/labels';
 import { diaryDay, entryDay, formatClock } from '../../core/model/dates';
@@ -136,6 +139,14 @@ export function ActivityForm({
     if (!autoStart) return;
     const s = m ? endedNowStart(day, new Date(), m) : null;
     setStart(s ? formatClock(s) : startDefault);
+  };
+  /**
+   * K1 (D-039): Startwerte für „bis …“ mit der letzten Dauer derselben Aktivität (sonst 30 Min) – heute mit
+   * unberührtem Beginn setzt „bis …“ Ende = jetzt und Beginn = jetzt − Dauer, sonst startet das Rad bei Beginn + Dauer.
+   */
+  const untilFor = (auto: boolean) => {
+    const t = new Date();
+    return untilPreset(day, t, { start: startAt, auto, minutes: lastActivityMinutes(data.entries, effName, startAt ?? t) });
   };
   const chipEnd = mode === 'chip' && minutes && startAt ? new Date(startAt.getTime() + minutes * 60000) : null;
   const inFuture = !!chipEnd && chipEnd.getTime() > now.getTime() + 5 * 60000;
@@ -333,7 +344,14 @@ export function ActivityForm({
               pickDuration(undefined);
               // D-034: „bis …“ beginnt beim Ende des Entwurfs (die Länge bleibt)
               if (mode !== 'until' && draft && startAt && effMinutes) setUntil(formatClock(new Date(startAt.getTime() + effMinutes * 60000)));
-              else if (mode === 'until') sendDraft(start, undefined);
+              else if (mode !== 'until' && autoStart && !until) {
+                // K1: heute, Beginn unberührt – „bis …“ heißt „gerade zu Ende“ (wie die Dauer-Knöpfe)
+                const p = untilFor(true);
+                if (p?.start) {
+                  setStart(formatClock(p.start));
+                  setUntil(p.until);
+                }
+              } else if (mode === 'until') sendDraft(start, undefined);
             }}
           >
             bis …
@@ -356,13 +374,15 @@ export function ActivityForm({
         {mode === 'until' && (
           <div className="act-until">
             <label htmlFor="act-until">bis</label>
-            <input
+            {/* K1: ein Tipp auf das leere Feld setzt Beginn + letzte Dauer (sonst + 30 Min) – sichtbar, mit ✕ */}
+            <TapTimeInput
               id="act-until"
-              type="time"
               value={until}
-              onChange={(e) => {
-                setUntil(e.target.value);
-                const m = startAt && e.target.value ? minutesBetween(startAt, e.target.value) : null;
+              start={() => untilFor(false)?.until}
+              clearLabel="Ende entfernen"
+              onChange={(v) => {
+                setUntil(v);
+                const m = startAt && v ? minutesBetween(startAt, v) : null;
                 if (m !== null) sendDraft(start, m);
               }}
             />

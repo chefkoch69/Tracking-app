@@ -1,0 +1,18 @@
+/* D-039 K1–K5 – kleine Vorbelegungen. Große Tippflächen (44 px), hell. */
+
+/* K1: „bis …“ bei Aktivitäten – ✕ neben dem Rad */
+.act-until .time-clear { min-width: 44px; min-height: 44px; justify-content: center; }
+
+/* K2: Beschwerde von–bis – Rad, ✕ und Chips („vor 30 Min“, „hält noch an“) je Zeile */
+.timerange .tr-part { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.timerange .tr-part > small { color: var(--muted); font-weight: 600; }
+.timerange .tr-part .inline { display: inline-flex; align-items: center; gap: 0.35rem; }
+.timerange .tr-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.timerange .chip, .timerange-wrap .chip { min-height: 44px; }
+.timerange .time-clear { min-width: 44px; justify-content: center; }
+.timerange input[type='time'] { min-height: 44px; }
+.wake-ask { flex-wrap: wrap; gap: 0.4rem; }
+.wake-ask input[type='time'], .wake-ask .btn { min-height: 44px; }
+
+/* K2: „Seit wann?“ – Chips und Uhrzeit mit großen Tippflächen */
+.anam .chips .chip { min-height: 44px; }
