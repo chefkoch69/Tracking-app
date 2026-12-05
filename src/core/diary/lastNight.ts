@@ -6,7 +6,12 @@ import { dayCheckins } from './moments';
 
 /**
  * D-039 (6) – „Schlaf (letzte Nacht)“: Was die letzte Nacht beschreibt, gehört zu dem Tag, an dem es passiert ist.
- * - „Handy weggelegt um“ gehört zum **Abend davor** (Abend-Eintrag des Vortags, sonst Tageseintrag des Vortags).
+ * - „Handy weggelegt um“ gehört zum **Abend davor**: steht es im Abend-Eintrag des Vortags, wird dieser geändert.
+ *   Ohne Abend-Eintrag bleibt es im Tageseintrag des Morgens (wie Schlafdauer und Aufwachzeit, und wie es die
+ *   Schlaf-Karte schon immer gespeichert hat) – ein Wert dort meint also immer die Nacht **vor** diesem Tag. So
+ *   bedeutet ein Tageseintrag nie zwei verschiedene Nächte, alte Werte bleiben ohne Umbau richtig (Review F5).
+ *   Gezählt wird er zum Vorabend: {@link eveningValue}, und der Tageswert des Morgens enthält ihn nicht
+ *   (`dayFieldValue`).
  * - „Wecker gestellt auf“ gehört zu dem **Morgen, an dem er klingelt** – gespeichert dort, wo er zuerst
  *   angegeben wurde (Morgen-Eintrag, sonst Abend-Eintrag des Vortags), gelesen immer über {@link alarmFor}.
  * - alles andere zum Morgen-Eintrag, sonst zum Tageseintrag dieses Tags.
@@ -15,8 +20,11 @@ import { dayCheckins } from './moments';
 export const ALARM_LABEL = 'Wecker gestellt auf';
 /** Gehört zum Abend davor (wird beim Schlafengehen gefragt). */
 export const EVENING_NIGHT_LABELS = new Set(['handy weggelegt um']);
+/** Beschreibt das Feld den Abend davor (Handy weggelegt)? */
+export const isEveningNightField = (f: Pick<FieldDef, 'label'>): boolean => EVENING_NIGHT_LABELS.has(normLabel(f.label));
 
 const prevDay = (day: string) => dayKey(addDays(parseDayKey(day), -1));
+const nextDay = (day: string) => dayKey(addDays(parseDayKey(day), 1));
 
 /** Tageseintrag (daily) eines Tags, falls vorhanden. */
 export function dailyOf(t: Pick<Tracker, 'id'>, entries: Entry[], day: string): Entry | undefined {
@@ -34,7 +42,7 @@ const has = (e: Entry | undefined, f: FieldDef) => !!e && !isEmptyValue(e.values
 export function sleepTarget(t: Tracker, f: FieldDef, day: string, entries: Entry[]): SleepTarget {
   const morning = dayCheckins(t, entries, day).morning;
   const evening = dayCheckins(t, entries, prevDay(day)).evening;
-  if (EVENING_NIGHT_LABELS.has(normLabel(f.label))) return evening ? { kind: 'entry', entry: evening } : { kind: 'daily', day: prevDay(day) };
+  if (isEveningNightField(f)) return evening ? { kind: 'entry', entry: evening } : { kind: 'daily', day };
   if (normLabel(f.label) === normLabel(ALARM_LABEL)) {
     if (has(morning, f)) return { kind: 'entry', entry: morning! };
     if (has(evening, f)) return { kind: 'entry', entry: evening! };
@@ -47,16 +55,24 @@ export function sleepValue(t: Tracker, f: FieldDef, day: string, entries: Entry[
   const target = sleepTarget(t, f, day, entries);
   const own = target.kind === 'entry' ? target.entry.values[f.id] : dailyOf(t, entries, target.day)?.values[f.id];
   if (!isEmptyValue(own)) return own as FieldValue;
-  // Frühere Fassungen schrieben „Handy weggelegt“ der letzten Nacht in den Tageseintrag dieses Tags – weiter lesbar
-  if (EVENING_NIGHT_LABELS.has(normLabel(f.label))) {
-    const legacy = dailyOf(t, entries, day)?.values[f.id];
-    if (!isEmptyValue(legacy)) return legacy as FieldValue;
-  }
+  // Steht es (noch) im Tageseintrag dieses Tags, ist es dieselbe Nacht (z. B. vor dem Abend-Eintrag gespeichert)
   if (target.kind === 'entry') {
     const daily = dailyOf(t, entries, day)?.values[f.id];
     if (!isEmptyValue(daily)) return daily as FieldValue;
   }
   return undefined;
+}
+
+/**
+ * „Handy weggelegt“ am Abend von `day` (F5): aus dem Abend-Eintrag dieses Tags, sonst aus „Schlaf (letzte Nacht)“
+ * des nächsten Tags (Tageseintrag des Folgetags). Für andere Felder: undefined.
+ */
+export function eveningValue(t: Tracker, f: FieldDef, day: string, entries: Entry[]): FieldValue | undefined {
+  if (!isEveningNightField(f)) return undefined;
+  const evening = dayCheckins(t, entries, day).evening?.values[f.id];
+  if (!isEmptyValue(evening)) return evening as FieldValue;
+  const next = dailyOf(t, entries, nextDay(day))?.values[f.id];
+  return isEmptyValue(next) ? undefined : (next as FieldValue);
 }
 
 /** Änderung am Speicher: Einträge speichern bzw. entfernen. */
@@ -91,20 +107,13 @@ export function patchDaily(
 }
 
 /**
- * Einen Wert in „Schlaf (letzte Nacht)“ von `day` setzen bzw. leeren (F5). Ein alter, widersprechender Wert im
- * Tageseintrag dieses Tags (frühere Fassung) wird dabei entfernt.
+ * Einen Wert in „Schlaf (letzte Nacht)“ von `day` setzen bzw. leeren (F5). Steht derselbe Wert der Nacht zusätzlich
+ * im Tageseintrag dieses Tags (vor dem Abend- bzw. Morgen-Eintrag gespeichert), wird er dort entfernt – nie ein Wert
+ * eines anderen Tags.
  */
 export function writeSleepValue(t: Tracker, f: FieldDef, day: string, entries: Entry[], v: FieldValue | undefined, now: Date, newId: () => string): EntryChanges {
   const target = sleepTarget(t, f, day, entries);
-  if (target.kind === 'daily') {
-    const out = patchDaily(t, entries, target.day, { [f.id]: v }, now, newId);
-    if (target.day !== day && dailyOf(t, entries, day)?.values[f.id] !== undefined) {
-      const rest = entries.filter((e) => !out.remove.includes(e.id)).map((e) => out.save.find((s) => s.id === e.id) ?? e).concat(out.save.filter((s) => !entries.some((e) => e.id === s.id)));
-      const legacy = patchDaily(t, rest, day, { [f.id]: undefined }, now, newId);
-      return { save: [...out.save, ...legacy.save], remove: [...out.remove, ...legacy.remove] };
-    }
-    return out;
-  }
+  if (target.kind === 'daily') return patchDaily(t, entries, target.day, { [f.id]: v }, now, newId);
   const values = { ...target.entry.values };
   if (v === undefined || v === null || isEmptyValue(v)) delete values[f.id];
   else values[f.id] = v;

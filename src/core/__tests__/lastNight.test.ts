@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TEMPLATES, trackerFromTemplate } from '../fields/templates';
 import { dayFieldValue } from '../diary/feedback';
-import { alarmFor, dailyOf, sleepTarget, sleepValue, writeSleepValue, type EntryChanges } from '../diary/lastNight';
+import { alarmFor, dailyOf, eveningValue, sleepTarget, sleepValue, writeSleepValue, type EntryChanges } from '../diary/lastNight';
 import { entryDay } from '../model/dates';
 import type { Entry, FieldValue } from '../model/types';
 
@@ -28,7 +28,7 @@ const dayValue = (list: Entry[], day: string, label: string) =>
   dayFieldValue(f(label), list.filter((e) => entryDay(e.timestamp) === day), dailyOf(t, list, day));
 
 describe('F5: „Schlaf (letzte Nacht)“ schreibt Handy weggelegt zum Vorabend', () => {
-  it('ohne Abend-Eintrag vom Vortag: der Wert landet beim Vortag, nicht heute (der Fehler aus W6)', () => {
+  it('ohne Abend-Eintrag vom Vortag: der Wert zählt zum Vortag, nicht als heutiger Tageswert (der Fehler aus W6)', () => {
     // Freitag 04.12. morgens: Schlaf-Karte „letzte Nacht“ – Handy um 23:10 weggelegt (Donnerstag Abend)
     let list: Entry[] = [];
     list = apply(list, writeSleepValue(t, f(PHONE), '2026-12-04', list, '23:10', new Date('2026-12-04T08:00:00+01:00'), newId));
@@ -36,8 +36,9 @@ describe('F5: „Schlaf (letzte Nacht)“ schreibt Handy weggelegt zum Vorabend'
     list.push(entry('abend', '2026-12-04T22:30:00+01:00', { [PHONE]: '22:45', [EVENT]: ['schlafen gegangen'] }));
     // Tageswert von heute: nie die Zeit von gestern Nacht (vorher: '23:10' aus dem Tageseintrag von heute)
     expect(dayValue(list, '2026-12-04', PHONE)).not.toBe('23:10');
-    expect(dailyOf(t, list, '2026-12-04')).toBeUndefined();
-    expect(dayValue(list, '2026-12-03', PHONE)).toBe('23:10');
+    // der Abend des Vortags hat die 23:10, der Abend von heute die 22:45
+    expect(eveningValue(t, f(PHONE), '2026-12-03', list)).toBe('23:10');
+    expect(eveningValue(t, f(PHONE), '2026-12-04', list)).toBe('22:45');
     // die Schlaf-Karte für Freitag zeigt weiter die Nacht auf Freitag, die für Samstag die Nacht auf Samstag
     expect(sleepValue(t, f(PHONE), '2026-12-04', list)).toBe('23:10');
     expect(sleepValue(t, f(PHONE), '2026-12-05', list)).toBe('22:45');
@@ -52,13 +53,15 @@ describe('F5: „Schlaf (letzte Nacht)“ schreibt Handy weggelegt zum Vorabend'
     expect(list[0].values[f(PHONE).id]).toBe('23:20');
   });
 
-  it('alter Wert aus früheren Fassungen im Tageseintrag von heute bleibt lesbar und wird beim Ändern entfernt', () => {
+  it('Wert im Tageseintrag von heute (dieselbe Nacht, vor dem Abend-Eintrag gespeichert) wird beim Ändern im Abend-Eintrag entfernt', () => {
     const legacy = entry('d4', '2026-12-04T09:00:00+01:00', { [PHONE]: '23:40' }, true);
-    expect(sleepValue(t, f(PHONE), '2026-12-04', [legacy])).toBe('23:40');
-    const list = apply([legacy], writeSleepValue(t, f(PHONE), '2026-12-04', [legacy], '23:15', new Date('2026-12-04T08:00:00+01:00'), newId));
-    // der leere Tageseintrag von heute verschwindet, der Wert steht beim Vortag
+    const evening = entry('ev', '2026-12-03T22:00:00+01:00', { [EVENT]: ['schlafen gegangen'] });
+    expect(sleepValue(t, f(PHONE), '2026-12-04', [legacy, evening])).toBe('23:40');
+    const list = apply([legacy, evening], writeSleepValue(t, f(PHONE), '2026-12-04', [legacy, evening], '23:15', new Date('2026-12-04T08:00:00+01:00'), newId));
+    // der leere Tageseintrag von heute verschwindet, der Wert steht im Abend-Eintrag des Vortags
     expect(list.find((e) => e.id === 'd4')).toBeUndefined();
-    expect(dayValue(list, '2026-12-03', PHONE)).toBe('23:15');
+    expect(list.find((e) => e.id === 'ev')!.values[f(PHONE).id]).toBe('23:15');
+    expect(eveningValue(t, f(PHONE), '2026-12-03', list)).toBe('23:15');
     expect(dayValue(list, '2026-12-04', PHONE)).toBeUndefined();
   });
 
@@ -100,5 +103,35 @@ describe('N2: alarmFor – ein Wecker je Morgen, eine Funktion für alle Ansicht
     const daily = entry('d', '2026-12-04T12:00:00+01:00', { [ALARM]: '07:15' }, true);
     expect(alarmFor(t, '2026-12-04', [daily])).toEqual({ value: '07:15', source: 'daily', entry: daily });
     expect(alarmFor(t, '2026-12-05', [daily])).toBeUndefined();
+  });
+});
+
+describe('Review F5: ein Tageseintrag meint nie zwei Nächte (alte und neue Werte zusammen)', () => {
+  const at8 = (d: string) => new Date(`${d}T08:00:00+01:00`);
+  it('neuer Wert der Nacht Fr→Sa erscheint nicht an der Nacht Do→Fr und wird dort nicht gelöscht', () => {
+    let list: Entry[] = [];
+    list = apply(list, writeSleepValue(t, f(PHONE), '2026-12-05', list, '23:30', at8('2026-12-05'), newId));
+    expect(sleepValue(t, f(PHONE), '2026-12-05', list)).toBe('23:30');
+    // die Karte vom 04. (Nacht Do→Fr) kennt keinen Wert
+    expect(sleepValue(t, f(PHONE), '2026-12-04', list)).toBeUndefined();
+    list = apply(list, writeSleepValue(t, f(PHONE), '2026-12-04', list, '22:00', at8('2026-12-04'), newId));
+    expect(sleepValue(t, f(PHONE), '2026-12-04', list)).toBe('22:00');
+    expect(sleepValue(t, f(PHONE), '2026-12-05', list)).toBe('23:30');
+  });
+
+  it('gleiches mit Abend-Eintrag am 03.: der Wert vom 05. bleibt', () => {
+    let list: Entry[] = [entry('ev3', '2026-12-03T22:00:00+01:00', { [EVENT]: ['schlafen gegangen'] })];
+    list = apply(list, writeSleepValue(t, f(PHONE), '2026-12-05', list, '23:30', at8('2026-12-05'), newId));
+    list = apply(list, writeSleepValue(t, f(PHONE), '2026-12-04', list, '22:00', at8('2026-12-04'), newId));
+    expect(list.find((e) => e.id === 'ev3')!.values[f(PHONE).id]).toBe('22:00');
+    expect(sleepValue(t, f(PHONE), '2026-12-05', list)).toBe('23:30');
+  });
+
+  it('schon gespeicherter Wert (Nacht 03→04 im Tageseintrag vom 04.) erscheint nicht als Nacht 04→05 und wird nicht überschrieben', () => {
+    let list: Entry[] = [entry('d4', '2026-12-04T09:00:00+01:00', { [PHONE]: '23:40' }, true)];
+    expect(sleepValue(t, f(PHONE), '2026-12-05', list)).toBeUndefined();
+    list = apply(list, writeSleepValue(t, f(PHONE), '2026-12-05', list, '22:15', at8('2026-12-05'), newId));
+    expect(sleepValue(t, f(PHONE), '2026-12-04', list)).toBe('23:40');
+    expect(sleepValue(t, f(PHONE), '2026-12-05', list)).toBe('22:15');
   });
 });

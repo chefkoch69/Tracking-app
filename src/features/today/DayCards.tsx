@@ -118,8 +118,8 @@ const SLEEP_LABELS = ['Schlafqualität', 'Befinden beim Aufstehen', 'Gefühle be
 /**
  * Schlaf der letzten Nacht: dieselben Angaben wie beim Check-in „Morgen“ (und „Handy weggelegt“ vom Abend davor).
  * Anzeigen und Ändern betreffen genau diesen Eintrag – kein zweiter, abweichender Wert im Tageseintrag.
- * D-039 (6), F5: wohin geschrieben wird, entscheidet `sleepTarget` (core/diary/lastNight) – „Handy weggelegt“ ohne
- * Abend-Eintrag landet im Tageseintrag des Vortags, nie im heutigen.
+ * D-039 (6), F5: wohin geschrieben wird, entscheidet `sleepTarget` (core/diary/lastNight) – „Handy weggelegt“ ändert
+ * den Abend-Eintrag des Vortags; ohne ihn bleibt es im Tageseintrag dieses Morgens und zählt zum Vorabend.
  */
 export function useSleep(tracker: Tracker, day: string) {
   const { data, dispatch } = useStore();

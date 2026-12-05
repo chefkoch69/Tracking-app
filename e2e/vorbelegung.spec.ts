@@ -427,17 +427,27 @@ for (const width of [390, 375]) {
       expect(await storedEntries(page)).toHaveLength(1);
     });
 
-    test('F5: „Handy weggelegt“ in „Schlaf (letzte Nacht)“ ohne Abend-Eintrag landet beim Vortag', async ({ page }) => {
+    test('F5: „Handy weggelegt“ in „Schlaf (letzte Nacht)“ ohne Abend-Eintrag bleibt bei dieser Nacht, ein alter Wert vom Vortag bleibt unverändert', async ({ page }) => {
       await startDiary(page, at('08:00'));
+      // schon gespeicherter Wert der Nacht davor (02.→03.12.) im Tageseintrag vom 03.: gehört nicht zur letzten Nacht
+      await editData(page, (data, { tracker, fieldId }) => {
+        data.entries.push({ id: 'd3', trackerId: tracker.id, timestamp: new Date(2026, 11, 3, 9, 0).toISOString(), values: { [fieldId('Handy weggelegt um')]: '23:40' }, daily: true });
+      });
+      await page.reload();
       await page.locator('.dc-head', { hasText: 'Schlaf (letzte Nacht)' }).click();
       const sheet = page.getByRole('dialog', { name: 'Schlaf (letzte Nacht)' });
       const input = sheet.getByLabel('Wann hast du das Handy weggelegt?');
+      await expect(input).toHaveValue('');
       await input.click();
-      await expect(input).toHaveValue('23:00');
-      const [e] = await storedEntries(page);
-      expect(e.values['Handy weggelegt um']).toBe('23:00');
-      // Tageseintrag des Vortags (03.12.), nicht von heute
-      expect(e.timestamp).toBe(iso('2026-12-03T12:00:00'));
+      // Start beim eigenen letzten Wert (N3)
+      await expect(input).toHaveValue('23:40');
+      await input.fill('23:05');
+      const list = await storedEntries(page);
+      // der alte Wert bleibt unverändert, der neue steht im Tageseintrag von heute (Nacht 03.→04.)
+      expect(list.find((x) => x.id === 'd3')!.values['Handy weggelegt um']).toBe('23:40');
+      const e = list.find((x) => x.id !== 'd3')!;
+      expect(e.values['Handy weggelegt um']).toBe('23:05');
+      expect(e.timestamp).toBe(iso('2026-12-04T08:00:00'));
     });
 
     test('N7: beim Nachtragen öffnet der erste offene Moment', async ({ page }) => {
