@@ -30,9 +30,9 @@ const dayMinutes = (clock: string) => {
   if (!m) return NaN;
   return (((Number(m[1]) - DAY_START_HOUR) * 60 + Number(m[2])) % 1440 + 1440) % 1440;
 };
-const plus = (clock: string, min: number) => {
-  const m = CLOCK.exec(clock)!;
-  const t = (((Number(m[1]) * 60 + Number(m[2]) + min) % 1440) + 1440) % 1440;
+/** Minuten seit 04:00 zurück in „HH:MM“ */
+const clockOfDayMinutes = (dm: number) => {
+  const t = (dm + DAY_START_HOUR * 60) % 1440;
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
 
@@ -43,8 +43,10 @@ const plus = (clock: string, min: number) => {
  * (undefined; z. B. „von jetzt“, dann Tipp auf „bis“: die Beschwerde hält vermutlich noch an).
  */
 export function rangeWheelStart(which: 'from' | 'to', ref: Date, from?: string, now?: Date): string | undefined {
-  const own = formatClock(ref);
-  const s = which === 'to' && from && CLOCK.test(from) && dayMinutes(own) <= dayMinutes(from) ? plus(from, 30) : own;
-  if (which === 'to' && now && diaryDay(now) === diaryDay(ref) && dayMinutes(s) > dayMinutes(formatClock(now))) return undefined;
-  return s;
+  const own = dayMinutes(formatClock(ref));
+  // in Minuten seit 04:00 rechnen, ohne Umbruch: „von“ 03:50 + 30 wäre sonst 04:20 = Minute 20 und fiele durch die
+  // Zukunftsprüfung (Codex #81); „bis“ bleibt im selben Tagebuch-Tag, höchstens 03:59
+  const sm = which === 'to' && from && CLOCK.test(from) && own <= dayMinutes(from) ? Math.min(dayMinutes(from) + 30, 1439) : own;
+  if (which === 'to' && now && diaryDay(now) === diaryDay(ref) && sm > dayMinutes(formatClock(now))) return undefined;
+  return clockOfDayMinutes(sm);
 }

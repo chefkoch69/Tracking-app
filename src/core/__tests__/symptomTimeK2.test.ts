@@ -73,4 +73,11 @@ describe('von–bis: Chips und Startwerte (K2)', () => {
     // Nachtragen (früherer Tag): unverändert
     expect(rangeWheelStart('to', at(3, 21, 0), '21:30', now)).toBe('22:00');
   });
+  it('kurz vor 04:00 kein Sprung über die Tagesgrenze (Codex #81): „bis“ nie nach 03:59 und heute nie in der Zukunft', () => {
+    const now = at(6, 3, 50); // gehört zum Tagebuch-Tag 05.12.
+    expect(rangeWheelStart('to', now, '03:50', now)).toBeUndefined();
+    expect(rangeWheelStart('to', now, '03:40', now)).toBe('03:50');
+    // Nachtragen: „von“ 03:45 → „bis“ höchstens 03:59, nicht 04:15 (gehörte zum nächsten Tag)
+    expect(rangeWheelStart('to', at(3, 3, 0), '03:45', now)).toBe('03:59');
+  });
 });
