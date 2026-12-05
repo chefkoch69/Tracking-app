@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
-import { useEntryDay } from './entryContext';
+import { useEntryAt, useEntryClock, useEntryDay } from './entryContext';
 import { useEntryMoment, useRecentValues, useWakeStart } from './entryPreset';
 import { clockOf, lastHint, nowAllowed, presetFor, recentChips, startFor } from '../core/fields/presets';
 import { BODY_MAPS } from '../core/fields/bodyMaps';
 import { rangeAgoChips, rangeWheelStart } from '../core/diary/rangeChips';
+import { rankSuggestions, suggestionHistory } from '../core/diary/suggestions';
+import { diaryDay } from '../core/model/dates';
 import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, withLevels, polarityOf } from '../core/fields/fieldTypes';
 import { useDragReorder } from '../features/builder/useDragReorder';
 import { foodGroupsOfList, isFoodField } from '../core/analysis/foodGroups';
@@ -355,24 +357,21 @@ function TextInput({ field, value, onChange, id }: InputProps) {
   return <ListTextInput field={field} value={v} onChange={onChange} id={id} />;
 }
 
-/** Liste (z. B. Essen, Medikamente): frühere Einträge als Ein-Tipp-Vorschläge. */
+/**
+ * Liste (z. B. Essen, Trinken, Medikamente): frühere Einträge als Ein-Tipp-Vorschläge. K3 (D-039): zuerst, was es um
+ * diese Uhrzeit (±3 Std des Eintragszeitpunkts) schon gab, dann der Rest nach Häufigkeit (`rankSuggestions`).
+ * Beim Nachtragen zählt die gewählte Uhrzeit; ist noch keine gewählt, nur die Häufigkeit. Nichts wird vorausgefüllt.
+ */
 function ListTextInput({ field, value, onChange, id }: { field: FieldDef; value: string; onChange: (v: FieldValue) => void; id: string }) {
   const { data } = useStore();
-  const suggestions = useMemo(() => {
-    const seen = new Map<string, { text: string; n: number; last: string }>();
-    for (const e of data.entries) {
-      const raw = e.values[field.id];
-      if (typeof raw !== 'string') continue;
-      for (const item of listItems(raw)) {
-        const key = itemName(item).toLocaleLowerCase('de-DE');
-        const cur = seen.get(key);
-        // Den zuletzt verwendeten Wortlaut (inkl. Menge) anbieten.
-        if (!cur) seen.set(key, { text: item, n: 1, last: e.timestamp });
-        else seen.set(key, { text: e.timestamp > cur.last ? item : cur.text, n: cur.n + 1, last: e.timestamp > cur.last ? e.timestamp : cur.last });
-      }
-    }
-    return [...seen.entries()].sort((a, b) => b[1].n - a[1].n || b[1].last.localeCompare(a[1].last)).slice(0, 10);
-  }, [data.entries, field.id]);
+  const day = useEntryDay();
+  const fixed = useEntryClock();
+  const atIso = useEntryAt();
+  const at = atIso ? new Date(atIso) : undefined;
+  const now = new Date();
+  const clock = fixed ?? (at && Number.isFinite(at.getTime()) ? clockOf(at) : day === diaryDay(now) ? clockOf(now) : undefined);
+  const history = useMemo(() => suggestionHistory(data.entries, field.id), [data.entries, field.id]);
+  const suggestions = useMemo(() => rankSuggestions(history, clock).map((s) => [s.key, s] as const), [history, clock]);
   const have = new Set(listItems(value).map((x) => itemName(x).toLocaleLowerCase('de-DE')));
   const open = suggestions.filter(([k]) => !have.has(k));
   const add = (item: string) => onChange(value.trim() ? `${value.trim().replace(/,$/, '')}, ${item}` : item);
@@ -389,7 +388,7 @@ function ListTextInput({ field, value, onChange, id }: { field: FieldDef; value:
         </p>
       )}
       {open.length > 0 && (
-        <div className="chips suggest" aria-label="Zuletzt verwendet">
+        <div className="chips suggest" role="group" aria-label="Zuletzt verwendet">
           {open.map(([k, s]) => (
             <button key={k} type="button" className="chip small" onClick={() => add(s.text)}>＋ {s.text}</button>
           ))}

@@ -16,3 +16,6 @@
 
 /* K2: „Seit wann?“ – Chips und Uhrzeit mit großen Tippflächen */
 .anam .chips .chip { min-height: 44px; }
+
+/* K3: Vorschläge in Listen-Feldern (Essen, Trinken, Medikamente) */
+.list-text .chips.suggest .chip { min-height: 44px; }

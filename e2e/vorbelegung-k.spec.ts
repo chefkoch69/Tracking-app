@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { editData, shot, startDiary, stored } from './helpers';
+import { editData, seed, shot, startDiary, stored } from './helpers';
 
 // D-039 K1–K5 – kleine Vorbelegungen. 390 und 375 px, feste Uhr, nur synthetische Daten.
 // Fingertipps über tap() (Pixel 7: hasTouch), damit Chips wie auf dem Handy getroffen werden.
@@ -192,6 +192,51 @@ for (const width of [390, 375]) {
       await l.getByRole('button', { name: 'Übernehmen' }).tap();
       await expect(from.getByLabel('von')).toHaveValue('06:40');
       expect((await stored(page)).health['2026-12-02'].wake).toBe('06:40');
+    });
+
+    // ---------- K3: Vorschläge nach Tageszeit ----------
+
+    const meals = [
+      { id: 'm1', at: [2026, 10, 30, 7, 30] as [number, number, number, number, number], values: { 'Was gegessen?': 'Müsli' } },
+      { id: 'm2', at: [2026, 10, 30, 12, 30] as [number, number, number, number, number], values: { 'Was gegessen?': 'Nudeln' } },
+      { id: 'm3', at: [2026, 10, 28, 19, 0] as [number, number, number, number, number], values: { 'Was gegessen?': 'Brot' } },
+      { id: 'm4', at: [2026, 10, 29, 19, 0] as [number, number, number, number, number], values: { 'Was gegessen?': 'Brot, Käse' } },
+      { id: 'm5', at: [2026, 11, 1, 19, 0] as [number, number, number, number, number], values: { 'Was gegessen?': 'Brot' } },
+    ];
+    const suggest = (page: Page) => log(page).getByRole('group', { name: 'Zuletzt verwendet' }).getByRole('button');
+    const openMeal = async (page: Page) => {
+      await log(page).locator('.cp-extra').getByRole('button', { name: 'Essen', exact: true }).click();
+      await expect(log(page).getByLabel('Was hast du gegessen?')).toBeVisible();
+    };
+
+    test('K3: morgens zuerst, was es morgens gab, dann nach Häufigkeit – nichts vorausgefüllt', async ({ page }) => {
+      await startDiary(page, '2026-12-02T08:00:00+01:00');
+      await seed(page, meals);
+      await openMeal(page);
+      await expect(suggest(page)).toHaveText(['＋ Müsli', '＋ Brot', '＋ Nudeln', '＋ Käse']);
+      await expect(log(page).getByLabel('Was hast du gegessen?')).toHaveValue('');
+      await bigTargets(log(page).getByRole('group', { name: 'Zuletzt verwendet' }));
+      await suggest(page).first().tap();
+      await expect(log(page).getByLabel('Was hast du gegessen?')).toHaveValue('Müsli');
+    });
+
+    test('K3: mittags Nudeln zuerst', async ({ page }) => {
+      await startDiary(page, '2026-12-02T12:45:00+01:00');
+      await seed(page, meals);
+      await openMeal(page);
+      await expect(suggest(page)).toHaveText(['＋ Nudeln', '＋ Brot', '＋ Müsli', '＋ Käse']);
+    });
+
+    test('K3 Nachtragen: zählt die gewählte Uhrzeit, ohne Uhrzeit nur die Häufigkeit', async ({ page }) => {
+      await startDiary(page, NOW);
+      await seed(page, meals);
+      await page.getByRole('button', { name: 'Tag davor' }).click();
+      await openMeal(page);
+      // noch keine Uhrzeit gewählt: nach Häufigkeit (Brot 3×), sonst das zuletzt Verwendete
+      await expect(suggest(page).first()).toHaveText('＋ Brot');
+      const wheel = log(page).getByLabel('Uhrzeit wählen');
+      await wheel.fill('07:45');
+      await expect(suggest(page).first()).toHaveText('＋ Müsli');
     });
   });
 }
