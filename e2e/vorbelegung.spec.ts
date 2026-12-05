@@ -346,6 +346,11 @@ for (const width of [390, 375]) {
       const wake = timeField(page, 'Wann bist du aufgewacht?');
       await expect(wake.input).toHaveValue('06:55');
       await expect(wake.box.getByRole('button', { name: 'Aufwachzeit entfernen' })).toHaveCount(0);
+      // heute 09:00 (vor 10 Uhr): trotzdem kein „jetzt“ – ein Tipp ersetzte den Armband-Wert, und er stünde
+      // weiter als „aus Apple Health“ da (Review)
+      await expect(wake.box.getByRole('button', { name: 'jetzt' })).toHaveCount(0);
+      await expect(l.getByText('aus Apple Health')).toBeVisible();
+      expect((await stored(page)).health['2026-12-04']).toMatchObject({ wake: '06:55', source: 'health' });
       // früherer Tag: kein „jetzt“, Start bei der letzten Aufwachzeit davor
       await page.getByRole('button', { name: 'Tag davor' }).click();
       await l.getByRole('tab', { name: /Morgen/ }).click();

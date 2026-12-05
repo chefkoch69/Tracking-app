@@ -548,7 +548,8 @@ export function QuickField({ field: f, label, value, prev, error, onChange }: { 
  * Aufwachzeit: aus Apple Health (Amazfit) übernommen oder selbst eintragen.
  * F3 (D-039 (5)): Sie steht nur da, wenn das Armband sie liefert oder man sie selbst wählt – beim Speichern des
  * Morgens wird nichts mehr geschätzt. Ein Tipp auf das leere Feld setzt den Startwert (Wecker vom Vorabend, letzte
- * Aufwachzeit, sonst 07:00), „jetzt“ nur heute vor 10 Uhr, ✕ entfernt eine selbst eingetragene Zeit.
+ * Aufwachzeit, sonst 07:00), „jetzt“ nur heute vor 10 Uhr und nie bei einem Wert vom Armband, ✕ entfernt eine selbst
+ * eingetragene Zeit.
  */
 export function WakeControl({ day }: { day: string }) {
   const { data, dispatch } = useStore();
@@ -556,7 +557,8 @@ export function WakeControl({ day }: { day: string }) {
   const fromBand = h?.source === 'health';
   const start = useWakeStart(day);
   const at = useEntryMoment(WAKE_PRESET);
-  const showNow = nowAllowed(WAKE_PRESET, { isToday: at.isToday && at.day === day, hour: at.hour });
+  // kein „jetzt“ bei einem Wert vom Armband: ein Tipp ersetzte ihn, und er stünde weiter als „aus Apple Health“ da
+  const showNow = !fromBand && nowAllowed(WAKE_PRESET, { isToday: at.isToday && at.day === day, hour: at.hour });
   const set = (v: string) => {
     if (!v) {
       const cleared = clearedWake(h);
