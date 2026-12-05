@@ -47,16 +47,16 @@ for (const width of [390, 375]) {
       // Beginn unberührt (jetzt, abgerundet)
       await expect(f.getByLabel('Wann ging es los?')).toHaveValue('15:00');
       await f.getByRole('button', { name: 'bis …' }).tap();
-      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('15:02');
-      // 15:02 − 45 Min = 14:17 → abgerundet 14:15 (wie die Dauer-Knöpfe)
+      // 15:02 − 45 Min = 14:17 → abgerundet 14:15 (wie die Dauer-Knöpfe); Ende = Beginn + 45 Min, nie nach jetzt
       await expect(f.getByLabel('Wann ging es los?')).toHaveValue('14:15');
-      await expect(f.locator('.act-until')).toContainText('= 47 Min');
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('15:00');
+      await expect(f.locator('.act-until')).toContainText('= 45 Min');
       await bigTargets(f.locator('.act-until'));
       expect(await noSideScroll(page)).toBe(true);
       await shot(page, `vorbelegung-k1-bis-${width}`);
       await f.getByRole('button', { name: 'Speichern', exact: true }).click();
       const e = (await stored(page)).entries.at(-1);
-      expect(e.activity).toEqual({ name: 'Spazieren', minutes: 47 });
+      expect(e.activity).toEqual({ name: 'Spazieren', minutes: 45 });
       expect(new Date(e.timestamp).toISOString()).toBe(new Date('2026-12-02T14:15:00+01:00').toISOString());
     });
 
@@ -67,7 +67,66 @@ for (const width of [390, 375]) {
       await f.getByRole('button', { name: 'Radfahren' }).tap();
       await f.getByRole('button', { name: 'bis …' }).tap();
       await expect(f.getByLabel('Wann ging es los?')).toHaveValue('14:30');
-      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('15:02');
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('15:00');
+    });
+
+    test('K1 (Review): „bis …“ → „1 Std“ → „bis …“ rechnet neu statt „= 2 Min“; auch aus- und wieder einschalten', async ({ page }) => {
+      await startDiary(page, NOW);
+      await log(page).locator('.cp-extra').getByRole('button', { name: 'Aktivität' }).click();
+      const f = actForm(page);
+      const start = f.getByLabel('Wann ging es los?');
+      const until = f.getByLabel('bis', { exact: true });
+      await f.getByRole('button', { name: 'Radfahren' }).tap();
+      await f.getByRole('button', { name: 'bis …' }).tap();
+      await expect(start).toHaveValue('14:30');
+      await f.getByRole('button', { name: '1 Std', exact: true }).tap();
+      await expect(start).toHaveValue('14:00');
+      await f.getByRole('button', { name: 'bis …' }).tap();
+      await expect(start).toHaveValue('14:30');
+      await expect(until).toHaveValue('15:00');
+      await expect(f.locator('.act-until')).toContainText('= 30 Min');
+      // aus und wieder an
+      await f.getByRole('button', { name: 'bis …' }).tap();
+      await expect(start).toHaveValue('15:00');
+      await f.getByRole('button', { name: 'bis …' }).tap();
+      await expect(start).toHaveValue('14:30');
+      await expect(until).toHaveValue('15:00');
+      await f.getByRole('button', { name: 'Speichern', exact: true }).click();
+      expect((await stored(page)).entries.at(-1).activity).toEqual({ name: 'Radfahren', minutes: 30 });
+    });
+
+    test('K1 (Review): Aktivität erst nach „bis …“ gewählt – mit ihrer letzten Dauer neu gerechnet', async ({ page }) => {
+      await startDiary(page, NOW);
+      await seedActivity(page, 'walk1', [2026, 11, 1, 10, 0], { name: 'Spazieren', minutes: 45 });
+      await page.reload();
+      await log(page).locator('.cp-extra').getByRole('button', { name: 'Aktivität' }).click();
+      const f = actForm(page);
+      await f.getByRole('button', { name: 'bis …' }).tap();
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('14:30');
+      await f.getByRole('button', { name: 'Spazieren' }).tap();
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('14:15');
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('15:00');
+      // von Hand geändert: ein anderer Name rechnet nicht mehr um
+      await f.getByLabel('bis', { exact: true }).fill('14:55');
+      await f.getByRole('button', { name: 'Radfahren' }).tap();
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('14:15');
+      await expect(f.getByLabel('bis', { exact: true })).toHaveValue('14:55');
+    });
+
+    test('K1 (Review): Beginn gerade eben – „bis“ ohne Startwert in der Zukunft; ein Ende in der Zukunft bekommt einen Hinweis', async ({ page }) => {
+      await startDiary(page, NOW);
+      await log(page).locator('.cp-extra').getByRole('button', { name: 'Aktivität' }).click();
+      const f = actForm(page);
+      await f.getByRole('button', { name: 'Radfahren' }).tap();
+      await f.getByLabel('Wann ging es los?').fill('14:59');
+      await f.getByRole('button', { name: 'bis …' }).tap();
+      const until = f.getByLabel('bis', { exact: true });
+      await until.tap();
+      await expect(until).toHaveValue('');
+      await until.fill('16:00');
+      await expect(f.locator('.act-span.warn')).toContainText('bis 16:00 – das liegt noch in der Zukunft');
+      await until.fill('15:00');
+      await expect(f.locator('.act-span.warn')).toHaveCount(0);
     });
 
     test('K1: gewählter Beginn – „bis“ bleibt leer, bis man tippt; dann Beginn + 30 Min, ✕ leert; ohne Tipp keine Dauer', async ({ page }) => {
@@ -99,7 +158,19 @@ for (const width of [390, 375]) {
       await log(page).locator('.cp-extra').getByRole('button', { name: 'Aktivität' }).click();
       const f = actForm(page);
       await f.getByRole('button', { name: 'Yoga' }).tap();
-      await f.getByLabel('Wann ging es los?').fill('19:00');
+      // Review K1, D-039 (4): Beginn leer, kein erfundenes 12:00 – ohne Beginn wird nichts gespeichert
+      const start = f.getByLabel('Wann ging es los?');
+      await expect(start).toHaveValue('');
+      const before = (await stored(page)).entries.length;
+      await f.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect(f.locator('.act-err')).toHaveText('Bitte gib an, wann es losging');
+      expect((await stored(page)).entries.length).toBe(before);
+      // ein Tipp setzt 12:00 sichtbar, ✕ entfernt
+      await start.tap();
+      await expect(start).toHaveValue('12:00');
+      await f.getByRole('button', { name: 'Beginn entfernen' }).tap();
+      await expect(start).toHaveValue('');
+      await start.fill('19:00');
       await f.getByRole('button', { name: 'bis …' }).tap();
       const until = f.getByLabel('bis', { exact: true });
       await expect(until).toHaveValue('');
@@ -129,6 +200,13 @@ for (const width of [390, 375]) {
       await from.getByRole('button', { name: 'vor 1 Std' }).tap();
       await expect(from.getByLabel('von')).toHaveValue('19:00');
       const ongoing = to.getByRole('button', { name: 'hält noch an' });
+      // Review: nur „von“ gesetzt – „hält noch an“ ist nicht von selbst gewählt
+      await expect(ongoing).toHaveAttribute('aria-pressed', 'false');
+      await ongoing.tap();
+      await expect(ongoing).toHaveAttribute('aria-pressed', 'true');
+      // zweiter Tipp nimmt die Wahl zurück, dritter wählt wieder
+      await ongoing.tap();
+      await expect(ongoing).toHaveAttribute('aria-pressed', 'false');
       await ongoing.tap();
       await expect(ongoing).toHaveAttribute('aria-pressed', 'true');
       await expect(to.getByLabel('bis')).toHaveValue('');
@@ -152,10 +230,15 @@ for (const width of [390, 375]) {
       // Abend beim Nachtragen: sichtbar „um 21:00“ – das Rad „von“ startet dort, nicht bei jetzt (15:02)
       await from.getByLabel('von').tap();
       await expect(from.getByLabel('von')).toHaveValue('21:00');
+      await expect(to.getByRole('button', { name: 'hält noch an' })).toHaveAttribute('aria-pressed', 'false');
       await to.getByLabel('bis').tap();
       await expect(to.getByLabel('bis')).toHaveValue('21:30');
       await to.getByRole('button', { name: 'Ende entfernen' }).tap();
       await expect(to.getByLabel('bis')).toHaveValue('');
+      // Review: „am Vortag“ – Hinweis mit Wochentag, die Zusammenfassung der Karte ohne „seit gestern“
+      await since.getByRole('button', { name: 'am Vortag 30.11.' }).tap();
+      await expect(l.locator('.anam-hint')).toHaveText('seit Mo 30.11.');
+      await expect(l.getByText(/seit gestern/)).toHaveCount(0);
       await since.getByRole('button', { name: 'zur Eintragszeit' }).tap();
       await expect(l.locator('.anam-hint')).toHaveText('seit Di 01.12. 21:00');
       await shot(page, `vorbelegung-k2-nachtragen-${width}`);
@@ -165,6 +248,49 @@ for (const width of [390, 375]) {
       expect(new Date(e.timestamp).toISOString()).toBe(new Date('2026-12-01T21:00:00+01:00').toISOString());
       expect(e.values[await fieldIdOf(page, 'Kopfschmerz von–bis')]).toEqual({ from: '21:00', to: '' });
       expect(e.symptomDetails[id]).toEqual({ onset: { date: '2026-12-01', time: '21:00' } });
+    });
+
+    test('K2 (Review): „von jetzt“, dann Tipp auf „bis“ – kein Ende in der Zukunft', async ({ page }) => {
+      await startDiary(page, '2026-12-02T20:00:00+01:00');
+      const { from, to } = await openHeadache(page);
+      await from.getByRole('button', { name: 'jetzt' }).tap();
+      await expect(from.getByLabel('von')).toHaveValue('20:00');
+      await to.getByLabel('bis').tap();
+      await expect(to.getByLabel('bis')).toHaveValue('');
+      await expect(to.getByRole('button', { name: 'hält noch an' })).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    test('K2 (Review): Formular „seit dem Aufwachen“ – Aufwachzeit nur als Startwert, ohne Tipp nichts gespeichert', async ({ page }) => {
+      await startDiary(page, NOW);
+      await editData(page, (data) => {
+        data.trackers.push({
+          id: 'kopf-k2', name: 'Kopf-Test', icon: '🤕', color: '#5f3dc4', createdAt: new Date().toISOString(),
+          fields: [
+            { id: 'k2-range', type: 'timerange', label: 'Kopfweh', config: { fromWake: true } },
+            { id: 'k2-n', type: 'number', label: 'Gläser Wasser', config: { min: 0, max: 20 } },
+          ],
+          schedule: { mode: 'none' }, views: ['history'],
+        });
+        data.health = { ...(data.health ?? {}), '2026-12-02': { date: '2026-12-02', wake: '06:40', source: 'manual' } };
+      });
+      await page.goto('/#/t/kopf-k2/entry');
+      await page.reload();
+      const from = page.getByRole('group', { name: 'von' });
+      const to = page.getByRole('group', { name: 'bis' });
+      // nichts vorausgefüllt, kein „hält noch an“ gewählt
+      await expect(from.getByLabel('von')).toHaveValue('');
+      await expect(to.getByRole('button', { name: 'hält noch an' })).toHaveCount(0);
+      await page.getByLabel('Gläser Wasser').fill('3');
+      await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect.poll(async () => (await stored(page)).entries.filter((x: { trackerId: string }) => x.trackerId === 'kopf-k2').length).toBe(1);
+      const e = (await stored(page)).entries.find((x: { trackerId: string }) => x.trackerId === 'kopf-k2');
+      expect(e.values).toEqual({ 'k2-n': 3 });
+      // neuer Eintrag: ein Tipp auf „von“ startet bei der Aufwachzeit
+      await page.goto('/#/t/kopf-k2/entry');
+      await page.reload();
+      await from.getByLabel('von').tap();
+      await expect(from.getByLabel('von')).toHaveValue('06:40');
+      await expect(to.getByRole('button', { name: 'hält noch an' })).toHaveAttribute('aria-pressed', 'false');
     });
 
     test('K2 ohne Tipp: von–bis und „Seit wann?“ bleiben leer und werden nicht gespeichert', async ({ page }) => {
@@ -237,6 +363,37 @@ for (const width of [390, 375]) {
       const wheel = log(page).getByLabel('Uhrzeit wählen');
       await wheel.fill('07:45');
       await expect(suggest(page).first()).toHaveText('＋ Müsli');
+    });
+
+    test('K3 (Review): Ein-Tipp-Favoriten nach Tageszeit – um 07:10 das Morgenmittel zuerst, nichts ohne Tipp', async ({ page }) => {
+      await startDiary(page, '2026-12-05T07:10:00+01:00');
+      type At = [number, number, number, number, number];
+      const items = [
+        ...[2, 3].flatMap((d) => [
+          { id: `f${d}`, at: [2026, 11, d, 7, 15] as At, values: { 'Was gegessen?': 'Haferbrei' } },
+          { id: `k${d}`, at: [2026, 11, d, 7, 30] as At, values: { 'Was gegessen?': 'Kaffee' } },
+          { id: `m${d}`, at: [2026, 11, d, 7, 15] as At, values: { Medikamente: 'Testomed 5 mg' } },
+        ]),
+        ...[1, 2, 3].flatMap((d) => [
+          { id: `b${d}`, at: [2026, 11, d, 19, 0] as At, values: { 'Was gegessen?': 'Brot' } },
+          { id: `p${d}`, at: [2026, 11, d, 21, 0] as At, values: { 'Was gegessen?': 'Pfefferminztee' } },
+          { id: `a${d}`, at: [2026, 11, d, 21, 30] as At, values: { Medikamente: 'Abendmittel 10 mg' } },
+        ]),
+      ];
+      await seed(page, items);
+      const before = (await stored(page)).entries.length;
+      const chips = log(page).locator('.fav-chip');
+      await log(page).locator('.cp-extra').getByRole('button', { name: 'Medizin', exact: true }).click();
+      await expect(chips.first()).toHaveText(/Testomed 5 mg/);
+      await expect(chips).toHaveText([/Testomed 5 mg/, /Abendmittel 10 mg/]);
+      await bigTargets(log(page).locator('.fav-chips'));
+      await shot(page, `vorbelegung-k3-favoriten-${width}`);
+      await page.reload();
+      await log(page).locator('.cp-extra').getByRole('button', { name: 'Essen', exact: true }).click();
+      await expect(chips.nth(0)).toHaveText(/Kaffee/);
+      await expect(chips.nth(1)).toHaveText(/Haferbrei/);
+      // nichts eingetragen ohne Tipp
+      expect((await stored(page)).entries.length).toBe(before);
     });
 
     // ---------- K4: Ja/Nein ohne Antwort ist nicht „Nein“ ----------
