@@ -108,7 +108,13 @@ export function WhenSelect({ w }: { w: WhenState }) {
           liegt in der Zukunft
         </small>
       )}
-      {!w.isToday && missing && needsClock(w.kind, w.isToday) && <small className="mc-when-hint">Uhrzeit wählen</small>}
+      {/* Platz bleibt nach dem Tipp reserviert: Verschwände der Hinweis, rutschte das Feld unter dem Finger weg und
+          der Klick aus dem Tipp träfe ein anderes Element (Review: zweites Symptom gewählt) */}
+      {!w.isToday && needsClock(w.kind, w.isToday) && (
+        <small className={`mc-when-hint ${missing ? '' : 'mc-when-hint-off'}`} aria-hidden={!missing || undefined}>
+          Uhrzeit wählen
+        </small>
+      )}
     </>
   );
   if (!w.isToday)

@@ -229,6 +229,39 @@ for (const width of [390, 375]) {
       expect(e.timestamp).toBe(iso('2026-12-03T14:00:00'));
     });
 
+    test('F2: Finger-Tipp aufs leere „um“ beim Nachtragen trifft das Feld, nichts anderes wird gewählt', async ({ page }) => {
+      await startDiary(page, EVENING);
+      await page.getByRole('button', { name: 'Tag davor' }).tap();
+      const l = log(page);
+      const b = bar(page);
+      /** Wohin der Klick aus dem nächsten Finger-Tipp ging (der Browser prüft das erst nach pointerup). */
+      const clickTarget = () =>
+        page.evaluate(() => {
+          (window as unknown as { __click: string[] }).__click = [];
+          document.addEventListener('click', (e) => (window as unknown as { __click: string[] }).__click.push((e.target as HTMLElement).tagName + ':' + ((e.target as HTMLElement).getAttribute('type') ?? '')), { capture: true, once: true });
+        });
+      const clicked = () => page.evaluate(() => (window as unknown as { __click: string[] }).__click);
+      // Beschwerde: nur Kopfschmerz gewählt
+      await l.locator('.cp-chip', { hasText: 'Beschwerde' }).tap();
+      await l.getByRole('button', { name: 'Kopfschmerz' }).tap();
+      await expect(b.getByRole('button', { name: 'Speichern (1)' })).toBeDisabled();
+      await clickTarget();
+      await b.getByLabel('Uhrzeit wählen').tap();
+      await expect(b.getByLabel('Uhrzeit')).toHaveValue('12:00');
+      await expect.poll(clicked).toEqual(['INPUT:time']);
+      await expect(b.getByRole('button', { name: 'Speichern (1)' })).toBeEnabled();
+      await b.getByRole('button', { name: 'Speichern (1)' }).tap();
+      const [e] = await storedEntries(page);
+      expect(Object.keys(e.values).filter((k) => typeof e.values[k] === 'number')).toEqual(['Kopfschmerz']);
+      // Essen: Tipp aufs Feld setzt die Startzeit, der Klick bleibt am Feld
+      await l.locator('.cp-chip', { hasText: /^\s*\S*\s*Essen\s*$/ }).tap();
+      await l.getByLabel('Was hast du gegessen?').fill('Brot');
+      await clickTarget();
+      await b.getByLabel('Uhrzeit wählen').tap();
+      await expect(b.getByLabel('Uhrzeit')).toHaveValue('12:30');
+      await expect.poll(clicked).toEqual(['INPUT:time']);
+    });
+
     test('F2: heute „um …“ – Rad beim Essen ab 18:30, Zukunft gesperrt, gespeichert genau zur Uhrzeit', async ({ page }) => {
       await startDiary(page, EVENING);
       const l = log(page);

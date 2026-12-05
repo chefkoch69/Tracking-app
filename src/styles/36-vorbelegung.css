@@ -6,6 +6,8 @@
 .mc-when .mc-when-um { font-weight: 750; }
 .mc-when input[type='time'] { min-height: 44px; min-width: 6.6rem; width: auto; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); padding: 0 0.5rem; font: inherit; font-weight: 650; color: var(--text); }
 .mc-when-hint { flex-basis: 100%; font-weight: 650; }
+/* nach dem Tipp unsichtbar, aber mit Platz – die Leiste ändert ihre Höhe nicht unter dem Finger */
+.mc-when-hint.mc-when-hint-off { visibility: hidden; }
 .mc-when-hint.error { color: var(--bad); }
 
 /* N2: Wecker vom Vorabend im Morgen */

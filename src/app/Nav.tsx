@@ -103,9 +103,9 @@ export function TabBar({ route }: { route: Route }) {
 
 /**
  * Solange ein Textfeld den Fokus hat (Tastatur offen), wird die Tab-Leiste ausgeblendet –
- * so bleibt „Speichern“ direkt über der Tastatur erreichbar. Wieder eingeblendet wird erst
- * nach dem Tippen: Würde sich das Layout zwischen Drücken und Loslassen verschieben,
- * landete der Tipp (z. B. auf „Speichern“) neben dem Knopf.
+ * so bleibt „Speichern“ direkt über der Tastatur erreichbar. Ausgeblendet wird erst nach dem Klick
+ * des Tipps, wieder eingeblendet erst nach dem Tippen: Würde sich das Layout zwischen Drücken und
+ * Klick verschieben, landete der Tipp (z. B. auf „Speichern“ oder „um“) neben dem Feld.
  */
 export function useTypingClass() {
   useEffect(() => {
@@ -123,9 +123,15 @@ export function useTypingClass() {
       }
       if (!isField(document.activeElement)) document.body.classList.remove('typing');
     };
+    // Eingeblendet erst nach dem Klick: Ein Finger-Tipp setzt den Fokus, bevor der Browser den Klick zustellt –
+    // verschöbe die Klasse das Layout schon dazwischen, träfe der Klick ein anderes Element (Review D-039:
+    // Tipp auf „um“ in der Speichern-Leiste). Ein Takt später reicht, die Tastatur braucht ohnehin länger.
+    const add = () => {
+      if (isField(document.activeElement)) document.body.classList.add('typing');
+    };
     const sync = () => {
       window.clearTimeout(timer);
-      if (isField(document.activeElement)) document.body.classList.add('typing');
+      if (isField(document.activeElement)) timer = window.setTimeout(add, 0);
       else if (document.body.classList.contains('typing')) timer = window.setTimeout(later, 350);
     };
     const down = () => {
