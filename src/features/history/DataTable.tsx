@@ -278,6 +278,5 @@ function Cell({ field, entry }: { field: FieldDef; entry: Entry }) {
   if (sev !== null) {
     return <span className="sev-badge" style={{ background: severityColor(sev) }} title={formatValue(field, v)}>{scaleWord(field, v) || text}</span>;
   }
-  // K4: „nein“ ist eine Antwort, „–“ heißt nicht beantwortet
-  return <span title={formatValue(field, v)}>{field.type === 'checkbox' ? (v === true ? '✓' : 'nein') : text}</span>;
+  return <span title={formatValue(field, v)}>{field.type === 'checkbox' ? (v ? '✓' : '–') : text}</span>;
 }

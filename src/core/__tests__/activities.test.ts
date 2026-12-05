@@ -9,6 +9,7 @@ import {
   activityText,
   cleanActivity,
   dayActivities,
+  ACTIVITY_WHEEL_START,
   defaultActivityStart,
   durationText,
   endActivity,
@@ -103,11 +104,13 @@ describe('Zeiten (D-030)', () => {
     expect([s.getHours(), s.getMinutes()]).toEqual([12, 0]);
     expect(endedNowStart('2026-12-04', new Date(2026, 11, 4, 5, 0), 120)).toBeNull();
   });
-  it('vorbelegter Beginn: heute jetzt (5 Min), Uhrzeit am Tag, früherer Tag 12:00, vor 4 Uhr nächster Kalendertag', () => {
+  it('vorbelegter Beginn: heute jetzt (5 Min), Uhrzeit am Tag, früherer Tag leer (D-039 (4)), vor 4 Uhr nächster Kalendertag', () => {
     const now = new Date(2026, 11, 4, 14, 23);
-    expect(defaultActivityStart(diaryDay(now), now).getMinutes()).toBe(20);
-    expect(defaultActivityStart('2026-12-01', now).getHours()).toBe(12);
-    const night = defaultActivityStart('2026-12-01', now, '01:30');
+    expect(defaultActivityStart(diaryDay(now), now)!.getMinutes()).toBe(20);
+    // Review K1: früherer Tag ohne Uhrzeit – kein erfundenes 12:00; erst ein Tipp aufs Rad setzt den Startwert sichtbar
+    expect(defaultActivityStart('2026-12-01', now)).toBeNull();
+    expect(ACTIVITY_WHEEL_START).toBe('12:00');
+    const night = defaultActivityStart('2026-12-01', now, '01:30')!;
     expect([night.getDate(), night.getHours(), night.getMinutes()]).toEqual([2, 1, 30]);
     expect(diaryDay(night)).toBe('2026-12-01');
   });

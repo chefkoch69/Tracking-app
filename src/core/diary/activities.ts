@@ -1,6 +1,6 @@
 import { isEmptyValue } from '../fields/fieldTypes';
 import { fieldByLabel, normLabel } from '../fields/labels';
-import { addDays, diaryDay, entryDay, formatClock, parseDayKey } from '../model/dates';
+import { addDays, diaryDay, entryDay, formatClock } from '../model/dates';
 import { uid } from '../model/id';
 import type { Activity, ActivityEffort, ActivityPlace, Entry, FieldValue, Tracker } from '../model/types';
 import { cleanNote } from '../body/anamnesis';
@@ -312,19 +312,21 @@ export function dayActivities(entries: Entry[]): string[] {
 
 /**
  * Vorbelegter Beginn: heute ohne Uhrzeit = jetzt (auf 5 Minuten abgerundet), mit Uhrzeit (Tipp in der
- * Tagesansicht, „um …“) = diese Uhrzeit am Tagebuch-Tag; früherer Tag ohne Uhrzeit = 12:00.
+ * Tagesansicht, „um …“) = diese Uhrzeit am Tagebuch-Tag; früherer Tag ohne Uhrzeit = null – D-039 (4): beim Nachtragen
+ * wird keine Uhrzeit erfunden, das Rad startet erst beim Tipp bei {@link ACTIVITY_WHEEL_START} (sichtbar, mit ✕).
  */
-export function defaultActivityStart(day: string, now: Date, clock?: string): Date {
+export function defaultActivityStart(day: string, now: Date, clock?: string): Date | null {
   if (clock && CLOCK.test(clock)) return clockOnDiaryDay(day, clock);
   if (day === diaryDay(now)) {
     const d = new Date(now);
     d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
     return d;
   }
-  const d = parseDayKey(day);
-  d.setHours(12, 0, 0, 0);
-  return d;
+  return null;
 }
+
+/** Startwert des Rads „Wann ging es los?“ an einem früheren Tag (erst beim Tipp gesetzt). */
+export const ACTIVITY_WHEEL_START = '12:00';
 
 /**
  * T6: Beim Nachtragen „jetzt zurück“ – mit gewählter Dauer und unberührtem Beginn heißt das
@@ -361,13 +363,14 @@ export function lastActivityMinutes(entries: Entry[], name: string | undefined, 
 
 /**
  * K1 (D-039 (2)): Startwerte für „bis …“ – dieselbe Rechnung wie bei den Dauer-Knöpfen (T6, {@link endedNowStart}).
- * - `auto` (heute, Beginn nicht angefasst, keine feste Uhrzeit): „bis …“ heißt „gerade zu Ende“ – Ende = jetzt,
- *   Beginn = jetzt − Dauer (auf 5 Minuten abgerundet). Läge der Beginn vor 04:00, gilt der Fall ohne `auto`.
+ * - `auto` (heute, Beginn nicht angefasst, keine feste Uhrzeit): „bis …“ heißt „gerade zu Ende“ – Beginn = jetzt − Dauer
+ *   (auf 5 Minuten abgerundet), Ende = Beginn + Dauer. So ist die Dauer genau die letzte Dauer (nicht „= 32 Min“) und das
+ *   Ende liegt nie nach jetzt. Läge der Beginn vor 04:00, gilt der Fall ohne `auto`.
  * - sonst (gewählter Beginn, früherer Tag, Bearbeiten): kein neuer Beginn; das Rad „bis“ startet bei Beginn + Dauer.
- *   Heute liegt dieser Startwert nicht nach jetzt (ein Ende in der Zukunft ist fast nie gemeint), solange der Beginn
- *   mindestens 5 Minuten zurückliegt.
+ *   Heute nie nach jetzt (D-039 (7): Ereignisse liegen nicht in der Zukunft): dann jetzt – liegt der Beginn weniger als
+ *   5 Minuten zurück oder in der Zukunft, gibt es keinen Startwert (null; „bis“ stünde sonst auf dem Beginn).
  * `minutes`: letzte Dauer derselben Aktivität ({@link lastActivityMinutes}), sonst {@link UNTIL_DEFAULT_MINUTES}.
- * Ergebnis `start` nur, wenn sich der Beginn ändern soll; `until` „HH:MM“ – oder null ohne Beginn.
+ * Ergebnis `start` nur, wenn sich der Beginn ändern soll; `until` „HH:MM“ – oder null ohne Startwert.
  */
 export function untilPreset(
   day: string,
@@ -377,11 +380,13 @@ export function untilPreset(
   const m = opts.minutes && opts.minutes > 0 ? Math.min(opts.minutes, MAX_ACTIVITY_HOURS * 60) : UNTIL_DEFAULT_MINUTES;
   if (opts.auto) {
     const s = endedNowStart(day, now, m);
-    if (s) return { start: s, until: formatClock(now) };
+    if (s) return { start: s, until: formatClock(new Date(s.getTime() + m * 60000)) };
   }
   if (!opts.start || !Number.isFinite(opts.start.getTime())) return null;
   let end = new Date(opts.start.getTime() + m * 60000);
-  // heute nicht über jetzt hinaus – außer der Beginn liegt kaum vor jetzt (sonst stünde „bis“ auf dem Beginn)
-  if (day === diaryDay(now) && end.getTime() > now.getTime() && now.getTime() - opts.start.getTime() >= 5 * 60000) end = now;
+  if (day === diaryDay(now) && end.getTime() > now.getTime()) {
+    if (now.getTime() - opts.start.getTime() < 5 * 60000) return null;
+    end = now;
+  }
   return { until: formatClock(end) };
 }

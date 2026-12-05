@@ -148,8 +148,8 @@ for (const width of [390, 375]) {
       await page.goto('/#/?d=2026-12-01');
       await openActivity(page);
       const f = form(page);
-      // früherer Tag: Beginn 12:00 vorbelegt, kein „läuft noch“
-      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('12:00');
+      // früherer Tag: Beginn leer (D-039 (4), kein erfundenes 12:00), kein „läuft noch“
+      await expect(f.getByLabel('Wann ging es los?')).toHaveValue('');
       await expect(f.getByRole('button', { name: 'läuft noch' })).toHaveCount(0);
       await f.getByRole('button', { name: 'Radfahren' }).click();
       await f.getByLabel('Wann ging es los?').fill('22:00');

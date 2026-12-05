@@ -11,6 +11,7 @@ import {
   activityIcon,
   activityNames,
   allActivityNames,
+  ACTIVITY_WHEEL_START,
   defaultActivityStart,
   durationText,
   endedNowStart,
@@ -59,8 +60,12 @@ export function ActivityForm({
   const draft = entry ? undefined : ctxDraft;
   const day = entry ? entryDay(entry.timestamp) : ctxDay;
   const a = entry?.activity;
-  const startDefault = useMemo(
-    () => (draft ? draft.start : formatClock(entry ? new Date(entry.timestamp) : defaultActivityStart(ctxDay, new Date(), ctxClock))),
+  const startDefault = useMemo(() => {
+    if (draft) return draft.start;
+    // Review K1, D-039 (4): früherer Tag ohne Uhrzeit – Beginn leer, bis man ihn wählt (kein erfundenes 12:00)
+    const d = entry ? new Date(entry.timestamp) : defaultActivityStart(ctxDay, new Date(), ctxClock);
+    return d ? formatClock(d) : '';
+  },
     // nur beim Öffnen
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -76,6 +81,8 @@ export function ActivityForm({
   const [mode, setMode] = useState<DurMode>(initMinutes ? (DURATION_CHIPS.includes(initMinutes) ? 'chip' : 'until') : a?.ongoing ? 'ongoing' : null);
   const [minutes, setMinutes] = useState<number | undefined>(initMinutes);
   const [until, setUntil] = useState(() => (initStart && initMinutes && !DURATION_CHIPS.includes(initMinutes) ? formatClock(new Date(initStart.getTime() + initMinutes * 60000)) : ''));
+  /** K1: „bis“ (und der Beginn) kommen aus der Vorbelegung von „bis …“ – nicht von Hand gesetzt */
+  const [untilAuto, setUntilAuto] = useState(false);
   const [effort, setEffort] = useState<ActivityEffort | undefined>(a?.effort);
   const [place, setPlace] = useState<ActivityPlace | undefined>(a?.place);
   const [note, setNote] = useState(a?.note ?? '');
@@ -139,6 +146,9 @@ export function ActivityForm({
     if (!autoStart) return;
     const s = m ? endedNowStart(day, new Date(), m) : null;
     setStart(s ? formatClock(s) : startDefault);
+    // Review K1: der Beginn springt zurück – ein „bis“ von vorhin passt nicht mehr dazu (sonst „= 2 Min“)
+    setUntil('');
+    setUntilAuto(false);
   };
   /**
    * K1 (D-039): Startwerte für „bis …“ mit der letzten Dauer derselben Aktivität (sonst 30 Min) – heute mit
@@ -148,8 +158,25 @@ export function ActivityForm({
     const t = new Date();
     return untilPreset(day, t, { start: startAt, auto, minutes: lastActivityMinutes(data.entries, effName, startAt ?? t) });
   };
+  /** K1: heute, Beginn unberührt – „bis …“ heißt „gerade zu Ende“ (wie die Dauer-Knöpfe) */
+  const applyUntilPreset = () => {
+    const p = untilFor(true);
+    if (!p?.start) return false;
+    setStart(formatClock(p.start));
+    setUntil(p.until);
+    setUntilAuto(true);
+    return true;
+  };
+  // Review K1: Aktivität erst nach „bis …“ gewählt – solange nichts von Hand geändert ist, mit ihrer letzten Dauer neu rechnen
+  useEffect(() => {
+    if (mode === 'until' && untilAuto && autoStart) applyUntilPreset();
+    // nur wenn sich die gewählte Aktivität ändert
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effName]);
   const chipEnd = mode === 'chip' && minutes && startAt ? new Date(startAt.getTime() + minutes * 60000) : null;
-  const inFuture = !!chipEnd && chipEnd.getTime() > now.getTime() + 5 * 60000;
+  const untilEnd = mode === 'until' && startAt && untilMinutes ? new Date(startAt.getTime() + untilMinutes * 60000) : null;
+  // D-039 (7): ein Ende in der Zukunft ist fast nie gemeint – Hinweis bei den Knöpfen und bei „bis“
+  const inFuture = !!(chipEnd ?? untilEnd) && (chipEnd ?? untilEnd)!.getTime() > now.getTime() + 5 * 60000;
 
   let error: string | null = null;
   if (!effName.trim()) error = 'Bitte wähle, was du gemacht hast';
@@ -301,14 +328,18 @@ export function ActivityForm({
 
       <div className="act-sec act-when">
         <label htmlFor="act-start">Wann ging es los?</label>
-        <input
+        {/* Review K1: früherer Tag – leer, bis man tippt; der Tipp setzt 12:00 sichtbar (mit ✕) */}
+        <TapTimeInput
           id="act-start"
-          type="time"
           value={start}
-          onChange={(e) => {
+          start={() => startDefault || ACTIVITY_WHEEL_START}
+          clearable={!startDefault}
+          clearLabel="Beginn entfernen"
+          onChange={(v) => {
             setStartTouched(true);
-            setStart(e.target.value);
-            sendDraft(e.target.value, effMinutes);
+            setUntilAuto(false);
+            setStart(v);
+            sendDraft(v, effMinutes);
           }}
         />
       </div>
@@ -344,14 +375,9 @@ export function ActivityForm({
               pickDuration(undefined);
               // D-034: „bis …“ beginnt beim Ende des Entwurfs (die Länge bleibt)
               if (mode !== 'until' && draft && startAt && effMinutes) setUntil(formatClock(new Date(startAt.getTime() + effMinutes * 60000)));
-              else if (mode !== 'until' && autoStart && !until) {
-                // K1: heute, Beginn unberührt – „bis …“ heißt „gerade zu Ende“ (wie die Dauer-Knöpfe)
-                const p = untilFor(true);
-                if (p?.start) {
-                  setStart(formatClock(p.start));
-                  setUntil(p.until);
-                }
-              } else if (mode === 'until') sendDraft(start, undefined);
+              // K1: heute, Beginn unberührt – jedes Mal neu (pickDuration hat ein altes „bis“ geleert)
+              else if (mode !== 'until' && autoStart) applyUntilPreset();
+              else if (mode === 'until') sendDraft(start, undefined);
             }}
           >
             bis …
@@ -382,12 +408,18 @@ export function ActivityForm({
               clearLabel="Ende entfernen"
               onChange={(v) => {
                 setUntil(v);
+                setUntilAuto(false);
                 const m = startAt && v ? minutesBetween(startAt, v) : null;
                 if (m !== null) sendDraft(start, m);
               }}
             />
             {untilMinutes !== null && <small className="muted">= {durationText(untilMinutes)}</small>}
           </div>
+        )}
+        {untilEnd && inFuture && (
+          <small className="act-span warn" role="status">
+            bis {formatClock(untilEnd)} – das liegt noch in der Zukunft. Stimmt die Uhrzeit?
+          </small>
         )}
         {chipEnd && startAt && (
           <small className={`act-span ${inFuture ? 'warn' : 'muted'}`} role={inFuture ? 'status' : undefined}>
