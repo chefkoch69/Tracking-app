@@ -186,6 +186,8 @@ test('Ausprobieren: beschwerdefreie Tage zählen, Pfeil folgt der Zahl, „Nochm
   const old = page.locator('.exp-card.done').filter({ hasText: 'Magnesium' });
   await expect(old).toContainText('etwas geholfen');
   await old.getByRole('button', { name: 'Nochmal ausprobieren' }).click();
+  // K5: Start wählen – „heute“ startet sofort
+  await old.getByRole('group', { name: 'Start' }).getByRole('button', { name: 'heute', exact: true }).click();
   await expect(page.locator('.exp-card.running').filter({ hasText: 'Magnesium' })).toHaveCount(1);
   await expect(old).toContainText('etwas geholfen');
   await expect(old).toContainText('bis 1.10.');

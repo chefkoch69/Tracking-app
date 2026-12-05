@@ -22,3 +22,15 @@
 
 /* K4: Ja/Nein als zwei Chips – keiner gewählt, solange nichts angetippt ist */
 .chips.yes-no .chip { min-height: 44px; min-width: 4.5rem; justify-content: center; }
+
+/* K5: Datum wählen – „heute · gestern · Datum…“ (Befund, Versuch) */
+.day-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.day-pick .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.day-pick .chip, .day-pick input[type='date'] { min-height: 44px; }
+.labs-meta .labs-date { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 0.25rem; }
+.labs-date-label { font-weight: 700; font-size: 0.9rem; }
+.labs-date-hint { color: var(--bad); font-weight: 650; }
+.exp-start { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem; }
+.exp-start .exp-start-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.exp-start .chip, .exp-start .btn, .exp-start input[type='date'] { min-height: 44px; }
+.exp-start-label { font-weight: 700; }

@@ -304,5 +304,75 @@ for (const width of [390, 375]) {
       const no = (await stored(page)).entries.find((x: { id: string }) => x.id === 'old-no');
       expect(no.values).toEqual({ 'k4-woke': false, 'k4-hours': 7 });
     });
+
+    // ---------- K5: Befund-Datum und Start eines Versuchs ----------
+
+    test('K5 Befund: „Datum der Blutabnahme“ leer mit heute · gestern · Datum…, Speichern erst nach einer Wahl', async ({ page }) => {
+      await startDiary(page, NOW);
+      await page.goto('/#/befunde');
+      await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Befund eintragen' });
+      const day = sheet.getByRole('group', { name: 'Datum der Blutabnahme' });
+      await expect(day.getByRole('button')).toHaveText(['heute', 'gestern', 'Datum…']);
+      for (const b of await day.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
+      await bigTargets(day);
+      await sheet.getByLabel('Name 1').fill('Testwert K');
+      await sheet.getByLabel('Ergebnis 1').fill('3');
+      const saveBtn = sheet.getByRole('button', { name: '1 Wert speichern' });
+      // ohne Datum: gesperrt, mit Hinweis – nichts gespeichert
+      await expect(saveBtn).toBeDisabled();
+      await expect(sheet.locator('.labs-date-hint')).toHaveText('Bitte zuerst das Datum der Blutabnahme wählen.');
+      await day.getByRole('button', { name: 'gestern' }).tap();
+      await expect(day.getByRole('button', { name: 'gestern' })).toHaveAttribute('aria-pressed', 'true');
+      // „Datum…“: leeres Datumsfeld, keine Zukunft; Speichern wieder gesperrt, bis ein Datum steht
+      await day.getByRole('button', { name: 'Datum…' }).tap();
+      const input = day.getByLabel('Datum der Blutabnahme: Datum');
+      await expect(input).toHaveValue('');
+      await expect(input).toHaveAttribute('max', '2026-12-02');
+      await expect(saveBtn).toBeDisabled();
+      await input.fill('2026-11-20');
+      expect(await noSideScroll(page)).toBe(true);
+      await shot(page, `vorbelegung-k5-befund-${width}`);
+      await saveBtn.click();
+      const labs = (await stored(page)).labs;
+      expect(labs.map((l: { date: string; name: string }) => [l.date, l.name])).toEqual([['2026-11-20', 'Testwert K']]);
+    });
+
+    test('K5 Versuch: „Start: heute · gestern · Datum…“ – ohne Wahl startet nichts, gestern startet sofort', async ({ page }) => {
+      await startDiary(page, NOW);
+      await page.goto('/#/try');
+      await page.getByLabel('Was möchtest du ausprobieren?').fill('Früher schlafen (Test)');
+      await page.getByRole('button', { name: 'Jetzt ausprobieren …' }).tap();
+      const start = page.getByRole('group', { name: 'Start' });
+      await expect(start.getByRole('button')).toHaveText(['heute', 'gestern', 'Datum…', 'Abbrechen']);
+      await bigTargets(start);
+      // nichts gespeichert, solange kein Start gewählt ist
+      expect((await stored(page)).experiments ?? []).toEqual([]);
+      await start.getByRole('button', { name: 'gestern' }).tap();
+      const x = (await stored(page)).experiments;
+      expect(x).toHaveLength(1);
+      expect(x[0]).toMatchObject({ title: 'Früher schlafen (Test)', status: 'running', startedAt: '2026-12-01' });
+      await expect(page.locator('.exp-card.running')).toContainText('seit 1.12.');
+    });
+
+    test('K5 Versuch von der Liste: „Datum…“ ohne Zukunft, „Starten“ erst mit Datum', async ({ page }) => {
+      await startDiary(page, NOW);
+      await page.goto('/#/try');
+      await page.getByLabel('Was möchtest du ausprobieren?').fill('Laktosefrei (Test)');
+      await page.getByRole('button', { name: 'Auf die Liste' }).click();
+      await page.locator('.exp-list li', { hasText: 'Laktosefrei (Test)' }).getByRole('button', { name: 'Starten' }).tap();
+      const start = page.getByRole('group', { name: 'Start' });
+      await start.getByRole('button', { name: 'Datum…' }).tap();
+      const go = start.getByRole('button', { name: 'Starten' });
+      await expect(go).toBeDisabled();
+      const input = start.getByLabel('Start: Datum');
+      await expect(input).toHaveAttribute('max', '2026-12-02');
+      await input.fill('2026-12-05');
+      await expect(go).toBeDisabled();
+      await input.fill('2026-11-25');
+      await go.tap();
+      const x = (await stored(page)).experiments[0];
+      expect(x).toMatchObject({ status: 'running', startedAt: '2026-11-25' });
+    });
   });
 }
