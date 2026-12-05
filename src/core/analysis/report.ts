@@ -5,7 +5,7 @@ import { regionLabel } from '../fields/bodyMaps';
 import { regionName } from '../body/regions';
 import { featureLabel } from '../body/features';
 import { addDays, dayKey, formatClock, parseDayKey, entryDay } from '../model/dates';
-import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isEmptyValue, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
+import { aggregationOf, fieldSpec, fmtLevel, formatDuration, formatShort, formatValue, isEmptyValue, isOpenRange, isTimeRange, metricLabel, polarityOf } from '../fields/fieldTypes';
 import { questionList } from '../diary/feedback';
 import type { DayNote, Entry, FieldDef, HealthDay, LabValue, Profile, Tracker } from '../model/types';
 
@@ -70,8 +70,9 @@ export function dayValue(f: FieldDef, es: Entry[]): string {
     }
     case 'timerange': {
       const mins = vals.map((v) => (isTimeRange(v) ? spec.toNumber(f, v) : null)).filter((n): n is number => n !== null);
-      const ranges = vals.filter(isTimeRange).map((r) => `${r.from}–${r.to}`);
-      if (!mins.length) return '';
+      // K2: „von“ ohne „bis“ = „hält noch an“ – ohne Dauer, aber nicht verschwiegen
+      const ranges = vals.filter(isTimeRange).map((r) => (isOpenRange(r) ? `ab ${r.from} (hält noch an)` : `${r.from}–${r.to}`));
+      if (!mins.length) return ranges.join(', ');
       return vals.length === 1 ? ranges[0] : `${ranges.join(', ')} (Σ ${formatDuration(aggregate(mins, 'sum'))})`;
     }
     case 'number':

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { BETTER, DAYTIMES, EPISODES, PATTERNS, WORSE, onsetFrom, onsetText, type OnsetChoice } from '../core/body/anamnesis';
+import { useEffect, useState } from 'react';
+import { BETTER, DAYTIMES, EPISODES, PATTERNS, WORSE, onsetChoiceLabels, onsetFrom, onsetTextAt, type OnsetChoice } from '../core/body/anamnesis';
 import { COMPANIONS } from '../core/body/features';
 import { diaryDay } from '../core/model/dates';
 import type { Onset, SymptomDetail } from '../core/model/types';
@@ -26,6 +26,17 @@ export function AnamnesisEditor({ value, onChange, refDate, prev, idPrefix }: { 
     const onset = c === 'same' && base ? { ...base, ...(m ? { mode: m } : {}) } : c && c !== 'same' ? onsetFrom(c, refDate, { date: d, time: t, approx: a, mode: m }) : undefined;
     onChange({ ...value, onset });
   };
+  // K2: „gerade eben“ bzw. „zur Eintragszeit“, „heute“, „gestern“ hängen am Zeitpunkt des Eintrags – ändert er sich
+  // (z. B. beim Nachtragen erst danach „um 21:00“ gewählt), rechnet die Angabe mit, statt eine alte Uhrzeit zu behalten.
+  const refMinute = Math.floor(refDate.getTime() / 60000);
+  useEffect(() => {
+    if (choice !== 'now' && choice !== 'today' && choice !== 'yesterday') return;
+    const next = onsetFrom(choice, refDate, { date, time, approx, mode });
+    if (JSON.stringify(next) !== JSON.stringify(value.onset)) onChange({ ...value, onset: next });
+    // nur wenn sich der Zeitpunkt des Eintrags ändert
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refMinute]);
+  const now = new Date();
   const toggle = (key: 'daytime' | 'worse' | 'better' | 'with', v: string) => {
     const list = value[key] ?? [];
     let next = list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -43,8 +54,9 @@ export function AnamnesisEditor({ value, onChange, refDate, prev, idPrefix }: { 
       <div className="anam-row">
         <span className="anam-q">Seit wann?</span>
         <div className="chips" role="group" aria-label="Seit wann">
-          {prev && chip(choice === 'same', `wie zuletzt: ${onsetText({ ...prev, mode: undefined }, refDate)}`, () => { setChoice('same'); setOnset('same', { mode: undefined }); }, 'same')}
-          {([['now', 'gerade eben'], ['today', 'heute'], ['yesterday', 'gestern'], ['date', 'Datum']] as [OnsetChoice, string][]).map(([k, l]) =>
+          {prev && chip(choice === 'same', `wie zuletzt: ${onsetTextAt({ ...prev, mode: undefined }, refDate, now)}`, () => { setChoice('same'); setOnset('same', { mode: undefined }); }, 'same')}
+          {/* K2: beim Nachtragen nennen die Chips den Tag des Eintrags („am Do 03.12.“) statt „heute/gestern“ */}
+          {onsetChoiceLabels(refDate, now).map(([k, l]) =>
             chip(choice === k, l, () => {
               setChoice(k);
               setOnset(k);
@@ -68,7 +80,7 @@ export function AnamnesisEditor({ value, onChange, refDate, prev, idPrefix }: { 
             {chip(mode === 'gradual', 'allmählich', () => setOnset(choice, { mode: mode === 'gradual' ? undefined : 'gradual' }))}
           </div>
         )}
-        {value.onset && <small className="anam-hint">{onsetText(value.onset, refDate)}</small>}
+        {value.onset && <small className="anam-hint">{onsetTextAt(value.onset, refDate, now)}</small>}
       </div>
 
       <div className="anam-row">

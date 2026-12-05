@@ -4,6 +4,7 @@ import { useEntryDay } from './entryContext';
 import { useEntryMoment, useRecentValues, useWakeStart } from './entryPreset';
 import { clockOf, lastHint, nowAllowed, presetFor, recentChips, startFor } from '../core/fields/presets';
 import { BODY_MAPS } from '../core/fields/bodyMaps';
+import { rangeAgoChips, rangeWheelStart } from '../core/diary/rangeChips';
 import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, withLevels, polarityOf } from '../core/fields/fieldTypes';
 import { useDragReorder } from '../features/builder/useDragReorder';
 import { foodGroupsOfList, isFoodField } from '../core/analysis/foodGroups';
@@ -100,11 +101,21 @@ function ScaleInput({ field, value, onChange, id }: InputProps) {
   );
 }
 
+/**
+ * Zeitraum von–bis (Beschwerde), K2 (D-039):
+ * - heute „jetzt“ und für „von“ „vor 30 Min · vor 1 Std · vor 2 Std“; beim Nachtragen nichts davon.
+ * - Ein Tipp auf ein leeres Rad setzt die Uhrzeit des Eintrags (beim Nachtragen also nicht jetzt), „bis“ nie vor „von“.
+ * - „hält noch an“: „bis“ bleibt leer – so wird es gespeichert (ein „von“ ohne „bis“ heißt „hält noch an“).
+ * - „seit dem Aufwachen“ fragt die Aufwachzeit mit dem Startwert aus F3 (Wecker vom Vorabend, letzte Aufwachzeit, 07:00).
+ */
 function TimeRangeInput({ value, onChange, id }: InputProps) {
   const v = isTimeRange(value) ? value : { from: '', to: '' };
   const now = () => clockOf(new Date());
-  // D-039: „jetzt“ nur am heutigen Tag – beim Nachtragen wäre es eine falsche Uhrzeit
-  const showNow = nowAllowed(undefined, useEntryMoment());
+  // D-039: „jetzt“ und „vor …“ nur am heutigen Tag – beim Nachtragen wären es falsche Uhrzeiten
+  const at = useEntryMoment();
+  const showNow = nowAllowed(undefined, at);
+  const ago = showNow ? rangeAgoChips(new Date()) : [];
+  const ongoing = !!v.from && !v.to;
   const d = rangeMinutes(v);
   const { data, dispatch } = useStore();
   const day = useEntryDay();
@@ -123,20 +134,38 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
   return (
     <div className="timerange-wrap">
     <div className="timerange" id={id}>
-      <label>
-        <small>von</small>
+      <div className="tr-part" role="group" aria-label="von">
+        <small aria-hidden>von</small>
         <span className="inline">
-          <input type="time" value={v.from} onChange={(e) => onChange({ ...v, from: e.target.value })} />
-          {showNow && <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, from: now() })}>jetzt</button>}
+          <TapTimeInput label="von" value={v.from} onChange={(x) => onChange({ ...v, from: x })} start={() => rangeWheelStart('from', at.ref)} clearLabel="Beginn entfernen" />
         </span>
-      </label>
-      <label>
-        <small>bis</small>
+        {showNow && (
+          <span className="chips tr-chips">
+            <button type="button" className="chip small" onClick={() => onChange({ ...v, from: now() })}>jetzt</button>
+            {ago.map((c) => (
+              <button key={c.label} type="button" className={`chip small ${v.from === c.clock ? 'active' : ''}`} onClick={() => onChange({ ...v, from: c.clock })}>
+                {c.label}
+              </button>
+            ))}
+          </span>
+        )}
+      </div>
+      <div className="tr-part" role="group" aria-label="bis">
+        <small aria-hidden>bis</small>
         <span className="inline">
-          <input type="time" value={v.to} onChange={(e) => onChange({ ...v, to: e.target.value })} />
-          {showNow && <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, to: now() })}>jetzt</button>}
+          <TapTimeInput label="bis" value={v.to} onChange={(x) => onChange({ ...v, to: x })} start={() => rangeWheelStart('to', at.ref, v.from)} clearLabel="Ende entfernen" />
         </span>
-      </label>
+        {(showNow || v.from) && (
+          <span className="chips tr-chips">
+            {showNow && <button type="button" className="chip small" onClick={() => onChange({ ...v, to: now() })}>jetzt</button>}
+            {v.from && (
+              <button type="button" className={`chip small ${ongoing ? 'active' : ''}`} aria-pressed={ongoing} onClick={() => onChange({ ...v, to: '' })}>
+                hält noch an
+              </button>
+            )}
+          </span>
+        )}
+      </div>
       {d !== null && <span className="pill">Dauer {formatDuration(d)}</span>}
     </div>
       <div className="inline">
@@ -150,6 +179,7 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
             <button
               type="button"
               className="btn small primary"
+              disabled={!wakeDraft}
               onClick={() => {
                 dispatch({ type: 'health/upsert', days: [{ date: day, wake: wakeDraft, source: 'manual' }] });
                 onChange({ ...v, from: wakeDraft });

@@ -47,6 +47,11 @@ function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: E
       }),
     ),
   );
+  // D-039 (1), K2: der Beginn „seit dem Aufwachen“ ist nur vorgeschlagen – ein „von“ ohne „bis“ hieße jetzt „hält noch an“
+  // und würde sonst ungefragt gespeichert. Unverändert vorbelegte Zeiträume werden deshalb nicht gespeichert.
+  const [prefilled, setPrefilled] = useState<Set<string>>(
+    () => new Set(entry ? [] : tracker.fields.filter((f) => f.type === 'timerange' && f.config.fromWake && data.health?.[date ?? dayKey(new Date())]?.wake).map((f) => f.id)),
+  );
   const [when, setWhen] = useState(() => {
     if (entry) return toLocalInput(new Date(entry.timestamp));
     // Nachtragen für einen bestimmten Tag (aus dem Kalender): aktuelle Uhrzeit an diesem Tag.
@@ -93,7 +98,7 @@ function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: E
       timestamp: entry && when === toLocalInput(new Date(entry.timestamp)) ? entry.timestamp : (Number.isNaN(ts.getTime()) ? new Date() : ts).toISOString(),
       // Werte entfernter Felder bleiben beim Bearbeiten erhalten.
       // Leere Angaben nicht mitspeichern (sonst stehen lauter leere Felder im Eintrag).
-      values: Object.fromEntries(Object.entries({ ...(entry?.values ?? {}), ...values }).filter(([, v]) => !isEmptyValue(v as FieldValue))),
+      values: Object.fromEntries(Object.entries({ ...(entry?.values ?? {}), ...values }).filter(([id, v]) => !isEmptyValue(v as FieldValue) && !prefilled.has(id))),
     };
     dispatch({ type: 'entry/save', entry: saved });
     if (again) {
@@ -168,6 +173,7 @@ function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: E
                           value={stressEvents ? events.filter((event) => event !== 'Stress') : values[f.id] ?? null}
                           onChange={(v) => {
                             setExpanded((previous) => ({ ...previous, [name]: true }));
+                            if (prefilled.has(f.id)) setPrefilled((p) => new Set([...p].filter((x) => x !== f.id)));
                             setValues((s) => ({ ...s, [f.id]: stressEvents && hasStress && Array.isArray(v) ? [...v, 'Stress'] : v }));
                           }}
                         />

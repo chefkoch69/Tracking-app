@@ -99,6 +99,11 @@ export function isTimeRange(v: unknown): v is TimeRange {
 }
 
 /** Dauer eines Zeitraums in Minuten (über Mitternacht möglich). */
+/** K2: Zeitraum mit Beginn, aber ohne Ende – „hält noch an“ (so gespeichert wie ein leeres „bis“). */
+export function isOpenRange(r: TimeRange): boolean {
+  return TIME_RE.test(r.from) && !r.to;
+}
+
 export function rangeMinutes(r: TimeRange): number | null {
   if (!TIME_RE.test(r.from) || !TIME_RE.test(r.to)) return null;
   const toMin = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
@@ -264,10 +269,12 @@ export const FIELD_TYPES: Record<FieldType, FieldTypeSpec> = {
     defaultAggregation: 'sum',
     defaultConfig: () => ({ unit: 'min' }),
     emptyValue: () => ({ from: '', to: '' }),
+    // K2 (D-039): ein „von“ ohne „bis“ heißt „hält noch an“ (Chip) – gültig, aber ohne Dauer (toNumber null)
     validate: (_f, v) =>
-      isTimeRange(v) && rangeMinutes(v) !== null ? null : 'Bitte Beginn und Ende angeben.',
+      isTimeRange(v) && (rangeMinutes(v) !== null || isOpenRange(v)) ? null : 'Bitte Beginn und Ende angeben.',
     format: (_f, v) => {
       if (!isTimeRange(v)) return '–';
+      if (isOpenRange(v)) return `ab ${v.from} (hält noch an)`;
       const d = rangeMinutes(v);
       return d === null ? '–' : `${v.from}–${v.to} (${formatDuration(d)})`;
     },
@@ -416,7 +423,7 @@ export function formatShort(field: FieldDef, value: FieldValue | undefined): str
   if (value === undefined || isEmptyValue(value)) return '';
   if (field.type === 'scale' && typeof value === 'number') return fmtLevel(value);
   if (field.type === 'bodymap' && Array.isArray(value)) return value.join(', ');
-  if (field.type === 'timerange' && isTimeRange(value)) return `${value.from}–${value.to}`;
+  if (field.type === 'timerange' && isTimeRange(value)) return isOpenRange(value) ? `ab ${value.from}` : `${value.from}–${value.to}`;
   const s = formatValue(field, value);
   return s === '–' ? '' : s;
 }

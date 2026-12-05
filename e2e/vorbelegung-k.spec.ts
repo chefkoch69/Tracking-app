@@ -110,5 +110,88 @@ for (const width of [390, 375]) {
       expect(e.activity).toEqual({ name: 'Yoga', minutes: 60 });
       expect(new Date(e.timestamp).toISOString()).toBe(new Date('2026-12-01T19:00:00+01:00').toISOString());
     });
+
+    // ---------- K2: Beschwerde von–bis und „Seit wann?“ ----------
+
+    const openHeadache = async (page: Page) => {
+      const l = log(page);
+      await l.getByRole('tab', { name: /Abend/ }).click();
+      await l.getByRole('radio', { name: 'Kopfschmerz: leicht' }).tap();
+      await l.getByRole('button', { name: /Kopfschmerz genauer/ }).tap();
+      return { l, from: l.getByRole('group', { name: 'von' }), to: l.getByRole('group', { name: 'bis' }), since: l.getByRole('group', { name: 'Seit wann' }) };
+    };
+
+    test('K2 heute: „von“ mit jetzt · vor 30 Min · vor 1 Std · vor 2 Std, „bis“ mit „hält noch an“ (gespeichert ohne Ende)', async ({ page }) => {
+      await startDiary(page, '2026-12-02T20:00:00+01:00');
+      const { l, from, to, since } = await openHeadache(page);
+      await expect(from.getByRole('button')).toHaveText(['jetzt', 'vor 30 Min', 'vor 1 Std', 'vor 2 Std']);
+      await expect(since.getByRole('button')).toHaveText(['gerade eben', 'heute', 'gestern', 'Datum']);
+      await from.getByRole('button', { name: 'vor 1 Std' }).tap();
+      await expect(from.getByLabel('von')).toHaveValue('19:00');
+      const ongoing = to.getByRole('button', { name: 'hält noch an' });
+      await ongoing.tap();
+      await expect(ongoing).toHaveAttribute('aria-pressed', 'true');
+      await expect(to.getByLabel('bis')).toHaveValue('');
+      await bigTargets(l.locator('.timerange-wrap'));
+      await bigTargets(since);
+      expect(await noSideScroll(page)).toBe(true);
+      await shot(page, `vorbelegung-k2-heute-${width}`);
+      await l.locator('.mc-save button[type=submit]').click();
+      const e = (await stored(page)).entries.at(-1);
+      expect(e.values[await fieldIdOf(page, 'Kopfschmerz von–bis')]).toEqual({ from: '19:00', to: '' });
+      expect(e.values[await fieldIdOf(page, 'Kopfschmerz')]).toBe(1);
+    });
+
+    test('K2 Nachtragen: kein „jetzt“/„vor …“, Räder ab der Uhrzeit des Eintrags, Chips mit Datum statt heute/gestern', async ({ page }) => {
+      await startDiary(page, NOW);
+      await page.getByRole('button', { name: 'Tag davor' }).click();
+      const { l, from, to, since } = await openHeadache(page);
+      await expect(from.getByRole('button', { name: /jetzt|vor / })).toHaveCount(0);
+      await expect(to.getByRole('button', { name: 'jetzt' })).toHaveCount(0);
+      await expect(since.getByRole('button')).toHaveText(['zur Eintragszeit', 'am Di 01.12.', 'am Vortag 30.11.', 'Datum']);
+      // Abend beim Nachtragen: sichtbar „um 21:00“ – das Rad „von“ startet dort, nicht bei jetzt (15:02)
+      await from.getByLabel('von').tap();
+      await expect(from.getByLabel('von')).toHaveValue('21:00');
+      await to.getByLabel('bis').tap();
+      await expect(to.getByLabel('bis')).toHaveValue('21:30');
+      await to.getByRole('button', { name: 'Ende entfernen' }).tap();
+      await expect(to.getByLabel('bis')).toHaveValue('');
+      await since.getByRole('button', { name: 'zur Eintragszeit' }).tap();
+      await expect(l.locator('.anam-hint')).toHaveText('seit Di 01.12. 21:00');
+      await shot(page, `vorbelegung-k2-nachtragen-${width}`);
+      await l.locator('.mc-save button[type=submit]').click();
+      const e = (await stored(page)).entries.at(-1);
+      const id = await fieldIdOf(page, 'Kopfschmerz');
+      expect(new Date(e.timestamp).toISOString()).toBe(new Date('2026-12-01T21:00:00+01:00').toISOString());
+      expect(e.values[await fieldIdOf(page, 'Kopfschmerz von–bis')]).toEqual({ from: '21:00', to: '' });
+      expect(e.symptomDetails[id]).toEqual({ onset: { date: '2026-12-01', time: '21:00' } });
+    });
+
+    test('K2 ohne Tipp: von–bis und „Seit wann?“ bleiben leer und werden nicht gespeichert', async ({ page }) => {
+      await startDiary(page, '2026-12-02T20:00:00+01:00');
+      const { l, from, to } = await openHeadache(page);
+      await expect(from.getByLabel('von')).toHaveValue('');
+      await expect(to.getByRole('button', { name: 'hält noch an' })).toHaveCount(0);
+      await l.locator('.mc-save button[type=submit]').click();
+      const e = (await stored(page)).entries.at(-1);
+      expect(Object.keys(e.values)).not.toContain(await fieldIdOf(page, 'Kopfschmerz von–bis'));
+      expect(e.symptomDetails).toBeUndefined();
+    });
+
+    test('K2: „seit dem Aufwachen“ fragt die Aufwachzeit ab der letzten eigenen (nicht fest 07:00)', async ({ page }) => {
+      await startDiary(page, '2026-12-02T20:00:00+01:00');
+      await editData(page, (data) => {
+        data.health = { ...(data.health ?? {}), '2026-12-01': { date: '2026-12-01', wake: '06:40', source: 'manual' } };
+      });
+      await page.reload();
+      const { l, from } = await openHeadache(page);
+      await l.getByRole('button', { name: /seit dem Aufwachen/ }).tap();
+      const wake = l.getByLabel('Wann bist du aufgewacht?');
+      await expect(wake).toHaveValue('06:40');
+      await bigTargets(l.locator('.wake-ask'));
+      await l.getByRole('button', { name: 'Übernehmen' }).tap();
+      await expect(from.getByLabel('von')).toHaveValue('06:40');
+      expect((await stored(page)).health['2026-12-02'].wake).toBe('06:40');
+    });
   });
 }
