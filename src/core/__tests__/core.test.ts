@@ -227,7 +227,12 @@ describe('Neue Bausteine', () => {
     expect(rangeMinutes({ from: '10:15', to: '11:30' })).toBe(75);
     expect(rangeMinutes({ from: '23:30', to: '00:15' })).toBe(45);
     expect(formatValue(f, { from: '10:15', to: '11:30' })).toBe('10:15–11:30 (1 h 15 min)');
-    expect(validateValues([f], { [f.id]: { from: '10:00', to: '' } })[f.id]).toBeTruthy();
+    // K2 (D-039): „von“ ohne „bis“ (Chip „hält noch an“) – gültig, ohne Dauer; nur „bis“ ohne „von“ bleibt ein Fehler.
+    // Review: angezeigt neutral „ab 10:00“ – gespeichert ist es gleich, ob „hält noch an“ angetippt oder „bis“ offen gelassen wurde
+    expect(validateValues([f], { [f.id]: { from: '10:00', to: '' } })).toEqual({});
+    expect(formatValue(f, { from: '10:00', to: '' })).toBe('ab 10:00');
+    expect(fieldSpec(f).toNumber(f, { from: '10:00', to: '' })).toBeNull();
+    expect(validateValues([f], { [f.id]: { from: '', to: '11:00' } })[f.id]).toBeTruthy();
     expect(validateValues([f], { [f.id]: { from: '', to: '' } })).toEqual({});
   });
 

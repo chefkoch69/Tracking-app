@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { dayKey, diaryDay, toLocalInput } from '../../core/model/dates';
+import { diaryDay, toLocalInput } from '../../core/model/dates';
 import { EntryDayProvider } from '../../components/entryContext';
 import { FIELD_TYPES, conditionMet, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
 import { questionFor } from '../../core/diary/moments';
@@ -35,14 +35,13 @@ export function EntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: 
 
 /** Generisches Eingabeformular – vollständig aus der Feldkonfiguration erzeugt. */
 function FieldsEntryForm({ tracker, entry, date }: { tracker: Tracker; entry?: Entry; date?: string }) {
-  const { data, dispatch } = useStore();
+  const { dispatch } = useStore();
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
     Object.fromEntries(
       tracker.fields.map((f) => {
         if (entry && f.id in entry.values) return [f.id, entry.values[f.id]];
-        // Zeitraum "seit dem Aufstehen": Beginn mit der Aufstehzeit des Tages vorbelegen.
-        const wake = data.health?.[date ?? dayKey(new Date())]?.wake;
-        if (!entry && f.type === 'timerange' && f.config.fromWake && wake) return [f.id, { from: wake, to: '' }];
+        // D-039 (1), Review K2: Zeitraum „seit dem Aufwachen“ (`fromWake`) wird nicht vorausgefüllt – die Aufwachzeit ist
+        // nur der Startwert des Rads „von“ (TimeRangeInput); sonst sähe ein ungefragter Wert wie eine Antwort aus.
         return [f.id, FIELD_TYPES[f.type].emptyValue(f)];
       }),
     ),

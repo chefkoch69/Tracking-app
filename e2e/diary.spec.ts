@@ -178,7 +178,9 @@ test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b,
   await page.goto('/#/befunde');
   await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
   const sheet = page.getByRole('dialog', { name: 'Befund eintragen' });
-  await sheet.getByLabel('Datum').fill('2025-03-01');
+  // K5: Datum der Blutabnahme steht leer, bis man wählt
+  await sheet.getByRole('button', { name: 'Datum…' }).click();
+  await sheet.getByLabel('Datum der Blutabnahme: Datum').fill('2025-03-01');
   await sheet.getByLabel('Name 1').fill('Testwert A');
   await sheet.getByLabel('Ergebnis 1').fill('7,5');
   await sheet.getByLabel('Norm von 1').fill('1');
@@ -193,6 +195,7 @@ test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b,
   await sheet.getByLabel('Name 1').fill('Testwert A');
   await sheet.getByLabel('Ergebnis 1').fill('4');
   await expect(sheet.getByLabel('Norm bis 1')).toHaveValue('5'); // vom letzten Befund übernommen
+  await sheet.getByRole('button', { name: 'heute', exact: true }).click();
   await sheet.getByRole('button', { name: '1 Wert speichern' }).click();
   const list = page.getByRole('list', { name: 'Laborwerte' });
   await expect(list.locator('.labs-row-item')).toHaveCount(2);
@@ -206,6 +209,7 @@ test('Befund mit mehreren Werten eintragen, Ampel und Verlauf (Funktionsplan 2b,
   await page.getByRole('button', { name: '＋ Befund eintragen' }).click();
   await sheet.getByLabel('Name 1').fill('Testerreger');
   await sheet.getByLabel('Ergebnis 1').fill('negativ');
+  await sheet.getByRole('button', { name: 'heute', exact: true }).click();
   await sheet.getByRole('button', { name: '1 Wert speichern' }).click();
   await page.getByRole('tab', { name: 'Nach Wert' }).click();
   await expect(list).toContainText('negativ');

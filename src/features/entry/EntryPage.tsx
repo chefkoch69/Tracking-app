@@ -5,6 +5,7 @@ import { entriesOf } from '../../core/analysis/analytics';
 import { dayKey, formatClock, toLocalInput, entryDay, diaryDay, parseDayKey } from '../../core/model/dates';
 import {
   conditionMet,
+  answeredFields,
   FIELD_TYPES,
   fmtLevel,
   formatValue,
@@ -219,14 +220,17 @@ function MomentEntry({ tracker, talk, initial, at }: { tracker: Tracker; talk?: 
   const today = diaryDay(now);
   const todays = entries.filter((e) => entryDay(e.timestamp) === today).reverse();
   const rhythm = useMemo(() => dayRhythm(tracker, data.entries, parseDayKey(today)), [tracker, data.entries, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
+  // K3 (Review): zuerst, was es um den gewählten Zeitpunkt schon gab
+  const favClock = formatClock(when);
+  const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6, favClock), [tracker, data.entries, favClock]);
   const suggestion = suggestedMoment(tracker, data.entries, now);
 
   /** Letzter erfasster Wert je Feld – in den 24 h vor dem gewählten Zeitpunkt (nicht danach). */
   const last = (f: FieldDef) => lastValueBefore(entries, f.id, when);
 
   // Ausgefüllt und sichtbar (Details nur, wenn ihre Beschwerde angegeben ist).
-  const filled = visible.filter((f) => !isEmptyValue(values[f.id]) && values[f.id] !== false && conditionMet(f, visible, values));
+  // K4: ein angetipptes „nein“ zählt als Antwort
+  const filled = answeredFields(visible, values);
   const errors = validateValues(filled, values);
 
   const store = (vals: Record<string, FieldValue>, symptomDetails?: Record<string, SymptomDetail>) => {

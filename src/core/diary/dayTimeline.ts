@@ -339,7 +339,7 @@ export function itemOfEntry(
   entry: Entry,
   ctx: { trackers: Tracker[]; wake?: string; day?: DayNote; bodyFeatures?: { id: string; label: string }[]; now: Date },
 ): Omit<TimelineItem, 'start' | 'end' | 'fromBefore' | 'continues'> & { realEnd: number } {
-  const story = entryStory(tracker, entry, { wake: ctx.wake });
+  const story = entryStory(tracker, entry, { wake: ctx.wake, now: ctx.now });
   const found = complaintsInEntry(ctx.trackers, entry, ctx.bodyFeatures);
   // TAG-8: die stärkste zuerst (stabil) – Überschrift, schmaler Titel, Notizen, Vorlesen und Fenster folgen dieser Reihenfolge
   const complaints: TimelineComplaint[] = found

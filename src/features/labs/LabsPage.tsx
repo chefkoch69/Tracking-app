@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DayPick } from '../../components/DayPick';
 import {
   COMMON_LABS,
   LABS_FILE_FORMAT,
@@ -358,7 +359,9 @@ const emptyRow = (): Row => ({ name: '', value: '', unit: '', low: '', high: '' 
 
 /** Einen ganzen Befund eintragen: Datum, Labor, beliebig viele Werte (Zahl oder Text wie „negativ“). */
 function ReportSheet({ labs, onClose, onSave }: { labs: LabValue[]; onClose: () => void; onSave: (v: LabValue[]) => void }) {
-  const [date, setDate] = useState(dayKey(new Date()));
+  // K5 (D-039): das Datum steht leer, bis man wählt – ein falsches Datum verschöbe Vorher/Nachher-Vergleiche
+  const [date, setDate] = useState('');
+  const today = dayKey(new Date());
   const [lab, setLab] = useState('');
   const [rows, setRows] = useState<Row[]>([emptyRow(), emptyRow(), emptyRow()]);
   const known = [...new Set([...labs.map((l) => l.name.trim()), ...COMMON_LABS.map((c) => c.name)])];
@@ -379,7 +382,7 @@ function ReportSheet({ labs, onClose, onSave }: { labs: LabValue[]; onClose: () 
   };
   const ready = rows.filter((r) => r.name.trim() && r.value.trim());
   const save = () => {
-    if (!ready.length) return;
+    if (!ready.length || !date) return;
     onSave(
       ready.map((r) => {
         const n = parseLabNumber(r.value);
@@ -401,10 +404,10 @@ function ReportSheet({ labs, onClose, onSave }: { labs: LabValue[]; onClose: () 
     <Sheet title="Befund eintragen" icon="stethoscope" onClose={onClose} hideFoot>
       <div className="labs-form2">
         <div className="labs-meta">
-          <label>
-            Datum
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
+          <div className="labs-date">
+            <span className="labs-date-label">Datum der Blutabnahme</span>
+            <DayPick label="Datum der Blutabnahme" value={date} onChange={setDate} today={today} />
+          </div>
           <label>
             Labor / Praxis <small className="muted">(optional)</small>
             <input list="labs-places" value={lab} onChange={(e) => setLab(e.target.value)} placeholder="z. B. Hausarzt" />
@@ -440,7 +443,12 @@ function ReportSheet({ labs, onClose, onSave }: { labs: LabValue[]; onClose: () 
           ))}
         </div>
         <small className="muted">Referenzbereich so abschreiben, wie er auf dem Befund steht. „&lt; 150“ heißt: nur „bis“ ausfüllen. Ergebnisse wie „negativ“ gehen auch.</small>
-        <button type="button" className="btn primary big" disabled={!ready.length} onClick={save}>
+        {ready.length > 0 && !date && (
+          <small className="labs-date-hint" role="status">
+            Bitte zuerst das Datum der Blutabnahme wählen.
+          </small>
+        )}
+        <button type="button" className="btn primary big" disabled={!ready.length || !date} onClick={save}>
           {ready.length ? `${ready.length} ${ready.length === 1 ? 'Wert' : 'Werte'} speichern` : 'Werte eintragen'}
         </button>
       </div>

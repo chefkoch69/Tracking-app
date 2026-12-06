@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FieldInput } from '../../components/fieldInputs';
 import { questionFor } from '../../core/diary/moments';
-import { isEmptyValue } from '../../core/fields/fieldTypes';
+import { isAnswered } from '../../core/fields/fieldTypes';
 import { uid } from '../../core/model/id';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
@@ -18,7 +18,7 @@ export function FieldsCard({ tracker, kind, labels, event, onSaved, hint }: { tr
   const when = useWhen(kind);
   const fields = labels.map((l) => tracker.fields.find((f) => f.label === l)).filter((f): f is NonNullable<typeof f> => !!f);
   const [vals, setVals] = useState<Record<string, FieldValue>>({});
-  const filled = Object.entries(vals).filter(([, v]) => !isEmptyValue(v) && v !== false);
+  const filled = Object.entries(vals).filter(([, v]) => isAnswered(v));
   if (!fields.length) return <p className="muted">Diese Felder kommen mit dem nächsten Update deines Tagebuchs – einmal neu laden.</p>;
 
   const save = () => {

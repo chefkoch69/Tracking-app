@@ -47,6 +47,55 @@ export function onsetFrom(choice: OnsetChoice, ref: Date, opts: { date?: string;
   return { date, ...(time ? { time } : {}), ...(opts.approx && choice === 'date' ? { approx: true } : {}), ...(opts.mode ? { mode: opts.mode } : {}) };
 }
 
+const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** „03.12.“ zu einem Tag „YYYY-MM-DD“ */
+const ddmm = (k: string) => {
+  const d = parseDayKey(k);
+  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.`;
+};
+/** „Do 03.12.“ zu einem Tag „YYYY-MM-DD“ */
+const wdDate = (k: string) => `${WEEKDAYS[parseDayKey(k).getDay()]} ${ddmm(k)}`;
+
+/** Wird für einen früheren Tagebuch-Tag eingetragen (Bezug `ref`, heute `now`)? */
+export const isBackfill = (ref: Date, now: Date): boolean => diaryDay(ref) !== diaryDay(now);
+
+/**
+ * K2 (D-039 (3)): Beschriftung der Chips „Seit wann?“. Heute: „gerade eben · heute · gestern · Datum“.
+ * Beim Nachtragen gibt es kein „heute“, „gestern“ oder „gerade eben“ – die Chips nennen den Tag des Eintrags:
+ * „zur Eintragszeit · am Do 03.12. · am Vortag 02.12. · Datum“. Gespeichert wird wie bisher ({@link onsetFrom}).
+ */
+export function onsetChoiceLabels(ref: Date, now: Date): [OnsetChoice, string][] {
+  if (!isBackfill(ref, now))
+    return [
+      ['now', 'gerade eben'],
+      ['today', 'heute'],
+      ['yesterday', 'gestern'],
+      ['date', 'Datum'],
+    ];
+  const day = diaryDay(ref);
+  const before = dayKey(addDays(parseDayKey(day), -1));
+  return [
+    ['now', 'zur Eintragszeit'],
+    ['today', `am ${wdDate(day)}`],
+    ['yesterday', `am Vortag ${ddmm(before)}`],
+    ['date', 'Datum'],
+  ];
+}
+
+/**
+ * Wie {@link onsetText}, aber beim Nachtragen ohne „heute“/„gestern“ (die meinten den Tag des Eintrags, nicht heute):
+ * „seit Do 03.12. 21:00“ · „seit Mi 02.12.“ (Wochentag wie im Chip). Ältere Angaben wie bisher mit Datum.
+ */
+export function onsetTextAt(o: Onset, ref: Date, now: Date): string {
+  if (!isBackfill(ref, now)) return onsetText(o, ref);
+  const n = onsetDays(o, ref);
+  if (n > 1) return onsetText(o, ref);
+  const at = o.time ? ` ${o.time}` : '';
+  const s = `seit ${wdDate(o.date)}${at}`;
+  return o.mode ? `${s}, ${o.mode === 'sudden' ? 'plötzlich' : 'allmählich'}` : s;
+}
+
 /** Ganze Tage zwischen Beginn und Bezugstag (Tagebuch-Tag: bis 4 Uhr zählt noch der Vortag). */
 export function onsetDays(o: Onset, ref: Date): number {
   return Math.round((parseDayKey(diaryDay(ref)).getTime() - parseDayKey(o.date).getTime()) / 86400000);
@@ -83,13 +132,17 @@ export function lastOnset(obs: { region: string; feature: string; timestamp: str
   return age <= 60 ? hit.onset : undefined;
 }
 
-/** Alle Angaben einer Beobachtung als kurze Teile in fester Reihenfolge (für Körper, Tag, Arztbericht). */
-export function observationDetails(o: BodyObservation, ref: Date): string[] {
+/**
+ * Alle Angaben einer Beobachtung als kurze Teile in fester Reihenfolge (für Körper, Tag, Arztbericht).
+ * `now` (K2, Review): mit angegeben steht „seit …“ beim Nachtragen mit Datum statt „seit gestern“ ({@link onsetTextAt}) –
+ * „gestern“ meinte den Tag des Eintrags und läse sich in der Karte oder der Tagesansicht wie gestern von heute aus.
+ */
+export function observationDetails(o: BodyObservation, ref: Date, now?: Date): string[] {
   const out: string[] = [];
   // Bauch: gewählte Felder im Schema 1–6 („Wo im Bauch?“)
   if (o.zones?.length) out.push(o.zones.map((z) => BODY_MAPS.abdomen.regions.find((r) => r.id === z)?.label ?? z).join(', '));
   if (o.quality?.length) out.push(o.quality.join(', '));
-  if (o.onset) out.push(onsetText(o.onset, ref));
+  if (o.onset) out.push(now ? onsetTextAt(o.onset, ref, now) : onsetText(o.onset, ref));
   if (o.context?.length) out.push(o.context.join(', '));
   if (o.pattern) {
     const p = PATTERNS.find((x) => x.id === o.pattern)!.label;
@@ -106,8 +159,8 @@ export function observationDetails(o: BodyObservation, ref: Date): string[] {
 }
 
 /** B3: Angaben zu einer Beschwerde ohne Körperstelle – gleiche Reihenfolge wie bei Körperstellen. */
-export function detailParts(d: SymptomDetail | undefined, ref: Date): string[] {
-  return d ? observationDetails({ region: '', feature: '', ...d }, ref) : [];
+export function detailParts(d: SymptomDetail | undefined, ref: Date, now?: Date): string[] {
+  return d ? observationDetails({ region: '', feature: '', ...d }, ref, now) : [];
 }
 
 /** Ist mindestens eine Angabe gemacht? Eine Notiz allein zählt auch (D-031). */

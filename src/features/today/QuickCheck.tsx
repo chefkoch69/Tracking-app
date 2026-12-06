@@ -13,7 +13,7 @@ import { NoteLine } from '../../components/NoteLine';
 import { cleanDetail, detailParts, lastSymptomOnset } from '../../core/body/anamnesis';
 import { useStore } from '../../state/store';
 import { FieldInput, severityColor } from '../../components/fieldInputs';
-import { conditionMet, fmtLevel, formatValue, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
+import { conditionMet, fmtLevel, formatValue, isAnswered, isEmptyValue, validateValues } from '../../core/fields/fieldTypes';
 import { extraSymptomTiles, lastValueBefore, mergeQuickValues } from '../../core/diary/quickEntry';
 import type { SavedNote } from './MomentCard';
 import { SYMPTOM_LIBRARY } from '../../core/diary/library';
@@ -169,12 +169,13 @@ export function QuickCheck({
   const [toilet, setToilet] = useState(() => draft?.toilet ?? (withExtras && !!editing && wasToilet(tracker, editing.values)));
   useEffect(() => {
     const d: Draft = { extras, levels, details, more, extra, toilet };
-    writeDraft(dKey, hasContent({ levels, more, extra, toilet }) ? d : undefined);
+    // K4: ein angetipptes „nein“ (false) ist auch eine Antwort, die der Entwurf behalten soll
+    writeDraft(dKey, hasContent({ levels, more, extra, toilet }) || Object.values(extra).some((v) => v === false) ? d : undefined);
   }, [dKey, extras, levels, details, more, extra, toilet]);
   // Nach dem Speichern starten die Blöcke wieder zugeklappt
   const [blocksKey, setBlocksKey] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
-  const extraFilled = extraDefs.filter((f) => !isEmptyValue(extra[f.id]) && extra[f.id] !== false);
+  const extraFilled = extraDefs.filter((f) => isAnswered(extra[f.id]));
   const extraErrors = validateValues(extraFilled, extra);
   const extraCount = extraFilled.length + (toilet ? 1 : 0);
   const entries = useMemo(() => entriesOf(tracker, data.entries), [tracker, data.entries]);
@@ -309,8 +310,8 @@ export function QuickCheck({
         const ds = detailsOf(tracker, f).filter((d) => d.type !== 'timerange' && conditionMet(d, tracker.fields, { ...details, ...levels }));
         const open = openId === f.id;
         const summary = [
-          ...ds.filter((d) => !isEmptyValue(details[d.id]) && details[d.id] !== false).map((d) => formatValue(d, details[d.id])),
-          ...detailParts({ ...more[f.id], note: undefined }, refDate),
+          ...ds.filter((d) => isAnswered(details[d.id])).map((d) => formatValue(d, details[d.id])),
+          ...detailParts({ ...more[f.id], note: undefined }, refDate, new Date()),
         ].join(' · ');
         return (
           <div key={f.id} id={`qc-det-${f.id}`} className={`qc-details ${open ? 'open' : 'closed'}`} style={{ '--cat': tileOf(f).color } as React.CSSProperties}>

@@ -44,8 +44,11 @@ export function ComposerBody({
   const { data } = useStore();
   // N6: Favoriten und Speichern-Leiste von Essen/Medizin teilen sich den Zeitpunkt
   const when = useWhen(tab);
-  const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 6), [tracker, data.entries]);
-  const favFor = tab === 'meal' || tab === 'med' ? favs.filter((f) => (tab === 'med') === (f.kind === 'med')) : [];
+  // K3 (Review): zuerst, was es um die Uhrzeit der Leiste schon gab (beim Nachtragen ohne gewählte Uhrzeit nur nach
+  // Häufigkeit); erst je Art auswählen, dann auf 6 kürzen – sonst fiele ein Mittel hinter häufiges Essen zurück
+  const favClock = when.fixed ?? (when.at ? formatClock(when.at) : undefined);
+  const favs = useMemo(() => favorites(tracker, data.entries, new Date(), 50, favClock), [tracker, data.entries, favClock]);
+  const favFor = tab === 'meal' || tab === 'med' ? favs.filter((f) => (tab === 'med') === (f.kind === 'med')).slice(0, 6) : [];
 
   if (tab === 'midday' || tab === 'symptom')
     // Mittag und Beschwerde: dieselben Kacheln zum Eintragen und zum Ändern

@@ -15,7 +15,7 @@ const ICON_COLOR: Record<string, string> = { '🚶': '#7C93C9', '☀️': '#F0B4
 export function EntryRow({ tracker, entry, showTracker, hideNotes }: { tracker: Tracker; entry: Entry; showTracker?: boolean; /** Notizen der Beschwerden stehen woanders (EINTRAG-10) */ hideNotes?: boolean }) {
   const { data } = useStore();
   // D-026: mit der Aufwachzeit des Tages steht auch die Liegedauer in der Zeile
-  const s = entryStory(tracker, entry, { wake: data.health?.[entryDay(entry.timestamp)]?.wake, noNotes: hideNotes });
+  const s = entryStory(tracker, entry, { wake: data.health?.[entryDay(entry.timestamp)]?.wake, noNotes: hideNotes, now: new Date() });
   // D-030: eine Aktivität öffnet sich im Fenster (ändern, beenden, löschen)
   const [sheet, setSheet] = useState(false);
   const color = entry.activity ? ACTIVITY_COLOR : ICON_COLOR[s.icon] ?? '#8a8fa8';

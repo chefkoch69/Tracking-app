@@ -2,6 +2,7 @@ import { entriesOf } from '../analysis/analytics';
 import { addDays } from '../model/dates';
 import { itemName, listItems } from '../fields/fieldTypes';
 import { isFoodField } from '../analysis/foodGroups';
+import { nearClock } from './suggestions';
 import type { Entry, FieldDef, FieldValue, Tracker } from '../model/types';
 
 /**
@@ -30,14 +31,23 @@ function kindOf(field: FieldDef, text: string): FavoriteKind {
   return listItems(text).every((i) => DRINK.test(itemName(i))) ? 'drink' : 'meal';
 }
 
-export function favorites(tracker: Tracker, entries: Entry[], now: Date, limit = 8): Favorite[] {
+/**
+ * K3 (D-039, Review): mit `clock` („HH:MM“, Zeitpunkt der Speichern-Leiste) steht zuerst, was es um diese Uhrzeit
+ * (±3 Std) schon gab – darin, was um diese Zeit am häufigsten war –, dann der Rest nach Häufigkeit (wie
+ * `rankSuggestions`). So ist um 07:10 nicht das Abendmittel der erste Knopf. Ohne `clock` nur nach Häufigkeit.
+ * Erst sortiert, dann auf `limit` gekürzt.
+ */
+export function favorites(tracker: Tracker, entries: Entry[], now: Date, limit = 8, clock?: string): Favorite[] {
   const fields = tracker.fields.filter((f) => !f.hidden && (isFoodField(f) || isMedField(f)));
   if (!fields.length) return [];
   const since = addDays(now, -30).toISOString();
   const es = entriesOf(tracker, entries).filter((e) => e.timestamp >= since);
   const map = new Map<string, Favorite>();
+  /** wie oft um diese Uhrzeit (je Favorit) */
+  const near = new Map<string, number>();
   const bump = (f: FieldDef, text: string, ts: string) => {
     const key = `${f.id}|${listItems(text).map((i) => itemName(i).toLocaleLowerCase('de-DE')).join(',')}`;
+    if (clock && nearClock(new Date(ts), clock)) near.set(key, (near.get(key) ?? 0) + 1);
     const cur = map.get(key);
     if (!cur) map.set(key, { fieldId: f.id, text, kind: kindOf(f, text), count: 1, last: ts });
     else {
@@ -58,12 +68,13 @@ export function favorites(tracker: Tracker, entries: Entry[], now: Date, limit =
       if (items.length > 1) bump(f, items.join(', '), e.timestamp);
     }
   }
-  const all = [...map.values()];
+  const all = [...map.entries()].map(([key, f]) => ({ f, near: near.get(key) ?? 0 }));
   // Ganze Mahlzeiten nur, wenn sie sich wiederholen – sonst reichen die einzelnen Teile.
   return all
-    .filter((x) => x.count >= 2)
-    .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last))
-    .slice(0, limit);
+    .filter((x) => x.f.count >= 2)
+    .sort((a, b) => Math.sign(b.near) - Math.sign(a.near) || b.near - a.near || b.f.count - a.f.count || b.f.last.localeCompare(a.f.last))
+    .slice(0, limit)
+    .map((x) => x.f);
 }
 
 /** Werte für einen Ein-Tipp-Eintrag inkl. passendem „Was ist passiert?“ (gegessen/getrunken/Medikament). */

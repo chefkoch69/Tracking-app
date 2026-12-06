@@ -1,6 +1,6 @@
 import { isEmptyValue } from '../fields/fieldTypes';
 import { fieldByLabel, normLabel } from '../fields/labels';
-import { addDays, diaryDay, entryDay, formatClock, parseDayKey } from '../model/dates';
+import { addDays, diaryDay, entryDay, formatClock } from '../model/dates';
 import { uid } from '../model/id';
 import type { Activity, ActivityEffort, ActivityPlace, Entry, FieldValue, Tracker } from '../model/types';
 import { cleanNote } from '../body/anamnesis';
@@ -312,19 +312,21 @@ export function dayActivities(entries: Entry[]): string[] {
 
 /**
  * Vorbelegter Beginn: heute ohne Uhrzeit = jetzt (auf 5 Minuten abgerundet), mit Uhrzeit (Tipp in der
- * Tagesansicht, „um …“) = diese Uhrzeit am Tagebuch-Tag; früherer Tag ohne Uhrzeit = 12:00.
+ * Tagesansicht, „um …“) = diese Uhrzeit am Tagebuch-Tag; früherer Tag ohne Uhrzeit = null – D-039 (4): beim Nachtragen
+ * wird keine Uhrzeit erfunden, das Rad startet erst beim Tipp bei {@link ACTIVITY_WHEEL_START} (sichtbar, mit ✕).
  */
-export function defaultActivityStart(day: string, now: Date, clock?: string): Date {
+export function defaultActivityStart(day: string, now: Date, clock?: string): Date | null {
   if (clock && CLOCK.test(clock)) return clockOnDiaryDay(day, clock);
   if (day === diaryDay(now)) {
     const d = new Date(now);
     d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
     return d;
   }
-  const d = parseDayKey(day);
-  d.setHours(12, 0, 0, 0);
-  return d;
+  return null;
 }
+
+/** Startwert des Rads „Wann ging es los?“ an einem früheren Tag (erst beim Tipp gesetzt). */
+export const ACTIVITY_WHEEL_START = '12:00';
 
 /**
  * T6: Beim Nachtragen „jetzt zurück“ – mit gewählter Dauer und unberührtem Beginn heißt das
@@ -335,4 +337,56 @@ export function endedNowStart(day: string, now: Date, minutes: number): Date | n
   const d = new Date(now.getTime() - minutes * 60000);
   d.setMinutes(Math.floor(d.getMinutes() / 5) * 5, 0, 0);
   return diaryDay(d) === day ? d : null;
+}
+
+/** K1: Dauer, mit der „bis …“ rechnet, wenn es von derselben Aktivität keine frühere Dauer gibt. */
+export const UNTIL_DEFAULT_MINUTES = 30;
+
+/**
+ * K1: Dauer der letzten Aktivität mit demselben Namen (Groß/Klein egal) vor `before`, in Minuten –
+ * nur abgeschlossene mit Dauer, keine laufenden. Ohne Namen oder ohne frühere Dauer: undefined.
+ */
+export function lastActivityMinutes(entries: Entry[], name: string | undefined, before: Date): number | undefined {
+  const key = normLabel(name ?? '');
+  if (!key) return undefined;
+  const end = before.getTime();
+  let best: { t: number; m: number } | undefined;
+  for (const e of entries) {
+    const a = e.activity;
+    if (!a?.minutes || a.minutes <= 0 || normLabel(a.name ?? '') !== key) continue;
+    const t = new Date(e.timestamp).getTime();
+    if (!(t < end)) continue;
+    if (!best || t > best.t) best = { t, m: a.minutes };
+  }
+  return best?.m;
+}
+
+/**
+ * K1 (D-039 (2)): Startwerte für „bis …“ – dieselbe Rechnung wie bei den Dauer-Knöpfen (T6, {@link endedNowStart}).
+ * - `auto` (heute, Beginn nicht angefasst, keine feste Uhrzeit): „bis …“ heißt „gerade zu Ende“ – Beginn = jetzt − Dauer
+ *   (auf 5 Minuten abgerundet), Ende = Beginn + Dauer. So ist die Dauer genau die letzte Dauer (nicht „= 32 Min“) und das
+ *   Ende liegt nie nach jetzt. Läge der Beginn vor 04:00, gilt der Fall ohne `auto`.
+ * - sonst (gewählter Beginn, früherer Tag, Bearbeiten): kein neuer Beginn; das Rad „bis“ startet bei Beginn + Dauer.
+ *   Heute nie nach jetzt (D-039 (7): Ereignisse liegen nicht in der Zukunft): dann jetzt – liegt der Beginn weniger als
+ *   5 Minuten zurück oder in der Zukunft, gibt es keinen Startwert (null; „bis“ stünde sonst auf dem Beginn).
+ * `minutes`: letzte Dauer derselben Aktivität ({@link lastActivityMinutes}), sonst {@link UNTIL_DEFAULT_MINUTES}.
+ * Ergebnis `start` nur, wenn sich der Beginn ändern soll; `until` „HH:MM“ – oder null ohne Startwert.
+ */
+export function untilPreset(
+  day: string,
+  now: Date,
+  opts: { start: Date | null; auto: boolean; minutes?: number },
+): { start?: Date; until: string } | null {
+  const m = opts.minutes && opts.minutes > 0 ? Math.min(opts.minutes, MAX_ACTIVITY_HOURS * 60) : UNTIL_DEFAULT_MINUTES;
+  if (opts.auto) {
+    const s = endedNowStart(day, now, m);
+    if (s) return { start: s, until: formatClock(new Date(s.getTime() + m * 60000)) };
+  }
+  if (!opts.start || !Number.isFinite(opts.start.getTime())) return null;
+  let end = new Date(opts.start.getTime() + m * 60000);
+  if (day === diaryDay(now) && end.getTime() > now.getTime()) {
+    if (now.getTime() - opts.start.getTime() < 5 * 60000) return null;
+    end = now;
+  }
+  return { until: formatClock(end) };
 }

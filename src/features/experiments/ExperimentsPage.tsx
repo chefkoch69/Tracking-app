@@ -8,6 +8,7 @@ import type { Experiment, Tracker } from '../../core/model/types';
 import { useStore } from '../../state/store';
 import { askConfirm } from '../../components/confirm';
 import { mainTracker } from '../../core/diary/mainTracker';
+import { DAY_CHOICES, dayOfChoice, type DayChoice } from '../../core/diary/dayPick';
 
 const fmtDate = (k: string) => parseDayKey(k).toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
 const round = (n: number) => fmtLevel(Math.round(n * 10) / 10);
@@ -28,12 +29,17 @@ export function ExperimentsPage() {
   const tracker = mainTracker(data.trackers);
   const today = diaryDay(new Date());
   const save = (x: Experiment) => dispatch({ type: 'experiment/save', experiment: x });
-  const add = (t: string, cat: string | undefined, start: boolean) => {
+  const [starting, setStarting] = useState(false);
+  /** Idee, für die gerade der Start gewählt wird */
+  const [startingId, setStartingId] = useState<string | null>(null);
+  /** K5: `start` = gewählter Starttag („heute · gestern · Datum…“), ohne = nur auf die Liste */
+  const add = (t: string, cat: string | undefined, start?: string) => {
     const clean = t.trim();
     if (!clean) return;
-    save({ id: uid(), title: clean, category: cat, status: start ? 'running' : 'idea', startedAt: start ? today : undefined, createdAt: new Date().toISOString() });
+    save({ id: uid(), title: clean, category: cat, status: start ? 'running' : 'idea', startedAt: start, createdAt: new Date().toISOString() });
     setTitle('');
     setCategory(undefined);
+    setStarting(false);
   };
   const running = list.filter((x) => x.status === 'running');
   const ideas = list.filter((x) => x.status === 'idea');
@@ -69,7 +75,7 @@ export function ExperimentsPage() {
           value={title}
           placeholder="z. B. Laktosefreie Milch, früher schlafen gehen …"
           onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && add(title, category, false)}
+          onKeyDown={(e) => e.key === 'Enter' && add(title, category)}
         />
         <div className="chips">
           {EXPERIMENT_CATEGORIES.map((c) => (
@@ -79,15 +85,16 @@ export function ExperimentsPage() {
           ))}
         </div>
         <div className="actions start">
-          <button className="btn" disabled={!title.trim()} onClick={() => add(title, category, false)}>Auf die Liste</button>
-          <button className="btn primary" disabled={!title.trim()} onClick={() => add(title, category, true)}>Ab heute ausprobieren</button>
+          <button className="btn" disabled={!title.trim()} onClick={() => add(title, category)}>Auf die Liste</button>
+          <button className="btn primary" disabled={!title.trim()} aria-expanded={starting} onClick={() => setStarting((x) => !x)}>Jetzt ausprobieren …</button>
         </div>
+        {starting && title.trim() && <StartPick today={today} onPick={(d) => add(title, category, d)} onCancel={() => setStarting(false)} />}
         {EXPERIMENT_IDEAS.some((i) => !have.has(i.title.toLocaleLowerCase('de-DE'))) && (
           <div className="exp-ideas">
             <small className="muted">Ideen zum Antippen:</small>
             <div className="chips suggest">
               {EXPERIMENT_IDEAS.filter((i) => !have.has(i.title.toLocaleLowerCase('de-DE'))).map((i) => (
-                <button key={i.title} type="button" className="chip small" onClick={() => add(i.title, i.category, false)}>
+                <button key={i.title} type="button" className="chip small" onClick={() => add(i.title, i.category)}>
                   ＋ {i.title}
                 </button>
               ))}
@@ -127,7 +134,7 @@ export function ExperimentsPage() {
                   {x.category && <small className="muted"> · {x.category}</small>}
                 </span>
                 <span className="inline">
-                  <button className="btn small primary" onClick={() => save({ ...x, status: 'running', startedAt: today, endedAt: undefined })}>Starten</button>
+                  <button className="btn small primary" aria-expanded={startingId === x.id} onClick={() => setStartingId(startingId === x.id ? null : x.id)}>Starten</button>
                   <button
                     className="btn small ghost danger icon-btn"
                     aria-label={`„${x.title}“ entfernen`}
@@ -136,6 +143,16 @@ export function ExperimentsPage() {
                     ✕
                   </button>
                 </span>
+                {startingId === x.id && (
+                  <StartPick
+                    today={today}
+                    onPick={(d) => {
+                      save({ ...x, status: 'running', startedAt: d, endedAt: undefined });
+                      setStartingId(null);
+                    }}
+                    onCancel={() => setStartingId(null)}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -159,6 +176,7 @@ export function ExperimentsPage() {
 function ExperimentCard({ x, tracker, repeatable }: { x: Experiment; tracker?: Tracker; repeatable?: boolean }) {
   const { data, dispatch } = useStore();
   const [ending, setEnding] = useState(false);
+  const [again, setAgain] = useState(false);
   const now = new Date();
   const day = experimentDay(x, now);
   const effects = tracker ? experimentEffect(x, tracker, data.entries, now, data.days).slice(0, 4) : [];
@@ -231,15 +249,7 @@ function ExperimentCard({ x, tracker, repeatable }: { x: Experiment; tracker?: T
         <div className="actions start">
           {/* Neuer Versuch als eigener Eintrag – der abgeschlossene mit Zeitraum und Urteil bleibt erhalten. */}
           {repeatable && (
-            <button
-              className="btn small ghost"
-              onClick={() =>
-                dispatch({
-                  type: 'experiment/save',
-                  experiment: { id: uid(), title: x.title, category: x.category, status: 'running', startedAt: diaryDay(now), createdAt: new Date().toISOString() },
-                })
-              }
-            >
+            <button className="btn small ghost" aria-expanded={again} onClick={() => setAgain((v) => !v)}>
               Nochmal ausprobieren
             </button>
           )}
@@ -251,6 +261,67 @@ function ExperimentCard({ x, tracker, repeatable }: { x: Experiment; tracker?: T
           </button>
         </div>
       )}
+      {x.status === 'done' && repeatable && again && (
+        <StartPick
+          today={diaryDay(now)}
+          // ein neuer Versuch beginnt nicht vor dem Ende des alten
+          min={x.endedAt}
+          onPick={(d) => {
+            dispatch({ type: 'experiment/save', experiment: { id: uid(), title: x.title, category: x.category, status: 'running', startedAt: d, createdAt: new Date().toISOString() } });
+            setAgain(false);
+          }}
+          onCancel={() => setAgain(false)}
+        />
+      )}
     </article>
+  );
+}
+
+/**
+ * K5 (D-039): Start eines Versuchs wählen – „Start: heute · gestern · Datum…“. heute und gestern starten sofort,
+ * „Datum…“ zeigt ein leeres Datumsfeld (keine Zukunft) und „Starten“. Ohne Wahl startet nichts.
+ * Ein geplanter Versuch bleibt auf der Liste „Möchte ich ausprobieren“ und wird am Tag selbst gestartet.
+ */
+function StartPick({ today, min, onPick, onCancel }: { today: string; min?: string; onPick: (day: string) => void; onCancel: () => void }) {
+  const [custom, setCustom] = useState(false);
+  const [date, setDate] = useState('');
+  const ok = (d: string | undefined): d is string => !!d && (!min || d >= min);
+  const pick = (k: DayChoice) => {
+    if (k === 'date') return setCustom(true);
+    const d = dayOfChoice(k, today);
+    if (ok(d)) onPick(d);
+  };
+  const picked = dayOfChoice('date', today, date);
+  return (
+    <div className="exp-start" role="group" aria-label="Start">
+      <div className="exp-start-row">
+        <span className="exp-start-label" aria-hidden>
+          Start:
+        </span>
+        {DAY_CHOICES.map((c) => (
+          <button
+            key={c.key}
+            type="button"
+            className={`chip ${custom && c.key === 'date' ? 'active' : ''}`}
+            aria-pressed={custom && c.key === 'date'}
+            disabled={c.key !== 'date' && !ok(dayOfChoice(c.key, today))}
+            onClick={() => pick(c.key)}
+          >
+            {c.label}
+          </button>
+        ))}
+        <button type="button" className="chip" onClick={onCancel}>
+          Abbrechen
+        </button>
+      </div>
+      {custom && (
+        <div className="exp-start-row">
+          <input type="date" aria-label="Start: Datum" max={today} min={min} value={date} onChange={(e) => setDate(e.target.value)} />
+          <button type="button" className="btn primary" disabled={!ok(picked)} onClick={() => ok(picked) && onPick(picked)}>
+            Starten
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

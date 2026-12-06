@@ -1,9 +1,12 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
-import { useEntryDay } from './entryContext';
+import { useEntryAt, useEntryClock, useEntryDay } from './entryContext';
 import { useEntryMoment, useRecentValues, useWakeStart } from './entryPreset';
 import { clockOf, lastHint, nowAllowed, presetFor, recentChips, startFor } from '../core/fields/presets';
 import { BODY_MAPS } from '../core/fields/bodyMaps';
+import { rangeAgoChips, rangeWheelStart } from '../core/diary/rangeChips';
+import { rankSuggestions, suggestionHistory } from '../core/diary/suggestions';
+import { diaryDay } from '../core/model/dates';
 import { AGGREGATION_LABELS, FIELD_TYPES, fmtLevel, formatDuration, isTimeRange, itemName, listItems, rangeMinutes, scaleLevels, withLevels, polarityOf } from '../core/fields/fieldTypes';
 import { useDragReorder } from '../features/builder/useDragReorder';
 import { foodGroupsOfList, isFoodField } from '../core/analysis/foodGroups';
@@ -100,11 +103,29 @@ function ScaleInput({ field, value, onChange, id }: InputProps) {
   );
 }
 
-function TimeRangeInput({ value, onChange, id }: InputProps) {
+/**
+ * Zeitraum von–bis (Beschwerde), K2 (D-039):
+ * - heute „jetzt“ und für „von“ „vor 30 Min · vor 1 Std · vor 2 Std“; beim Nachtragen nichts davon.
+ * - Ein Tipp auf ein leeres Rad setzt die Uhrzeit des Eintrags (beim Nachtragen also nicht jetzt), „bis“ nie vor „von“.
+ * - „hält noch an“: „bis“ bleibt leer – so wird es gespeichert. Der Chip ist erst gewählt, wenn man ihn antippt (ein nur
+ *   gesetztes „von“ sieht nicht wie eine Antwort zu „bis“ aus, D-039 (9)); heute liegt der Startwert von „bis“ nie nach jetzt.
+ * - „seit dem Aufwachen“ fragt die Aufwachzeit mit dem Startwert aus F3 (Wecker vom Vorabend, letzte Aufwachzeit, 07:00).
+ *   Felder mit `fromWake`: das Rad „von“ startet bei der Aufwachzeit – nur Startwert, nichts vorausgefüllt (D-039 (1)).
+ */
+function TimeRangeInput({ field, value, onChange, id }: InputProps) {
   const v = isTimeRange(value) ? value : { from: '', to: '' };
   const now = () => clockOf(new Date());
-  // D-039: „jetzt“ nur am heutigen Tag – beim Nachtragen wäre es eine falsche Uhrzeit
-  const showNow = nowAllowed(undefined, useEntryMoment());
+  // D-039: „jetzt“ und „vor …“ nur am heutigen Tag – beim Nachtragen wären es falsche Uhrzeiten
+  const at = useEntryMoment();
+  const showNow = nowAllowed(undefined, at);
+  const ago = showNow ? rangeAgoChips(new Date()) : [];
+  /** „hält noch an“ angetippt – oder beim Öffnen schon so gespeichert (Bearbeiten) */
+  const [ongoingTap, setOngoingTap] = useState(() => !!v.from && !v.to);
+  const ongoing = ongoingTap && !!v.from && !v.to;
+  // „Speichern und weiter“ leert das Formular, ohne das Feld neu aufzubauen: ohne „von“ gilt auch „hält noch an“ nicht mehr
+  useEffect(() => {
+    if (!v.from) setOngoingTap(false);
+  }, [v.from]);
   const d = rangeMinutes(v);
   const { data, dispatch } = useStore();
   const day = useEntryDay();
@@ -123,20 +144,47 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
   return (
     <div className="timerange-wrap">
     <div className="timerange" id={id}>
-      <label>
-        <small>von</small>
+      <div className="tr-part" role="group" aria-label="von">
+        <small aria-hidden>von</small>
         <span className="inline">
-          <input type="time" value={v.from} onChange={(e) => onChange({ ...v, from: e.target.value })} />
-          {showNow && <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, from: now() })}>jetzt</button>}
+          <TapTimeInput label="von" value={v.from} onChange={(x) => onChange({ ...v, from: x })} start={() => (field.config.fromWake && wake ? wake : rangeWheelStart('from', at.ref))} clearLabel="Beginn entfernen" />
         </span>
-      </label>
-      <label>
-        <small>bis</small>
+        {showNow && (
+          <span className="chips tr-chips">
+            <button type="button" className="chip small" onClick={() => onChange({ ...v, from: now() })}>jetzt</button>
+            {ago.map((c) => (
+              <button key={c.label} type="button" className={`chip small ${v.from === c.clock ? 'active' : ''}`} onClick={() => onChange({ ...v, from: c.clock })}>
+                {c.label}
+              </button>
+            ))}
+          </span>
+        )}
+      </div>
+      <div className="tr-part" role="group" aria-label="bis">
+        <small aria-hidden>bis</small>
         <span className="inline">
-          <input type="time" value={v.to} onChange={(e) => onChange({ ...v, to: e.target.value })} />
-          {showNow && <button type="button" className="btn ghost small" onClick={() => onChange({ ...v, to: now() })}>jetzt</button>}
+          <TapTimeInput label="bis" value={v.to} onChange={(x) => onChange({ ...v, to: x })} start={() => rangeWheelStart('to', at.ref, v.from, new Date())} clearLabel="Ende entfernen" />
         </span>
-      </label>
+        {(showNow || v.from) && (
+          <span className="chips tr-chips">
+            {showNow && <button type="button" className="chip small" onClick={() => onChange({ ...v, to: now() })}>jetzt</button>}
+            {v.from && (
+              <button
+                type="button"
+                className={`chip small ${ongoing ? 'active' : ''}`}
+                aria-pressed={ongoing}
+                onClick={() => {
+                  // zweiter Tipp nimmt die Wahl zurück (gespeichert ist es dasselbe: „bis“ leer)
+                  setOngoingTap(!ongoing);
+                  if (!ongoing) onChange({ ...v, to: '' });
+                }}
+              >
+                hält noch an
+              </button>
+            )}
+          </span>
+        )}
+      </div>
       {d !== null && <span className="pill">Dauer {formatDuration(d)}</span>}
     </div>
       <div className="inline">
@@ -150,6 +198,7 @@ function TimeRangeInput({ value, onChange, id }: InputProps) {
             <button
               type="button"
               className="btn small primary"
+              disabled={!wakeDraft}
               onClick={() => {
                 dispatch({ type: 'health/upsert', days: [{ date: day, wake: wakeDraft, source: 'manual' }] });
                 onChange({ ...v, from: wakeDraft });
@@ -325,24 +374,21 @@ function TextInput({ field, value, onChange, id }: InputProps) {
   return <ListTextInput field={field} value={v} onChange={onChange} id={id} />;
 }
 
-/** Liste (z. B. Essen, Medikamente): frühere Einträge als Ein-Tipp-Vorschläge. */
+/**
+ * Liste (z. B. Essen, Trinken, Medikamente): frühere Einträge als Ein-Tipp-Vorschläge. K3 (D-039): zuerst, was es um
+ * diese Uhrzeit (±3 Std des Eintragszeitpunkts) schon gab, dann der Rest nach Häufigkeit (`rankSuggestions`).
+ * Beim Nachtragen zählt die gewählte Uhrzeit; ist noch keine gewählt, nur die Häufigkeit. Nichts wird vorausgefüllt.
+ */
 function ListTextInput({ field, value, onChange, id }: { field: FieldDef; value: string; onChange: (v: FieldValue) => void; id: string }) {
   const { data } = useStore();
-  const suggestions = useMemo(() => {
-    const seen = new Map<string, { text: string; n: number; last: string }>();
-    for (const e of data.entries) {
-      const raw = e.values[field.id];
-      if (typeof raw !== 'string') continue;
-      for (const item of listItems(raw)) {
-        const key = itemName(item).toLocaleLowerCase('de-DE');
-        const cur = seen.get(key);
-        // Den zuletzt verwendeten Wortlaut (inkl. Menge) anbieten.
-        if (!cur) seen.set(key, { text: item, n: 1, last: e.timestamp });
-        else seen.set(key, { text: e.timestamp > cur.last ? item : cur.text, n: cur.n + 1, last: e.timestamp > cur.last ? e.timestamp : cur.last });
-      }
-    }
-    return [...seen.entries()].sort((a, b) => b[1].n - a[1].n || b[1].last.localeCompare(a[1].last)).slice(0, 10);
-  }, [data.entries, field.id]);
+  const day = useEntryDay();
+  const fixed = useEntryClock();
+  const atIso = useEntryAt();
+  const at = atIso ? new Date(atIso) : undefined;
+  const now = new Date();
+  const clock = fixed ?? (at && Number.isFinite(at.getTime()) ? clockOf(at) : day === diaryDay(now) ? clockOf(now) : undefined);
+  const history = useMemo(() => suggestionHistory(data.entries, field.id), [data.entries, field.id]);
+  const suggestions = useMemo(() => rankSuggestions(history, clock).map((s) => [s.key, s] as const), [history, clock]);
   const have = new Set(listItems(value).map((x) => itemName(x).toLocaleLowerCase('de-DE')));
   const open = suggestions.filter(([k]) => !have.has(k));
   const add = (item: string) => onChange(value.trim() ? `${value.trim().replace(/,$/, '')}, ${item}` : item);
@@ -359,7 +405,7 @@ function ListTextInput({ field, value, onChange, id }: { field: FieldDef; value:
         </p>
       )}
       {open.length > 0 && (
-        <div className="chips suggest" aria-label="Zuletzt verwendet">
+        <div className="chips suggest" role="group" aria-label="Zuletzt verwendet">
           {open.map(([k, s]) => (
             <button key={k} type="button" className="chip small" onClick={() => add(s.text)}>＋ {s.text}</button>
           ))}
@@ -410,12 +456,21 @@ function MultiSelectInput({ field, value, onChange, id }: InputProps) {
   );
 }
 
-function CheckboxInput({ value, onChange, id }: InputProps) {
+/**
+ * Ja/Nein-Frage, K4 (D-039 (9)): zwei Chips „ja“ und „nein“, keiner gewählt, solange man nichts antippt –
+ * eine fehlende Antwort sieht nicht aus wie „nein“. „nein“ wird als false gespeichert, ein zweiter Tipp auf die
+ * gewählte Antwort nimmt sie zurück (wieder unbeantwortet). Alte false-Werte lesen sich als „nein“.
+ */
+function CheckboxInput({ field, value, onChange, id }: InputProps) {
+  const pick = (v: boolean) => onChange(value === v ? null : v);
   return (
-    <label className="switch">
-      <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
-      <span>{value === true ? 'Ja' : 'Nein'}</span>
-    </label>
+    <div className="chips yes-no" id={id} role="radiogroup" aria-label={field.label}>
+      {([[true, 'ja'], [false, 'nein']] as const).map(([v, label]) => (
+        <button key={label} type="button" role="radio" aria-checked={value === v} className={`chip ${value === v ? 'active' : ''}`} onClick={() => pick(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
